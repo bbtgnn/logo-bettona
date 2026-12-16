@@ -16,7 +16,6 @@ import { applyColors } from '$lib/color/apply';
 import { validatePathCompatibility } from '$lib/geometry/path-morph';
 import { composition } from './composition-persistence.svelte';
 import { newRingId } from './ring-id';
-import { DEFAULT_RING_PATH } from './default';
 
 export const colorMode = lsSync<ColorModeState>('color-mode', {
 	mode: 'monochrome',
@@ -60,14 +59,6 @@ export function setPaletteBackground(color: string) {
 		idx === i ? { ...p, background: color } : p
 	);
 }
-
-const DEFAULT_RING: Omit<Ring, 'id'> = {
-	color: '#000000',
-	templatePath: DEFAULT_RING_PATH,
-	secondaryTemplatePath: null,
-	morphT: 0,
-	ringHeight: 0.12
-};
 
 function clamp01(value: number): number {
 	return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -154,11 +145,6 @@ export function removeFullPalette(index: number) {
 	if (composition.fullPalettes.length <= 1) return;
 	composition.fullPalettes = composition.fullPalettes.filter((_, i) => i !== index);
 	colorMode.palette = Math.min(colorMode.palette, composition.fullPalettes.length - 1);
-	applyColorMode();
-}
-
-export function addRing() {
-	composition.rings = [...composition.rings, { ...DEFAULT_RING, id: newRingId() }];
 	applyColorMode();
 }
 

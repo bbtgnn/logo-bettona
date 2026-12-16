@@ -31,7 +31,6 @@
 	"editor_kaleido_sectors": "Settori",
 	"editor_kaleido_repeat": "Ripetizioni",
 	"editor_rings": "Anelli",
-	"editor_add_ring": "Aggiungi anello",
 	"editor_no_rings": "Nessun anello. Creane uno dai Tracciati.",
 	"editor_ring_drag": "Trascina per riordinare",
 	"editor_ring_label": "Anello {index}",

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Composition, ColorModeState, Path, Ring } from '$lib/types';
+import { DEFAULT_RING_PATH } from './default';
 
 const initialComposition: Composition = {
 	baseRadius: 100,
@@ -41,7 +42,7 @@ describe('composition ring morph actions', () => {
 	it('creates and removes ring morph target', async () => {
 		const compositionModule = await import('./composition');
 
-		compositionModule.addRing();
+		compositionModule.addRingWithPath(DEFAULT_RING_PATH);
 		const before = compositionModule.composition.rings[0].templatePath;
 
 		compositionModule.createRingMorphTarget(0);
@@ -54,7 +55,7 @@ describe('composition ring morph actions', () => {
 	it('clamps ring morph t', async () => {
 		const compositionModule = await import('./composition');
 
-		compositionModule.addRing();
+		compositionModule.addRingWithPath(DEFAULT_RING_PATH);
 
 		compositionModule.setRingMorphT(0, 4.2);
 		expect(compositionModule.composition.rings[0].morphT).toBe(1);
@@ -65,7 +66,7 @@ describe('composition ring morph actions', () => {
 
 	it('updateRingPathVariant updates primary path when no morph target', async () => {
 		const compositionModule = await import('./composition');
-		compositionModule.addRing();
+		compositionModule.addRingWithPath(DEFAULT_RING_PATH);
 		const next: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 10] };
 		const result = compositionModule.updateRingPathVariant(0, 'primary', next);
 		expect(result).toEqual({ ok: true });
@@ -74,7 +75,7 @@ describe('composition ring morph actions', () => {
 
 	it('updateRingPathVariant updates secondary when compatible with primary', async () => {
 		const compositionModule = await import('./composition');
-		compositionModule.addRing();
+		compositionModule.addRingWithPath(DEFAULT_RING_PATH);
 		compositionModule.createRingMorphTarget(0);
 		const primary = compositionModule.composition.rings[0].templatePath!;
 		const secondary: Path = {
@@ -91,7 +92,7 @@ describe('composition ring morph actions', () => {
 
 	it('updateRingPathVariant rejects incompatible secondary without mutating', async () => {
 		const compositionModule = await import('./composition');
-		compositionModule.addRing();
+		compositionModule.addRingWithPath(DEFAULT_RING_PATH);
 		compositionModule.createRingMorphTarget(0);
 		const before = structuredClone($state.snapshot(compositionModule.composition.rings[0]));
 		const incompatible: Path = { cmds: ['M', 'C', 'Z'], crds: [0, 0, 1, 1, 2, 2, 3, 3] };
@@ -104,7 +105,7 @@ describe('composition ring morph actions', () => {
 
 	it('updateRingPathVariant re-seeds the secondary on a structural primary edit', async () => {
 		const compositionModule = await import('./composition');
-		compositionModule.addRing();
+		compositionModule.addRingWithPath(DEFAULT_RING_PATH);
 		compositionModule.createRingMorphTarget(0); // secondary == primary
 		// Structurally different from the default primary (['M','C','C']).
 		const restructured: Path = { cmds: ['M', 'C', 'Z'], crds: [0, 0, 1, 1, 2, 2, 3, 3] };
@@ -120,7 +121,7 @@ describe('composition ring morph actions', () => {
 
 	it('updateRingPathVariant preserves a distinct secondary on a compatible primary edit', async () => {
 		const compositionModule = await import('./composition');
-		compositionModule.addRing();
+		compositionModule.addRingWithPath(DEFAULT_RING_PATH);
 		compositionModule.createRingMorphTarget(0);
 		const primary = compositionModule.composition.rings[0].templatePath!;
 		// Distinct but structurally compatible secondary.
