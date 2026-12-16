@@ -208,6 +208,7 @@ S/M/L = piccola/media/grande. C1–C5 e A1 dipendono solo dalle fondamenta: poss
 3. Curva condivisa da due anelli, uno con morph: Modifica / Stacca / eliminazione non rompono il morph (S1, S3, A3).
 4. Export grandi: A3 a 600 DPI, video 1080×1920 a 60 fps → test di misura + verifica nel browser dei tempi (C2, A5).
 5. Browser senza registrazione video: menu formati e messaggio coerenti (A5).
+6. Storage del browser bloccato (lettura o scrittura che lanciano errore): oggi l'app non parte, per colpa degli archivi ancora su `rune-sync` (`color-mode`, `canvas-format`, `composition-ui`, `path-library`) e della lingua di paraglide (`getLocale` scrive `PARAGLIDE_LOCALE`). Gli archivi di F1 sono già protetti. Da chiudere portando anche questi su `createPersisted` (al più tardi in F2, che deve registrarli nella cronologia) e proteggendo `getLocale`, con un e2e a storage bloccato (emerso dalla revisione di F1).
 
 ## Metodi di esecuzione (deciso il 16/12)
 
