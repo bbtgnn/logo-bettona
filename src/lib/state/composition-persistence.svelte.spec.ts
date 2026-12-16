@@ -25,6 +25,8 @@ function makeComposition(): Composition {
 	};
 }
 
+const storedData = (k: string) => JSON.parse(localStorage.getItem(k) ?? 'null')?.data;
+
 let key = '';
 let counter = 0;
 
@@ -42,7 +44,7 @@ describe('createPersistedComposition', () => {
 			state.baseRadius = 200;
 		});
 
-		const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+		const stored = storedData(key);
 		expect(stored.baseRadius).toBe(200);
 	});
 
@@ -77,7 +79,7 @@ describe('createPersistedComposition', () => {
 			state.baseRadius = 175; // force a write
 		});
 
-		const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+		const stored = storedData(key);
 		expect(stored.rings[0].wave).toBeUndefined();
 		expect(stored.baseRadius).toBe(175);
 	});
@@ -101,7 +103,7 @@ describe('createPersistedComposition', () => {
 			}));
 		});
 
-		const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+		const stored = storedData(key);
 		expect(stored.rings[0].waveConfig).toEqual({ crests: 5, amplitudeGain: 0.8, phaseSpeed: 1.0 });
 	});
 
@@ -117,7 +119,7 @@ describe('createPersistedComposition', () => {
 			state.baseRadius = 175; // force a write (wave-only change wouldn't trigger)
 		});
 
-		const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+		const stored = storedData(key);
 		expect(stored.rings[0].wave).toBeUndefined();
 		expect(stored.rings[0].waveConfig).toEqual({ crests: 4, amplitudeGain: 0.5, phaseSpeed: 2.0 });
 	});
@@ -125,7 +127,9 @@ describe('createPersistedComposition', () => {
 	it('does not write to localStorage when only ring.zoneDrive changes', () => {
 		const state = createPersistedComposition(key, makeComposition());
 
-		flushSync(() => { state.baseRadius = 150; });
+		flushSync(() => {
+			state.baseRadius = 150;
+		});
 		const before = localStorage.getItem(key);
 
 		flushSync(() => {
@@ -149,7 +153,7 @@ describe('createPersistedComposition', () => {
 			state.baseRadius = 175; // force a write
 		});
 
-		const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+		const stored = storedData(key);
 		expect(stored.rings[0].zoneDrive).toBeUndefined();
 		expect(stored.baseRadius).toBe(175);
 	});
@@ -164,7 +168,7 @@ describe('createPersistedComposition', () => {
 			}));
 		});
 
-		const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+		const stored = storedData(key);
 		expect(stored.rings[0].zoneConfig).toEqual({ bass: 0.8, mid: 0.4, treble: 0.6 });
 	});
 
@@ -180,9 +184,52 @@ describe('createPersistedComposition', () => {
 			state.baseRadius = 175;
 		});
 
-		const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+		const stored = storedData(key);
 		expect(stored.rings[0].zoneDrive).toBeUndefined();
 		expect(stored.rings[0].zoneConfig).toEqual({ bass: 0.9, mid: 0.5, treble: 0.1 });
+	});
+
+	it('converts a composition saved before versioning, keeping a backup of the original', () => {
+		const saved = makeComposition();
+		saved.baseRadius = 321;
+		const raw = JSON.stringify(saved);
+		localStorage.setItem(key, raw);
+		const state = createPersistedComposition(key, makeComposition());
+		expect(state.baseRadius).toBe(321);
+		expect(state.rings[0].id).toBe('test-ring');
+		expect(localStorage.getItem(`bettona-backup:${key}:v0`)).toBe(raw);
+		expect(JSON.parse(localStorage.getItem(key) ?? 'null').$version).toBe(1);
+	});
+
+	it('keeps legacy per-ring copies when loading an old save', () => {
+		const legacy = makeComposition() as unknown as Record<string, unknown>;
+		delete legacy.copies;
+		legacy.rings = [{ ...makeComposition().rings[0], copies: 12 }];
+		localStorage.setItem(key, JSON.stringify(legacy));
+		const state = createPersistedComposition(key, makeComposition());
+		expect(state.copies).toBe(12);
+	});
+
+	it('saves the ids minted for legacy rings on first load', () => {
+		const legacy = makeComposition() as unknown as { rings: Record<string, unknown>[] };
+		delete legacy.rings[0].id;
+		localStorage.setItem(key, JSON.stringify(legacy));
+		const state = createPersistedComposition(key, makeComposition());
+		expect(state.rings[0].id.length).toBeGreaterThan(0);
+		expect(storedData(key).rings[0].id).toBe(state.rings[0].id);
+	});
+
+	it('fills fields missing from the saved data with the initial values', () => {
+		const partial = makeComposition() as unknown as Record<string, unknown>;
+		delete partial.aspectRatio;
+		localStorage.setItem(key, JSON.stringify(partial));
+		expect(createPersistedComposition(key, makeComposition()).aspectRatio).toBe('1:1');
+	});
+
+	it('falls back to the initial composition when saved data has no rings array', () => {
+		localStorage.setItem(key, JSON.stringify({ $version: 1, data: { baseRadius: 5 } }));
+		const state = createPersistedComposition(key, makeComposition());
+		expect($state.snapshot(state)).toEqual(makeComposition());
 	});
 });
 

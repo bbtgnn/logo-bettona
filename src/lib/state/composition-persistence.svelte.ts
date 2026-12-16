@@ -1,8 +1,11 @@
-import { untrack } from 'svelte';
-import { localStorageSync } from 'rune-sync/localstorage';
 import type { Composition, Ring } from '$lib/types';
 import { DEFAULT_COMPOSITION } from './default';
 import { newRingId } from './ring-id';
+import { createPersisted } from './persisted.svelte';
+import { isRecord } from './persisted-codec';
+
+/** Schema version of the saved composition (data saved before versioning = 0). */
+export const COMPOSITION_STORAGE_VERSION = 1;
 
 // Single source of truth for which Ring fields are audio-driven transients that
 // must never reach localStorage. Both the runtime strip and the PersistedRing type
@@ -88,51 +91,33 @@ export function normalizeComposition(c: Composition): Composition {
 }
 
 /**
- * Creates a `$state` composition synced to localStorage via the genuine
- * `localStorageSync` driver, but with the dirty-check gated on the wave-stripped
- * snapshot: a frame that changes only `ring.wave` performs no `setItem`.
- *
- * Modeled on rune-sync's createSyncState lifecycle (effect root + read on init +
- * cross-tab subscribe), narrowed to our stripping requirement.
+ * Saved data → in-memory composition. Anything that is not a composition (no `rings`
+ * array) yields a copy of `fallback`. Otherwise the saved data is normalized FIRST and
+ * only then laid over `fallback` for missing fields: normalizeComposition derives the
+ * global `copies` from the first ring only when the data has none, so merging the
+ * fallback (copies 8) first would silently change the look of an old save.
+ */
+export function normalizeStoredComposition(data: unknown, fallback: Composition): Composition {
+	if (!isRecord(data) || !Array.isArray(data.rings)) return structuredClone(fallback);
+	const normalized = normalizeComposition({
+		...data,
+		rings: data.rings.filter(isRecord)
+	} as unknown as Composition);
+	return { ...structuredClone(fallback), ...normalized };
+}
+
+/**
+ * A `$state` composition saved through the versioned store. `serialize` strips the
+ * audio-driven transients, so a frame that changes only `ring.wave` performs no write.
  */
 export function createPersistedComposition(key: string, initial: Composition): Composition {
-	const state = $state<Composition>(structuredClone(initial));
-
-	if (typeof window === 'undefined') return state;
-
-	$effect.root(() => {
-		let lastSavedStripped: string;
-
-		untrack(() => {
-			const saved = localStorageSync.read<Composition>(key);
-			if (saved && !(saved instanceof Promise)) Object.assign(state, normalizeComposition(saved));
-			lastSavedStripped = JSON.stringify(stripTransients($state.snapshot(state) as Composition));
-		});
-
-		// The unsubscribe handle is intentionally discarded: `composition` is a
-		// module-level singleton living inside a never-disposed effect root, so the
-		// cross-tab listener is meant to last the whole app lifetime.
-		if (localStorageSync.subscribe) {
-			localStorageSync.subscribe<Composition>(key, (remote) => {
-				untrack(() => {
-					Object.assign(state, normalizeComposition(remote));
-					lastSavedStripped = JSON.stringify(stripTransients($state.snapshot(state) as Composition));
-				});
-			});
-		}
-
-		$effect(() => {
-			const stripped = stripTransients($state.snapshot(state) as Composition);
-			const serialized = JSON.stringify(stripped);
-			if (serialized === lastSavedStripped) return; // wave-only change → no write
-			untrack(() => {
-				localStorageSync.write(key, stripped);
-				lastSavedStripped = serialized;
-			});
-		});
+	return createPersisted<Composition>({
+		key,
+		version: COMPOSITION_STORAGE_VERSION,
+		initial,
+		normalize: (data) => normalizeStoredComposition(data, initial),
+		serialize: stripTransients
 	});
-
-	return state;
 }
 
 export const composition = createPersistedComposition('composition', DEFAULT_COMPOSITION);
