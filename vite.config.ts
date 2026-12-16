@@ -14,6 +14,16 @@ export default defineConfig({
 			strategy: ['localStorage', 'preferredLanguage', 'baseLocale']
 		})
 	],
+	server: {
+		watch: {
+			// Git worktrees (Claude jobs, manual `.worktrees`) live inside the project root
+			// and each carries its own svelte.config.js / tsconfig.json / messages/*.json.
+			// SvelteKit restarts the dev server on ANY changed `svelte.config.js` under the
+			// watched root, so activity in a worktree restarted the main dev server: the
+			// open tab lost its server and route navigation failed with "500 Internal Error".
+			ignored: ['**/.claude/**', '**/.worktrees/**']
+		}
+	},
 	test: {
 		expect: { requireAssertions: true },
 		projects: [
