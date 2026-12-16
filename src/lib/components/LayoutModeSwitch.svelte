@@ -11,6 +11,7 @@
 			variant={kaleidoscope.enabled ? 'outline' : 'default'}
 			class="flex-1"
 			aria-pressed={!kaleidoscope.enabled}
+			data-testid="layout-poster"
 			onclick={() => setKaleidoscopeEnabled(false)}
 		>
 			{m.composition_layout_poster()}
@@ -19,6 +20,7 @@
 			variant={kaleidoscope.enabled ? 'default' : 'outline'}
 			class="flex-1"
 			aria-pressed={kaleidoscope.enabled}
+			data-testid="layout-kaleidoscope"
 			onclick={() => setKaleidoscopeEnabled(true)}
 		>
 			{m.composition_layout_kaleidoscope()}

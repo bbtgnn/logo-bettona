@@ -34,9 +34,7 @@
 
 	// An active audio layer runs off a live clock with no fixed duration → show elapsed
 	// instead of a duration field. Play itself is always available (the clock always runs).
-	const isAudioMode = $derived(
-		animationState.layers.audioBars || animationState.layers.audioZones
-	);
+	const isAudioMode = $derived(animationState.layers.audioBars || animationState.layers.audioZones);
 
 	// Horizontal zoom of the tracks stage. The stage width is zoom×100% inside a scroll
 	// container, so the ruler, keyframes and playhead all scale (they measure their own
@@ -176,7 +174,12 @@
 		</button>
 		{#if open}
 			<div class="flex items-center gap-2">
-				<Button onclick={togglePlay} aria-pressed={animationState.isPlaying} size="sm">
+				<Button
+					onclick={togglePlay}
+					aria-pressed={animationState.isPlaying}
+					size="sm"
+					data-testid="timeline-play"
+				>
 					{animationState.isPlaying ? m.common_pause() : m.common_play()}
 				</Button>
 				<Button onclick={() => stopAnimation(true)} variant="ghost" size="sm"
@@ -211,6 +214,7 @@
 							min="0.1"
 							step="0.1"
 							aria-label={m.timeline_duration_aria()}
+							data-testid="timeline-duration"
 							value={animationState.durationSec}
 							oninput={(e) => setAnimationDurationSec(Number((e.target as HTMLInputElement).value))}
 							class="h-7 w-16 text-xs"
@@ -223,6 +227,7 @@
 					{m.timeline_fps()}
 					<select
 						aria-label={m.timeline_fps_aria()}
+						data-testid="timeline-fps"
 						class="h-7 rounded border bg-background py-1 text-xs"
 						value={animationState.fps}
 						onchange={(e) => setAnimationFps(Number((e.target as HTMLSelectElement).value))}
