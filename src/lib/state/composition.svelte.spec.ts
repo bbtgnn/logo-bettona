@@ -125,7 +125,10 @@ describe('composition ring morph actions', () => {
 		compositionModule.createRingMorphTarget(0);
 		const primary = compositionModule.composition.rings[0].templatePath!;
 		// Distinct but structurally compatible secondary.
-		const distinctSecondary: Path = { cmds: [...primary.cmds], crds: primary.crds.map((c) => c + 5) };
+		const distinctSecondary: Path = {
+			cmds: [...primary.cmds],
+			crds: primary.crds.map((c) => c + 5)
+		};
 		expect(compositionModule.updateRingPathVariant(0, 'secondary', distinctSecondary)).toEqual({
 			ok: true
 		});
@@ -140,8 +143,7 @@ describe('composition ring morph actions', () => {
 });
 
 describe('ensureRingIds', () => {
-	const base = (rings: Partial<Ring>[]): Composition =>
-		({ rings } as unknown as Composition);
+	const base = (rings: Partial<Ring>[]): Composition => ({ rings }) as unknown as Composition;
 
 	it('mints an id for rings missing one', async () => {
 		const { ensureRingIds } = await import('./composition-persistence.svelte');
