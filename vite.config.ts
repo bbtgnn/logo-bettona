@@ -37,7 +37,9 @@ export default defineConfig({
 						instances: [{ browser: 'chromium', headless: true }]
 					},
 					include: ['src/**/*.svelte.{test,spec}.{js,ts}'],
-					exclude: ['src/lib/server/**', 'src/lib/state/animation.svelte.spec.ts']
+					exclude: ['src/lib/server/**', 'src/lib/state/animation.svelte.spec.ts'],
+					// Each browser test file starts from empty localStorage (see the file).
+					setupFiles: ['./src/vitest-setup-client.ts']
 				}
 			},
 
