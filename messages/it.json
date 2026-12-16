@@ -7,6 +7,8 @@
 	"editor_ring_increment": "Incremento anelli",
 	"editor_increment_override": "Override incremento",
 	"editor_increment_global_hint": "usa globale ({value})",
+	"editor_copies_override": "Override copie",
+	"editor_copies_global_hint": "usa globale ({value})",
 	"editor_canvas": "Tela",
 	"editor_aspect_ratio": "Proporzioni",
 	"editor_colors": "Colori",

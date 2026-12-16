@@ -353,6 +353,13 @@ export function setCopies(value: number) {
 	composition.copies = Math.max(1, Math.floor(Number.isFinite(value) ? value : 1));
 }
 
+export function setRingCopiesOverride(index: number, value: number | null) {
+	const next = value === null ? null : Math.max(1, Math.floor(Number.isFinite(value) ? value : 1));
+	composition.rings = composition.rings.map((ring, i) =>
+		i === index ? { ...ring, copiesOverride: next } : ring
+	);
+}
+
 export function setAspectRatio(ratio: AspectRatio) {
 	composition.aspectRatio = ratio;
 }

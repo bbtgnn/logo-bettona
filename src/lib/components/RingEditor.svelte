@@ -15,6 +15,7 @@
 		duplicateRing,
 		updateRingPathVariant,
 		setRingIncrementOverride,
+		setRingCopiesOverride,
 		composition
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
@@ -220,7 +221,11 @@
 				</p>
 			{/if}
 
-			<LibraryPickerSheet bind:open={libraryOpen} slots={['template']} onapply={handleApplyFromLibrary} />
+			<LibraryPickerSheet
+				bind:open={libraryOpen}
+				slots={['template']}
+				onapply={handleApplyFromLibrary}
+			/>
 
 			<div class="flex flex-col gap-1">
 				<Label for="svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>
@@ -249,6 +254,39 @@
 					value={ring.ringHeight}
 					onValueChange={(v) => updateRing(index, { ringHeight: v })}
 				/>
+			</div>
+
+			<div class="flex flex-col gap-1">
+				<Label class="text-xs">{m.editor_copies()}</Label>
+				<div class="flex items-center gap-2">
+					<input
+						id="copies-override-{index}"
+						type="checkbox"
+						data-testid="ring-copies-override-toggle-{index}"
+						checked={ring.copiesOverride != null}
+						onchange={(e) =>
+							setRingCopiesOverride(
+								index,
+								(e.target as HTMLInputElement).checked ? composition.copies : null
+							)}
+					/>
+					<Label for="copies-override-{index}" class="text-xs">{m.editor_copies_override()}</Label>
+					{#if ring.copiesOverride != null}
+						<Input
+							type="number"
+							min="1"
+							class="w-20"
+							data-testid="ring-copies-override-input-{index}"
+							value={ring.copiesOverride}
+							oninput={(e) =>
+								setRingCopiesOverride(index, Number((e.target as HTMLInputElement).value))}
+						/>
+					{:else}
+						<span class="text-xs text-muted-foreground">
+							{m.editor_copies_global_hint({ value: composition.copies })}
+						</span>
+					{/if}
+				</div>
 			</div>
 
 			{#if colorMode.mode === 'manual'}

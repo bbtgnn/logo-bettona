@@ -152,6 +152,7 @@
 							<RingPreview
 								path={selected.path}
 								secondaryPath={selected.secondaryPath}
+								copies={composition.copies}
 								baseRadius={composition.baseRadius}
 								ringIncrement={composition.ringIncrement}
 								size={360}

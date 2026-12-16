@@ -38,8 +38,9 @@ describe('RingEditor', () => {
 		// The primary drawing + sizing controls stay. The RingCanvas editor is identified
 		// by its grid-density slider (the old "Path editor" badge was replaced by it).
 		await expect.element(page.getByTestId('grid-density-slider')).toBeInTheDocument();
-		// Copies is now a global setting (SettingsSection), not shown per-ring here.
-		expect(page.getByText('Copies').query()).toBeNull();
+		// Copies is global (SettingsSection) with an optional per-ring override shown
+		// here — available on every ring, including the innermost (index 0).
+		await expect.element(page.getByTestId('ring-copies-override-toggle-0')).toBeInTheDocument();
 	});
 
 	it('reflects a custom ring name in the header, falling back to the positional label when cleared', async () => {
