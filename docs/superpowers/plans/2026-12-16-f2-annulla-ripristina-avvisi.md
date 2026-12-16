@@ -68,6 +68,7 @@
   - `HISTORY_SETTLE_MS = 400`, `HISTORY_LIMIT = 100`
   - `registerUndoable(handle: UndoableHandle): UndoableRegistration` — senza `window` restituisce una registrazione che non fa nulla.
   - `suspendHistoryWhile(predicate: () => boolean): () => void` — restituisce la funzione che rimuove la sospensione.
+  - `withoutHistory(fn: () => void): void` — esegue `fn`, poi (in `untrack`) rimette la base di ogni archivio registrato al suo valore attuale: i cambiamenti che l'app fa da sola (curve di base, tracce create in modo pigro, testina della timeline, Stop) non diventano mai passi.
   - `history`: oggetto con getter reattivi `canUndo: boolean`, `canRedo: boolean`, `suspended: boolean`, `latestStepId: number | null` e metodi `commit(): number | null`, `undo(): boolean`, `redo(): boolean`, `undoIfLatest(stepId: number): boolean`.
 
 **Comportamento (decisioni che il codice deve rispettare):**
@@ -82,6 +83,7 @@
 5. `undo()`: se sospesa → `false`. Altrimenti `flushSync()`, `commit()`; se la pila è vuota → `false`; toglie il passo in cima, per ogni chiave `restore(before[key])` e subito base = `snapshot()` (letto dopo il restore: così l'effetto che seguirà troverà base = istantanea e non registrerà il ripristino); sposta il passo nella pila Ripristina; `true`. `redo()` è simmetrico con `after`.
 6. `undoIfLatest(id)`: `flushSync()`, `commit()`; se `latestStepId === id` → `undo()`, altrimenti `false`.
 7. `canUndo`/`canRedo` sono falsi mentre la cronologia è sospesa. `latestStepId` = id in cima alla pila Annulla o `null`.
+8. `withoutHistory(fn)`: chiama `fn()`, poi per ogni archivio registrato base = `snapshot()` (dentro `untrack`, così chiamarla da un `$effect` non ne allarga le dipendenze). Un passo pendente resta com'è: tiene il suo `before`/`after`.
 
 - [ ] **Step 1: scrivi i test che falliscono** in `src/lib/state/history.svelte.spec.ts`:
 
@@ -274,6 +276,17 @@ describe('history', () => {
 		expect(state.v).toBe(0);
 	});
 
+	it('never turns changes made inside withoutHistory into steps', async () => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { v: 0 });
+		h.withoutHistory(() => {
+			state.v = 4;
+		});
+		settle(h);
+		expect(h.history.canUndo).toBe(false);
+		expect(state.v).toBe(4);
+	});
+
 	it('rebase makes the current value the new baseline without a step', async () => {
 		const h = await freshHistory();
 		const { state, registration } = fakeStore(h, 'a', { v: 0 });
@@ -312,8 +325,9 @@ git commit -m "feat(state): session undo history over registered stores"
 
 - Modify: `src/lib/state/persisted.svelte.ts` (opzione `undoable`, registrazione, ribase nel gestore `storage`)
 - Modify: `src/lib/state/animation-persistence.ts` (+ `historyAnimationState`)
-- Modify: `src/lib/state/animation.svelte.ts` (opzione `undoable`, `suspendHistoryWhile`)
-- Test: `src/lib/state/persisted.svelte.spec.ts`, `src/lib/state/animation-persistence.spec.ts`, `src/lib/state/animation.persistence.svelte.spec.ts`
+- Modify: `src/lib/state/animation.svelte.ts` (opzione `undoable`, `suspendHistoryWhile`, `scrubTo`/`stopAnimation` dentro `withoutHistory`)
+- Modify: `src/lib/state/keyframes.svelte.ts` (`ensureTrack` dentro `withoutHistory`)
+- Test: `src/lib/state/persisted.svelte.spec.ts`, `src/lib/state/animation-persistence.spec.ts`, `src/lib/state/animation.persistence.svelte.spec.ts`, `src/lib/state/keyframes.svelte.spec.ts`
 
 **Interfaces:**
 
@@ -321,7 +335,8 @@ git commit -m "feat(state): session undo history over registered stores"
 - Produces:
   - `PersistedOptions<T>` + `undoable?: boolean | ((state: T) => Partial<T>)` — predefinito `true` (istantanea = `serialize`); `false` = fuori dalla cronologia; funzione = cosa entra nella cronologia. Con `window` e `undoable !== false`, `createPersisted` registra `{ key, snapshot: () => JSON.stringify(proiezione($state.snapshot(state))), restore: (json) => Object.assign(state, JSON.parse(json)) }` e, nel gestore `storage`, dopo aver applicato i dati remoti chiama `registration.rebase()`.
   - `historyAnimationState(state: AnimationState): Omit<PersistedAnimationState, 'audioSource'>` in `animation-persistence.ts`.
-  - In `animation.svelte.ts`: `undoable: historyAnimationState` nelle opzioni di `animationState`; subito dopo `holdWritesWhile(...)`, anche `suspendHistoryWhile(() => animationState.isPlaying)`.
+  - In `animation.svelte.ts`: `undoable: historyAnimationState` nelle opzioni di `animationState`; subito dopo `holdWritesWhile(...)`, anche `suspendHistoryWhile(() => animationState.isPlaying)`. Il corpo di `scrubTo` e quello di `stopAnimation` girano dentro `withoutHistory` (la testina, i valori che i keyframe vi applicano e l'azzeramento della miscela allo Stop non sono passi). `refreshPreview` invece no: i valori che riapplica dopo una modifica ai keyframe entrano nello stesso passo della modifica.
+  - In `keyframes.svelte.ts`: `ensureTrack` crea la traccia mancante dentro `withoutHistory` (la crea in modo pigro ogni cursore animabile che compare); se la traccia c'è già non fa nulla.
 
 - [ ] **Step 1: scrivi i test che falliscono.**
 
@@ -410,6 +425,23 @@ it('adds no undo step while playing and none on pause', async () => {
 	expect(history.latestStepId).toBe(before);
 });
 
+it('adds no undo step for scrubbing the playhead or pressing Stop', () => {
+	setLayerEnabled('kaleidoscope', true);
+	keyframes.ensureTrack(ROT);
+	keyframes.addKeyframe(ROT, { time: 0, value: 0 });
+	keyframes.addKeyframe(ROT, { time: 1, value: 360 });
+	keyframes.setTrackEnabled(ROT, true);
+	flushSync();
+	history.commit();
+	const before = history.latestStepId;
+	scrubTo(0.5);
+	flushSync();
+	stopAnimation();
+	flushSync();
+	expect(history.commit()).toBeNull();
+	expect(history.latestStepId).toBe(before);
+});
+
 it('keeps the audio source out of undo', async () => {
 	flushSync();
 	history.commit();
@@ -421,22 +453,35 @@ it('keeps the audio source out of undo', async () => {
 });
 ```
 
+In `src/lib/state/keyframes.svelte.spec.ts` (importa `flushSync` e `history`):
+
+```ts
+it('creating an empty track lazily is not an undo step', () => {
+	flushSync();
+	history.commit();
+	keyframes.ensureTrack('test.lazy.track');
+	flushSync();
+	expect(history.commit()).toBeNull();
+	expect(keyframes.tracks['test.lazy.track']).toBeDefined();
+});
+```
+
 - [ ] **Step 2: verifica che falliscano**
 
-Run: `bunx vitest --run src/lib/state/persisted.svelte.spec.ts src/lib/state/animation-persistence.spec.ts src/lib/state/animation.persistence.svelte.spec.ts`
-Expected: FAIL — opzione `undoable` ignorata, `historyAnimationState` inesistente, nessuna sospensione durante il Play.
+Run: `bunx vitest --run src/lib/state/persisted.svelte.spec.ts src/lib/state/animation-persistence.spec.ts src/lib/state/animation.persistence.svelte.spec.ts src/lib/state/keyframes.svelte.spec.ts`
+Expected: FAIL — opzione `undoable` ignorata, `historyAnimationState` inesistente, nessuna sospensione durante il Play, testina/Stop/traccia pigra registrati come passi.
 
 - [ ] **Step 3: implementa** come da Interfaces.
 
 - [ ] **Step 4: verifica che passino**
 
-Run: `bunx vitest --run src/lib/state/persisted.svelte.spec.ts src/lib/state/animation-persistence.spec.ts src/lib/state/animation.persistence.svelte.spec.ts src/lib/state/animation.svelte.spec.ts src/lib/state/history.svelte.spec.ts`
+Run: `bunx vitest --run src/lib/state/persisted.svelte.spec.ts src/lib/state/animation-persistence.spec.ts src/lib/state/animation.persistence.svelte.spec.ts src/lib/state/animation.svelte.spec.ts src/lib/state/history.svelte.spec.ts src/lib/state/keyframes.svelte.spec.ts`
 Expected: PASS.
 
 - [ ] **Step 5: commit**
 
 ```bash
-git add src/lib/state/persisted.svelte.ts src/lib/state/persisted.svelte.spec.ts src/lib/state/animation-persistence.ts src/lib/state/animation-persistence.spec.ts src/lib/state/animation.svelte.ts src/lib/state/animation.persistence.svelte.spec.ts
+git add src/lib/state/persisted.svelte.ts src/lib/state/persisted.svelte.spec.ts src/lib/state/animation-persistence.ts src/lib/state/animation-persistence.spec.ts src/lib/state/animation.svelte.ts src/lib/state/animation.persistence.svelte.spec.ts src/lib/state/keyframes.svelte.ts src/lib/state/keyframes.svelte.spec.ts
 git commit -m "feat(state): make persisted stores undoable and suspend history during playback"
 ```
 
@@ -465,6 +510,7 @@ git commit -m "feat(state): make persisted stores undoable and suspend history d
   - `canvasFormat = createPersisted({ key: 'canvas-format', version: 1, initial: { printFormat: null, orientation: 'portrait' }, normalize: normalizeCanvasFormat })`
   - `uiState = createPersisted({ key: 'composition-ui', version: 1, initial: { expandedRings: {} }, normalize: normalizeUiState, undoable: false })` (pannelli aperti/chiusi: fuori dall'Annulla)
   - `pathLibrary = createPersisted({ key: 'path-library', version: 1, initial: { entries: [] }, normalize: normalizePathLibrary })`
+  - `seedBuiltinCurves()` inserisce le curve di base mancanti dentro `withoutHistory` (Task 1): seminare la libreria al primo ingresso in Tracciati non è un passo. Se non manca nulla non fa nulla.
 
 - [ ] **Step 1: scrivi i test che falliscono** in `src/lib/state/stored-shapes.spec.ts`:
 
@@ -551,8 +597,20 @@ describe('path library storage', () => {
 		expect(mod.pathLibrary.entries.map((e) => e.id)).toEqual(['u1']);
 		expect(localStorage.getItem('bettona-backup:path-library:v0')).toBe(raw);
 	});
+	it('seeding the builtin curves is not an undo step', async () => {
+		const { history } = await import('./history.svelte');
+		const mod = await import('./path-library');
+		flushSync();
+		history.commit();
+		mod.seedBuiltinCurves();
+		flushSync();
+		expect(history.commit()).toBeNull();
+		expect(mod.pathLibrary.entries.filter((e) => e.builtin)).toHaveLength(10);
+	});
 });
 ```
+
+(Importa `flushSync` da `svelte` in quel file.)
 
 In `src/lib/state/composition.svelte.spec.ts`: togli il `vi.mock('rune-sync/localstorage', …)` (resta il mock di `./composition-persistence.svelte`) e aggiungi `localStorage.clear()` al `beforeEach` che già chiama `vi.resetModules()`.
 
@@ -985,8 +1043,9 @@ Regola già nota da F1: l'app carica gli archivi dopo l'evento `load`; dopo ogni
   - `'playing adds no undo steps'`: `goto('/animate')` sul progetto appena seminato (nessun passo) → `history-undo` disabilitato → `timeline-play` → attesa 2 s → `history-undo` disabilitato → `timeline-play` (pausa) → `history-undo` ancora disabilitato.
   - `'Cmd/Ctrl+Z in a text field is left to the field'`: click `ring-duplicate-0` (un passo: ora 2 anelli) → apri la scheda e metti il fuoco in `ring-name-0` → `page.keyboard.press('ControlOrMeta+z')` → ancora 2 anelli (`ring-delete-1` visibile) → `page.locator('body').click()` per togliere il fuoco → `ControlOrMeta+z` → 1 anello (`ring-delete-1` assente).
   - `'undo works after moving to another section'`: click `ring-delete-0` → click `nav-paths` → click `history-undo` → click `nav-editor` → `ring-delete-0` visibile.
+  - `'visiting every section adds no undo step'`: profilo pulito (`goto('/paths')`, `localStorage.clear()`, `reload`) → attesa di `tracciati-base-list` → `nav-editor` → `nav-composition` → `nav-animate` (attesa di `timeline-play`) → `history-undo` disabilitato.
 
-- [ ] **Step 3: esegui** — Run: `bunx playwright test history` → Expected: PASS (5 test).
+- [ ] **Step 3: esegui** — Run: `bunx playwright test history` → Expected: PASS (6 test).
 
 - [ ] **Step 4: prova che l'e2e protegge il gesto** — commenta temporaneamente in `history.svelte.ts` il `commit()` sul `pointerup` e il controllo "puntatore premuto" nel timer di quiete (o fai fallire in altro modo l'unione del gesto), riesegui `bunx playwright test history` → Expected: FAIL su "one drag…" (servono più Annulla). Ripristina e riesegui → PASS. Non committare la versione modificata.
 
