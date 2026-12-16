@@ -1,0 +1,177 @@
+import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { flushSync } from 'svelte';
+import { createPersisted, holdWritesWhile, type PersistedOptions } from './persisted.svelte';
+
+type Doc = { n: number; label: string; temp?: number };
+const INITIAL: Doc = { n: 0, label: 'a' };
+
+let counter = 0;
+const freshKey = () => `test-persisted-${++counter}`;
+const normalizeDoc = (data: unknown): Doc => {
+	const d = (data ?? {}) as Partial<Doc>;
+	return {
+		n: typeof d.n === 'number' ? d.n : 0,
+		label: typeof d.label === 'string' ? d.label : 'a'
+	};
+};
+const make = (key: string, extra: Partial<PersistedOptions<Doc>> = {}) =>
+	createPersisted<Doc>({ key, version: 1, initial: INITIAL, normalize: normalizeDoc, ...extra });
+const stored = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null');
+const envelope = (data: unknown, version = 1) => JSON.stringify({ $version: version, data });
+const writesTo = (spy: MockInstance, key: string) => spy.mock.calls.filter(([k]) => k === key);
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe('createPersisted: loading', () => {
+	it('starts from the initial value and writes nothing when storage is empty', () => {
+		const key = freshKey();
+		const state = make(key);
+		flushSync();
+		expect($state.snapshot(state)).toEqual(INITIAL);
+		expect(localStorage.getItem(key)).toBeNull();
+	});
+	it('loads data saved at the current version', () => {
+		const key = freshKey();
+		localStorage.setItem(key, envelope({ n: 3, label: 'b' }));
+		expect($state.snapshot(make(key))).toEqual({ n: 3, label: 'b' });
+	});
+	it('converts unversioned data after backing up the original', () => {
+		const key = freshKey();
+		const raw = JSON.stringify({ n: 5, label: 'old' });
+		localStorage.setItem(key, raw);
+		const state = make(key, { migrations: { 0: (d) => ({ ...(d as Doc), n: (d as Doc).n + 1 }) } });
+		expect(state.n).toBe(6);
+		expect(localStorage.getItem(`bettona-backup:${key}:v0`)).toBe(raw);
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 6, label: 'old' } });
+	});
+	it('backs up data written by a newer version before replacing it', () => {
+		const key = freshKey();
+		const raw = envelope({ n: 4, label: 'future' }, 3);
+		localStorage.setItem(key, raw);
+		expect(make(key).n).toBe(4);
+		expect(localStorage.getItem(`bettona-backup:${key}:v3`)).toBe(raw);
+		expect(stored(key).$version).toBe(1);
+	});
+	it('rewrites data repaired by normalize, keeping a backup', () => {
+		const key = freshKey();
+		const raw = envelope({ n: 'bad', label: 'x' });
+		localStorage.setItem(key, raw);
+		expect(make(key).n).toBe(0);
+		expect(localStorage.getItem(`bettona-backup:${key}:v1`)).toBe(raw);
+		expect(stored(key).data).toEqual({ n: 0, label: 'x' });
+	});
+	it('does not rewrite current data that only differs in key order', () => {
+		const key = freshKey();
+		localStorage.setItem(key, envelope({ label: 'x', n: 2 }));
+		const setItem = vi.spyOn(Storage.prototype, 'setItem');
+		make(key);
+		expect(writesTo(setItem, key)).toHaveLength(0);
+		expect(localStorage.getItem(`bettona-backup:${key}:v1`)).toBeNull();
+	});
+	it('starts from the initial value when the stored value is unreadable, keeping it as a backup', () => {
+		const key = freshKey();
+		localStorage.setItem(key, '{oops');
+		expect($state.snapshot(make(key))).toEqual(INITIAL);
+		expect(localStorage.getItem(`bettona-backup:${key}:unreadable`)).toBe('{oops');
+		expect(stored(key)).toEqual({ $version: 1, data: INITIAL });
+	});
+	it('keeps working in memory when storage is unavailable', () => {
+		vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+			throw new DOMException('denied', 'SecurityError');
+		});
+		vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+			throw new DOMException('full', 'QuotaExceededError');
+		});
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const state = make(freshKey());
+		expect(state.n).toBe(0);
+		expect(() => flushSync(() => (state.n = 3))).not.toThrow();
+		expect(state.n).toBe(3);
+	});
+});
+
+describe('createPersisted: writing', () => {
+	it('saves every change as a versioned envelope', () => {
+		const key = freshKey();
+		const state = make(key);
+		flushSync(() => (state.n = 4));
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 4, label: 'a' } });
+	});
+	it('writes only what serialize returns', () => {
+		const key = freshKey();
+		const state = make(key, { serialize: ({ n, label }) => ({ n, label }) });
+		flushSync(() => (state.temp = 9));
+		expect(localStorage.getItem(key)).toBeNull();
+		flushSync(() => (state.n = 2));
+		expect(stored(key).data).toEqual({ n: 2, label: 'a' });
+	});
+	it('writes nothing while held and once when released', () => {
+		const key = freshKey();
+		const state = make(key);
+		const gate = $state({ on: true });
+		const release = holdWritesWhile(() => gate.on);
+		const setItem = vi.spyOn(Storage.prototype, 'setItem');
+		try {
+			for (let i = 1; i <= 5; i++) flushSync(() => (state.n = i));
+			expect(writesTo(setItem, key)).toHaveLength(0);
+			flushSync(() => (gate.on = false));
+			expect(writesTo(setItem, key)).toHaveLength(1);
+			expect(stored(key).data.n).toBe(5);
+		} finally {
+			release();
+		}
+	});
+	it('writes held changes when the page is hidden or unloaded', () => {
+		const key = freshKey();
+		const state = make(key);
+		const release = holdWritesWhile(() => true);
+		try {
+			flushSync(() => (state.n = 9));
+			expect(localStorage.getItem(key)).toBeNull();
+			window.dispatchEvent(new Event('pagehide'));
+			expect(stored(key).data.n).toBe(9);
+		} finally {
+			release();
+		}
+	});
+});
+
+describe('createPersisted: other tabs', () => {
+	it('applies an update from another tab without writing it back', () => {
+		const key = freshKey();
+		const state = make(key);
+		const setItem = vi.spyOn(Storage.prototype, 'setItem');
+		window.dispatchEvent(
+			new StorageEvent('storage', { key, newValue: envelope({ n: 7, label: 'remote' }) })
+		);
+		flushSync();
+		expect(state.n).toBe(7);
+		expect(writesTo(setItem, key)).toHaveLength(0);
+	});
+	it('ignores other tabs when crossTab is false', () => {
+		const key = freshKey();
+		const state = make(key, { crossTab: false });
+		window.dispatchEvent(
+			new StorageEvent('storage', { key, newValue: envelope({ n: 7, label: 'r' }) })
+		);
+		expect(state.n).toBe(0);
+	});
+	it('keeps a remote update received while held and saves it with local edits on release', () => {
+		const key = freshKey();
+		const state = make(key);
+		const gate = $state({ on: true });
+		const release = holdWritesWhile(() => gate.on);
+		try {
+			window.dispatchEvent(
+				new StorageEvent('storage', { key, newValue: envelope({ n: 7, label: 'remote' }) })
+			);
+			flushSync(() => (state.label = 'local'));
+			flushSync(() => (gate.on = false));
+			expect(stored(key).data).toEqual({ n: 7, label: 'local' });
+		} finally {
+			release();
+		}
+	});
+});
