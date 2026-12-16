@@ -128,9 +128,27 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 		}
 	}
 
-	const writeIfChanged = () => {
-		const next = JSON.stringify(serialize($state.snapshot(state) as T));
-		if (next === lastSaved) return;
+	// Once data saved by a newer version of the app shows up (another tab running newer
+	// code), this tab never writes this store again: it cannot read that data, and
+	// overwriting it would silently drop what the newer version added.
+	let superseded = false;
+	const supersede = () => {
+		if (superseded) return;
+		superseded = true;
+		console.warn(`[persisted] "${key}" was saved by a newer version: this tab stops saving it`);
+	};
+	const currentPrefix = `{"$version":${version},`;
+	const newerVersionStored = (): boolean => {
+		const stored = readRaw(key);
+		if (stored === null || stored.startsWith(currentPrefix)) return false;
+		const decoded = decodeStored(stored, version, migrations);
+		return decoded.kind === 'stored' && decoded.from > version;
+	};
+
+	const serialized = () => JSON.stringify(serialize($state.snapshot(state) as T));
+	const save = (next: string) => {
+		if (next === lastSaved || superseded) return;
+		if (newerVersionStored()) return supersede();
 		if (writeRaw(key, encodeEnvelope(version, next))) lastSaved = next;
 	};
 
@@ -139,21 +157,19 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 			// Checked before reading the state: while held, this effect tracks only the
 			// holds, so per-frame playback mutations do not even re-run it.
 			if (writesHeld()) return;
-			const next = JSON.stringify(serialize($state.snapshot(state) as T));
-			if (next === lastSaved) return;
-			untrack(() => {
-				if (writeRaw(key, encodeEnvelope(version, next))) lastSaved = next;
-			});
+			const next = serialized();
+			untrack(() => save(next));
 		});
 	});
 
-	stores.push({ flush: writeIfChanged });
+	stores.push({ flush: () => save(serialized()) });
 
 	if (crossTab) {
 		window.addEventListener('storage', (event) => {
 			if (event.key !== key || event.newValue === null) return;
 			const remote = decodeStored(event.newValue, version, migrations);
 			if (remote.kind !== 'stored') return;
+			if (remote.from > version) return supersede();
 			try {
 				Object.assign(state, serialize(normalize(remote.data)));
 				lastSaved = JSON.stringify(serialize($state.snapshot(state) as T));

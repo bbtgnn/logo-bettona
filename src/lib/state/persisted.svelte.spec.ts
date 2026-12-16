@@ -175,3 +175,36 @@ describe('createPersisted: other tabs', () => {
 		}
 	});
 });
+
+describe('createPersisted: data saved by a newer version of the app', () => {
+	it('does not apply it from another tab and never writes over it', () => {
+		const key = freshKey();
+		const state = make(key);
+		flushSync(() => (state.n = 1));
+		// A tab running a newer version saves its data (the event reaches only other tabs).
+		const newer = envelope({ n: 50, label: 'v2', curveId: 'c1' }, 2);
+		localStorage.setItem(key, newer);
+		window.dispatchEvent(new StorageEvent('storage', { key, newValue: newer }));
+		expect(state.n).toBe(1);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		flushSync(() => (state.label = 'old-tab-edit'));
+		window.dispatchEvent(new Event('pagehide'));
+		expect(localStorage.getItem(key)).toBe(newer);
+	});
+	it('never writes over it even when no storage event arrived', () => {
+		const key = freshKey();
+		const state = make(key, { crossTab: false });
+		const newer = envelope({ n: 50, label: 'v2' }, 2);
+		localStorage.setItem(key, newer);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		flushSync(() => (state.n = 3));
+		expect(localStorage.getItem(key)).toBe(newer);
+	});
+	it('still writes over data left by an older version', () => {
+		const key = freshKey();
+		const state = make(key, { crossTab: false });
+		localStorage.setItem(key, JSON.stringify({ n: 9, label: 'pre-versioning' }));
+		flushSync(() => (state.n = 4));
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 4, label: 'a' } });
+	});
+});
