@@ -31,7 +31,6 @@
 	"editor_kaleido_sectors": "Sectors",
 	"editor_kaleido_repeat": "Repeats",
 	"editor_rings": "Rings",
-	"editor_add_ring": "Add Ring",
 	"editor_no_rings": "No rings yet. Create one from Tracciati.",
 	"editor_ring_drag": "Drag to reorder",
 	"editor_ring_label": "Ring {index}",

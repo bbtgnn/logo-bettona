@@ -1,9 +1,6 @@
 import type { Composition, Path } from '$lib/types';
 
-/**
- * The default arc curve. Shared by the seeded default ring below and by
- * DEFAULT_RING in composition.ts, so the two can never diverge.
- */
+/** The default arc curve, used by the seeded default ring below. */
 export const DEFAULT_RING_PATH: Path = {
 	cmds: ['M', 'C', 'C'],
 	crds: [
