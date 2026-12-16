@@ -28,6 +28,66 @@ export function sortKeyframes(kfs: Keyframe[]): Keyframe[] {
 	return [...kfs].sort((a, b) => a.time - b.time);
 }
 
+const INTERPS: readonly Interp[] = ['linear', 'bezier', 'hold'];
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+	return typeof value === 'number' && Number.isFinite(value);
+}
+
+function toHandle(value: unknown, fallback: Handle): Handle {
+	if (isPlainObject(value) && isFiniteNumber(value.dx) && isFiniteNumber(value.dy)) {
+		return { dx: value.dx, dy: value.dy };
+	}
+	return { ...fallback };
+}
+
+/**
+ * Turns saved (possibly hand-edited or corrupt) tracks into valid ones: entries that
+ * are not objects and keyframes without a finite time/value are dropped, the rest is
+ * repaired (time clamped, unknown interpolation → linear, malformed handles → the
+ * defaults, missing or duplicate ids → `makeId()`, so keyed lists never see a
+ * duplicate), and in/out points are kept only when numeric, clamped and ordered.
+ */
+export function normalizeTracks(value: unknown, makeId: () => string): Record<string, Track> {
+	if (!isPlainObject(value)) return {};
+	const tracks: Record<string, Track> = {};
+	for (const [paramId, raw] of Object.entries(value)) {
+		if (!isPlainObject(raw)) continue;
+		const usedIds = new Set<string>();
+		const keyframes: Keyframe[] = [];
+		for (const k of Array.isArray(raw.keyframes) ? raw.keyframes : []) {
+			if (!isPlainObject(k) || !isFiniteNumber(k.time) || !isFiniteNumber(k.value)) continue;
+			const id =
+				typeof k.id === 'string' && k.id.length > 0 && !usedIds.has(k.id) ? k.id : makeId();
+			usedIds.add(id);
+			keyframes.push({
+				id,
+				time: clamp01(k.time),
+				value: k.value,
+				interp: INTERPS.includes(k.interp as Interp) ? (k.interp as Interp) : 'linear',
+				handleOut: toHandle(k.handleOut, EASY_EASE_OUT),
+				handleIn: toHandle(k.handleIn, EASY_EASE_IN)
+			});
+		}
+		const track: Track = {
+			paramId,
+			enabled: raw.enabled === true,
+			keyframes: sortKeyframes(keyframes)
+		};
+		if (isFiniteNumber(raw.inPoint)) track.inPoint = clamp01(raw.inPoint);
+		if (isFiniteNumber(raw.outPoint)) {
+			const out = clamp01(raw.outPoint);
+			track.outPoint = track.inPoint !== undefined ? Math.max(out, track.inPoint) : out;
+		}
+		tracks[paramId] = track;
+	}
+	return tracks;
+}
+
 function lerp(a: number, b: number, u: number): number {
 	return a + (b - a) * u;
 }

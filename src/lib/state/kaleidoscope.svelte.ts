@@ -1,4 +1,6 @@
 import { clampSectors, clampRepeat, type KaleidoscopeParams } from '$lib/geometry/kaleidoscope';
+import { createPersisted } from './persisted.svelte';
+import { isRecord } from './persisted-codec';
 
 // backgroundColor is omitted from the live state: the carpet background is sourced from
 // the composition palette at render time (see preview-presenter `kaleidoParams`), not
@@ -8,7 +10,7 @@ export type KaleidoscopeState = Omit<KaleidoscopeParams, 'backgroundColor'> & {
 	liveTile: boolean;
 };
 
-export const kaleidoscope = $state<KaleidoscopeState>({
+export const DEFAULT_KALEIDOSCOPE: KaleidoscopeState = {
 	enabled: false,
 	sectors: 8,
 	repeat: 3,
@@ -23,6 +25,45 @@ export const kaleidoscope = $state<KaleidoscopeState>({
 	// The kaleidoscope always paints its own background; the source tile stays transparent
 	// (the render layout reads params.drawBackground straight off this object).
 	drawBackground: true
+};
+
+// Shared by the setters and by normalizeKaleidoscope: a saved value obeys the same
+// rules as a value set from a slider.
+function finiteOr(value: unknown, fallback: number): number {
+	return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+function positiveOr(value: unknown, fallback: number): number {
+	return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+function booleanOr(value: unknown, fallback: boolean): boolean {
+	return typeof value === 'boolean' ? value : fallback;
+}
+
+/** Saved data → a valid kaleidoscope state; invalid or missing fields take the defaults. */
+export function normalizeKaleidoscope(data: unknown): KaleidoscopeState {
+	const d = isRecord(data) ? data : {};
+	const D = DEFAULT_KALEIDOSCOPE;
+	return {
+		enabled: booleanOr(d.enabled, D.enabled),
+		sectors: typeof d.sectors === 'number' ? clampSectors(d.sectors) : D.sectors,
+		repeat: typeof d.repeat === 'number' ? clampRepeat(d.repeat) : D.repeat,
+		offsetDistance: finiteOr(d.offsetDistance, D.offsetDistance),
+		scale: positiveOr(d.scale, D.scale),
+		tileSize: positiveOr(d.tileSize, D.tileSize),
+		tileRotation: finiteOr(d.tileRotation, D.tileRotation),
+		carpetRotation: finiteOr(d.carpetRotation, D.carpetRotation),
+		globalRotation: finiteOr(d.globalRotation, D.globalRotation),
+		circularMask: booleanOr(d.circularMask, D.circularMask),
+		liveTile: booleanOr(d.liveTile, D.liveTile),
+		drawBackground: true
+	};
+}
+
+export const kaleidoscope = createPersisted<KaleidoscopeState>({
+	key: 'bettona-kaleidoscope',
+	version: 1,
+	initial: DEFAULT_KALEIDOSCOPE,
+	normalize: normalizeKaleidoscope
 });
 
 export function setKaleidoscopeEnabled(v: boolean) {
@@ -35,22 +76,22 @@ export function setRepeat(n: number) {
 	kaleidoscope.repeat = clampRepeat(n);
 }
 export function setOffsetDistance(n: number) {
-	kaleidoscope.offsetDistance = Number.isFinite(n) ? n : 0;
+	kaleidoscope.offsetDistance = finiteOr(n, DEFAULT_KALEIDOSCOPE.offsetDistance);
 }
 export function setScale(n: number) {
-	kaleidoscope.scale = Number.isFinite(n) && n > 0 ? n : 1;
+	kaleidoscope.scale = positiveOr(n, DEFAULT_KALEIDOSCOPE.scale);
 }
 export function setTileSize(n: number) {
-	kaleidoscope.tileSize = Number.isFinite(n) && n > 0 ? n : 0.6;
+	kaleidoscope.tileSize = positiveOr(n, DEFAULT_KALEIDOSCOPE.tileSize);
 }
 export function setTileRotation(n: number) {
-	kaleidoscope.tileRotation = Number.isFinite(n) ? n : 0;
+	kaleidoscope.tileRotation = finiteOr(n, DEFAULT_KALEIDOSCOPE.tileRotation);
 }
 export function setCarpetRotation(n: number) {
-	kaleidoscope.carpetRotation = Number.isFinite(n) ? n : 0;
+	kaleidoscope.carpetRotation = finiteOr(n, DEFAULT_KALEIDOSCOPE.carpetRotation);
 }
 export function setGlobalRotation(n: number) {
-	kaleidoscope.globalRotation = Number.isFinite(n) ? n : 0;
+	kaleidoscope.globalRotation = finiteOr(n, DEFAULT_KALEIDOSCOPE.globalRotation);
 }
 export function setCircularMask(v: boolean) {
 	kaleidoscope.circularMask = v;

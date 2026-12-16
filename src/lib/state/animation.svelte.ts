@@ -23,6 +23,14 @@ import type {
 import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
 import { keyframes } from './keyframes.svelte';
 import { KALEIDO_PARAMS } from './kaleidoscope-params';
+import { createPersisted, holdWritesWhile } from './persisted.svelte';
+import {
+	DEFAULT_ANIMATION_STATE,
+	normalizeAnimationState,
+	sanitizeDurationSec,
+	sanitizeFps,
+	serializeAnimationState
+} from './animation-persistence';
 import {
 	buildAudioBarsParams,
 	buildAudioZonesParams,
@@ -78,41 +86,22 @@ export type AnimationState = {
 	elapsedMs: number;
 };
 
-const defaultAudioBarsConfig: AudioBarsConfig = {
-	smoothing: 0.5,
-	minHz: 20,
-	maxHz: 20000,
-	waveCrests: 3,
-	waveAmplitudeGain: 0.3,
-	wavePhaseSpeed: 2.2,
-	inputGain: 1
-};
-
-const defaultAudioZonesConfig: AudioZonesConfig = {
-	defaultIntensity: { bass: 0.5, mid: 0.5, treble: 0.5 }
-};
-
-const defaultDataSeriesConfig: DataSeriesConfig = {
-	seriesByRingIndex: {},
-	speed: 1,
-	loop: false
-};
-
-export const animationState = $state<AnimationState>({
-	layers: { audioBars: false, audioZones: false, dataSeries: false, kaleidoscope: true },
-	isPlaying: false,
-	isPaused: false,
-	progress: 0,
-	audioBars: defaultAudioBarsConfig,
-	audioZones: defaultAudioZonesConfig,
-	audioSource: 'demo',
-	dataSeries: defaultDataSeriesConfig,
-	durationSec: 3,
-	fps: 30,
-	loop: false,
-	alternate: false,
-	elapsedMs: 0
+// Saved between visits (see animation-persistence.ts for what is kept). Not synced
+// across tabs: playback and the audio source belong to each tab, and a remote write
+// would switch the source without going through setAudioSource.
+export const animationState = createPersisted<AnimationState>({
+	key: 'bettona-animation',
+	version: 1,
+	initial: DEFAULT_ANIMATION_STATE,
+	normalize: normalizeAnimationState,
+	serialize: serializeAnimationState,
+	crossTab: false
 });
+
+// Playback writes saved fields every frame (keyframed kaleidoscope/audio params, ring
+// morph and wave config): every persisted store waits until playback stops, then
+// writes once.
+holdWritesWhile(() => animationState.isPlaying);
 
 let lastRingCount = 0;
 let animatedIndices: number[] = [];
@@ -436,14 +425,12 @@ function reconfigureCurrentAnimation() {
 }
 
 export function setAnimationDurationSec(value: number) {
-	animationState.durationSec = Number.isFinite(value) ? Math.max(0.1, value) : 3;
+	animationState.durationSec = sanitizeDurationSec(value);
 	reconfigureCurrentAnimation();
 }
 
-const ALLOWED_FPS = [25, 30, 50, 60] as const;
-
 export function setAnimationFps(value: number) {
-	animationState.fps = (ALLOWED_FPS as readonly number[]).includes(value) ? value : 30;
+	animationState.fps = sanitizeFps(value);
 }
 
 export function setAnimationLoop(value: boolean) {
@@ -598,8 +585,7 @@ export function handleCompositionChanged() {
 	}
 
 	const hasCompositionChanged =
-		composition.rings.length !== lastRingCount ||
-		!haveSameIndices(currentIndices, animatedIndices);
+		composition.rings.length !== lastRingCount || !haveSameIndices(currentIndices, animatedIndices);
 
 	if (hasCompositionChanged) {
 		stopInternal(true);

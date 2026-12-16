@@ -23,15 +23,14 @@ vi.mock('rune-sync/localstorage', () => ({
 		if (key === 'color-mode') return structuredClone(initialColorMode);
 		if (key === 'composition-ui') return structuredClone({ expandedRings: {} });
 		return {};
-	}),
-	localStorageSync: {
-		read: vi.fn((key: string) => {
-			if (key === 'composition') return structuredClone(initialComposition);
-			return null;
-		}),
-		write: vi.fn(),
-		subscribe: vi.fn(() => () => {})
-	}
+	})
+}));
+
+// The composition is saved through the versioned store (not rune-sync): start every
+// test from the same empty composition instead of whatever localStorage holds.
+vi.mock('./composition-persistence.svelte', async (importOriginal) => ({
+	...(await importOriginal<typeof import('./composition-persistence.svelte')>()),
+	composition: structuredClone(initialComposition)
 }));
 
 describe('composition ring morph actions', () => {
