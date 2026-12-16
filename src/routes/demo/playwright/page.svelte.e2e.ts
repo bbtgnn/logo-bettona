@@ -6,11 +6,10 @@ test('has expected h1', async ({ page }) => {
 });
 
 test('creates and removes ring morph target controls', async ({ page }) => {
-	// Add a fresh ring in the Editor.
-	await page.goto('/editor');
-	await page.getByRole('button', { name: 'Add Ring' }).click();
-
-	// Morph now lives in the Animate → Morph section, which is open by default.
+	// A fresh browser context starts from DEFAULT_COMPOSITION, whose seeded ring has
+	// no morph target. (The Editor's "Add Ring" button was removed in #17; rings are
+	// now added from the Tracciati flow, covered by path-manager.e2e.ts.)
+	// Morph lives in the Animate → Morph section, which is open by default.
 	await page.goto('/animate');
 
 	// Other layers (Audio Bars, Audio Zones) also render "Ring N" buttons, so scope
