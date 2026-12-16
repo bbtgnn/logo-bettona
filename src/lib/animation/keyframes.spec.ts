@@ -4,6 +4,9 @@ import {
 	sortKeyframes,
 	sampleTrack,
 	sampleBezierSegment,
+	normalizeTracks,
+	EASY_EASE_OUT,
+	EASY_EASE_IN,
 	type Track,
 	type Keyframe
 } from './keyframes';
@@ -153,5 +156,84 @@ describe('keyframes bezier', () => {
 		expect(sampleTrack(tr, 0.25)).toBeLessThan(25);
 		expect(sampleTrack(tr, 0)).toBeCloseTo(0, 6);
 		expect(sampleTrack(tr, 1)).toBeCloseTo(100, 6);
+	});
+});
+
+describe('normalizeTracks', () => {
+	const ids = () => {
+		let i = 0;
+		return () => `gen-${++i}`;
+	};
+	const validKf = (over: Partial<Keyframe> & Record<string, unknown>) => ({
+		id: 'k',
+		time: 0,
+		value: 0,
+		interp: 'linear',
+		handleOut: { ...EASY_EASE_OUT },
+		handleIn: { ...EASY_EASE_IN },
+		...over
+	});
+
+	it('returns no tracks for non-object input', () => {
+		expect(normalizeTracks(null, ids())).toEqual({});
+		expect(normalizeTracks([], ids())).toEqual({});
+	});
+	it('keeps a valid track unchanged', () => {
+		const track = {
+			paramId: 'p',
+			enabled: true,
+			keyframes: [validKf({ id: 'a', time: 0.2, value: 4, interp: 'bezier' })],
+			inPoint: 0.1,
+			outPoint: 0.9
+		};
+		expect(normalizeTracks({ p: track }, ids())).toEqual({ p: track });
+	});
+	it('drops entries that are not objects and uses the key as paramId', () => {
+		expect(
+			normalizeTracks({ a: 3, b: { paramId: 'zzz', enabled: true, keyframes: [] } }, ids())
+		).toEqual({
+			b: { paramId: 'b', enabled: true, keyframes: [] }
+		});
+	});
+	it('treats a non-boolean enabled as false', () => {
+		expect(normalizeTracks({ p: { enabled: 'yes', keyframes: [] } }, ids()).p.enabled).toBe(false);
+	});
+	it('drops keyframes without finite time and value, and repairs the rest', () => {
+		const out = normalizeTracks(
+			{
+				p: {
+					enabled: true,
+					keyframes: [
+						{ id: 'a', time: 2, value: 1, interp: 'cubic', handleOut: 'x' },
+						{ id: 'b', time: '0.5', value: 1 },
+						{ time: 0.2, value: 3 }
+					]
+				}
+			},
+			ids()
+		);
+		expect(out.p.keyframes).toEqual([
+			validKf({ id: 'gen-1', time: 0.2, value: 3 }),
+			validKf({ id: 'a', time: 1, value: 1 })
+		]);
+	});
+	it('regenerates duplicate keyframe ids', () => {
+		const out = normalizeTracks(
+			{ p: { keyframes: [validKf({ id: 'dup', time: 0 }), validKf({ id: 'dup', time: 1 })] } },
+			ids()
+		);
+		expect(out.p.keyframes.map((k) => k.id)).toEqual(['dup', 'gen-1']);
+	});
+	it('keeps in and out points in range and in order', () => {
+		const out = normalizeTracks(
+			{
+				p: { keyframes: [], inPoint: 0.8, outPoint: 0.3 },
+				q: { keyframes: [], inPoint: 'x', outPoint: 4 }
+			},
+			ids()
+		);
+		expect(out.p).toMatchObject({ inPoint: 0.8, outPoint: 0.8 });
+		expect(out.q).not.toHaveProperty('inPoint');
+		expect(out.q.outPoint).toBe(1);
 	});
 });

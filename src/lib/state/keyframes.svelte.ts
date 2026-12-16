@@ -1,9 +1,8 @@
-import { untrack } from 'svelte';
-import { localStorageSync } from 'rune-sync/localstorage';
 import {
 	sampleTrack,
 	sortKeyframes,
 	clamp01,
+	normalizeTracks,
 	EASY_EASE_OUT,
 	EASY_EASE_IN,
 	type Track,
@@ -11,6 +10,8 @@ import {
 	type Interp,
 	type Handle
 } from '$lib/animation/keyframes';
+import { createPersisted } from './persisted.svelte';
+import { isRecord } from './persisted-codec';
 
 export const KALEIDO_GLOBAL_ROTATION = 'kaleidoscope.globalRotation';
 
@@ -22,13 +23,21 @@ const SAME_TIME_EPS = 1e-4;
 
 type TracksState = { tracks: Record<string, Track> };
 
-const state = $state<TracksState>({ tracks: {} });
-
 function newId(): string {
 	const c = (globalThis as { crypto?: Crypto }).crypto;
 	if (c && 'randomUUID' in c) return c.randomUUID();
 	return `kf-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
+
+// Saved through the versioned store; loaded tracks are validated (see normalizeTracks).
+const state = createPersisted<TracksState>({
+	key: PERSIST_KEY,
+	version: 1,
+	initial: { tracks: {} },
+	normalize: (data) => ({
+		tracks: normalizeTracks(isRecord(data) ? data.tracks : undefined, newId)
+	})
+});
 
 function track(paramId: string): Track {
 	if (!state.tracks[paramId]) {
@@ -125,25 +134,3 @@ export const keyframes = {
 		return Object.values(state.tracks).some((t) => t.enabled && t.keyframes.length > 0);
 	}
 };
-
-// Persistence: window-guarded so node imports (animation integration test) stay clean.
-if (typeof window !== 'undefined') {
-	$effect.root(() => {
-		let lastSaved: string;
-		untrack(() => {
-			// localStorageSync.read is synchronous for the localStorage driver; the union
-			// with Promise comes from the generic driver signature, so narrow it here.
-			const saved = localStorageSync.read<TracksState>(PERSIST_KEY) as TracksState | null;
-			if (saved?.tracks) state.tracks = saved.tracks;
-			lastSaved = JSON.stringify($state.snapshot(state));
-		});
-		$effect(() => {
-			const serialized = JSON.stringify($state.snapshot(state));
-			if (serialized === lastSaved) return;
-			untrack(() => {
-				localStorageSync.write(PERSIST_KEY, $state.snapshot(state));
-				lastSaved = serialized;
-			});
-		});
-	});
-}

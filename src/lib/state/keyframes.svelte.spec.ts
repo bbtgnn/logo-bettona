@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { localStorageSync } from 'rune-sync/localstorage';
 import { keyframes, KALEIDO_GLOBAL_ROTATION as ROT } from './keyframes.svelte';
 
 const PERSIST_KEY = 'bettona-keyframes';
@@ -74,13 +73,14 @@ describe('keyframes store', () => {
 		expect(keyframes.hasEnabledTracks()).toBe(true);
 	});
 
-	it('persists keyframe edits to localStorage (round-trip)', () => {
+	it('persists keyframe edits as a versioned envelope (round-trip)', () => {
 		keyframes.addKeyframe(ROT, { time: 0.5, value: 77 });
-		flushSync(); // run the persistence $effect synchronously
-		const saved = localStorageSync.read<{ tracks: typeof keyframes.tracks }>(PERSIST_KEY) as {
-			tracks: typeof keyframes.tracks;
-		} | null;
-		expect(saved?.tracks[ROT].keyframes.some((k) => k.value === 77)).toBe(true);
+		flushSync();
+		const saved = JSON.parse(localStorage.getItem(PERSIST_KEY) ?? 'null');
+		expect(saved.$version).toBe(1);
+		expect(saved.data.tracks[ROT].keyframes.some((k: { value: number }) => k.value === 77)).toBe(
+			true
+		);
 	});
 
 	it('setTrackInPoint clamps to 0..1', () => {
