@@ -16,6 +16,7 @@
 - Gate: `bun run check` 0 errori · `bunx vitest --run` verde · `bun run test:e2e` verde. Lint: ~246 errori preesistenti nel repo, nessuno nuovo nei file toccati (`bunx eslint <file>` + `bunx prettier --check <file>`).
 - Ogni `.svelte` toccato passa da `mcp__svelte__svelte-autofixer` finché senza issues (i suggerimenti su codice preesistente non toccato si possono ignorare, dicendolo nel report).
 - Test con DOM/localStorage/PointerEvent → `*.svelte.spec.ts` (browser); logica pura → `*.spec.ts` (node). `expect.requireAssertions` attivo. Ogni file di test browser parte da localStorage vuoto (`src/vitest-setup-client.ts`), ma i test dello stesso file lo condividono.
+- Nel progetto di test browser `vi.resetModules()` non ricarica i moduli: per avere un'istanza nuova di un modulo (e dei suoi archivi) importalo con una query che cambia a ogni test, per esempio `let generation = 0;` e `import(/* @vite-ignore */ \`./history.svelte.ts?fresh=${++generation}\`)`. I moduli che quel file importa restano condivisi.
 - Testi solo in `messages/en.json` + `messages/it.json` con le stesse chiavi (test di parità `src/lib/messages-parity.spec.ts`); mai nei file generati in `src/lib/paraglide`.
 - Cronologia: solo per la sessione (non si salva). Limite `HISTORY_LIMIT = 100` passi; quiete `HISTORY_SETTLE_MS = 400`.
 - Fuori dall'Annulla (§8 della spec): caricamento file audio, permesso microfono (quindi `animationState.audioSource`), posizione della timeline, pannelli aperti/chiusi (`composition-ui`). Le modifiche arrivate da un'altra scheda non sono passi di questa scheda.
@@ -93,10 +94,11 @@ import { flushSync } from 'svelte';
 
 type HistoryModule = typeof import('./history.svelte');
 
-// Fresh module per test: history is a module singleton.
+// Fresh module per test: history is a module singleton, and vi.resetModules() does not
+// re-evaluate modules in the browser project, so a cache-busting query gives a new instance.
+let generation = 0;
 async function freshHistory(): Promise<HistoryModule> {
-	vi.resetModules();
-	return import('./history.svelte');
+	return import(/* @vite-ignore */ `./history.svelte.ts?fresh=${++generation}`);
 }
 
 function fakeStore(h: HistoryModule, key: string, initial: Record<string, number>) {
@@ -227,6 +229,7 @@ describe('history', () => {
 		flushSync();
 		gate.on = false;
 		flushSync();
+		expect(h.history.canUndo).toBe(true);
 		expect(h.history.undo()).toBe(true);
 		expect(state.v).toBe(0);
 	});
@@ -593,13 +596,17 @@ describe('path library storage', () => {
 			]
 		});
 		localStorage.setItem('path-library', raw);
-		const mod = await import('./path-library');
+		const mod: typeof import('./path-library') = await import(
+			/* @vite-ignore */ `./path-library.ts?fresh=${++generation}`
+		);
 		expect(mod.pathLibrary.entries.map((e) => e.id)).toEqual(['u1']);
 		expect(localStorage.getItem('bettona-backup:path-library:v0')).toBe(raw);
 	});
 	it('seeding the builtin curves is not an undo step', async () => {
 		const { history } = await import('./history.svelte');
-		const mod = await import('./path-library');
+		const mod: typeof import('./path-library') = await import(
+			/* @vite-ignore */ `./path-library.ts?fresh=${++generation}`
+		);
 		flushSync();
 		history.commit();
 		mod.seedBuiltinCurves();
@@ -610,7 +617,7 @@ describe('path library storage', () => {
 });
 ```
 
-(Importa `flushSync` da `svelte` in quel file.)
+(Importa `flushSync` da `svelte` in quel file e dichiara `let generation = 0;` in cima al file: ogni import con `?fresh=` crea un archivio `pathLibrary` nuovo, che legge lo storage appena preparato; `./history.svelte` resta condiviso.)
 
 In `src/lib/state/composition.svelte.spec.ts`: togli il `vi.mock('rune-sync/localstorage', …)` (resta il mock di `./composition-persistence.svelte`) e aggiungi `localStorage.clear()` al `beforeEach` che già chiama `vi.resetModules()`.
 
@@ -755,9 +762,9 @@ git commit -m "fix(locale): keep the app usable when browser storage is blocked"
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type ToastsModule = typeof import('./toasts.svelte');
+let generation = 0;
 async function fresh(): Promise<ToastsModule> {
-	vi.resetModules();
-	return import('./toasts.svelte');
+	return import(/* @vite-ignore */ `./toasts.svelte.ts?fresh=${++generation}`);
 }
 
 beforeEach(() => vi.useFakeTimers());
