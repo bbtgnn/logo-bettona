@@ -26,7 +26,10 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 # Playwright
 test-results
+
+# Git worktrees (manual and Claude jobs); keeps eslint and prettier out of them
 .worktrees
+.claude/worktrees/
 
 # Superpowers brainstorm artifacts
 .superpowers/
