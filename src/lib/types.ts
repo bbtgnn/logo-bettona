@@ -31,6 +31,7 @@ export type Ring = {
 	id: string;
 	name?: string; // etichetta autore; vuoto/assente → fallback posizionale "Anello N"
 	incrementOverride?: number | null; // null/assente = eredita composition.ringIncrement
+	copiesOverride?: number | null; // null/assente = eredita composition.copies
 	color: string;
 	templatePath: Path | null;
 	secondaryTemplatePath: Path | null;

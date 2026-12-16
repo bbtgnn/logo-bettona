@@ -3,6 +3,7 @@ import type { Composition, Ring } from '$lib/types';
 import { buildRingPath } from './bend';
 import { composeRingTemplate } from './compose-ring';
 import { computeRingRadii } from './ring-radii';
+import { resolveRingCopies } from './ring-copies';
 
 type RenderViewport = {
 	width: number;
@@ -121,7 +122,11 @@ export function createRenderPipeline(): {
 		return bounds;
 	}
 
-	function fitToView(scope: paper.PaperScope, viewport: RenderViewport, bounds: paper.Rectangle): void {
+	function fitToView(
+		scope: paper.PaperScope,
+		viewport: RenderViewport,
+		bounds: paper.Rectangle
+	): void {
 		if (bounds.width === 0 || bounds.height === 0) return;
 
 		const padding = viewport.padding ?? 32;
@@ -133,7 +138,11 @@ export function createRenderPipeline(): {
 		scope.project.activeLayer.position = scope.view.bounds.center;
 	}
 
-	function applyFixedScale(scope: paper.PaperScope, fitScale: number, bounds: paper.Rectangle): void {
+	function applyFixedScale(
+		scope: paper.PaperScope,
+		fitScale: number,
+		bounds: paper.Rectangle
+	): void {
 		scope.project.activeLayer.scale(fitScale, bounds.center);
 		scope.project.activeLayer.position = scope.view.bounds.center;
 	}
@@ -166,7 +175,8 @@ export function createRenderPipeline(): {
 		for (let i = composition.rings.length - 1; i >= 0; i--) {
 			try {
 				const ring = composition.rings[i];
-				if (composition.copies <= 0) {
+				const copies = resolveRingCopies(ring, composition.copies);
+				if (copies <= 0) {
 					throw new Error('composition copies must be greater than zero');
 				}
 
@@ -186,7 +196,7 @@ export function createRenderPipeline(): {
 				}
 
 				const radius = radii[i];
-				const ringPath = buildRingPath(effectiveRing, radius, composition.copies, scope);
+				const ringPath = buildRingPath(effectiveRing, radius, copies, scope);
 
 				if (!ringPath) {
 					skippedCount += 1;

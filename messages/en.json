@@ -7,6 +7,8 @@
 	"editor_ring_increment": "Ring increment",
 	"editor_increment_override": "Override increment",
 	"editor_increment_global_hint": "uses global ({value})",
+	"editor_copies_override": "Override copies",
+	"editor_copies_global_hint": "uses global ({value})",
 	"editor_canvas": "Canvas",
 	"editor_aspect_ratio": "Aspect ratio",
 	"editor_colors": "Colors",
