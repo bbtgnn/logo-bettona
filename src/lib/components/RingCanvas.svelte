@@ -82,14 +82,16 @@
 		const scope = new paper.PaperScope();
 		scope.setup(canvas);
 
-		// Skip redraw while dragging so parent path updates do not reset Paper mid-gesture.
-		// `isDragging` is non-reactive; if it stays true (e.g. lost mouseup), remounting this
-		// canvas (e.g. its `templatePath` prop changes / the parent re-keys it) reruns draw.
+		// While dragging, the edits that come back as `templatePath` must not reset Paper
+		// mid-gesture: the redraw is skipped. Everything it needs is read before the check,
+		// because an effect forgets what a run did not read: the editor would stop following
+		// its curve, and the next drag would write the old shape over it.
 		$effect(() => {
+			const path = templatePath;
 			const opts = gridOptions; // visible/density/snap — redraw when any change
-			if (!isDragging) {
-				draw(scope, templatePath, onchange, setDragging, opts);
-			}
+			if (isDragging) return;
+			// `onchange` is looked up at each edit, so it needs no redraw and is never stale.
+			draw(scope, path, (edited) => onchange?.(edited), setDragging, opts);
 		});
 
 		return () => {
@@ -100,7 +102,7 @@
 	function draw(
 		scope: paper.PaperScope,
 		path: Path | null,
-		onchangeCb: ((path: Path) => void) | undefined,
+		onchangeCb: (path: Path) => void,
 		setDragging: (v: boolean) => void,
 		opts: GridOptions
 	) {
@@ -305,7 +307,7 @@
 					}
 
 					syncHandleItems(segIdx);
-					onchangeCb?.(fromPaperPath(paperPath));
+					onchangeCb(fromPaperPath(paperPath));
 					scope.view.update();
 				};
 
@@ -338,7 +340,7 @@
 					}
 
 					syncHandleItems(segIdx);
-					onchangeCb?.(fromPaperPath(paperPath));
+					onchangeCb(fromPaperPath(paperPath));
 					scope.view.update();
 				};
 
@@ -386,7 +388,7 @@
 				syncHandleItems(capturedSegIdx);
 
 				// Emit updated path
-				onchangeCb?.(fromPaperPath(paperPath));
+				onchangeCb(fromPaperPath(paperPath));
 
 				scope.view.update();
 			};

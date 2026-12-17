@@ -11,7 +11,7 @@ import { toasts } from '$lib/state/toasts.svelte';
 import { history } from '$lib/state/history.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
-import { findCurve } from '$lib/state/curve-links';
+import { editRingCurve, findCurve, setRingCurve } from '$lib/state/curve-links';
 import { pathLibrary } from '$lib/state/path-library';
 
 const PATH: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 0] };
@@ -156,5 +156,71 @@ describe('RingEditor', () => {
 		} finally {
 			stopAnimation();
 		}
+	});
+});
+
+describe('RingEditor points editor, dragging again after the curve changed elsewhere', () => {
+	// All 200 × 100, so the editor draws them at the same scale: the first point sits at
+	// (16, 232) in each, the top of the triangle at (160, 88).
+	const TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 100, 0, 200, 100] };
+	const LEANING: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 60, 0, 200, 100] };
+	const TRAPEZE: Path = { cmds: ['M', 'L', 'L', 'L'], crds: [0, 100, 60, 0, 140, 0, 200, 100] };
+	const still = (id: string): Ring => ({
+		...morphRing(),
+		id,
+		curveId: 'a',
+		arrivalCurveId: null,
+		morphT: 0
+	});
+
+	beforeEach(() => {
+		switchLocale('en');
+		setRingExpanded(0, true);
+		setRingExpanded(1, true);
+		pathLibrary.entries = withBuiltinCurves([
+			{ id: 'a', name: 'A', createdAt: 1, path: TRIANGLE },
+			{ id: 'b', name: 'B', createdAt: 1, path: TRAPEZE }
+		]);
+		composition.rings = [still('one'), still('two')];
+	});
+
+	/** The points as the editor draws them, which is how it reports them. */
+	const drawn = (crds: number[]) =>
+		crds.map((c, i) => expect.closeTo((i % 2 ? 88 : 16) + c * 1.44, 3));
+
+	type Point = { x: number; y: number };
+	async function drag(container: HTMLElement, from: Point, to: Point) {
+		const canvas = page.elementLocator(container.querySelector('canvas')!);
+		await userEvent.dragAndDrop(canvas, canvas, { sourcePosition: from, targetPosition: to });
+	}
+	const dragTop = (c: HTMLElement) => drag(c, { x: 160, y: 88 }, { x: 200, y: 120 });
+	const dragFirstPoint = (c: HTMLElement) => drag(c, { x: 16, y: 232 }, { x: 60, y: 200 });
+
+	it('edits the curve the ring was linked to meanwhile, keeping its other points', async () => {
+		const { container, rerender } = render(RingEditor, { ring: composition.rings[0], index: 0 });
+		await dragTop(container);
+		const dragged = $state.snapshot(findCurve('a')!.path);
+		expect(dragged).not.toEqual(TRIANGLE);
+
+		setRingCurve(0, 'shape', 'b');
+		await rerender({ ring: composition.rings[0], index: 0 });
+		await dragFirstPoint(container);
+		const { cmds, crds } = $state.snapshot(findCurve('b')!.path);
+		expect(cmds).toEqual(TRAPEZE.cmds);
+		expect(crds.slice(2)).toEqual(drawn(TRAPEZE.crds).slice(2));
+		expect(crds.slice(0, 2)).not.toEqual(drawn(TRAPEZE.crds).slice(0, 2));
+		expect(findCurve('a')!.path).toEqual(dragged);
+	});
+
+	it('keeps the edit another ring made to the curve they share', async () => {
+		const { container } = render(RingEditor, { ring: composition.rings[0], index: 0 });
+		await dragTop(container);
+		expect(findCurve('a')!.path).not.toEqual(TRIANGLE);
+
+		editRingCurve(1, 'shape', LEANING);
+		await dragFirstPoint(container);
+		const { crds } = $state.snapshot(findCurve('a')!.path);
+		expect(crds.slice(2)).toEqual(drawn(LEANING.crds).slice(2));
+		expect(crds.slice(0, 2)).not.toEqual(drawn(LEANING.crds).slice(0, 2));
 	});
 });
