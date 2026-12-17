@@ -81,7 +81,7 @@ describe('composition ring morph actions', () => {
 		compositionModule.addRingWithPath(DEFAULT_RING_PATH);
 		compositionModule.createRingMorphTarget(0);
 		const before = structuredClone($state.snapshot(compositionModule.composition.rings[0]));
-		const incompatible: Path = { cmds: ['M', 'C', 'Z'], crds: [0, 0, 1, 1, 2, 2, 3, 3] };
+		const incompatible: Path = { cmds: ['M', 'C'], crds: [0, 0, 1, 1, 2, 2, 3, 3] };
 		const result = compositionModule.updateRingPathVariant(0, 'secondary', incompatible);
 		expect(result.ok).toBe(false);
 		if (result.ok) throw new Error('expected failure');
@@ -93,8 +93,8 @@ describe('composition ring morph actions', () => {
 		const compositionModule = await import('./composition');
 		compositionModule.addRingWithPath(DEFAULT_RING_PATH);
 		compositionModule.createRingMorphTarget(0); // secondary == primary
-		// Structurally different from the default primary (['M','C','C']).
-		const restructured: Path = { cmds: ['M', 'C', 'Z'], crds: [0, 0, 1, 1, 2, 2, 3, 3] };
+		// A different number of points than the default primary (['M','C','C']).
+		const restructured: Path = { cmds: ['M', 'C'], crds: [0, 0, 1, 1, 2, 2, 3, 3] };
 		const result = compositionModule.updateRingPathVariant(0, 'primary', restructured);
 		expect(result).toEqual({ ok: true });
 		expect(compositionModule.composition.rings[0].templatePath).toEqual(restructured);

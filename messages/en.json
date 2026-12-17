@@ -223,7 +223,7 @@
 	"toast_undo": "Undo",
 	"toast_curve_deleted": "Curve “{name}” deleted",
 	"toast_ring_deleted": "{name} deleted",
-	"error_morph_incompatible": "This shape can't be used for the morph: it needs the same number of points and the same kinds of segments as the starting shape.",
+	"error_morph_incompatible": "This shape does not work with the morph: it must have as many points as the starting shape.",
 	"error_ring_not_found": "This ring no longer exists.",
 	"error_morph_needs_primary": "The morph needs the starting shape: remove the morph shape first.",
 	"error_morph_use_remove": "To clear the arrival shape, use “Remove morph shape”.",

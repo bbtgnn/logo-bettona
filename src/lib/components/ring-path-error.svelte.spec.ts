@@ -28,7 +28,7 @@ describe('ringPathErrorText', () => {
 	it('gives both kinds of mismatch the same explanation', () => {
 		switchLocale('it');
 		expect(ringPathErrorText('commands-mismatch')).toBe(
-			'Questa forma non è compatibile con il morph: deve avere lo stesso numero di punti e gli stessi tipi di tratto della forma di partenza.'
+			'Questa forma non è compatibile con il morph: deve avere lo stesso numero di punti della forma di partenza.'
 		);
 		expect(ringPathErrorText('coordinates-mismatch')).toBe(ringPathErrorText('commands-mismatch'));
 	});
