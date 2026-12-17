@@ -5,7 +5,8 @@ import { history } from './history.svelte';
 import { showToast } from './toasts.svelte';
 
 /**
- * Runs `remove` as a history step of its own and shows a notice whose Undo reverts it.
+ * Runs `remove` as a history step of its own and shows a notice whose Undo reverts it,
+ * offered only while it would work (that step is the latest, history not suspended).
  * Playback is paused first: while it runs the history records nothing, and the deletion
  * could not be undone.
  */
@@ -20,6 +21,13 @@ export function deleteWithUndo(message: string, remove: () => void): void {
 	const id = history.commit();
 	showToast({
 		message,
-		action: id === null ? undefined : { label: m.toast_undo(), run: () => history.undoIfLatest(id) }
+		action:
+			id === null
+				? undefined
+				: {
+						label: m.toast_undo(),
+						run: () => history.undoIfLatest(id),
+						available: () => !history.suspended && history.latestStepId === id
+					}
 	});
 }

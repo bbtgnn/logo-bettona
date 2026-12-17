@@ -15,7 +15,7 @@
 			class="pointer-events-auto flex items-center gap-2 border border-border bg-popover py-1 pr-1 pl-3 text-xs text-popover-foreground shadow-md"
 		>
 			<span>{toast.message}</span>
-			{#if toast.action}
+			{#if toast.action && (toast.action.available?.() ?? true)}
 				{@const action = toast.action}
 				<Button
 					variant="outline"

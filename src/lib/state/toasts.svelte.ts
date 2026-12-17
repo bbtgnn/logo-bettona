@@ -1,4 +1,9 @@
-export type ToastAction = { label: string; run: () => void };
+export type ToastAction = {
+	label: string;
+	run: () => void;
+	/** Reactive: the action is offered only while it returns true (default: always). */
+	available?: () => boolean;
+};
 export type Toast = { id: number; message: string; action?: ToastAction };
 
 export const TOAST_DURATION_MS = 6000;
