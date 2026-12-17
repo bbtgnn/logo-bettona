@@ -151,6 +151,16 @@ export const history = {
  * steps. A pending step stays as it is.
  */
 export function withoutHistory(fn: () => void): void {
+	// A user edit its store's effect has not seen yet (effects run in the microtask after
+	// the write) is recorded first: the rebase below would otherwise absorb it.
+	untrack(() => {
+		if (isSuspended()) return;
+		for (const entry of entries.values()) {
+			if (entry.suspended) continue;
+			const snapshot = entry.handle.snapshot();
+			if (snapshot !== entry.base) recordChange(entry, snapshot);
+		}
+	});
 	try {
 		fn();
 	} finally {

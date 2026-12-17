@@ -199,6 +199,21 @@ describe('history', () => {
 		expect(state.v).toBe(4);
 	});
 
+	it('withoutHistory keeps a user edit made just before it as an undoable step', async () => {
+		const h = await freshHistory();
+		const a = fakeStore(h, 'a', { v: 0 });
+		const b = fakeStore(h, 'b', { w: 0 });
+		a.state.v = 1; // user edit: its history effect has not run yet
+		h.withoutHistory(() => {
+			b.state.w = 1;
+		});
+		settle(h);
+		expect(h.history.canUndo).toBe(true);
+		h.history.undo();
+		expect(a.state.v).toBe(0);
+		expect(b.state.w).toBe(1);
+	});
+
 	it('rebase makes the current value the new baseline without a step', async () => {
 		const h = await freshHistory();
 		const { state, registration } = fakeStore(h, 'a', { v: 0 });
