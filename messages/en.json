@@ -219,5 +219,6 @@
 	"tracciati_apply": "Use this curve",
 	"toast_dismiss": "Dismiss",
 	"toast_undo": "Undo",
+	"toast_curve_deleted": "Curve “{name}” deleted",
 	"toast_ring_deleted": "{name} deleted"
 }
