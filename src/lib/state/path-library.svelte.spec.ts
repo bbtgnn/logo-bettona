@@ -1,14 +1,8 @@
+import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Path, PathLibrary, Ring } from '$lib/types';
+import type { Path, Ring } from '$lib/types';
 
-const initialLibrary: PathLibrary = { entries: [] };
-
-vi.mock('rune-sync/localstorage', () => ({
-	lsSync: vi.fn((key: string) => {
-		if (key === 'path-library') return structuredClone(initialLibrary);
-		return {};
-	})
-}));
+let generation = 0;
 
 function makeRing(): Ring {
 	return {
@@ -23,6 +17,7 @@ function makeRing(): Ring {
 
 describe('saveEntry', () => {
 	beforeEach(() => {
+		localStorage.clear();
 		vi.resetModules();
 	});
 
@@ -56,6 +51,7 @@ describe('saveEntry', () => {
 
 describe('removeEntry', () => {
 	beforeEach(() => {
+		localStorage.clear();
 		vi.resetModules();
 	});
 
@@ -86,6 +82,7 @@ describe('removeEntry', () => {
 
 describe('renameEntry', () => {
 	beforeEach(() => {
+		localStorage.clear();
 		vi.resetModules();
 	});
 
@@ -125,6 +122,7 @@ describe('renameEntry', () => {
 
 describe('applyEntryToRing', () => {
 	beforeEach(() => {
+		localStorage.clear();
 		vi.resetModules();
 	});
 
@@ -170,5 +168,43 @@ describe('applyEntryToRing', () => {
 
 		expect(ring.templatePath).toEqual({ cmds: ['M', 'L'], crds: [5, 5, 6, 6] });
 		expect(ring.secondaryTemplatePath).toEqual({ cmds: ['M', 'L'], crds: [7, 7, 8, 8] });
+	});
+});
+
+describe('path library storage', () => {
+	beforeEach(() => {
+		localStorage.clear();
+		vi.resetModules();
+	});
+	it('loads a library saved before versioning and keeps a backup', async () => {
+		const raw = JSON.stringify({
+			entries: [
+				{
+					id: 'u1',
+					name: 'Mia',
+					createdAt: 1,
+					path: { cmds: ['M', 'L'], crds: [0, 0, 1, 1] },
+					secondaryPath: null
+				}
+			]
+		});
+		localStorage.setItem('path-library', raw);
+		const mod: typeof import('./path-library') = await import(
+			/* @vite-ignore */ `./path-library.ts?fresh=${++generation}`
+		);
+		expect(mod.pathLibrary.entries.map((e) => e.id)).toEqual(['u1']);
+		expect(localStorage.getItem('bettona-backup:path-library:v0')).toBe(raw);
+	});
+	it('seeding the builtin curves is not an undo step', async () => {
+		const { history } = await import('./history.svelte');
+		const mod: typeof import('./path-library') = await import(
+			/* @vite-ignore */ `./path-library.ts?fresh=${++generation}`
+		);
+		flushSync();
+		history.commit();
+		mod.seedBuiltinCurves();
+		flushSync();
+		expect(history.commit()).toBeNull();
+		expect(mod.pathLibrary.entries.filter((e) => e.builtin)).toHaveLength(10);
 	});
 });

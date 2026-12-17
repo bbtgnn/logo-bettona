@@ -1,8 +1,15 @@
-import { lsSync } from 'rune-sync/localstorage';
 import type { GridOptions, Path, PathLibrary, PathLibraryEntry, Ring } from '$lib/types';
 import { BUILTIN_CURVES } from './builtin-curves';
+import { createPersisted } from './persisted.svelte';
+import { withoutHistory } from './history.svelte';
+import { normalizePathLibrary } from './stored-shapes';
 
-export const pathLibrary = lsSync<PathLibrary>('path-library', { entries: [] });
+export const pathLibrary = createPersisted<PathLibrary>({
+	key: 'path-library',
+	version: 1,
+	initial: { entries: [] },
+	normalize: normalizePathLibrary
+});
 
 function clonePath(p: Path): Path {
 	return { cmds: [...p.cmds], crds: [...p.crds] };
@@ -59,7 +66,10 @@ export function seedBuiltinCurves(): void {
 	const present = new Set(pathLibrary.entries.map((e) => e.id));
 	const missing = BUILTIN_CURVES.filter((c) => !present.has(c.id));
 	if (missing.length === 0) return;
-	pathLibrary.entries = [...missing, ...pathLibrary.entries];
+	// Seeding on first entry to Tracciati is not an undo step.
+	withoutHistory(() => {
+		pathLibrary.entries = [...missing, ...pathLibrary.entries];
+	});
 }
 
 /**

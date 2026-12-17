@@ -1,8 +1,7 @@
-import { lsSync } from 'rune-sync/localstorage';
 import type {
 	AspectRatio,
-	ColorModeState,
 	ColorMode,
+	ColorModeState,
 	FullPalette,
 	MonochromePalette,
 	Path,
@@ -16,16 +15,28 @@ import { applyColors } from '$lib/color/apply';
 import { validatePathCompatibility } from '$lib/geometry/path-morph';
 import { composition } from './composition-persistence.svelte';
 import { newRingId } from './ring-id';
+import { createPersisted } from './persisted.svelte';
+import {
+	normalizeCanvasFormat,
+	normalizeColorMode,
+	normalizeUiState,
+	type CanvasFormatState,
+	type CompositionUiState
+} from './stored-shapes';
 
-export const colorMode = lsSync<ColorModeState>('color-mode', {
-	mode: 'monochrome',
-	palette: 0
+export const colorMode = createPersisted<ColorModeState>({
+	key: 'color-mode',
+	version: 1,
+	initial: { mode: 'monochrome', palette: 0 },
+	normalize: normalizeColorMode
 });
 
-export const canvasFormat = lsSync<{ printFormat: PrintFormatId | null; orientation: Orientation }>(
-	'canvas-format',
-	{ printFormat: null, orientation: 'portrait' }
-);
+export const canvasFormat = createPersisted<CanvasFormatState>({
+	key: 'canvas-format',
+	version: 1,
+	initial: { printFormat: null, orientation: 'portrait' },
+	normalize: normalizeCanvasFormat
+});
 
 export function setPrintFormat(id: PrintFormatId | null) {
 	canvasFormat.printFormat = id;
@@ -66,8 +77,13 @@ function clamp01(value: number): number {
 
 export { composition };
 
-export const uiState = lsSync<{ expandedRings: Record<number, boolean> }>('composition-ui', {
-	expandedRings: {}
+// Open/closed panels stay out of the undo history.
+export const uiState = createPersisted<CompositionUiState>({
+	key: 'composition-ui',
+	version: 1,
+	initial: { expandedRings: {} },
+	normalize: normalizeUiState,
+	undoable: false
 });
 
 function applyColorMode() {
