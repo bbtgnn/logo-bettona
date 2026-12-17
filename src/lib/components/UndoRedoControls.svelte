@@ -4,13 +4,28 @@
 	import { m } from '$lib/paraglide/messages';
 	import { history } from '$lib/state/history.svelte';
 
+	// Inputs that edit text have an undo of their own. Others (range, checkbox, color…)
+	// keep the focus after use but have nothing to undo: there the shortcut is the project's.
+	const TEXT_INPUT_TYPES = [
+		'text',
+		'search',
+		'url',
+		'tel',
+		'email',
+		'password',
+		'number',
+		'date',
+		'datetime-local',
+		'month',
+		'time',
+		'week'
+	];
+
 	function isTextTarget(target: EventTarget | null): boolean {
-		if (!(target instanceof HTMLElement)) return false;
+		if (target instanceof HTMLInputElement) return TEXT_INPUT_TYPES.includes(target.type);
 		return (
-			target instanceof HTMLInputElement ||
 			target instanceof HTMLTextAreaElement ||
-			target instanceof HTMLSelectElement ||
-			target.isContentEditable
+			(target instanceof HTMLElement && target.isContentEditable)
 		);
 	}
 

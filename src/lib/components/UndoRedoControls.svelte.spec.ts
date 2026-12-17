@@ -35,16 +35,46 @@ describe('UndoRedoControls', () => {
 		await userEvent.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
 		expect(store.v).toBe(2);
 	});
-	it('leaves Cmd/Ctrl+Z to a focused text field', async () => {
+	const input = (type: string) => () => Object.assign(document.createElement('input'), { type });
+	const focusable: Record<string, () => HTMLElement> = {
+		text: input('text'),
+		number: input('number'),
+		textarea: () => document.createElement('textarea'),
+		contenteditable: () =>
+			Object.assign(document.createElement('div'), { contentEditable: 'true' }),
+		range: input('range'),
+		checkbox: input('checkbox'),
+		color: input('color'),
+		select: () => document.createElement('select')
+	};
+	async function undoWithFocusOn(name: string) {
 		render(UndoRedoControls);
-		const input = document.createElement('input');
-		document.body.appendChild(input);
-		change(3);
-		input.focus();
-		await userEvent.keyboard('{Control>}z{/Control}');
-		expect(store.v).toBe(3);
-		input.remove();
-	});
+		const element = focusable[name]();
+		document.body.appendChild(element);
+		try {
+			change(0);
+			change(3);
+			element.focus();
+			expect(document.activeElement).toBe(element);
+			await userEvent.keyboard('{Control>}z{/Control}');
+		} finally {
+			element.remove();
+		}
+	}
+	it.each(['text', 'number', 'textarea', 'contenteditable'])(
+		'leaves Cmd/Ctrl+Z to a focused %s field',
+		async (name) => {
+			await undoWithFocusOn(name);
+			expect(store.v).toBe(3);
+		}
+	);
+	it.each(['range', 'checkbox', 'color', 'select'])(
+		'undoes with Cmd/Ctrl+Z while a %s control has the focus',
+		async (name) => {
+			await undoWithFocusOn(name);
+			expect(store.v).toBe(0);
+		}
+	);
 	it('disables undo when there is nothing to undo', async () => {
 		render(UndoRedoControls);
 		flushSync();
