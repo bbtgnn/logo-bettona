@@ -112,6 +112,7 @@
 					{m.preview_export_png()}
 				</Button>
 			</div>
+			<p class="text-[10px] text-muted-foreground">{m.composition_export_hint()}</p>
 		</div>
 	{/snippet}
 </SidebarCollapsible>
