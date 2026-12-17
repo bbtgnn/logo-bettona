@@ -21,7 +21,7 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 	await card.getByRole('button', { name: 'Petali', exact: true }).click();
 	await card.getByRole('button', { name: 'Crea forma morph' }).click();
 	const timeline = page.getByTestId('timeline-panel');
-	await expect(timeline.getByText('Petali · Morph', { exact: true })).toBeVisible();
+	await expect(timeline.getByTitle('Petali · Morph')).toBeVisible();
 	const keyframes = timeline
 		.locator('[data-testid^="track-ring."]')
 		.locator('[data-testid^="kf-"]');
@@ -41,6 +41,6 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 	await page.getByRole('button', { name: 'Petali', exact: true }).click();
 	await page.getByTestId('ring-name-0').fill('');
 	await page.getByTestId('nav-animate').click();
-	await expect(timeline.getByText('Anello 1 · Morph', { exact: true })).toBeVisible();
+	await expect(timeline.getByTitle('Anello 1 · Morph')).toBeVisible();
 	await expect(keyframes).toHaveCount(2);
 });

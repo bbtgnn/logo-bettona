@@ -221,7 +221,7 @@
 	"toast_undo": "Annulla",
 	"toast_curve_deleted": "Curva «{name}» eliminata",
 	"toast_ring_deleted": "{name} eliminato",
-	"error_morph_incompatible": "Questa forma non è compatibile con il morph: deve avere gli stessi punti della forma di partenza.",
+	"error_morph_incompatible": "Questa forma non è compatibile con il morph: deve avere lo stesso numero di punti e gli stessi tipi di tratto della forma di partenza.",
 	"error_ring_not_found": "Questo anello non esiste più.",
 	"error_morph_needs_primary": "La forma di partenza serve al morph: rimuovi prima la forma morph.",
 	"error_morph_use_remove": "Per togliere la forma di arrivo usa «Rimuovi forma morph».",
@@ -229,5 +229,5 @@
 	"animate_preview_no_shape": "Questo anello non ha ancora una forma.",
 	"animate_wave_preview": "Anteprima onda",
 	"animate_zone_preview": "Anteprima zone",
-	"library_curve_name": "Curva {index}"
+	"library_curve_name": "Curva salvata {index}"
 }

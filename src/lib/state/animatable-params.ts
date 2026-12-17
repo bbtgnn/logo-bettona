@@ -8,6 +8,9 @@ import { resolveWaveConfig } from '$lib/geometry/wave';
 export type AnimatableParam = {
 	id: string;
 	label: string;
+	/** For a per-ring param: the two halves of `label`, shown apart where space is short. */
+	ringName?: string;
+	paramName?: string;
 	min: number;
 	max: number;
 	step: number;
@@ -142,6 +145,8 @@ export function buildRingWaveParams(
 			{
 				id: `ring.${ring.id}.wave.crests`,
 				label: `${label} · ${deps.labels.crests}`,
+				ringName: label,
+				paramName: deps.labels.crests,
 				min: 1,
 				max: 8,
 				step: 1,
@@ -151,6 +156,8 @@ export function buildRingWaveParams(
 			{
 				id: `ring.${ring.id}.wave.amplitudeGain`,
 				label: `${label} · ${deps.labels.amplitude}`,
+				ringName: label,
+				paramName: deps.labels.amplitude,
 				min: 0,
 				max: 1,
 				step: 0.01,
@@ -160,6 +167,8 @@ export function buildRingWaveParams(
 			{
 				id: `ring.${ring.id}.wave.phaseSpeed`,
 				label: `${label} · ${deps.labels.phase}`,
+				ringName: label,
+				paramName: deps.labels.phase,
 				min: 0,
 				max: 6,
 				step: 0.1,
@@ -186,9 +195,12 @@ export function buildRingMorphParams(
 	const params: AnimatableParam[] = [];
 	rings.forEach((ring, index) => {
 		if (ring.secondaryTemplatePath == null) return;
+		const ringName = deps.ringLabel(ring, index);
 		params.push({
 			id: `ring.${ring.id}.morphT`,
-			label: `${deps.ringLabel(ring, index)} · ${deps.labels.morph}`,
+			label: `${ringName} · ${deps.labels.morph}`,
+			ringName,
+			paramName: deps.labels.morph,
 			min: 0,
 			max: 1,
 			step: 0.01,

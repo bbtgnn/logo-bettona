@@ -9,11 +9,16 @@
 	let {
 		paramId,
 		label,
+		ringName,
+		paramName,
 		selectedId = null,
 		onselect
 	}: {
 		paramId: string;
 		label: string;
+		/** Per-ring param: shown on two lines, so a long ring name never hides the param. */
+		ringName?: string;
+		paramName?: string;
 		selectedId?: string | null;
 		onselect?: (keyframeId: string | null) => void;
 	} = $props();
@@ -49,7 +54,14 @@
 
 <div class="flex items-center gap-2">
 	<div class="flex w-28 shrink-0 items-center gap-1">
-		<span class="flex-1 truncate text-xs text-muted-foreground">{label}</span>
+		<span class="min-w-0 flex-1 text-muted-foreground" title={label}>
+			{#if ringName && paramName}
+				<span class="block truncate text-[11px] leading-tight">{ringName}</span>
+				<span class="block truncate text-[10px] leading-tight">{paramName}</span>
+			{:else}
+				<span class="block truncate text-xs">{label}</span>
+			{/if}
+		</span>
 		<Button
 			variant="outline"
 			size="sm"

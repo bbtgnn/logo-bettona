@@ -30,7 +30,7 @@
 				{:else}
 					<CaretRight size={14} class="shrink-0" />
 				{/if}
-				<span class="min-w-0 truncate">{title}</span>
+				<span class="min-w-0 truncate" {title}>{title}</span>
 				{#if badge}
 					<span
 						class="ml-1 shrink-0 rounded bg-muted px-1 py-0.5 text-[10px] font-normal text-muted-foreground"

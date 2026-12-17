@@ -152,7 +152,8 @@
 				{:else}
 					<CaretRight size={14} class="shrink-0" />
 				{/if}
-				<span class="min-w-0 truncate">{ringLabel(ring, index)}</span>
+				<span class="min-w-0 truncate" title={ringLabel(ring, index)}>{ringLabel(ring, index)}</span
+				>
 			</Collapsible.CollapsibleTrigger>
 			<Button
 				variant="ghost"

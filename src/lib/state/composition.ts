@@ -14,6 +14,7 @@ import { orientedDimensionsMm } from '$lib/geometry/print-format';
 import { applyColors } from '$lib/color/apply';
 import { validatePathCompatibility, type PathMismatch } from '$lib/geometry/path-morph';
 import { composition } from './composition-persistence.svelte';
+import { freeName } from './free-name';
 import { newRingId } from './ring-id';
 import { createPersisted } from './persisted.svelte';
 import {
@@ -197,12 +198,25 @@ export function removeRingFromComposition(index: number) {
 	applyColorMode();
 }
 
+/**
+ * "Petali" → "Petali 2", then "Petali 3"… A trailing number counts as the copy's number
+ * only when a ring with the name before it exists ("Corona 2026" → "Corona 2026 2").
+ */
+function copyName(name: string): string {
+	const taken = composition.rings.map((r) => r.name?.trim() ?? '');
+	const series = name.match(/^(.+) \d+$/)?.[1];
+	const base = series !== undefined && taken.includes(series) ? series : name;
+	return freeName((n) => `${base} ${n}`, taken, 2);
+}
+
 export function duplicateRing(index: number) {
 	const src = composition.rings[index];
 	if (!src) return;
+	const name = src.name?.trim();
 	const clone: Ring = {
 		...src,
 		id: newRingId(),
+		...(name ? { name: copyName(name) } : {}),
 		templatePath: src.templatePath ? clonePath(src.templatePath) : null,
 		secondaryTemplatePath: src.secondaryTemplatePath ? clonePath(src.secondaryTemplatePath) : null,
 		// Transient audio-runtime fields must never be inherited from a live source ring

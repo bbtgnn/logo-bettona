@@ -74,7 +74,9 @@
 								checked={selected === i}
 								onchange={() => (selected = i)}
 							/>
-							<span class="min-w-0 flex-1 truncate">{ringLabel(ring, i)}</span>
+							<span class="min-w-0 flex-1 truncate" title={ringLabel(ring, i)}
+								>{ringLabel(ring, i)}</span
+							>
 							<RingPreview
 								path={entry.path}
 								copies={composition.copies}

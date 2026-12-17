@@ -1,6 +1,7 @@
 import type { GridOptions, Path, PathLibrary, PathLibraryEntry, Ring } from '$lib/types';
 import { m } from '$lib/paraglide/messages';
 import { BUILTIN_CURVES } from './builtin-curves';
+import { freeName } from './free-name';
 import { createPersisted } from './persisted.svelte';
 import { withoutHistory } from './history.svelte';
 import { normalizePathLibrary } from './stored-shapes';
@@ -19,7 +20,10 @@ function clonePath(p: Path): Path {
 export function saveEntry(path: Path, secondaryPath: Path | null): PathLibraryEntry {
 	const entry: PathLibraryEntry = {
 		id: crypto.randomUUID(),
-		name: m.library_curve_name({ index: pathLibrary.entries.length + 1 }),
+		name: freeName(
+			(index) => m.library_curve_name({ index }),
+			pathLibrary.entries.map((e) => e.name)
+		),
 		createdAt: Date.now(),
 		path: clonePath(path),
 		secondaryPath: secondaryPath ? clonePath(secondaryPath) : null
