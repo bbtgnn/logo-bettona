@@ -256,4 +256,43 @@ describe('createPersisted: undo history', () => {
 		expect(history.commit()).toBeNull();
 		expect(history.latestStepId).toBe(before);
 	});
+
+	type Rings = { rings: Array<{ id: string; height: number }> };
+	const makeRings = (key: string) =>
+		createPersisted<Rings>({
+			key,
+			version: 1,
+			initial: { rings: [{ id: 'a', height: 1 }] },
+			normalize: (data) => data as Rings
+		});
+	const remoteWrite = (key: string, data: Rings) =>
+		window.dispatchEvent(new StorageEvent('storage', { key, newValue: envelope(data) }));
+
+	it.each([
+		{ when: 'after the local step closed', closeFirst: true },
+		{ when: 'while the local step is pending', closeFirst: false }
+	])('undo and redo keep a ring another tab added $when', ({ closeFirst }) => {
+		flushSync();
+		history.commit();
+		const key = freshKey();
+		const state = makeRings(key);
+		flushSync();
+		flushSync(() => (state.rings[0].height = 2));
+		if (closeFirst) history.commit();
+		const both = [
+			{ id: 'a', height: 2 },
+			{ id: 'b', height: 5 }
+		];
+		remoteWrite(key, { rings: both });
+		flushSync();
+		if (!closeFirst) {
+			// The local gesture goes on after the remote write: still the same step.
+			flushSync(() => (state.rings[0].height = 3));
+			both[0].height = 3;
+		}
+		expect(history.undo()).toBe(true);
+		expect($state.snapshot(state.rings)).toEqual([{ id: 'a', height: 1 }, both[1]]);
+		expect(history.redo()).toBe(true);
+		expect($state.snapshot(state.rings)).toEqual(both);
+	});
 });

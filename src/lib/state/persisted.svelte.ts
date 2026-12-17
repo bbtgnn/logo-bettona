@@ -19,7 +19,7 @@ import {
  *    which mutates saved fields every frame) and happen once when it turns false.
  *    Held changes are also written when the page is hidden or unloaded;
  *  - the store joins the session's undo history (`undoable`, see history.svelte.ts);
- *    other tabs' writes never become undo steps of this tab.
+ *    other tabs' writes never become undo steps of this tab, and undoing here keeps them.
  */
 export type PersistedOptions<T extends object> = {
 	/** localStorage key; existing keys stay unchanged so current saves are found. */

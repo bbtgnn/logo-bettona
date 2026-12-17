@@ -1,11 +1,14 @@
 import { flushSync, untrack } from 'svelte';
+import { applyChange } from './history-merge';
 
 /**
  * The session's undo history (never saved between visits). Each registered store is
  * compared, through its JSON snapshot, with a baseline: whatever differs joins the
  * pending step, which closes once changes stop for `HISTORY_SETTLE_MS` or when the
- * pointer is released (so a drag is one step however long it lasts). Undo and redo put
- * back the "before" / "after" snapshots of every store the step touched.
+ * pointer is released (so a drag is one step however long it lasts). A step holds the
+ * "before" / "after" snapshots of every store it changed; undo and redo apply only the
+ * difference between the two to each store's current value (see history-merge.ts), so
+ * what is not in the step (another tab's write, edits made during playback) stays.
  * While any `suspendHistoryWhile` predicate is true (e.g. during playback) nothing is
  * recorded, undo and redo are refused, and what changed meanwhile becomes the baseline.
  */
@@ -55,8 +58,23 @@ export function suspendHistoryWhile(predicate: () => boolean): () => void {
 	};
 }
 
+/** Applies the `from` → `to` difference to `current` (all snapshots). */
+function mergeSnapshot(current: string, from: string, to: string): string {
+	if (from === to) return current;
+	if (current === from) return to;
+	return JSON.stringify(applyChange(JSON.parse(current), JSON.parse(from), JSON.parse(to)));
+}
+
 function rebase(entry: Entry): void {
-	entry.base = untrack(() => entry.handle.snapshot());
+	const { key } = entry.handle;
+	const base = untrack(() => entry.handle.snapshot());
+	// What the new baseline brings in happened outside the pending step: it goes on both
+	// sides of it, so undoing the step does not take it away.
+	if (pending !== null && key in pending.before && base !== entry.base) {
+		pending.before[key] = mergeSnapshot(pending.before[key], entry.base, base);
+		pending.after[key] = base;
+	}
+	entry.base = base;
 }
 
 function recordChange(entry: Entry, snapshot: string): void {
@@ -73,8 +91,15 @@ function recordChange(entry: Entry, snapshot: string): void {
 /** Closes the pending step; returns its id, or null when nothing changed. */
 function commit(): number | null {
 	if (pending === null) return null;
-	const step: Step = { id: ++lastStepId, ...pending };
+	const { before, after } = pending;
 	pending = null;
+	for (const key of Object.keys(before)) {
+		if (before[key] !== after[key]) continue;
+		delete before[key];
+		delete after[key];
+	}
+	if (Object.keys(before).length === 0) return null;
+	const step: Step = { id: ++lastStepId, before, after };
 	undoStack = [...undoStack, step].slice(-HISTORY_LIMIT);
 	redoStack = [];
 	return step.id;
@@ -82,11 +107,12 @@ function commit(): number | null {
 
 // The baseline is read right after the restore: the effect that follows finds no
 // difference, so putting a step back is never recorded as a new step.
-function restoreAll(snapshots: Snapshots): void {
-	for (const [key, json] of Object.entries(snapshots)) {
+function applyStep(from: Snapshots, to: Snapshots): void {
+	for (const key of Object.keys(to)) {
 		const entry = entries.get(key);
 		if (entry === undefined) continue;
-		entry.handle.restore(json);
+		const current = untrack(() => entry.handle.snapshot());
+		entry.handle.restore(mergeSnapshot(current, from[key], to[key]));
 		rebase(entry);
 	}
 }
@@ -98,7 +124,7 @@ function undo(): boolean {
 	const step = undoStack.at(-1);
 	if (step === undefined) return false;
 	undoStack = undoStack.slice(0, -1);
-	restoreAll(step.before);
+	applyStep(step.after, step.before);
 	redoStack = [...redoStack, step];
 	return true;
 }
@@ -110,7 +136,7 @@ function redo(): boolean {
 	const step = redoStack.at(-1);
 	if (step === undefined) return false;
 	redoStack = redoStack.slice(0, -1);
-	restoreAll(step.after);
+	applyStep(step.before, step.after);
 	undoStack = [...undoStack, step];
 	return true;
 }
@@ -148,7 +174,7 @@ export const history = {
 /**
  * Runs `fn`, then makes every store's current value its baseline: changes the app makes
  * on its own (builtin curves, lazily created tracks, the playhead, Stop) never become
- * steps. A pending step stays as it is.
+ * steps. A pending step stays open, without them.
  */
 export function withoutHistory(fn: () => void): void {
 	// A user edit its store's effect has not seen yet (effects run in the microtask after

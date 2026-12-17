@@ -222,4 +222,91 @@ describe('history', () => {
 		settle(h);
 		expect(h.history.canUndo).toBe(false);
 	});
+
+	it('gives no step, and keeps redo, for a value moved away and back', async () => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { v: 0 });
+		state.v = 1;
+		settle(h);
+		h.history.undo();
+		state.v = 5;
+		flushSync();
+		state.v = 0;
+		flushSync();
+		expect(h.history.commit()).toBeNull();
+		expect(h.history.canUndo).toBe(false);
+		expect(h.history.canRedo).toBe(true);
+		h.history.redo();
+		expect(state.v).toBe(1);
+	});
+
+	it('drops from a step the store that ended where it started', async () => {
+		const h = await freshHistory();
+		const a = fakeStore(h, 'a', { v: 0 });
+		const b = $state({ w: 0 });
+		const restoreB = vi.fn();
+		h.registerUndoable({ key: 'b', snapshot: () => JSON.stringify(b), restore: restoreB });
+		a.state.v = 1;
+		b.w = 1;
+		flushSync();
+		b.w = 0;
+		settle(h);
+		h.history.undo();
+		expect(a.state.v).toBe(0);
+		expect(restoreB).not.toHaveBeenCalled();
+	});
+
+	it('undo and redo keep an edit made while suspended', async () => {
+		const h = await freshHistory();
+		const gate = $state({ on: false });
+		h.suspendHistoryWhile(() => gate.on);
+		const { state } = fakeStore(h, 'a', { a: 0, b: 0, c: 0 });
+		state.a = 1;
+		settle(h);
+		state.b = 1;
+		settle(h);
+		gate.on = true;
+		flushSync();
+		state.c = 7;
+		flushSync();
+		gate.on = false;
+		flushSync();
+		const seen: Array<Record<string, number>> = [];
+		for (const move of ['undo', 'undo', 'redo', 'redo'] as const) {
+			h.history[move]();
+			seen.push({ ...state });
+		}
+		expect(seen).toEqual([
+			{ a: 1, b: 0, c: 7 },
+			{ a: 0, b: 0, c: 7 },
+			{ a: 1, b: 0, c: 7 },
+			{ a: 1, b: 1, c: 7 }
+		]);
+	});
+
+	it('withoutHistory keeps its own change out of a step still pending', async () => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { v: 0, w: 0 });
+		state.v = 1;
+		h.withoutHistory(() => {
+			state.w = 1;
+		});
+		state.v = 2; // still the same step
+		settle(h);
+		h.history.undo();
+		expect({ ...state }).toEqual({ v: 0, w: 1 });
+		h.history.redo();
+		expect({ ...state }).toEqual({ v: 2, w: 1 });
+	});
+
+	it('does not parse snapshots when a store without a pending step is rebased', async () => {
+		const h = await freshHistory();
+		const { state, registration } = fakeStore(h, 'a', { v: 0 });
+		state.v = 1;
+		const parse = vi.spyOn(JSON, 'parse');
+		registration.rebase();
+		const calls = parse.mock.calls.length;
+		parse.mockRestore();
+		expect(calls).toBe(0);
+	});
 });
