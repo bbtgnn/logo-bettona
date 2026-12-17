@@ -30,8 +30,8 @@ describe('saveEntry', () => {
 
 		expect(mod.pathLibrary.entries).toHaveLength(2);
 		expect(a.id).not.toBe(b.id);
-		expect(a.name).toBe('Path 1');
-		expect(b.name).toBe('Path 2');
+		expect(a.name).toBe('Curve 1');
+		expect(b.name).toBe('Curve 2');
 		expect(a.secondaryPath).toBeNull();
 	});
 
@@ -103,7 +103,7 @@ describe('renameEntry', () => {
 
 		mod.renameEntry(a.id, '   ');
 
-		expect(mod.pathLibrary.entries[0].name).toBe('Path 1');
+		expect(mod.pathLibrary.entries[0].name).toBe('Curve 1');
 	});
 
 	it('never renames a builtin entry', async () => {
@@ -116,7 +116,7 @@ describe('renameEntry', () => {
 
 		mod.renameEntry(a.id, 'Cambiato');
 
-		expect(mod.pathLibrary.entries[0].name).toBe('Path 1');
+		expect(mod.pathLibrary.entries[0].name).toBe('Curve 1');
 	});
 });
 

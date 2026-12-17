@@ -36,8 +36,8 @@ describe('RingEditor', () => {
 	it('shows only the primary path editor, no morph controls', async () => {
 		render(RingEditor, { ring: morphRing(), index: 0 });
 		// Morph controls are gone from the editor.
-		expect(page.getByRole('button', { name: 'Create morph target' }).query()).toBeNull();
-		expect(page.getByRole('button', { name: 'Remove morph target' }).query()).toBeNull();
+		expect(page.getByRole('button', { name: 'Create morph shape' }).query()).toBeNull();
+		expect(page.getByRole('button', { name: 'Remove morph shape' }).query()).toBeNull();
 		expect(page.getByRole('button', { name: 'Secondary' }).query()).toBeNull();
 		// The primary drawing + sizing controls stay. The RingCanvas editor is identified
 		// by its grid-density slider (the old "Path editor" badge was replaced by it).
