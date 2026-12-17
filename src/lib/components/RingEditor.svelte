@@ -261,6 +261,7 @@
 					step={0.01}
 					value={ring.ringHeight}
 					onValueChange={(v) => updateRing(index, { ringHeight: v })}
+					data-testid="ring-height-{index}"
 				/>
 			</div>
 
