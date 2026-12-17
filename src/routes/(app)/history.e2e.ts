@@ -79,18 +79,18 @@ async function openCard(page: Page) {
 
 test('deleting a ring offers Undo, which brings it back with its animation', async ({ page }) => {
 	await seed(page);
+	const storedTracks = () =>
+		page.evaluate(() => {
+			const raw = localStorage.getItem('bettona-keyframes');
+			return raw ? Object.keys(JSON.parse(raw).data.tracks) : [];
+		});
 	await page.getByTestId('ring-delete-0').click();
+	await expect(page.getByTestId('ring-delete-0')).toBeHidden();
+	await expect.poll(storedTracks).not.toContain('ring.r1.morphT');
 	await expect(page.getByTestId('toast')).toBeVisible();
 	await page.getByTestId('toast-action').click();
 	await expect(page.getByTestId('ring-delete-0')).toBeVisible();
-	await expect
-		.poll(async () =>
-			page.evaluate(() => {
-				const raw = localStorage.getItem('bettona-keyframes');
-				return raw ? Object.keys(JSON.parse(raw).data.tracks) : [];
-			})
-		)
-		.toContain('ring.r1.morphT');
+	await expect.poll(storedTracks).toContain('ring.r1.morphT');
 });
 
 test('one drag on the height slider is one undo step', async ({ page }) => {
@@ -120,6 +120,8 @@ test('playing adds no undo steps', async ({ page }) => {
 	await seed(page);
 	await page.getByTestId('nav-animate').click();
 	await expect(page.getByTestId('timeline-play')).toBeVisible();
+	// A step from a section visit would only appear after the quiet period.
+	await page.waitForTimeout(800);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
 	await page.getByTestId('timeline-play').click();
 	await page.waitForTimeout(2000);
@@ -161,5 +163,6 @@ test('visiting every section adds no undo step', async ({ page }) => {
 	await page.getByTestId('nav-composition').click();
 	await page.getByTestId('nav-animate').click();
 	await expect(page.getByTestId('timeline-play')).toBeVisible();
+	await page.waitForTimeout(800);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
 });
