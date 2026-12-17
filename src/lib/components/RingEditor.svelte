@@ -30,7 +30,7 @@
 	import type { Ring } from '$lib/types';
 	import type { PathLibraryEntry } from '$lib/types';
 	import type { RingPathError } from '$lib/state/composition';
-	import type { ApplySlot } from '$lib/state/path-library';
+	import { curveName } from '$lib/state/curve-name';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
 
 	let gridOptions = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
@@ -66,12 +66,10 @@
 		return { cmds: [...p.cmds], crds: [...p.crds] } as NonNullable<Ring['templatePath']>;
 	}
 
-	function handleApplyFromLibrary(entry: PathLibraryEntry, slot: ApplySlot) {
+	function handleApplyFromLibrary(entry: PathLibraryEntry) {
 		libraryApplyError = null;
-		if (slot === 'template') {
-			const r1 = updateRingPathVariant(index, 'primary', clonePath(entry.path));
-			if (!r1.ok) libraryApplyError = r1.reason;
-		}
+		const r1 = updateRingPathVariant(index, 'primary', clonePath(entry.path));
+		if (!r1.ok) libraryApplyError = r1.reason;
 	}
 
 	function showSaveStatus(msg: string) {
@@ -85,8 +83,8 @@
 	function handleSaveToLibrary() {
 		if (!ring.templatePath) return;
 		try {
-			const entry = saveEntry(ring.templatePath, ring.secondaryTemplatePath);
-			showSaveStatus(m.editor_saved_as({ name: entry.name }));
+			const entry = saveEntry(ring.templatePath);
+			showSaveStatus(m.editor_saved_as({ name: curveName(entry) }));
 		} catch {
 			showSaveStatus(m.editor_library_full());
 		}
@@ -232,11 +230,7 @@
 				</p>
 			{/if}
 
-			<LibraryPickerSheet
-				bind:open={libraryOpen}
-				slots={['template']}
-				onapply={handleApplyFromLibrary}
-			/>
+			<LibraryPickerSheet bind:open={libraryOpen} onapply={handleApplyFromLibrary} />
 
 			<div class="flex flex-col gap-1">
 				<Label for="svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>

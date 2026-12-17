@@ -4,8 +4,8 @@ import { DEFAULT_GRID_OPTIONS } from '$lib/types';
 
 beforeEach(() => {
 	pathLibrary.entries = [
-		{ id: 'u1', name: 'Mia', createdAt: 1, path: { cmds: ['M'], crds: [0, 0] }, secondaryPath: null },
-		{ id: 'builtin-0', name: 'B', createdAt: 0, path: { cmds: ['M'], crds: [0, 0] }, secondaryPath: null, builtin: true }
+		{ id: 'u1', name: 'Mia', createdAt: 1, path: { cmds: ['M'], crds: [0, 0] } },
+		{ id: 'builtin-0', name: 'B', createdAt: 0, path: { cmds: ['M'], crds: [0, 0] }, builtin: true }
 	];
 });
 

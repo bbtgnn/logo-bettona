@@ -1,18 +1,12 @@
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Path, Ring } from '$lib/types';
+import type { Path } from '$lib/types';
+import { withBuiltinCurves } from './builtin-curves';
 
 let generation = 0;
 
-function makeRing(): Ring {
-	return {
-		id: 'test-ring',
-		color: '#000',
-		templatePath: { cmds: ['M', 'L'], crds: [0, 0, 1, 1] },
-		secondaryTemplatePath: null,
-		morphT: 0,
-		ringHeight: 0.1
-	};
+function fresh(): Promise<typeof import('./path-library')> {
+	return import(/* @vite-ignore */ `./path-library.ts?fresh=${++generation}`);
 }
 
 describe('saveEntry', () => {
@@ -25,40 +19,36 @@ describe('saveEntry', () => {
 		const mod = await import('./path-library');
 		const path: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
 
-		const a = mod.saveEntry(path, null);
-		const b = mod.saveEntry(path, null);
+		const a = mod.saveEntry(path);
+		const b = mod.saveEntry(path);
 
-		expect(mod.pathLibrary.entries).toHaveLength(2);
+		expect(mod.pathLibrary.entries.filter((e) => !e.builtin)).toHaveLength(2);
 		expect(a.id).not.toBe(b.id);
 		expect(a.name).toBe('Saved curve 1');
 		expect(b.name).toBe('Saved curve 2');
-		expect(a.secondaryPath).toBeNull();
+		expect('secondaryPath' in a).toBe(false);
 	});
 
 	it('numbers saved curves on their own, reusing only free numbers', async () => {
 		const mod = await import('./path-library');
-		mod.pathLibrary.entries = [];
-		mod.seedBuiltinCurves();
+		mod.pathLibrary.entries = withBuiltinCurves([]);
 		const path: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
-		const first = mod.saveEntry(path, null);
+		const first = mod.saveEntry(path);
 		expect(first.name).toBe('Saved curve 1');
-		mod.saveEntry(path, null);
+		mod.saveEntry(path);
 		mod.removeEntry(first.id);
-		expect(mod.saveEntry(path, null).name).toBe('Saved curve 1');
-		expect(mod.saveEntry(path, null).name).toBe('Saved curve 3');
+		expect(mod.saveEntry(path).name).toBe('Saved curve 1');
+		expect(mod.saveEntry(path).name).toBe('Saved curve 3');
 	});
 
 	it('deep-clones the stored path (mutating source does not change entry)', async () => {
 		const mod = await import('./path-library');
 		const path: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
-		const secondary: Path = { cmds: ['M', 'L'], crds: [1, 1, 5, 5] };
 
-		const entry = mod.saveEntry(path, secondary);
+		const entry = mod.saveEntry(path);
 		path.crds[0] = 999;
-		secondary.crds[0] = 999;
 
 		expect(entry.path.crds[0]).toBe(0);
-		expect(entry.secondaryPath?.crds[0]).toBe(1);
 	});
 });
 
@@ -71,8 +61,8 @@ describe('removeEntry', () => {
 	it('removes the entry with the given id', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] }, null);
-		const b = mod.saveEntry({ cmds: ['M', 'L'], crds: [2, 2, 3, 3] }, null);
+		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
+		const b = mod.saveEntry({ cmds: ['M', 'L'], crds: [2, 2, 3, 3] });
 
 		mod.removeEntry(a.id);
 
@@ -82,7 +72,7 @@ describe('removeEntry', () => {
 	it('never removes a builtin entry', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] }, null);
+		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
 		mod.pathLibrary.entries = mod.pathLibrary.entries.map((e) =>
 			e.id === a.id ? { ...e, builtin: true } : e
 		);
@@ -102,7 +92,7 @@ describe('renameEntry', () => {
 	it('renames a user entry (trimmed)', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] }, null);
+		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
 
 		mod.renameEntry(a.id, '  Logo cerchio  ');
 
@@ -112,7 +102,7 @@ describe('renameEntry', () => {
 	it('ignores an empty/whitespace name', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] }, null);
+		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
 
 		mod.renameEntry(a.id, '   ');
 
@@ -122,7 +112,7 @@ describe('renameEntry', () => {
 	it('never renames a builtin entry', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] }, null);
+		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
 		mod.pathLibrary.entries = mod.pathLibrary.entries.map((e) =>
 			e.id === a.id ? { ...e, builtin: true } : e
 		);
@@ -130,57 +120,6 @@ describe('renameEntry', () => {
 		mod.renameEntry(a.id, 'Cambiato');
 
 		expect(mod.pathLibrary.entries[0].name).toBe('Saved curve 1');
-	});
-});
-
-describe('applyEntryToRing', () => {
-	beforeEach(() => {
-		localStorage.clear();
-		vi.resetModules();
-	});
-
-	it('slot "template" overwrites templatePath only (deep clone)', async () => {
-		const mod = await import('./path-library');
-		const entry = mod.saveEntry(
-			{ cmds: ['M', 'L'], crds: [5, 5, 6, 6] },
-			{ cmds: ['M', 'L'], crds: [7, 7, 8, 8] }
-		);
-		const ring = makeRing();
-
-		mod.applyEntryToRing(ring, entry, 'template');
-
-		expect(ring.templatePath).toEqual({ cmds: ['M', 'L'], crds: [5, 5, 6, 6] });
-		expect(ring.templatePath).not.toBe(entry.path);
-		expect(ring.secondaryTemplatePath).toBeNull();
-	});
-
-	it('slot "secondary" writes entry.path (not entry.secondaryPath) into secondary slot', async () => {
-		const mod = await import('./path-library');
-		const entry = mod.saveEntry(
-			{ cmds: ['M', 'L'], crds: [5, 5, 6, 6] },
-			{ cmds: ['M', 'L'], crds: [7, 7, 8, 8] }
-		);
-		const ring = makeRing();
-
-		mod.applyEntryToRing(ring, entry, 'secondary');
-
-		expect(ring.secondaryTemplatePath).toEqual({ cmds: ['M', 'L'], crds: [5, 5, 6, 6] });
-		expect(ring.secondaryTemplatePath).not.toBe(entry.path);
-		expect(ring.templatePath).toEqual({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
-	});
-
-	it('slot "both" writes path → template and secondaryPath → secondary', async () => {
-		const mod = await import('./path-library');
-		const entry = mod.saveEntry(
-			{ cmds: ['M', 'L'], crds: [5, 5, 6, 6] },
-			{ cmds: ['M', 'L'], crds: [7, 7, 8, 8] }
-		);
-		const ring = makeRing();
-
-		mod.applyEntryToRing(ring, entry, 'both');
-
-		expect(ring.templatePath).toEqual({ cmds: ['M', 'L'], crds: [5, 5, 6, 6] });
-		expect(ring.secondaryTemplatePath).toEqual({ cmds: ['M', 'L'], crds: [7, 7, 8, 8] });
 	});
 });
 
@@ -196,28 +135,56 @@ describe('path library storage', () => {
 					id: 'u1',
 					name: 'Mia',
 					createdAt: 1,
-					path: { cmds: ['M', 'L'], crds: [0, 0, 1, 1] },
-					secondaryPath: null
+					path: { cmds: ['M', 'L'], crds: [0, 0, 1, 1] }
 				}
 			]
 		});
 		localStorage.setItem('path-library', raw);
-		const mod: typeof import('./path-library') = await import(
-			/* @vite-ignore */ `./path-library.ts?fresh=${++generation}`
-		);
-		expect(mod.pathLibrary.entries.map((e) => e.id)).toEqual(['u1']);
+		const mod = await fresh();
+		expect(mod.pathLibrary.entries.map((e) => e.id)).toContain('u1');
 		expect(localStorage.getItem('bettona-backup:path-library:v0')).toBe(raw);
 	});
-	it('seeding the builtin curves is not an undo step', async () => {
+	it('has the base curves from the first visit, without an undo step', async () => {
 		const { history } = await import('./history.svelte');
-		const mod: typeof import('./path-library') = await import(
-			/* @vite-ignore */ `./path-library.ts?fresh=${++generation}`
-		);
+		const mod = await fresh();
 		flushSync();
+		// Settles what other specs left in the shared history, then checks nothing new is pending.
 		history.commit();
-		mod.seedBuiltinCurves();
 		flushSync();
+		expect(mod.pathLibrary.entries.filter((e) => e.builtin)).toHaveLength(11);
 		expect(history.commit()).toBeNull();
-		expect(mod.pathLibrary.entries.filter((e) => e.builtin)).toHaveLength(10);
+	});
+	it('converts a library saved by the previous version, keeping a backup', async () => {
+		const path = { cmds: ['M', 'L'], crds: [0, 0, 1, 1] };
+		const other = { cmds: ['M', 'L'], crds: [0, 0, 5, 5] };
+		const raw = JSON.stringify({
+			$version: 1,
+			data: {
+				entries: [{ id: 'u1', name: 'Petali', createdAt: 3, path, secondaryPath: other }]
+			}
+		});
+		localStorage.setItem('path-library', raw);
+		const mod = await fresh();
+		const mine = mod.pathLibrary.entries.filter((e) => !e.builtin);
+		expect(mine.map((e) => e.id)).toEqual(['u1', 'u1-arrival']);
+		expect(mine[1].path).toEqual(other);
+		expect(mod.pathLibrary.entries.filter((e) => e.builtin)).toHaveLength(11);
+		expect(localStorage.getItem('bettona-backup:path-library:v1')).toBe(raw);
+		expect(JSON.parse(localStorage.getItem('path-library')!).$version).toBe(2);
+	});
+	it('gives copies a name of their own', async () => {
+		const { switchLocale } = await import('./locale.svelte');
+		switchLocale('it');
+		try {
+			const mod = await fresh();
+			const source = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
+			mod.renameEntry(source.id, 'Petali');
+			const first = mod.duplicateEntry(mod.pathLibrary.entries.find((e) => e.id === source.id)!);
+			const second = mod.duplicateEntry(mod.pathLibrary.entries.find((e) => e.id === source.id)!);
+			expect(first.name).toBe('Petali (copia)');
+			expect(second.name).toBe('Petali (copia) 2');
+		} finally {
+			switchLocale('en');
+		}
 	});
 });

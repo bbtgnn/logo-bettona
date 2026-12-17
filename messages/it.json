@@ -140,10 +140,6 @@
 	"common_ok": "OK",
 	"common_delete": "Elimina",
 	"common_back": "Indietro",
-	"common_slot": "Applica a",
-	"slot_primary": "Forma di partenza",
-	"slot_secondary": "Forma di arrivo",
-	"slot_both": "Entrambe",
 	"nav_editor": "Anelli",
 	"nav_animate": "Animazione",
 	"nav_paths": "Tracciati",
@@ -231,5 +227,9 @@
 	"animate_preview_no_shape": "Questo anello non ha ancora una forma.",
 	"animate_wave_preview": "Anteprima onda",
 	"animate_zone_preview": "Anteprima zone",
-	"library_curve_name": "Curva salvata {index}"
+	"library_curve_name": "Curva salvata {index}",
+	"library_base_curve_name": "Curva {index}",
+	"library_new_curve_name": "Nuova curva {index}",
+	"library_copy_name": "{name} (copia)",
+	"library_arrival_name": "{name} · arrivo"
 }

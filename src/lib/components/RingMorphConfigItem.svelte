@@ -15,7 +15,6 @@
 	import RingMorphPreview from './RingMorphPreview.svelte';
 	import type { Ring, PathLibraryEntry } from '$lib/types';
 	import type { RingPathError } from '$lib/state/composition';
-	import type { ApplySlot } from '$lib/state/path-library';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
 
 	let gridOptions = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
@@ -31,21 +30,11 @@
 		return { cmds: [...p.cmds], crds: [...p.crds] } as NonNullable<Ring['templatePath']>;
 	}
 
-	function handleApplyFromLibrary(entry: PathLibraryEntry, slot: ApplySlot) {
+	// The chosen curve becomes the arrival shape.
+	function handleApplyFromLibrary(entry: PathLibraryEntry) {
 		libraryApplyError = null;
-		if (slot === 'secondary') {
-			const r = updateRingPathVariant(index, 'secondary', clonePath(entry.path));
-			if (!r.ok) libraryApplyError = r.reason;
-			return;
-		}
-		if (slot === 'both') {
-			if (entry.secondaryPath) {
-				const r = updateRingPathVariant(index, 'secondary', clonePath(entry.secondaryPath));
-				if (!r.ok) libraryApplyError = r.reason;
-			} else if (ring.secondaryTemplatePath) {
-				removeRingMorph(index);
-			}
-		}
+		const r = updateRingPathVariant(index, 'secondary', clonePath(entry.path));
+		if (!r.ok) libraryApplyError = r.reason;
 	}
 
 	const importScope = new paper.PaperScope();
@@ -153,11 +142,7 @@
 				<p class="text-xs text-destructive">{ringPathErrorText(libraryApplyError)}</p>
 			{/if}
 
-			<LibraryPickerSheet
-				bind:open={libraryOpen}
-				slots={['secondary', 'both']}
-				onapply={handleApplyFromLibrary}
-			/>
+			<LibraryPickerSheet bind:open={libraryOpen} onapply={handleApplyFromLibrary} />
 
 			<div class="flex flex-col gap-1">
 				<Label for="morph-svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>

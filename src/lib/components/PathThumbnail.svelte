@@ -2,13 +2,9 @@
 	import type { Path } from '$lib/types';
 	import { pathToSvgD, pathBoundingBox } from '$lib/geometry/path-to-svg';
 
-	let {
-		path,
-		secondaryPath = null,
-		size = 96
-	}: { path: Path; secondaryPath?: Path | null; size?: number } = $props();
+	let { path, size = 96 }: { path: Path; size?: number } = $props();
 
-	type Rendered = { viewBox: string; d: string; secondaryD: string | null };
+	type Rendered = { viewBox: string; d: string };
 
 	const rendered = $derived.by<Rendered | null>(() => {
 		try {
@@ -16,8 +12,7 @@
 			const pad = Math.max(bbox.w, bbox.h, 1) * 0.1;
 			const viewBox = `${bbox.x - pad} ${bbox.y - pad} ${bbox.w + pad * 2} ${bbox.h + pad * 2}`;
 			const d = pathToSvgD(path);
-			const secondaryD = secondaryPath ? pathToSvgD(secondaryPath) : null;
-			return { viewBox, d, secondaryD };
+			return { viewBox, d };
 		} catch {
 			return null;
 		}
@@ -39,16 +34,6 @@
 			stroke-width="2"
 			vector-effect="non-scaling-stroke"
 		/>
-		{#if rendered.secondaryD}
-			<path
-				d={rendered.secondaryD}
-				fill="none"
-				stroke="currentColor"
-				stroke-opacity="0.4"
-				stroke-width="2"
-				vector-effect="non-scaling-stroke"
-			/>
-		{/if}
 	</svg>
 {:else}
 	<div

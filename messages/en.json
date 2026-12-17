@@ -140,10 +140,6 @@
 	"common_ok": "OK",
 	"common_delete": "Delete",
 	"common_back": "Back",
-	"common_slot": "Apply to",
-	"slot_primary": "Starting shape",
-	"slot_secondary": "Arrival shape",
-	"slot_both": "Both",
 	"nav_editor": "Rings",
 	"nav_animate": "Animate",
 	"nav_paths": "Paths",
@@ -231,5 +227,9 @@
 	"animate_preview_no_shape": "This ring has no shape yet.",
 	"animate_wave_preview": "Wave preview",
 	"animate_zone_preview": "Zone preview",
-	"library_curve_name": "Saved curve {index}"
+	"library_curve_name": "Saved curve {index}",
+	"library_base_curve_name": "Curve {index}",
+	"library_new_curve_name": "New curve {index}",
+	"library_copy_name": "{name} (copy)",
+	"library_arrival_name": "{name} · arrival"
 }

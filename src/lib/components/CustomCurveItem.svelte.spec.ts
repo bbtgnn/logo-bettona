@@ -13,8 +13,7 @@ const ENTRY: PathLibraryEntry = {
 	id: 'u1',
 	name: 'Nuova curva 1',
 	createdAt: 1,
-	path: { cmds: ['M', 'Q'], crds: [20, 100, 100, 40, 180, 100] },
-	secondaryPath: null
+	path: { cmds: ['M', 'Q'], crds: [20, 100, 100, 40, 180, 100] }
 };
 
 describe('CustomCurveItem', () => {

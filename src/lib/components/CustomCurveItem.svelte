@@ -12,6 +12,7 @@
 		duplicateEntry,
 		updateEntryGridOptions
 	} from '$lib/state/path-library';
+	import { curveName } from '$lib/state/curve-name';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { m } from '$lib/paraglide/messages';
 	import type { PathLibraryEntry, Path } from '$lib/types';
@@ -35,7 +36,7 @@
 	}
 
 	function deleteEntry() {
-		deleteWithUndo(m.toast_curve_deleted({ name: entry.name }), () => removeEntry(entry.id));
+		deleteWithUndo(m.toast_curve_deleted({ name: curveName(entry) }), () => removeEntry(entry.id));
 	}
 
 	function commitRename(value: string) {
@@ -77,8 +78,8 @@
 				class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs hover:bg-muted"
 				onclick={() => onselect(entry.id)}
 			>
-				<PathThumbnail path={entry.path} secondaryPath={entry.secondaryPath} size={20} />
-				<span class="truncate">{entry.name}</span>
+				<PathThumbnail path={entry.path} size={20} />
+				<span class="truncate">{curveName(entry)}</span>
 			</button>
 			<Button
 				variant="ghost"

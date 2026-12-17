@@ -77,7 +77,6 @@ export type PathLibraryEntry = {
 	name: string;
 	createdAt: number;
 	path: Path;
-	secondaryPath: Path | null;
 	// Built-in default curves are author-provided and cannot be deleted by the user.
 	builtin?: boolean;
 	// Per-curve grid editor options; absent ⇒ DEFAULT_GRID_OPTIONS.

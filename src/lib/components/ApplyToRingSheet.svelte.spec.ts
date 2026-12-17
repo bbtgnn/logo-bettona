@@ -20,8 +20,7 @@ function entry(): PathLibraryEntry {
 		id: 'e1',
 		name: 'Forma',
 		createdAt: 1,
-		path: { cmds: [...PATH.cmds], crds: [...PATH.crds] },
-		secondaryPath: null
+		path: { cmds: [...PATH.cmds], crds: [...PATH.crds] }
 	};
 }
 

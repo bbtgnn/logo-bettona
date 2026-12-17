@@ -8,25 +8,13 @@
 	import CustomCurveItem from '$lib/components/CustomCurveItem.svelte';
 	import RingPreview from '$lib/components/RingPreview.svelte';
 	import PathThumbnail from '$lib/components/PathThumbnail.svelte';
-	import {
-		pathLibrary,
-		seedBuiltinCurves,
-		createCurveFromArc,
-		type ApplyTarget
-	} from '$lib/state/path-library';
+	import { pathLibrary, createCurveFromArc, type ApplyTarget } from '$lib/state/path-library';
 	import { composition, updateRingPathVariant, addRingWithPath } from '$lib/state/composition';
 	import ApplyToRingSheet from '$lib/components/ApplyToRingSheet.svelte';
 	import type { Path } from '$lib/types';
 	import { m } from '$lib/paraglide/messages';
+	import { curveName } from '$lib/state/curve-name';
 	import { currentLocale } from '$lib/state/locale.svelte';
-
-	// Seed the 10 builtin curves once. This intentionally mutates pathLibrary.entries
-	// (a localStorage-backed store) as a side effect — it cannot be a $derived because
-	// $derived must stay pure. seedBuiltinCurves() is itself idempotent (skips ids
-	// already present), so re-running on every effect flush is a no-op.
-	$effect(() => {
-		seedBuiltinCurves();
-	});
 
 	let baseOpen = $state(true);
 	let customOpen = $state(true);
@@ -89,8 +77,8 @@
 								class="flex items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted"
 								onclick={() => (selectedId = entry.id)}
 							>
-								<PathThumbnail path={entry.path} secondaryPath={entry.secondaryPath} size={28} />
-								<span class="truncate">{entry.name}</span>
+								<PathThumbnail path={entry.path} size={28} />
+								<span class="truncate">{curveName(entry)}</span>
 							</button>
 						{/each}
 					</Collapsible.CollapsibleContent>
@@ -138,7 +126,6 @@
 						{#key selected.id}
 							<RingPreview
 								path={selected.path}
-								secondaryPath={selected.secondaryPath}
 								copies={composition.copies}
 								baseRadius={composition.baseRadius}
 								ringIncrement={composition.ringIncrement}

@@ -6,19 +6,15 @@
 
 	let {
 		path,
-		secondaryPath = null,
 		copies = 8,
 		baseRadius,
 		ringIncrement,
-		morphT = 0,
 		size = 280
 	}: {
 		path: Path;
-		secondaryPath?: Path | null;
 		copies?: number;
 		baseRadius: number;
 		ringIncrement: number;
-		morphT?: number;
 		size?: number;
 	} = $props();
 
@@ -36,8 +32,8 @@
 					id: 'ring-preview-ring',
 					color: '#000000',
 					templatePath: path,
-					secondaryTemplatePath: secondaryPath ?? null,
-					morphT,
+					secondaryTemplatePath: null,
+					morphT: 0,
 					ringHeight: 0.12
 				}
 			],
