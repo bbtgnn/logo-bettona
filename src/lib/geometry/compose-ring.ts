@@ -23,7 +23,7 @@ export type ComposedRingTemplate = {
  */
 export function composeRingTemplate(
 	ring: Ring,
-	opts?: { ignoreMorph?: boolean }
+	opts?: { ignoreMorph?: boolean; ignoreWave?: boolean }
 ): ComposedRingTemplate {
 	let path = ring.templatePath;
 	if (!path) return { path: null, morphWarning: null };
@@ -38,7 +38,7 @@ export function composeRingTemplate(
 		}
 	}
 
-	if (ring.wave && ring.wave.amplitude > 0) {
+	if (!opts?.ignoreWave && ring.wave && ring.wave.amplitude > 0) {
 		path = applyWaveToPath(path, ring.wave);
 	}
 
