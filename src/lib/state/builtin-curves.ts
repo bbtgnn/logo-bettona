@@ -4,9 +4,10 @@ import { DEFAULT_RING_PATH } from './default';
 
 const CMDS3: Path['cmds'] = ['M', 'C', 'C'];
 
-// Le 8 forme base = primaria + secondaria dei 4 anelli in default.ts.
+// The first 8 base curves: the starting and the arrival shape of the four rings of the
+// June mark (its save is in fixtures/saved-projects.ts).
 const BASE: Path[] = [
-	// ring-default-0 primary
+	// ring 1, starting shape
 	{
 		cmds: CMDS3,
 		crds: [
@@ -15,7 +16,7 @@ const BASE: Path[] = [
 			62.76723670515267, 180, 65.60443479127704
 		]
 	},
-	// ring-default-0 secondary
+	// ring 1, arrival shape
 	{
 		cmds: CMDS3,
 		crds: [
@@ -24,7 +25,7 @@ const BASE: Path[] = [
 			53.24974080377392, 180, 56.08693888989829
 		]
 	},
-	// ring-default-1 primary
+	// ring 2, starting shape
 	{
 		cmds: CMDS3,
 		crds: [
@@ -33,7 +34,7 @@ const BASE: Path[] = [
 			85.72880473058197, 180, 87.56600281670634
 		]
 	},
-	// ring-default-1 secondary
+	// ring 2, arrival shape
 	{
 		cmds: CMDS3,
 		crds: [
@@ -42,7 +43,7 @@ const BASE: Path[] = [
 			131.92927937791822, 180, 84.7664774640426
 		]
 	},
-	// ring-default-2 primary
+	// ring 3, starting shape
 	{
 		cmds: CMDS3,
 		crds: [
@@ -51,7 +52,7 @@ const BASE: Path[] = [
 			62.972678447688594, 180, 63.80987653381297
 		]
 	},
-	// ring-default-2 secondary
+	// ring 3, arrival shape
 	{
 		cmds: CMDS3,
 		crds: [
@@ -60,7 +61,7 @@ const BASE: Path[] = [
 			79.21270102485613, 180, 80.0498991109805
 		]
 	},
-	// ring-default-3 primary
+	// ring 4, starting shape
 	{
 		cmds: CMDS3,
 		crds: [
@@ -69,7 +70,7 @@ const BASE: Path[] = [
 			30.75451657861113, 180, 90.80441568959164
 		]
 	},
-	// ring-default-3 secondary
+	// ring 4, arrival shape
 	{
 		cmds: CMDS3,
 		crds: [

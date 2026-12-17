@@ -25,7 +25,7 @@ An entry of the library (Tracciati), either a base curve (`builtin: true`, never
 _Avoid_: path, template, slot.
 
 **Arrival curve**:
-The Curve a Ring morphs toward (`arrivalCurveId`). It has the same number of points as the Ring's starting Curve and is never the same entry; applying a starting Curve with another number of points removes it.
+The Curve a Ring morphs toward (`arrivalCurveId`). It has the same number of points as the Ring's starting Curve; applying a starting Curve with another number of points removes it. The app always gives a new morph a Curve of its own, so that editing it leaves the starting one alone, but the designer may choose the same Curve for both.
 _Avoid_: secondary path, morph target.
 
 **Path / Path codec**:
