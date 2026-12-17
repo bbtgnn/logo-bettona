@@ -41,11 +41,21 @@ export type PersistedOptions<T extends object> = {
 	 * out of the undo history; a function = the fields undo records and puts back.
 	 */
 	undoable?: boolean | ((state: T) => Partial<T>);
+	/**
+	 * States of other persisted stores this one refers to. Before every write of this
+	 * store (automatic rewrite on load, write effect, `flushPersistedWrites`) each listed
+	 * store is written first, even while writes are held. If one cannot be saved, this
+	 * store does not write and tries again on its next change or flush, so saved data
+	 * never refers to something that was not saved.
+	 */
+	savedAfter?: object[];
 };
 
-type Store = { flush: () => void };
+/** `flush` returns true when reloading now would give the current value: nothing left to write, or written. */
+type Store = { flush: () => boolean };
 
 const stores: Store[] = [];
+const storeOf = new WeakMap<object, Store>();
 // Reactive so that registering or releasing a hold re-runs every store's write effect.
 const holds = $state<Array<() => boolean>>([]);
 
@@ -64,6 +74,7 @@ export function holdWritesWhile(predicate: () => boolean): () => void {
 
 /** Writes every changed store now, even while held (page hidden or unloaded). */
 export function flushPersistedWrites(): void {
+	// Every store gets its chance, even when an earlier one fails.
 	for (const store of stores) store.flush();
 }
 
@@ -100,7 +111,8 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 		normalize,
 		migrations,
 		crossTab = true,
-		undoable = true
+		undoable = true,
+		savedAfter = []
 	} = options;
 	const serialize = options.serialize ?? ((state: T) => state);
 	const fresh = () => structuredClone(initial);
@@ -135,10 +147,23 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 	const state = $state(loaded);
 	let lastSaved = JSON.stringify(serialize(loaded));
 
+	// Writes the stores this one refers to; true only when all of them are saved.
+	// Every one is tried, whatever the others do.
+	const dependenciesSaved = (): boolean =>
+		untrack(() =>
+			savedAfter.map((dep) => storeOf.get(dep)?.flush() ?? true).every((saved) => saved)
+		);
+
 	if (rewriteLabel !== null && raw !== null) {
 		// Never replace saved data automatically unless its backup was written first.
 		if (writeRaw(backupKey(key, rewriteLabel), raw)) {
-			writeRaw(key, encodeEnvelope(version, lastSaved));
+			if (dependenciesSaved()) {
+				writeRaw(key, encodeEnvelope(version, lastSaved));
+			} else {
+				console.warn(`[persisted] kept "${key}" as stored: a store it refers to is not saved`);
+				// Not written yet: the write effect retries.
+				lastSaved = '';
+			}
 		} else {
 			console.warn(`[persisted] kept "${key}" as stored: its backup could not be written`);
 		}
@@ -162,10 +187,17 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 	};
 
 	const serialized = () => JSON.stringify(serialize($state.snapshot(state) as T));
-	const save = (next: string) => {
-		if (next === lastSaved || superseded) return;
-		if (newerVersionStored()) return supersede();
-		if (writeRaw(key, encodeEnvelope(version, next))) lastSaved = next;
+	const save = (next: string): boolean => {
+		if (superseded) return false;
+		if (next === lastSaved) return true;
+		if (newerVersionStored()) {
+			supersede();
+			return false;
+		}
+		if (!dependenciesSaved()) return false;
+		if (!writeRaw(key, encodeEnvelope(version, next))) return false;
+		lastSaved = next;
+		return true;
 	};
 
 	$effect.root(() => {
@@ -178,7 +210,9 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 		});
 	});
 
-	stores.push({ flush: () => save(serialized()) });
+	const store: Store = { flush: () => save(serialized()) };
+	stores.push(store);
+	storeOf.set(state, store);
 
 	const undoProjection = undoable === true ? serialize : undoable;
 	const registration =
