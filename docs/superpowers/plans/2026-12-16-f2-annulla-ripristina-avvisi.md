@@ -20,8 +20,9 @@
 - Testi solo in `messages/en.json` + `messages/it.json` con le stesse chiavi (test di parità `src/lib/messages-parity.spec.ts`); mai nei file generati in `src/lib/paraglide`.
 - Cronologia: solo per la sessione (non si salva). Limite `HISTORY_LIMIT = 100` passi; quiete `HISTORY_SETTLE_MS = 400`.
 - Fuori dall'Annulla (§8 della spec): caricamento file audio, permesso microfono (quindi `animationState.audioSource`), posizione della timeline, pannelli aperti/chiusi (`composition-ui`). Le modifiche arrivate da un'altra scheda non sono passi di questa scheda.
-- Durante il Play: nessun passo; Annulla/Ripristina disattivati; alla ripresa ciò che il Play ha cambiato non diventa un passo (anche le modifiche fatte mentre suonava non sono annullabili: prezzo accettato).
-- Scorciatoie: Cmd/Ctrl+Z annulla; Shift+Cmd/Ctrl+Z e Ctrl+Y ripristinano; ignorate quando il fuoco è in `input`, `textarea`, `select` o un elemento `contenteditable` (lì vale l'annulla del campo).
+- Durante il Play: nessun passo; Annulla/Ripristina disattivati; alla ripresa ciò che il Play ha cambiato non diventa un passo (anche le modifiche fatte mentre suonava non sono annullabili: prezzo accettato). Eliminare un anello o una curva mette prima in pausa, così l'eliminazione resta annullabile.
+- Annulla/Ripristina applicano allo stato attuale solo ciò che il passo ha cambiato: il lavoro arrivato da un'altra scheda o fatto durante il Play resta.
+- Scorciatoie: Cmd/Ctrl+Z annulla; Shift+Cmd/Ctrl+Z e Ctrl+Y ripristinano; ignorate solo quando il fuoco è in un campo di testo (`textarea`, `contenteditable`, `input` di tipo testuale: lì vale l'annulla del campo); dopo cursori, caselle, colori e menu a tendina valgono per il progetto.
 - Avvisi: in basso, 6 s (`TOAST_DURATION_MS = 6000`), al massimo 3 visibili; l'"Annulla" di un avviso annulla solo il suo passo e solo finché è l'ultimo.
 - Archivi spostati su `createPersisted`: chiavi invariate (`color-mode`, `canvas-format`, `composition-ui`, `path-library`), versione 1; i dati di oggi (senza busta) vengono convertiti con copia di sicurezza dallo strumento di F1.
 - Lingua: strategia paraglide `['custom-safeLocalStorage', 'preferredLanguage', 'baseLocale']`, stessa chiave `PARAGLIDE_LOCALE`.
