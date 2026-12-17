@@ -225,6 +225,9 @@ export function createPreviewPresenter() {
 		// the PNG is independent of the visible canvas (no flicker, free resolution scaling).
 		// The offscreen canvas starts transparent → background off yields a transparent PNG.
 		const tempScope = new paper.PaperScope();
+		// Without this, paper multiplies the canvas by the screen's pixel ratio: a 600 px PNG
+		// would come out at 1200 px on a Retina screen.
+		off.setAttribute('hidpi', 'off');
 		tempScope.setup(off);
 		renderStill(tempScope, { width, height, padding: 32 * scale });
 		if (includeBackground) paintBackground(tempScope);
