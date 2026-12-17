@@ -137,4 +137,17 @@ describe('preview-presenter views', () => {
 		await frames(3);
 		expect(mounted.canvas.toDataURL()).toBe(plain);
 	});
+
+	it('the flat drawing takes the canvas box back from the kaleidoscope', () => {
+		setAspectRatio('16:9');
+		setKaleidoscopeEnabled(true);
+		mounted = mountWithView('layout');
+		const box = () => [mounted!.canvas.style.width, mounted!.canvas.style.height];
+		expect(box()).toEqual(['600px', '338px']);
+
+		mounted.setView('mark');
+		setAspectRatio('1:1');
+		flushSync();
+		expect(box()).toEqual(['600px', '600px']);
+	});
 });

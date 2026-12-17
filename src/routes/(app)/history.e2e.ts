@@ -171,7 +171,7 @@ test('visiting every section adds no undo step', async ({ page }) => {
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
 });
 
-test('deleting a curve while the timeline plays offers Undo, which brings it back', async ({
+test('deleting a curve right after leaving a playing timeline offers Undo, which brings it back', async ({
 	page
 }) => {
 	await seed(page);
@@ -183,9 +183,10 @@ test('deleting a curve while the timeline plays offers Undo, which brings it bac
 
 	await page.getByTestId('nav-animate').click();
 	await page.getByTestId('timeline-play').click();
-	await page.getByTestId('nav-paths').click();
-	// Still playing: the step of the new curve cannot be undone right now.
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
+	// Leaving Animate pauses it: the step of the new curve can be undone again.
+	await page.getByTestId('nav-paths').click();
+	await expect(page.getByTestId('history-undo')).toBeEnabled();
 
 	await deleteCurve.click();
 	await expect(deleteCurve).toHaveCount(0);
@@ -193,7 +194,7 @@ test('deleting a curve while the timeline plays offers Undo, which brings it bac
 	await expect(deleteCurve).toHaveCount(1);
 });
 
-test('deleting a ring while the timeline plays offers Undo, which brings it back', async ({
+test('deleting a ring right after leaving a playing timeline offers Undo, which brings it back', async ({
 	page
 }) => {
 	await seed(page);
@@ -203,8 +204,9 @@ test('deleting a ring while the timeline plays offers Undo, which brings it back
 
 	await page.getByTestId('nav-animate').click();
 	await page.getByTestId('timeline-play').click();
-	await page.getByTestId('nav-editor').click();
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
+	await page.getByTestId('nav-editor').click();
+	await expect(page.getByTestId('history-undo')).toBeEnabled();
 
 	await page.getByTestId('ring-delete-1').click();
 	await expect(page.getByTestId('ring-delete-1')).toHaveCount(0);

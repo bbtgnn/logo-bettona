@@ -254,6 +254,9 @@ export function createPreviewPresenter() {
 			if (canvas.width !== Math.floor(width * scope!.view.pixelRatio)) {
 				scope!.view.viewSize = new paper.Size(1, 1);
 			}
+			// Same for the CSS box, which paper only updates on a hi-DPI screen.
+			canvas.style.width = `${width}px`;
+			canvas.style.height = `${height}px`;
 			pipeline!.render({
 				composition,
 				scope: scope!,

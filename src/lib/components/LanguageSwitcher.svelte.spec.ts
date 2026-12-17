@@ -1,6 +1,7 @@
 import { page } from 'vitest/browser';
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { exportStatus } from '$lib/state/export-status.svelte';
 import LanguageSwitcher from './LanguageSwitcher.svelte';
 import { currentLocale, switchLocale } from '$lib/state/locale.svelte';
 
@@ -20,5 +21,17 @@ describe('LanguageSwitcher', () => {
 		render(LanguageSwitcher);
 		await page.getByTestId('language-switcher').selectOptions('it');
 		expect(currentLocale()).toBe('it');
+	});
+
+	it('is off while a video records: a switch would replace the canvas being captured', async () => {
+		render(LanguageSwitcher);
+		const select = page.getByTestId('language-switcher');
+		await expect.element(select).toBeEnabled();
+		exportStatus.rendering = true;
+		try {
+			await expect.element(select).toBeDisabled();
+		} finally {
+			exportStatus.rendering = false;
+		}
 	});
 });
