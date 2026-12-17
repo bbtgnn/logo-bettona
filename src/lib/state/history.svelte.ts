@@ -234,4 +234,15 @@ if (typeof window !== 'undefined') {
 	);
 	window.addEventListener('pointerup', release, { capture: true });
 	window.addEventListener('pointercancel', release, { capture: true });
+	// A release can get lost (the window loses focus, a context menu opens): without these
+	// the gesture would never end and later edits would pile up in its step.
+	// Not in the capture phase, which would also see every element's own blur.
+	window.addEventListener('blur', release);
+	window.addEventListener(
+		'pointermove',
+		(event) => {
+			if (pointerDown && event.buttons === 0) release();
+		},
+		{ capture: true }
+	);
 }

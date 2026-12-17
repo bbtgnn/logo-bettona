@@ -309,4 +309,51 @@ describe('history', () => {
 		parse.mockRestore();
 		expect(calls).toBe(0);
 	});
+
+	it.each([
+		{ lost: 'the window loses focus', signal: () => new Event('blur') },
+		{
+			lost: 'the pointer moves with no button held',
+			signal: () => new PointerEvent('pointermove', { buttons: 0 })
+		}
+	])('ends a gesture whose release never arrived when $lost', async ({ signal }) => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { v: 0 });
+		window.dispatchEvent(new PointerEvent('pointerdown', { buttons: 1 }));
+		state.v = 1;
+		settle(h);
+		expect(h.history.canUndo).toBe(false);
+		window.dispatchEvent(signal());
+		expect(h.history.canUndo).toBe(true);
+		// Later edits close on their own again.
+		state.v = 2;
+		settle(h);
+		h.history.undo();
+		expect(state.v).toBe(1);
+	});
+
+	it('keeps the gesture open while the button is held and focus moves inside the page', async () => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { v: 0 });
+		const field = document.body.appendChild(document.createElement('input'));
+		field.focus();
+		window.dispatchEvent(new PointerEvent('pointerdown', { buttons: 1 }));
+		state.v = 1;
+		settle(h);
+		window.dispatchEvent(new PointerEvent('pointermove', { buttons: 1 }));
+		field.dispatchEvent(new FocusEvent('blur'));
+		field.remove();
+		expect(h.history.canUndo).toBe(false);
+		window.dispatchEvent(new PointerEvent('pointerup'));
+		expect(h.history.canUndo).toBe(true);
+	});
+
+	it('leaves a pending edit open when the pointer moves without a gesture', async () => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { v: 0 });
+		state.v = 1;
+		flushSync();
+		window.dispatchEvent(new PointerEvent('pointermove', { buttons: 0 }));
+		expect(h.history.canUndo).toBe(false);
+	});
 });
