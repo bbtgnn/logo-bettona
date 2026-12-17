@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '$lib/paraglide/messages';
 	import paper from 'paper';
 	import type { Path, Ring } from '$lib/types';
 	import { composeRingTemplate } from '$lib/geometry/compose-ring';
@@ -99,10 +100,10 @@
 	<span
 		class="absolute top-2 left-2 rounded bg-background/80 px-1.5 py-0.5 text-[10px] text-muted-foreground"
 	>
-		Wave preview
+		{m.animate_wave_preview()}
 	</span>
 	{#if !template}
-		<span class="text-xs text-muted-foreground">Add a ring path to preview the wave</span>
+		<span class="text-xs text-muted-foreground">{m.animate_preview_no_shape()}</span>
 	{/if}
 	<canvas {@attach paperCanvas(draw)} width="200" height="200" class="h-full w-full"></canvas>
 </div>

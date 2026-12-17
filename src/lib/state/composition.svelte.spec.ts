@@ -85,7 +85,7 @@ describe('composition ring morph actions', () => {
 		const result = compositionModule.updateRingPathVariant(0, 'secondary', incompatible);
 		expect(result.ok).toBe(false);
 		if (result.ok) throw new Error('expected failure');
-		expect(result.reason).toBe('Path commands must match exactly to interpolate');
+		expect(result.reason).toBe('commands-mismatch');
 		expect(compositionModule.composition.rings[0]).toEqual(before);
 	});
 

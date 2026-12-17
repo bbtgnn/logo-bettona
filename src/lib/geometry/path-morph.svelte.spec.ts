@@ -28,7 +28,7 @@ describe('validatePathCompatibility', () => {
 
 		expect(validatePathCompatibility(primaryPath, mismatchPath)).toEqual({
 			ok: false,
-			reason: 'Path commands must match exactly to interpolate'
+			reason: 'commands-mismatch'
 		});
 	});
 });

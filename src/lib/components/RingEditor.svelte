@@ -24,10 +24,12 @@
 	import { importSvg } from '$lib/geometry/svg-import';
 	import { saveEntry } from '$lib/state/path-library';
 	import { m } from '$lib/paraglide/messages';
+	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCanvas from './RingCanvas.svelte';
 	import type { Ring } from '$lib/types';
 	import type { PathLibraryEntry } from '$lib/types';
+	import type { RingPathError } from '$lib/state/composition';
 	import type { ApplySlot } from '$lib/state/path-library';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
 
@@ -49,11 +51,11 @@
 
 	let open = $state(false);
 	let importError = $state<string | null>(null);
-	let ringPathError = $state<string | null>(null);
+	let ringPathError = $state<RingPathError | null>(null);
 	let saveStatus = $state<string | null>(null);
 	let saveStatusTimer: ReturnType<typeof setTimeout> | null = null;
 	let libraryOpen = $state(false);
-	let libraryApplyError = $state<string | null>(null);
+	let libraryApplyError = $state<RingPathError | null>(null);
 
 	function deleteRing() {
 		const name = ringLabel(ring, index);
@@ -195,7 +197,7 @@
 			/>
 
 			{#if ringPathError}
-				<p class="text-xs text-destructive">{ringPathError}</p>
+				<p class="text-xs text-destructive">{ringPathErrorText(ringPathError)}</p>
 			{/if}
 
 			<div class="flex flex-wrap items-center gap-2">
@@ -225,7 +227,7 @@
 
 			{#if libraryApplyError}
 				<p class="text-xs text-destructive" data-testid="ring-library-apply-error-{index}">
-					{libraryApplyError}
+					{ringPathErrorText(libraryApplyError)}
 				</p>
 			{/if}
 

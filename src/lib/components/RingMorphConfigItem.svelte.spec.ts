@@ -39,6 +39,19 @@ describe('RingMorphConfigItem', () => {
 		expect(page.getByText('Ring 1').query()).toBeNull();
 	});
 
+	it('explains an incompatible shape in the current language', async () => {
+		composition.rings = [ring(true)];
+		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
+		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
+		const svg =
+			'<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 C1 1 2 2 3 3 C4 4 5 5 6 0"/></svg>';
+		await userEvent.upload(
+			page.getByLabelText('Import SVG'),
+			new File([svg], 'shape.svg', { type: 'image/svg+xml' })
+		);
+		await expect.element(page.getByText(/can't be used for the morph/)).toBeInTheDocument();
+	});
+
 	it('creating a morph target adds a secondary path to the ring', async () => {
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));

@@ -12,7 +12,7 @@ import type {
 import type { PrintFormatId, Orientation } from '$lib/geometry/print-format';
 import { orientedDimensionsMm } from '$lib/geometry/print-format';
 import { applyColors } from '$lib/color/apply';
-import { validatePathCompatibility } from '$lib/geometry/path-morph';
+import { validatePathCompatibility, type PathMismatch } from '$lib/geometry/path-morph';
 import { composition } from './composition-persistence.svelte';
 import { newRingId } from './ring-id';
 import { createPersisted } from './persisted.svelte';
@@ -269,7 +269,15 @@ export function removeRingMorphTarget(index: number) {
 	);
 }
 
-export type UpdateRingPathVariantResult = { ok: true } | { ok: false; reason: string };
+/** Why a shape was not applied to a ring. A code, not a sentence: the UI translates it. */
+export type RingPathError =
+	| PathMismatch
+	| 'ring-not-found'
+	| 'primary-needed-by-morph'
+	| 'arrival-needs-remove'
+	| 'primary-missing';
+
+export type UpdateRingPathVariantResult = { ok: true } | { ok: false; reason: RingPathError };
 
 /**
  * Updates primary or secondary template path. Editing the secondary enforces strict
@@ -285,12 +293,12 @@ export function updateRingPathVariant(
 ): UpdateRingPathVariantResult {
 	const ring = composition.rings[index];
 	if (!ring) {
-		return { ok: false, reason: 'Ring not found' };
+		return { ok: false, reason: 'ring-not-found' };
 	}
 
 	if (variant === 'primary') {
 		if (!path && ring.secondaryTemplatePath) {
-			return { ok: false, reason: 'Primary path cannot be empty while a morph target exists' };
+			return { ok: false, reason: 'primary-needed-by-morph' };
 		}
 		if (path && ring.secondaryTemplatePath) {
 			const compatibility = validatePathCompatibility(path, ring.secondaryTemplatePath);
@@ -313,10 +321,10 @@ export function updateRingPathVariant(
 
 	// secondary
 	if (!path) {
-		return { ok: false, reason: 'Use Remove morph target to clear the secondary path' };
+		return { ok: false, reason: 'arrival-needs-remove' };
 	}
 	if (!ring.templatePath) {
-		return { ok: false, reason: 'Primary path is required to edit a morph target' };
+		return { ok: false, reason: 'primary-missing' };
 	}
 	const compatibility = validatePathCompatibility(ring.templatePath, path);
 	if (!compatibility.ok) {
