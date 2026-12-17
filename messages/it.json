@@ -217,5 +217,7 @@
 	"tracciati_grid_snap": "Aggancia",
 	"tracciati_grid_constrain_hint": "Premi SHIFT per vincolare a 45°",
 	"tracciati_apply": "Usa questa curva",
-	"toast_dismiss": "Chiudi"
+	"toast_dismiss": "Chiudi",
+	"toast_undo": "Annulla",
+	"toast_ring_deleted": "{name} eliminato"
 }

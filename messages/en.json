@@ -217,5 +217,7 @@
 	"tracciati_grid_snap": "Snap",
 	"tracciati_grid_constrain_hint": "Hold SHIFT to constrain to 45°",
 	"tracciati_apply": "Use this curve",
-	"toast_dismiss": "Dismiss"
+	"toast_dismiss": "Dismiss",
+	"toast_undo": "Undo",
+	"toast_ring_deleted": "{name} deleted"
 }

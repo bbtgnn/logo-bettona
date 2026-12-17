@@ -19,6 +19,7 @@
 		composition
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
+	import { showUndoToast } from '$lib/state/undo-toast';
 	import { importSvg } from '$lib/geometry/svg-import';
 	import { saveEntry } from '$lib/state/path-library';
 	import { m } from '$lib/paraglide/messages';
@@ -52,6 +53,12 @@
 	let saveStatusTimer: ReturnType<typeof setTimeout> | null = null;
 	let libraryOpen = $state(false);
 	let libraryApplyError = $state<string | null>(null);
+
+	function deleteRing() {
+		const name = ring.name?.trim() || m.editor_ring_label({ index: index + 1 });
+		removeRing(index);
+		showUndoToast(m.toast_ring_deleted({ name }));
+	}
 
 	function clonePath(p: { cmds: string[]; crds: number[] }) {
 		return { cmds: [...p.cmds], crds: [...p.crds] } as NonNullable<Ring['templatePath']>;
@@ -159,8 +166,9 @@
 				variant="ghost"
 				size="icon"
 				class="h-6 w-6 text-muted-foreground hover:text-destructive"
-				onclick={() => removeRing(index)}
+				onclick={deleteRing}
 				aria-label={m.editor_ring_delete()}
+				data-testid="ring-delete-{index}"
 			>
 				<Trash size={14} />
 			</Button>
