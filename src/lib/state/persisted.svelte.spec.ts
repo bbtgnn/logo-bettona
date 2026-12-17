@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { flushSync } from 'svelte';
 import {
+	asConversion,
 	createPersisted,
 	flushPersistedWrites,
 	holdWritesWhile,
+	savedData,
 	type PersistedOptions
 } from './persisted.svelte';
 import { history } from './history.svelte';
@@ -183,6 +185,24 @@ describe('createPersisted: other tabs', () => {
 });
 
 describe('createPersisted: data saved by a newer version of the app', () => {
+	// First: the flag stays up once any store of this module is superseded.
+	it('says this tab no longer saves, only once a newer version has written', () => {
+		const key = freshKey();
+		const state = make(key);
+		localStorage.setItem(key, JSON.stringify({ n: 9, label: 'pre-versioning' }));
+		flushSync(() => (state.n = 1));
+		const changes: boolean[] = [];
+		const stop = $effect.root(() => {
+			$effect(() => void changes.push(savedData.outdated));
+		});
+		flushSync();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const newer = envelope({ n: 50, label: 'v2' }, 2);
+		window.dispatchEvent(new StorageEvent('storage', { key, newValue: newer }));
+		flushSync();
+		expect(changes).toEqual([false, true]);
+		stop();
+	});
 	it('does not apply it from another tab and never writes over it', () => {
 		const key = freshKey();
 		const state = make(key);
@@ -429,6 +449,69 @@ describe('createPersisted: a rewrite that did not happen stays pending', () => {
 		const state = make(key);
 		flushSync(() => (state.n = 9));
 		expect(stored(key)).toEqual({ $version: 1, data: { n: 9, label: 'old' } });
+	});
+	describe('a conversion of one store that adds to another', () => {
+		/** Both stores saved at version 0; converting the second adds to the first. */
+		function convertBoth(blocked: (depKey: string, key: string) => string[]) {
+			const depKey = freshKey();
+			const key = freshKey();
+			localStorage.setItem(depKey, oldRaw);
+			localStorage.setItem(key, oldRaw);
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const names = blocked(depKey, key);
+			const real = Storage.prototype.setItem;
+			const blocker = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+				this: Storage,
+				k,
+				v
+			) {
+				if (names.includes(k)) throw new DOMException('full', 'QuotaExceededError');
+				return real.call(this, k, v);
+			});
+			const dep = make(depKey);
+			flushSync();
+			const state = make(key, {
+				savedAfter: [dep],
+				normalize: (data) => {
+					asConversion(dep, () => (dep.label = 'added'));
+					return normalizeDoc(data);
+				}
+			});
+			flushSync();
+			flushPersistedWrites();
+			return { depKey, key, dep, state, blocker };
+		}
+
+		it('is still the converted value: the stored one waits for its backup', () => {
+			const { depKey, key, dep, blocker } = convertBoth((d) => [backupOf(d)]);
+			expect(dep.label).toBe('added');
+			expect(localStorage.getItem(depKey)).toBe(oldRaw);
+			expect(localStorage.getItem(key)).toBe(oldRaw);
+
+			blocker.mockRestore();
+			flushPersistedWrites();
+			expect(localStorage.getItem(backupOf(depKey))).toBe(oldRaw);
+			expect(stored(depKey).data).toEqual({ n: 5, label: 'added' });
+			expect(stored(key).$version).toBe(1);
+		});
+		it('is written, backup or not, as soon as a real change refers to it', () => {
+			const { depKey, key, state } = convertBoth((d, k) => [backupOf(d), backupOf(k)]);
+			expect(localStorage.getItem(depKey)).toBe(oldRaw);
+			flushSync(() => (state.n = 9));
+			expect(stored(key).data).toEqual({ n: 9, label: 'old' });
+			expect(stored(depKey).data).toEqual({ n: 5, label: 'added' });
+		});
+		it('does not hide a real change already made to the other store', () => {
+			const key = freshKey();
+			localStorage.setItem(key, oldRaw);
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			failFor(() => backupOf(key));
+			const state = make(key);
+			state.n = 9;
+			asConversion(state, () => (state.label = 'added'));
+			flushSync();
+			expect(stored(key).data).toEqual({ n: 9, label: 'added' });
+		});
 	});
 	it('backs up and rewrites an older version written by another tab', () => {
 		const key = freshKey();

@@ -24,6 +24,15 @@
 			otherUses.map((use) => use.index).filter((i) => i !== index)
 		)
 	);
+	const inBothShapes = $derived(otherUses.some((use) => use.index === index));
+	const usedElsewhere = $derived(
+		[
+			otherRings && m.curve_also_used_by({ rings: otherRings }),
+			inBothShapes && (curveSlot === 'shape' ? m.curve_also_arrival() : m.curve_also_start())
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 </script>
 
 {#if curve}
@@ -33,10 +42,8 @@
 				{curveSlot === 'shape' ? m.curve_in_use_label() : m.curve_arrival_label()}
 			</span>
 			{curveName(curve)}
-			{#if otherRings}
-				<span class="text-muted-foreground">
-					· {m.curve_also_used_by({ rings: otherRings })}
-				</span>
+			{#if usedElsewhere}
+				<span class="text-muted-foreground">· {usedElsewhere}</span>
 			{/if}
 		</p>
 		<Button

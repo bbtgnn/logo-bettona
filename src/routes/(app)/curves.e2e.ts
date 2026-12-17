@@ -9,7 +9,8 @@ const ARCH: Shape = {
 	cmds: ['M', 'C', 'C'],
 	crds: [20, 150, 50, 150, 70, 50, 100, 50, 130, 50, 150, 150, 180, 150]
 };
-// Base curve 1 (`builtin-0`), as the library holds it.
+// Base curve 1, as the library holds it: the shape of `builtin-0` in
+// src/lib/state/builtin-curves.ts, which `savedNow` links. It tells where its points are drawn.
 const CURVE_1: Shape = {
 	cmds: ['M', 'C', 'C'],
 	crds: [
@@ -133,6 +134,7 @@ async function openCurveEditor(page: Page, id: string) {
 
 test('a project saved by the previous version opens with the same picture', async ({ page }) => {
 	await seed(page, savedBefore);
+	await expect(page.getByTestId('toast')).toContainText('Ora gli anelli usano le curve');
 
 	await expect.poll(async () => (await stored(page, 'composition'))?.$version).toBe(2);
 	const [first, second] = await storedRings(page);
@@ -146,6 +148,7 @@ test('a project saved by the previous version opens with the same picture', asyn
 	const curves = (await storedCurves(page)).length;
 	await page.reload();
 	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	await expect(page.getByTestId('toast')).toHaveCount(0);
 	expect((await storedCurves(page)).length).toBe(curves);
 	expect((await storedRings(page)).map((r) => r.curveId)).toEqual([first.curveId, first.curveId]);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
@@ -193,8 +196,9 @@ test('dragging a point of a base curve in a ring makes one copy for that ring', 
 	const [ring1, ring2] = await storedRings(page);
 	expect(ring1.curveId).not.toBe('builtin-0');
 	expect(ring2.curveId).toBe('builtin-0');
-	const copies = (await storedCurves(page)).filter((c) => c.name === 'Curva 1 (copia)');
-	expect(copies).toHaveLength(1);
+	// Any copy counts, whatever its number: one per move of the drag would be many.
+	const copies = (await storedCurves(page)).filter((c) => c.name.includes('(copia)'));
+	expect(copies.map((c) => c.name)).toEqual(['Curva 1 (copia)']);
 
 	await openCard(page, 'Anello 2');
 	await expect(page.getByTestId('ring-curve-info-1')).toContainText('Curva 1');
@@ -215,7 +219,7 @@ test('deleting a curve in use keeps the mark, and Undo brings the curve back', a
 	await page.getByTestId('nav-paths').click();
 	await page.getByTestId(`custom-delete-${curveId}`).click();
 	await expect(page.getByTestId(`custom-curve-${curveId}`)).toBeHidden();
-	await expect(page.getByTestId('toast')).toContainText('Copia propria per');
+	await expect(page.getByTestId('toast').filter({ hasText: 'Copia propria per' })).toBeVisible();
 
 	const [first, second] = await storedRings(page);
 	expect(first.curveId).not.toBe(second.curveId);

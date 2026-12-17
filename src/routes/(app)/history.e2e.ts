@@ -91,7 +91,7 @@ test('deleting a ring offers Undo, which brings it back with its animation', asy
 	await page.getByTestId('ring-delete-0').click();
 	await expect(page.getByTestId('ring-delete-0')).toBeHidden();
 	await expect.poll(storedTracks).not.toContain('ring.r1.morphT');
-	await expect(page.getByTestId('toast')).toBeVisible();
+	await expect(page.getByTestId('toast').filter({ hasText: 'Ring 1 deleted' })).toBeVisible();
 	await page.getByTestId('toast-action').click();
 	await expect(page.getByTestId('ring-delete-0')).toBeVisible();
 	await expect.poll(storedTracks).toContain('ring.r1.morphT');

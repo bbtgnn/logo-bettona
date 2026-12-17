@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Composition, Path, Ring } from '$lib/types';
 import { withBuiltinCurves } from './builtin-curves';
-import { createPersistedComposition, normalizeComposition } from './composition-persistence.svelte';
+import {
+	createPersistedComposition,
+	normalizeComposition,
+	takeRingsLinked
+} from './composition-persistence.svelte';
 import { DEFAULT_COMPOSITION, DEFAULT_RING_PATH } from './default';
 import { FOUR_RINGS_WITH_MORPH, MORPH_JUST_CREATED } from './fixtures/saved-projects';
 import { history } from './history.svelte';
@@ -338,6 +342,43 @@ describe('a project whose rings carry their own shapes', () => {
 		);
 	});
 
+	it('keeps the old library too while its backup cannot be written', () => {
+		const backup = 'bettona-backup:path-library:v1';
+		const setItem = Storage.prototype.setItem;
+		const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+			this: Storage,
+			name: string,
+			value: string
+		) {
+			if (name === backup) throw new DOMException('full', 'QuotaExceededError');
+			setItem.call(this, name, value);
+		});
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const oldCurve = { id: 'old', name: 'Vecchia', createdAt: 1, path: LINE };
+		const oldLibrary = JSON.stringify({ $version: 1, data: { entries: [oldCurve] } });
+		localStorage.setItem('path-library', oldLibrary);
+		window.dispatchEvent(
+			new StorageEvent('storage', { key: 'path-library', newValue: oldLibrary })
+		);
+		flushSync();
+
+		const raw = saveV1(MORPH_JUST_CREATED);
+		const state = createPersistedComposition(key, makeComposition());
+		flushSync();
+		flushPersistedWrites();
+		expect(userCurves().map((c) => c.name)).toEqual(['Vecchia', 'Petali', 'Petali · arrivo']);
+		expect(localStorage.getItem('path-library')).toBe(oldLibrary);
+		expect(localStorage.getItem(key)).toBe(raw);
+
+		blocked.mockRestore();
+		flushPersistedWrites();
+		expect(localStorage.getItem(backup)).toBe(oldLibrary);
+		expect(storedData('path-library').entries.map((e: { id: string }) => e.id)).toContain(
+			state.rings[0].curveId
+		);
+		expect(storedData(key).rings[0].curveId).toBe(state.rings[0].curveId);
+	});
+
 	it('converting is not an undo step', () => {
 		const before = history.latestStepId;
 		saveV1(MORPH_JUST_CREATED);
@@ -362,6 +403,44 @@ describe('a project whose rings carry their own shapes', () => {
 		expect(storedData(key).rings[0].curveId).toBe(state.rings[0].curveId);
 		expect(history.commit()).toBeNull();
 		expect(history.latestStepId).toBe(before);
+	});
+
+	describe('tells once that rings now use library curves', () => {
+		beforeEach(() => {
+			takeRingsLinked();
+		});
+		const saveV2 = () =>
+			localStorage.setItem(key, JSON.stringify({ $version: 2, data: makeComposition() }));
+
+		it('when saved rings are converted at load', () => {
+			saveV1(MORPH_JUST_CREATED);
+			createPersistedComposition(key, makeComposition());
+			expect(takeRingsLinked()).toBe(true);
+			expect(takeRingsLinked()).toBe(false);
+		});
+		it('when their curves were already in the library', () => {
+			saveV1(FOUR_RINGS_WITH_MORPH);
+			createPersistedComposition(key, makeComposition());
+			expect(userCurves()).toEqual([]);
+			expect(takeRingsLinked()).toBe(true);
+		});
+		it.each([
+			['on a first visit', () => {}],
+			['on data already converted', saveV2],
+			['on rings without a shape', () => void saveV1([{ id: 'a', templatePath: null }])],
+			['on data that is not a project', () => localStorage.setItem(key, '{"rings":3}')]
+		])('but not %s', (_label, save) => {
+			save();
+			createPersistedComposition(key, makeComposition());
+			expect(takeRingsLinked()).toBe(false);
+		});
+		it('but not for an old save another tab writes', () => {
+			const state = createPersistedComposition(key, makeComposition());
+			const raw = saveV1(MORPH_JUST_CREATED);
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw }));
+			expect(looks(state.rings)).toEqual(MORPH_JUST_CREATED);
+			expect(takeRingsLinked()).toBe(false);
+		});
 	});
 
 	it('leaves a ring alone when its curve is not in the library', () => {

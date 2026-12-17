@@ -7,7 +7,7 @@ import { pathLibrary } from './path-library';
 import { linkRings } from './ring-curves';
 import { newRingId } from './ring-id';
 import { ringLabel } from './ring-label';
-import { createPersisted } from './persisted.svelte';
+import { asConversion, createPersisted } from './persisted.svelte';
 import { isRecord } from './persisted-codec';
 
 /**
@@ -31,7 +31,7 @@ export type PersistedComposition = Omit<Composition, 'rings'> & { rings: Persist
  * Returns a copy of the composition with transient fields (`TRANSIENT_RING_FIELDS`)
  * removed from every ring. Persistence and the dirty-check both operate on this
  * shape, so audio-driven transients never reach localStorage and a reload never
- * restores them. The stored shape is byte-identical to the pre-transient format.
+ * restores them.
  */
 function stripTransients(composition: Composition): PersistedComposition {
 	return {
@@ -130,11 +130,25 @@ function linkToLibrary(c: Composition): Composition {
 		Date.now()
 	);
 	if (added.length > 0) {
-		withoutHistory(() => {
-			pathLibrary.entries = [...pathLibrary.entries, ...added];
-		});
+		withoutHistory(() =>
+			asConversion(pathLibrary, () => {
+				pathLibrary.entries = [...pathLibrary.entries, ...added];
+			})
+		);
 	}
 	return { ...c, rings };
+}
+
+let ringsLinked = false;
+
+/**
+ * True once, after the composition saved in this browser was loaded and some of its rings
+ * went from shapes of their own to library curves. For the UI, which tells the designer.
+ */
+export function takeRingsLinked(): boolean {
+	const linked = ringsLinked;
+	ringsLinked = false;
+	return linked;
 }
 
 /**
@@ -143,14 +157,24 @@ function linkToLibrary(c: Composition): Composition {
  * only `ring.wave` performs no write.
  */
 export function createPersistedComposition(key: string, initial: Composition): Composition {
-	return createPersisted<Composition>({
+	let loading = true;
+	const state = createPersisted<Composition>({
 		key,
 		version: COMPOSITION_STORAGE_VERSION,
 		initial,
-		normalize: (data) => linkToLibrary(normalizeStoredComposition(data, initial)),
+		normalize: (data) => {
+			const saved = normalizeStoredComposition(data, initial);
+			const linked = linkToLibrary(saved);
+			ringsLinked ||=
+				loading &&
+				linked.rings.some((r, i) => r.curveId !== null && saved.rings[i].curveId !== r.curveId);
+			return linked;
+		},
 		serialize: stripTransients,
 		savedAfter: [pathLibrary]
 	});
+	loading = false;
+	return state;
 }
 
 export const composition = createPersistedComposition('composition', DEFAULT_COMPOSITION);

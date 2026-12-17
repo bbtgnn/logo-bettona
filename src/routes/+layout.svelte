@@ -2,6 +2,7 @@
 	import './layout.css';
 	// Side effect: registers the safe locale strategy before any translated text renders.
 	import '$lib/state/locale.svelte';
+	import OutdatedTabNotice from '$lib/components/OutdatedTabNotice.svelte';
 	import Toaster from '$lib/components/Toaster.svelte';
 	import favicon from '$lib/assets/favicon.svg';
 	import { onNavigate } from '$app/navigation';
@@ -24,5 +25,6 @@
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
+<OutdatedTabNotice />
 {@render children()}
 <Toaster />

@@ -98,3 +98,38 @@ test('playing writes nothing until pause, and an old save keeps its backup', asy
 		)
 		.toBe(1);
 });
+
+test('a tab whose data a newer version has saved says so until it is reloaded', async ({
+	page
+}) => {
+	await page.goto('/editor');
+	await expect(page.getByTestId('nav-editor')).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+
+	const key = 'path-library';
+	const newer = JSON.stringify({ $version: 99, data: { entries: [] } });
+	await page.evaluate(
+		([key, newValue]) => {
+			localStorage.setItem(key, newValue);
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+		},
+		[key, newer]
+	);
+	const notice = page.getByRole('alert');
+	await expect(notice).toBeVisible();
+	// It covers neither the section nav nor the header.
+	for (const section of ['nav-animate', 'nav-composition', 'nav-paths']) {
+		await page.getByTestId(section).click();
+		await expect(notice).toBeVisible();
+	}
+	await page.getByTestId('header-about-link').click();
+	await expect(page).toHaveURL(/about/);
+	await expect(notice).toBeVisible();
+	expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe(newer);
+
+	const loaded = page.waitForEvent('load');
+	await notice.getByRole('button').click();
+	await loaded;
+	await expect(page.getByTestId('about-back-link')).toBeVisible();
+	await expect(notice).toHaveCount(0);
+});

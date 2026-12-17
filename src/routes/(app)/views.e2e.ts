@@ -115,7 +115,7 @@ test('a recording cannot be interrupted by changing section', async ({ page }) =
 	await page.getByRole('button', { name: 'Export animation' }).click();
 	await expect(page.getByRole('progressbar')).toBeVisible();
 	await page.getByTestId('nav-composition').click();
-	await expect(page.getByTestId('toast')).toBeVisible();
+	await expect(page.getByTestId('toast').filter({ hasText: 'Recording the video' })).toBeVisible();
 	await expect(page).toHaveURL(/animate/);
 
 	await download;

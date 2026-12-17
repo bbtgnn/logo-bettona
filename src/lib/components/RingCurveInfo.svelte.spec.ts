@@ -41,7 +41,9 @@ describe('RingCurveInfo', () => {
 		show();
 		await expect
 			.element(info())
-			.toHaveTextContent(/^Forma Petali · usata anche da Corona, Anello 4\s/);
+			.toHaveTextContent(
+				/^Forma Petali · usata anche da Corona, Anello 4 · usata anche come forma di arrivo\s+Stacca$/
+			);
 		renameRing(1, 'Bordo');
 		await expect.element(info()).toHaveTextContent('usata anche da Bordo, Anello 4');
 	});
@@ -61,12 +63,15 @@ describe('RingCurveInfo', () => {
 		project([ring('a', 'u1', 'u1')], [curve('u1', 'Petali', PETAL)]);
 		const { rerender } = show('arrival');
 		const arrivalInfo = page.getByTestId('morph-curve-info-0');
-		await expect.element(arrivalInfo).toHaveTextContent(/^Forma di arrivo Petali\s/);
-		expect(arrivalInfo.element().textContent).not.toContain('usata anche da');
+		await expect
+			.element(arrivalInfo)
+			.toHaveTextContent(/^Forma di arrivo Petali · usata anche come forma di partenza\s+Stacca$/);
 		await page.getByTestId('morph-detach-0').click();
 		expect(composition.rings[0].curveId).toBe('u1');
 		await rerender({ ring: composition.rings[0], index: 0, curveSlot: 'arrival' });
-		await expect.element(arrivalInfo).toHaveTextContent('Petali (copia)');
+		await expect
+			.element(arrivalInfo)
+			.toHaveTextContent(/^Forma di arrivo Petali \(copia\)\s+Stacca$/);
 		await expect.element(page.getByTestId('morph-detach-0')).toBeDisabled();
 	});
 
