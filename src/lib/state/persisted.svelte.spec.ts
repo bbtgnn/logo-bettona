@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { flushSync } from 'svelte';
 import { createPersisted, holdWritesWhile, type PersistedOptions } from './persisted.svelte';
+import { history } from './history.svelte';
 
 type Doc = { n: number; label: string; temp?: number };
 const INITIAL: Doc = { n: 0, label: 'a' };
@@ -206,5 +207,53 @@ describe('createPersisted: data saved by a newer version of the app', () => {
 		localStorage.setItem(key, JSON.stringify({ n: 9, label: 'pre-versioning' }));
 		flushSync(() => (state.n = 4));
 		expect(stored(key)).toEqual({ $version: 1, data: { n: 4, label: 'a' } });
+	});
+});
+
+describe('createPersisted: undo history', () => {
+	it('registers every store with the undo history', () => {
+		flushSync();
+		history.commit();
+		const state = make(freshKey());
+		flushSync(() => (state.n = 5));
+		history.commit();
+		history.undo();
+		expect(state.n).toBe(0);
+	});
+	it('keeps a store out of history with undoable: false', () => {
+		flushSync();
+		history.commit();
+		const state = make(freshKey(), { undoable: false });
+		flushSync(() => (state.n = 5));
+		history.commit();
+		history.undo();
+		expect(state.n).toBe(5);
+	});
+	it('leaves fields outside the undoable projection untouched by undo', () => {
+		flushSync();
+		history.commit();
+		const state = make(freshKey(), { undoable: ({ n }) => ({ n }) });
+		flushSync(() => {
+			state.n = 1;
+			state.label = 'x';
+		});
+		history.commit();
+		history.undo();
+		expect(state.n).toBe(0);
+		expect(state.label).toBe('x');
+	});
+	it('does not turn a change from another tab into an undo step', () => {
+		const key = freshKey();
+		const state = make(key);
+		flushSync();
+		history.commit();
+		const before = history.latestStepId;
+		window.dispatchEvent(
+			new StorageEvent('storage', { key, newValue: envelope({ n: 7, label: 'remote' }) })
+		);
+		flushSync();
+		expect(state.n).toBe(7);
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
 	});
 });

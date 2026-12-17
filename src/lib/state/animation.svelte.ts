@@ -24,8 +24,10 @@ import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
 import { keyframes } from './keyframes.svelte';
 import { KALEIDO_PARAMS } from './kaleidoscope-params';
 import { createPersisted, holdWritesWhile } from './persisted.svelte';
+import { suspendHistoryWhile, withoutHistory } from './history.svelte';
 import {
 	DEFAULT_ANIMATION_STATE,
+	historyAnimationState,
 	normalizeAnimationState,
 	sanitizeDurationSec,
 	sanitizeFps,
@@ -88,13 +90,15 @@ export type AnimationState = {
 
 // Saved between visits (see animation-persistence.ts for what is kept). Not synced
 // across tabs: playback and the audio source belong to each tab, and a remote write
-// would switch the source without going through setAudioSource.
+// would switch the source without going through setAudioSource. Undo leaves the audio
+// source alone (historyAnimationState).
 export const animationState = createPersisted<AnimationState>({
 	key: 'bettona-animation',
 	version: 1,
 	initial: DEFAULT_ANIMATION_STATE,
 	normalize: normalizeAnimationState,
 	serialize: serializeAnimationState,
+	undoable: historyAnimationState,
 	crossTab: false
 });
 
@@ -102,6 +106,9 @@ export const animationState = createPersisted<AnimationState>({
 // morph and wave config): every persisted store waits until playback stops, then
 // writes once.
 holdWritesWhile(() => animationState.isPlaying);
+// For the same reason playback is not undoable: the history records nothing while it
+// runs, and what it changed becomes the baseline once it stops, without a step.
+suspendHistoryWhile(() => animationState.isPlaying);
 
 let lastRingCount = 0;
 let animatedIndices: number[] = [];
@@ -322,17 +329,21 @@ export function applyKeyframes(progress: number): void {
 
 /**
  * Move the playhead to a normalized position and drive the preview to it. This is the
- * scrubbing entry point; tick() does the same continuously while playing.
+ * scrubbing entry point; tick() does the same continuously while playing. Neither the
+ * playhead nor the values its keyframes apply are undo steps.
  */
 export function scrubTo(progress: number): void {
-	animationState.progress = clamp01(progress);
-	applyKeyframes(animationState.progress);
+	withoutHistory(() => {
+		animationState.progress = clamp01(progress);
+		applyKeyframes(animationState.progress);
+	});
 }
 
 /**
  * Re-drive the kaleidoscope preview from the current playhead after a keyframe edit.
  * No-op while playing — tick() already applies every frame. Owns the "only when paused"
- * rule so the keyframe-editing UI never has to repeat it.
+ * rule so the keyframe-editing UI never has to repeat it. Unlike scrubTo it records
+ * history: the values it re-applies join the keyframe edit's undo step.
  */
 export function refreshPreview(): void {
 	if (animationState.isPlaying) return;
@@ -515,8 +526,9 @@ export function togglePlay() {
 	frameRequestId = requestAnimationFrame(tick);
 }
 
+// Stop, and the morph blend it resets, are not undo steps.
 export function stopAnimation(resetProgress = true) {
-	stopInternal(resetProgress);
+	withoutHistory(() => stopInternal(resetProgress));
 }
 
 /**

@@ -2,11 +2,14 @@ import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { flushSync } from 'svelte';
 import {
 	animationState,
+	scrubTo,
 	setAnimationDurationSec,
+	setAudioSource,
 	setLayerEnabled,
 	stopAnimation,
 	togglePlay
 } from './animation.svelte';
+import { history } from './history.svelte';
 import { KALEIDO_GLOBAL_ROTATION as ROT, keyframes } from './keyframes.svelte';
 
 const keysWritten = (spy: MockInstance) => spy.mock.calls.map(([key]) => key as string);
@@ -48,5 +51,54 @@ describe('animation settings persistence', () => {
 		togglePlay(); // pause
 		flushSync();
 		expect(keysWritten(setItem).filter((k) => k === 'bettona-kaleidoscope')).toHaveLength(1);
+	});
+});
+
+describe('animation undo history', () => {
+	it('adds no undo step while playing and none on pause', async () => {
+		setLayerEnabled('kaleidoscope', true);
+		keyframes.ensureTrack(ROT);
+		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
+		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
+		keyframes.setTrackEnabled(ROT, true);
+		setAnimationDurationSec(2);
+		flushSync();
+		history.commit();
+		const before = history.latestStepId;
+		togglePlay();
+		flushSync();
+		expect(history.canUndo).toBe(false);
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		togglePlay(); // pause
+		flushSync();
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
+	});
+
+	it('adds no undo step for scrubbing the playhead or pressing Stop', () => {
+		setLayerEnabled('kaleidoscope', true);
+		keyframes.ensureTrack(ROT);
+		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
+		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
+		keyframes.setTrackEnabled(ROT, true);
+		flushSync();
+		history.commit();
+		const before = history.latestStepId;
+		scrubTo(0.5);
+		flushSync();
+		stopAnimation();
+		flushSync();
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
+	});
+
+	it('keeps the audio source out of undo', async () => {
+		flushSync();
+		history.commit();
+		await setAudioSource('off');
+		flushSync();
+		history.commit();
+		history.undo();
+		expect(animationState.audioSource).toBe('off');
 	});
 });
