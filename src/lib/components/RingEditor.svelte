@@ -20,6 +20,7 @@
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
+	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
 	import { saveEntry } from '$lib/state/path-library';
 	import { m } from '$lib/paraglide/messages';
@@ -55,7 +56,7 @@
 	let libraryApplyError = $state<string | null>(null);
 
 	function deleteRing() {
-		const name = ring.name?.trim() || m.editor_ring_label({ index: index + 1 });
+		const name = ringLabel(ring, index);
 		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
 	}
 
@@ -142,14 +143,14 @@
 				<DotsSixVertical size={16} />
 			</button>
 			<Collapsible.CollapsibleTrigger
-				class="flex flex-1 items-center gap-1 text-left text-sm font-medium hover:text-foreground"
+				class="flex min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium hover:text-foreground"
 			>
 				{#if open}
-					<CaretDown size={14} />
+					<CaretDown size={14} class="shrink-0" />
 				{:else}
-					<CaretRight size={14} />
+					<CaretRight size={14} class="shrink-0" />
 				{/if}
-				{ring.name?.trim() ? ring.name : m.editor_ring_label({ index: index + 1 })}
+				<span class="min-w-0 truncate">{ringLabel(ring, index)}</span>
 			</Collapsible.CollapsibleTrigger>
 			<Button
 				variant="ghost"

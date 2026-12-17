@@ -3,6 +3,7 @@
 	import { resolveZoneIntensity } from '$lib/geometry/zones';
 	import { m } from '$lib/paraglide/messages';
 	import ZonePreview from './ZonePreview.svelte';
+	import { ringLabel } from '$lib/state/ring-label';
 	import RingOverrideConfigItem from './RingOverrideConfigItem.svelte';
 	import type { Ring, ZoneIntensity } from '$lib/types';
 
@@ -62,7 +63,7 @@
 </script>
 
 <RingOverrideConfigItem
-	{index}
+	title={ringLabel(ring, index)}
 	{hasOverride}
 	onToggle={setOverride}
 	overrideId="zone-override-{index}"

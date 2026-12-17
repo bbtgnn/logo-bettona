@@ -6,6 +6,7 @@
 	import type { PathLibraryEntry, Ring } from '$lib/types';
 	import type { ApplyTarget } from '$lib/state/path-library';
 	import { composition } from '$lib/state/composition';
+	import { ringLabel } from '$lib/state/ring-label';
 	import { m } from '$lib/paraglide/messages';
 	import { untrack } from 'svelte';
 
@@ -73,7 +74,7 @@
 								checked={selected === i}
 								onchange={() => (selected = i)}
 							/>
-							<span class="flex-1">{m.editor_ring_label({ index: i + 1 })}</span>
+							<span class="min-w-0 flex-1 truncate">{ringLabel(ring, i)}</span>
 							<RingPreview
 								path={entry.path}
 								copies={composition.copies}

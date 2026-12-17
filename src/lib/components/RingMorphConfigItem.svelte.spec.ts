@@ -31,6 +31,14 @@ describe('RingMorphConfigItem', () => {
 		await expect.element(page.getByRole('button', { name: 'Create morph target' })).toBeInTheDocument();
 	});
 
+	it('calls the ring by its name, in the header and on the blend slider', async () => {
+		composition.rings = [{ ...ring(true), name: 'Petali' }];
+		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
+		await userEvent.click(page.getByRole('button', { name: 'Petali' }));
+		await expect.element(page.getByText('Petali (0.00)')).toBeInTheDocument();
+		expect(page.getByText('Ring 1').query()).toBeNull();
+	});
+
 	it('creating a morph target adds a secondary path to the ring', async () => {
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));

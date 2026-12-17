@@ -5,6 +5,7 @@
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import { composition, updateRingPathVariant, setRingMorphT } from '$lib/state/composition';
 	import { createRingMorph, removeRingMorph } from '$lib/state/animation';
+	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
 	import { m } from '$lib/paraglide/messages';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
@@ -69,7 +70,7 @@
 	}
 </script>
 
-<RingConfigShell {index} testid="ring-morph-config-{index}">
+<RingConfigShell title={ringLabel(ring, index)} testid="ring-morph-config-{index}">
 	{#snippet content()}
 		<div class="flex flex-col gap-1">
 			<span class="text-xs text-muted-foreground">{m.animate_morph_primary_label()}</span>
@@ -118,7 +119,7 @@
 
 			<div class="flex flex-col gap-1">
 				<span class="text-xs text-muted-foreground">
-					{m.editor_ring_label({ index: index + 1 })} ({(ring.morphT ?? 0).toFixed(2)})
+					{ringLabel(ring, index)} ({(ring.morphT ?? 0).toFixed(2)})
 				</span>
 				<Slider
 					type="single"
