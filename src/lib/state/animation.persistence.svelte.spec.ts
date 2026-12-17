@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { flushSync } from 'svelte';
 import {
 	animationState,
+	audioSource,
+	createRingMorph,
 	scrubTo,
 	setAnimationDurationSec,
 	setAudioSource,
@@ -9,6 +11,7 @@ import {
 	stopAnimation,
 	togglePlay
 } from './animation.svelte';
+import { composition } from './composition';
 import { history } from './history.svelte';
 import { KALEIDO_GLOBAL_ROTATION as ROT, keyframes } from './keyframes.svelte';
 
@@ -92,6 +95,23 @@ describe('animation undo history', () => {
 		expect(history.latestStepId).toBe(before);
 	});
 
+	it('adds no undo step for pressing Stop while paused mid-morph', async () => {
+		setAnimationDurationSec(2);
+		createRingMorph(0);
+		togglePlay();
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		togglePlay(); // pause: ring 0 is part-way through its morph
+		flushSync();
+		history.commit();
+		const before = history.latestStepId;
+		expect(composition.rings[0].morphT).toBeGreaterThan(0);
+		stopAnimation(); // resets the blend to 0
+		flushSync();
+		expect(composition.rings[0].morphT).toBe(0);
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
+	});
+
 	it('keeps the audio source out of undo', async () => {
 		flushSync();
 		history.commit();
@@ -100,5 +120,18 @@ describe('animation undo history', () => {
 		history.commit();
 		history.undo();
 		expect(animationState.audioSource).toBe('off');
+	});
+
+	it('stops the audio source when undo turns off the last audio layer', () => {
+		flushSync();
+		history.commit();
+		setLayerEnabled('audioBars', true);
+		flushSync();
+		history.commit();
+		const stop = vi.spyOn(audioSource, 'stop');
+		history.undo();
+		flushSync();
+		expect(animationState.layers.audioBars).toBe(false);
+		expect(stop).toHaveBeenCalled();
 	});
 });

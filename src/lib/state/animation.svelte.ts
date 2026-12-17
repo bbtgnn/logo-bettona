@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import {
 	composition,
 	createRingMorphTarget,
@@ -128,6 +129,20 @@ const audioSource = createAudioSource({
 	getRingCount: () => composition.rings.length,
 	getConfig: () => animationState.audioBars
 });
+
+// Turning off the last driver layer tears down the live audio source (see
+// setLayerEnabled). Undo and redo restore `layers` with Object.assign, bypassing that
+// setter, so the same rule also runs from state. It re-runs only when the derived flag
+// changes, not on every write to `layers`: another layer's toggle must not stop a
+// source the user just opened.
+if (typeof window !== 'undefined') {
+	$effect.root(() => {
+		const driverLayerOn = $derived(DRIVER_LAYERS.some((l) => animationState.layers[l]));
+		$effect(() => {
+			if (!driverLayerOn) untrack(() => audioSource.stop());
+		});
+	});
+}
 
 runtime.registerDriver(
 	'audioBars',
