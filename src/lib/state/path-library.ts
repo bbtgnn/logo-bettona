@@ -38,16 +38,6 @@ export function addCurve(curve: { name: string; path: Path }): PathLibraryEntry 
 	return entry;
 }
 
-export function saveEntry(path: Path): PathLibraryEntry {
-	return addCurve({
-		name: freeName(
-			(index) => m.library_curve_name({ index }),
-			pathLibrary.entries.map((e) => e.name)
-		),
-		path
-	});
-}
-
 /** Removes a user entry by id. Built-in default curves are protected (no-op). */
 export function removeEntry(id: string): void {
 	pathLibrary.entries = pathLibrary.entries.filter((e) => e.id !== id || e.builtin === true);

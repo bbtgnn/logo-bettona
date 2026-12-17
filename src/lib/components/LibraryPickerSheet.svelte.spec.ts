@@ -2,7 +2,7 @@ import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import LibraryPickerSheet from './LibraryPickerSheet.svelte';
-import { pathLibrary, saveEntry } from '$lib/state/path-library';
+import { addCurve, pathLibrary } from '$lib/state/path-library';
 import { switchLocale } from '$lib/state/locale.svelte';
 import type { PathLibraryEntry } from '$lib/types';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
@@ -13,7 +13,7 @@ describe('LibraryPickerSheet', () => {
 	beforeEach(() => {
 		switchLocale('en');
 		pathLibrary.entries = [];
-		saveEntry(PATH);
+		addCurve({ name: 'Mine', path: PATH });
 	});
 
 	it('applies the chosen curve after the confirmation', async () => {

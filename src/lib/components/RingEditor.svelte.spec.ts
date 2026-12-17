@@ -52,6 +52,35 @@ describe('RingEditor', () => {
 		expect(pathLibrary.entries).toHaveLength(count);
 	});
 
+	it('shows which rings share the curve, and detaching gives this one its own', async () => {
+		const still = { arrivalCurveId: null, morphT: 0 };
+		composition.rings = [
+			{ ...morphRing(), ...still },
+			{ ...morphRing(), ...still, id: 'other', name: 'Corona' }
+		];
+		const { rerender } = render(RingEditor, { ring: composition.rings[0], index: 0 });
+		const info = page.getByTestId('ring-curve-info-0');
+		await expect.element(info).toHaveTextContent(/Forma\s+also used by Corona/);
+		await page.getByTestId('ring-detach-0').click();
+		expect(composition.rings[1].curveId).toBe('start');
+		await rerender({ ring: composition.rings[0], index: 0 });
+		await expect.element(info).toHaveTextContent('Forma (copy)');
+		await expect.element(page.getByTestId('ring-detach-0')).toBeDisabled();
+	});
+
+	it('loading a curve with other points tells that the arrival shape is gone', async () => {
+		composition.rings = [morphRing()];
+		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		await page.getByTestId('ring-load-from-library-0').click();
+		await page.getByTestId('library-picker-entry-builtin-10').click();
+		await page.getByTestId('library-picker-confirm').click();
+		expect(composition.rings[0]).toMatchObject({ curveId: 'builtin-10', arrivalCurveId: null });
+		const notice = toasts.items.at(-1)!;
+		expect(notice.message).toMatch(/^Arrival shape removed.*\(Ring 1\)$/);
+		notice.action!.run();
+		expect(composition.rings[0]).toMatchObject({ curveId: 'start', arrivalCurveId: 'arrival' });
+	});
+
 	it('an imported SVG becomes a curve named after the file, and the old one stays', async () => {
 		composition.rings = [{ ...morphRing(), arrivalCurveId: null, morphT: 0 }];
 		render(RingEditor, { ring: composition.rings[0], index: 0 });

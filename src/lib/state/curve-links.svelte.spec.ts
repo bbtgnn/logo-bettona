@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { flushSync } from 'svelte';
-import type { Path, PathLibraryEntry, Ring } from '$lib/types';
+import type { Path } from '$lib/types';
 import { createRingMorph, removeRing, removeRingMorph } from './animation';
-import { BUILTIN_CURVES, withBuiltinCurves } from './builtin-curves';
+import { BUILTIN_CURVES } from './builtin-curves';
 import { composition } from './composition';
 import {
 	addRingCurve,
 	createArrivalCurve,
+	curveUses,
+	deleteCurve,
+	detachRingCurve,
 	drawableComposition,
 	drawableRing,
 	editCurve,
@@ -14,54 +16,25 @@ import {
 	findCurve,
 	setRingCurve
 } from './curve-links';
-import { history, withoutHistory } from './history.svelte';
+import {
+	LINE,
+	PETAL,
+	THREE_POINTS,
+	WIDE,
+	closeStep,
+	curve,
+	project,
+	ring,
+	track
+} from './fixtures/curve-project';
+import { history } from './history.svelte';
 import { keyframes } from './keyframes.svelte';
 import { switchLocale } from './locale.svelte';
 import { pathLibrary } from './path-library';
 
-// Three shapes with two points, one with three.
-const PETAL: Path = { cmds: ['M', 'C'], crds: [10, 90, 40, 20, 70, 20, 100, 90] };
-const WIDE: Path = { cmds: ['M', 'C'], crds: [0, 80, 30, 10, 80, 10, 120, 80] };
-const LINE: Path = { cmds: ['M', 'L'], crds: [10, 90, 100, 90] };
-const THREE_POINTS: Path = { cmds: ['M', 'L', 'L'], crds: [0, 0, 50, 50, 100, 0] };
-
-const curve = (id: string, name: string, path: Path): PathLibraryEntry => ({
-	id,
-	name,
-	createdAt: 1,
-	path: { cmds: [...path.cmds], crds: [...path.crds] }
-});
-
-const ring = (id: string, curveId: string | null, arrivalCurveId: string | null = null): Ring => ({
-	id,
-	color: '#000000',
-	curveId,
-	arrivalCurveId,
-	morphT: arrivalCurveId ? 0.5 : 0,
-	ringHeight: 0.12
-});
-
-const track = (ringId: string) => `ring.${ringId}.morphT`;
 const start = (index: number) => drawableRing(composition.rings[index]).templatePath;
 const arrival = (index: number) => drawableRing(composition.rings[index]).secondaryTemplatePath;
 const nameOf = (id: string | null) => findCurve(id)?.name;
-
-function animate(ringId: string) {
-	keyframes.addKeyframe(track(ringId), { time: 0, value: 0 });
-	keyframes.setTrackEnabled(track(ringId), true);
-}
-
-/** Replaces the project without leaving steps behind, so `canUndo` starts false. */
-function project(rings: Ring[], curves: PathLibraryEntry[] = [], animated: string[] = []) {
-	flushSync();
-	while (history.undo());
-	withoutHistory(() => {
-		pathLibrary.entries = withBuiltinCurves(curves);
-		composition.rings = rings;
-		for (const id of Object.keys(keyframes.tracks)) keyframes.deleteTrack(id);
-		animated.forEach(animate);
-	});
-}
 
 beforeEach(() => {
 	switchLocale('it');
@@ -296,12 +269,94 @@ describe('creating a morph', () => {
 	});
 });
 
-describe('undo', () => {
-	function step() {
-		flushSync();
-		history.commit();
-	}
+describe('uses of a curve', () => {
+	it('lists the uses in ring order, the starting shape first', () => {
+		project(
+			[ring('a', 'u2', 'u1'), ring('b', 'u2'), ring('c', 'u1', 'u1')],
+			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE)]
+		);
+		expect(curveUses('u1')).toEqual([
+			{ index: 0, slot: 'arrival' },
+			{ index: 2, slot: 'shape' },
+			{ index: 2, slot: 'arrival' }
+		]);
+		expect(curveUses('builtin-0')).toEqual([]);
+	});
 
+	it('detaching separates one ring from the others', () => {
+		project(
+			[ring('a', 'u1', 'u2'), ring('b', 'u1')],
+			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE)],
+			['a']
+		);
+		const copy = detachRingCurve(0, 'shape');
+		expect(copy).toMatchObject({ name: 'Petali (copia)', path: PETAL });
+		expect(composition.rings.map((r) => r.curveId)).toEqual([copy!.id, 'u1']);
+
+		expect(editRingCurve(0, 'shape', LINE)).toMatchObject({ ok: true, copied: null });
+		expect(start(0)).toEqual(LINE);
+		expect(start(1)).toEqual(PETAL);
+		// The shape was the same: the morph and its track are not touched.
+		expect(composition.rings[0]).toMatchObject({ arrivalCurveId: 'u2', morphT: 0.5 });
+		expect(keyframes.tracks[track('a')]).toBeDefined();
+	});
+
+	it('detaching one shape of a ring leaves its other shape on the same curve', () => {
+		project([ring('a', 'builtin-0', 'builtin-0')]);
+		const copy = detachRingCurve(0, 'arrival');
+		expect(copy?.name).toBe('Curva 1 (copia)');
+		expect(composition.rings[0]).toMatchObject({
+			curveId: 'builtin-0',
+			arrivalCurveId: copy!.id,
+			morphT: 0.5
+		});
+	});
+
+	it('detaching without a curve does nothing', () => {
+		project([ring('a', null), ring('b', 'gone')]);
+		const count = pathLibrary.entries.length;
+		expect(detachRingCurve(0, 'shape')).toBeNull();
+		expect(detachRingCurve(1, 'shape')).toBeNull();
+		expect(detachRingCurve(1, 'arrival')).toBeNull();
+		expect(detachRingCurve(7, 'shape')).toBeNull();
+		expect(pathLibrary.entries).toHaveLength(count);
+		expect(composition.rings[1].curveId).toBe('gone');
+	});
+
+	it('deleting a curve in use gives every ring its own copy', () => {
+		project(
+			[ring('a', 'u1'), ring('b', 'u2', 'u1')],
+			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE)],
+			['b']
+		);
+		const before = $state.snapshot(drawableComposition().rings);
+		deleteCurve('u1');
+		expect(findCurve('u1')).toBeNull();
+		expect(nameOf(composition.rings[0].curveId)).toBe('Petali (copia)');
+		expect(nameOf(composition.rings[1].arrivalCurveId)).toBe('Petali (copia) 2');
+		expect($state.snapshot(drawableComposition().rings)).toEqual(before);
+		expect(pathLibrary.entries.filter((e) => !e.builtin)).toHaveLength(3);
+		expect(keyframes.tracks[track('b')]).toBeDefined();
+	});
+
+	it('deleting an unused curve adds no copy', () => {
+		project([ring('a', 'u2')], [curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE)]);
+		deleteCurve('u1');
+		expect(pathLibrary.entries.filter((e) => !e.builtin).map((e) => e.id)).toEqual(['u2']);
+		expect(composition.rings[0].curveId).toBe('u2');
+	});
+
+	it('a base curve cannot be deleted', () => {
+		project([ring('a', 'builtin-0')]);
+		const count = pathLibrary.entries.length;
+		deleteCurve('builtin-0');
+		expect(findCurve('builtin-0')).not.toBeNull();
+		expect(composition.rings[0].curveId).toBe('builtin-0');
+		expect(pathLibrary.entries).toHaveLength(count);
+	});
+});
+
+describe('undo', () => {
 	it('one operation is one undo step', () => {
 		project(
 			[ring('a', 'u1', 'u2')],
@@ -314,7 +369,7 @@ describe('undo', () => {
 		);
 		expect(history.canUndo).toBe(false);
 		setRingCurve(0, 'shape', 'u3');
-		step();
+		closeStep();
 		expect(composition.rings[0].arrivalCurveId).toBeNull();
 		expect(history.undo()).toBe(true);
 		expect(composition.rings[0]).toMatchObject({
@@ -333,7 +388,7 @@ describe('undo', () => {
 	])('%s is undone whole', (_label, run) => {
 		project([ring('a', 'builtin-0')]);
 		run();
-		step();
+		closeStep();
 		expect(pathLibrary.entries.some((e) => !e.builtin)).toBe(true);
 		expect(history.undo()).toBe(true);
 		expect(composition.rings[0]).toMatchObject({ curveId: 'builtin-0', arrivalCurveId: null });

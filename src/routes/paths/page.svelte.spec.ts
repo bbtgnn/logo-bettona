@@ -6,6 +6,8 @@ import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
 import { composition } from '$lib/state/composition';
 import { drawableRing } from '$lib/state/curve-links';
+import { LINE, curve, ring } from '$lib/state/fixtures/curve-project';
+import { toasts } from '$lib/state/toasts.svelte';
 import { newRingId } from '$lib/state/ring-id';
 
 describe('Tracciati v2 page', () => {
@@ -86,5 +88,20 @@ describe('Tracciati v2 page', () => {
 		expect(composition.rings[0].curveId).toBe('builtin-0');
 		expect(drawableRing(composition.rings[0]).templatePath).toEqual(curve.path);
 		expect(composition.rings[0].ringHeight).toBe(0.1);
+	});
+
+	it('applying a curve that breaks the morph of a ring shows a notice with Undo', async () => {
+		pathLibrary.entries = withBuiltinCurves([curve('u1', 'Line', LINE)]);
+		composition.rings = [ring('a', 'builtin-0', 'builtin-1')];
+		render(PathsPage);
+		await page.getByTestId('custom-name-u1').click();
+		await page.getByTestId('tracciati-apply').click();
+		await page.getByTestId('apply-target-existing-0').click();
+		await page.getByTestId('apply-confirm').click();
+		expect(composition.rings[0]).toMatchObject({ curveId: 'u1', arrivalCurveId: null });
+		const notice = toasts.items.at(-1)!;
+		expect(notice.message).toContain('Ring 1');
+		notice.action!.run();
+		expect(composition.rings[0].arrivalCurveId).toBe('builtin-1');
 	});
 });

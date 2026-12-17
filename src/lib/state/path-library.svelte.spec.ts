@@ -9,43 +9,32 @@ function fresh(): Promise<typeof import('./path-library')> {
 	return import(/* @vite-ignore */ `./path-library.ts?fresh=${++generation}`);
 }
 
-describe('saveEntry', () => {
+const add = (mod: typeof import('./path-library'), path: Path) =>
+	mod.addCurve({ name: 'Mine', path });
+
+describe('addCurve', () => {
 	beforeEach(() => {
 		localStorage.clear();
 		vi.resetModules();
 	});
 
-	it('appends a new entry with a unique id and auto name', async () => {
-		const mod = await import('./path-library');
-		const path: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
-
-		const a = mod.saveEntry(path);
-		const b = mod.saveEntry(path);
-
-		expect(mod.pathLibrary.entries.filter((e) => !e.builtin)).toHaveLength(2);
-		expect(a.id).not.toBe(b.id);
-		expect(a.name).toBe('Saved curve 1');
-		expect(b.name).toBe('Saved curve 2');
-		expect('secondaryPath' in a).toBe(false);
-	});
-
-	it('numbers saved curves on their own, reusing only free numbers', async () => {
+	it('appends a curve with a unique id, under a name no other curve has', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = withBuiltinCurves([]);
 		const path: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
-		const first = mod.saveEntry(path);
-		expect(first.name).toBe('Saved curve 1');
-		mod.saveEntry(path);
-		mod.removeEntry(first.id);
-		expect(mod.saveEntry(path).name).toBe('Saved curve 1');
-		expect(mod.saveEntry(path).name).toBe('Saved curve 3');
+
+		const a = add(mod, path);
+		const b = add(mod, path);
+
+		expect(mod.pathLibrary.entries.slice(-2).map((e) => e.name)).toEqual(['Mine', 'Mine 2']);
+		expect(a.id).not.toBe(b.id);
 	});
 
 	it('deep-clones the stored path (mutating source does not change entry)', async () => {
 		const mod = await import('./path-library');
 		const path: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
 
-		const entry = mod.saveEntry(path);
+		const entry = add(mod, path);
 		path.crds[0] = 999;
 
 		expect(entry.path.crds[0]).toBe(0);
@@ -61,8 +50,8 @@ describe('removeEntry', () => {
 	it('removes the entry with the given id', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
-		const b = mod.saveEntry({ cmds: ['M', 'L'], crds: [2, 2, 3, 3] });
+		const a = add(mod, { cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
+		const b = add(mod, { cmds: ['M', 'L'], crds: [2, 2, 3, 3] });
 
 		mod.removeEntry(a.id);
 
@@ -72,7 +61,7 @@ describe('removeEntry', () => {
 	it('never removes a builtin entry', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
+		const a = add(mod, { cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
 		mod.pathLibrary.entries = mod.pathLibrary.entries.map((e) =>
 			e.id === a.id ? { ...e, builtin: true } : e
 		);
@@ -92,7 +81,7 @@ describe('renameEntry', () => {
 	it('renames a user entry (trimmed)', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
+		const a = add(mod, { cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
 
 		mod.renameEntry(a.id, '  Logo cerchio  ');
 
@@ -102,24 +91,24 @@ describe('renameEntry', () => {
 	it('ignores an empty/whitespace name', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
+		const a = add(mod, { cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
 
 		mod.renameEntry(a.id, '   ');
 
-		expect(mod.pathLibrary.entries[0].name).toBe('Saved curve 1');
+		expect(mod.pathLibrary.entries[0].name).toBe('Mine');
 	});
 
 	it('never renames a builtin entry', async () => {
 		const mod = await import('./path-library');
 		mod.pathLibrary.entries = [];
-		const a = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
+		const a = add(mod, { cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
 		mod.pathLibrary.entries = mod.pathLibrary.entries.map((e) =>
 			e.id === a.id ? { ...e, builtin: true } : e
 		);
 
 		mod.renameEntry(a.id, 'Cambiato');
 
-		expect(mod.pathLibrary.entries[0].name).toBe('Saved curve 1');
+		expect(mod.pathLibrary.entries[0].name).toBe('Mine');
 	});
 });
 
@@ -177,7 +166,7 @@ describe('path library storage', () => {
 		switchLocale('it');
 		try {
 			const mod = await fresh();
-			const source = mod.saveEntry({ cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
+			const source = add(mod, { cmds: ['M', 'L'], crds: [0, 0, 1, 1] });
 			mod.renameEntry(source.id, 'Petali');
 			const first = mod.duplicateEntry(mod.pathLibrary.entries.find((e) => e.id === source.id)!);
 			const second = mod.duplicateEntry(mod.pathLibrary.entries.find((e) => e.id === source.id)!);

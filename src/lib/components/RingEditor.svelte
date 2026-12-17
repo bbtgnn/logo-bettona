@@ -19,22 +19,21 @@
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
 	import {
-		addRingCurve,
-		editRingCurve,
-		findCurve,
-		setRingCurve,
-		type RingCurveError
-	} from '$lib/state/curve-links';
+		applyCurveToRing,
+		editRingCurveWithNotice,
+		importCurveToRing
+	} from '$lib/state/curve-actions';
+	import { findCurve, type RingCurveError } from '$lib/state/curve-links';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
-	import { saveEntry } from '$lib/state/path-library';
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCanvas from './RingCanvas.svelte';
+	import RingCurveInfo from './RingCurveInfo.svelte';
 	import type { Path, PathLibraryEntry, Ring } from '$lib/types';
-	import { curveName, curveNameFromFile } from '$lib/state/curve-name';
+	import { curveNameFromFile } from '$lib/state/curve-name';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
 
 	let gridOptions = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
@@ -58,8 +57,6 @@
 	let open = $state(false);
 	let importError = $state<string | null>(null);
 	let ringPathError = $state<RingCurveError | null>(null);
-	let saveStatus = $state<string | null>(null);
-	let saveStatusTimer: ReturnType<typeof setTimeout> | null = null;
 	let libraryOpen = $state(false);
 	let libraryApplyError = $state<RingCurveError | null>(null);
 
@@ -69,27 +66,7 @@
 	}
 
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
-		libraryApplyError = null;
-		const result = setRingCurve(index, 'shape', entry.id);
-		if (!result.ok) libraryApplyError = result.reason;
-	}
-
-	function showSaveStatus(msg: string) {
-		saveStatus = msg;
-		if (saveStatusTimer) clearTimeout(saveStatusTimer);
-		saveStatusTimer = setTimeout(() => {
-			saveStatus = null;
-		}, 2000);
-	}
-
-	function handleSaveToLibrary() {
-		if (!shape) return;
-		try {
-			const entry = saveEntry(shape);
-			showSaveStatus(m.editor_saved_as({ name: curveName(entry) }));
-		} catch {
-			showSaveStatus(m.editor_library_full());
-		}
+		libraryApplyError = applyCurveToRing(index, 'shape', entry.id);
 	}
 
 	$effect(() => {
@@ -112,22 +89,14 @@
 			return;
 		}
 
-		ringPathError = null;
-		const result = addRingCurve(index, 'shape', {
+		ringPathError = importCurveToRing(index, 'shape', {
 			name: curveNameFromFile(file.name),
 			path
 		});
-		if (!result.ok) {
-			ringPathError = result.reason;
-		}
 	}
 
 	function applyPathFromEditor(newPath: Path) {
-		ringPathError = null;
-		const result = editRingCurve(index, 'shape', newPath);
-		if (!result.ok) {
-			ringPathError = result.reason;
-		}
+		ringPathError = editRingCurveWithNotice(index, 'shape', newPath);
 	}
 </script>
 
@@ -204,16 +173,9 @@
 				<p class="text-xs text-destructive">{ringPathErrorText(ringPathError)}</p>
 			{/if}
 
+			<RingCurveInfo {ring} {index} />
+
 			<div class="flex flex-wrap items-center gap-2">
-				<Button
-					variant="outline"
-					size="sm"
-					onclick={handleSaveToLibrary}
-					disabled={!shape}
-					data-testid="ring-save-to-library-{index}"
-				>
-					{m.editor_save_to_library()}
-				</Button>
 				<Button
 					variant="outline"
 					size="sm"
@@ -222,11 +184,6 @@
 				>
 					{m.editor_load_from_library()}
 				</Button>
-				{#if saveStatus}
-					<span class="text-xs text-muted-foreground" data-testid="ring-save-status-{index}">
-						{saveStatus}
-					</span>
-				{/if}
 			</div>
 
 			{#if libraryApplyError}

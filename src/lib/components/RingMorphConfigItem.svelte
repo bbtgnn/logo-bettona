@@ -6,12 +6,11 @@
 	import { composition, setRingMorphT } from '$lib/state/composition';
 	import { createRingMorph, removeRingMorph } from '$lib/state/animation';
 	import {
-		addRingCurve,
-		editRingCurve,
-		findCurve,
-		setRingCurve,
-		type RingCurveError
-	} from '$lib/state/curve-links';
+		applyCurveToRing,
+		editRingCurveWithNotice,
+		importCurveToRing
+	} from '$lib/state/curve-actions';
+	import { findCurve, type RingCurveError } from '$lib/state/curve-links';
 	import { curveNameFromFile } from '$lib/state/curve-name';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
@@ -19,6 +18,7 @@
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCanvas from './RingCanvas.svelte';
+	import RingCurveInfo from './RingCurveInfo.svelte';
 	import RingConfigShell from './RingConfigShell.svelte';
 	import RingMorphPreview from './RingMorphPreview.svelte';
 	import type { Path, PathLibraryEntry, Ring } from '$lib/types';
@@ -27,6 +27,9 @@
 	let gridOptions = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
 
 	let { ring, index }: { ring: Ring; index: number } = $props();
+
+	// Passed as a spread: Svelte reserves a literal `slot="…"` attribute for its own use.
+	const arrivalSlot = { slot: 'arrival' } as const;
 
 	const shape = $derived(findCurve(ring.curveId)?.path ?? null);
 	const arrival = $derived(findCurve(ring.arrivalCurveId)?.path ?? null);
@@ -38,9 +41,7 @@
 
 	// The chosen curve becomes the arrival shape.
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
-		libraryApplyError = null;
-		const result = setRingCurve(index, 'arrival', entry.id);
-		if (!result.ok) libraryApplyError = result.reason;
+		libraryApplyError = applyCurveToRing(index, 'arrival', entry.id);
 	}
 
 	const importScope = new paper.PaperScope();
@@ -55,18 +56,14 @@
 			importError = m.editor_svg_invalid();
 			return;
 		}
-		ringPathError = null;
-		const result = addRingCurve(index, 'arrival', {
+		ringPathError = importCurveToRing(index, 'arrival', {
 			name: curveNameFromFile(file.name),
 			path
 		});
-		if (!result.ok) ringPathError = result.reason;
 	}
 
 	function applyPathFromEditor(newPath: Path) {
-		ringPathError = null;
-		const result = editRingCurve(index, 'arrival', newPath);
-		if (!result.ok) ringPathError = result.reason;
+		ringPathError = editRingCurveWithNotice(index, 'arrival', newPath);
 	}
 </script>
 
@@ -105,6 +102,8 @@
 				size={200}
 				showTry
 			/>
+
+			<RingCurveInfo {ring} {index} {...arrivalSlot} />
 
 			<RingCanvas
 				templatePath={arrival}

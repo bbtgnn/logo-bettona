@@ -10,7 +10,9 @@
 	import PathThumbnail from '$lib/components/PathThumbnail.svelte';
 	import { pathLibrary, createCurveFromArc, type ApplyTarget } from '$lib/state/path-library';
 	import { composition, addRingWithCurve } from '$lib/state/composition';
-	import { setRingCurve } from '$lib/state/curve-links';
+	import { applyCurveToRing } from '$lib/state/curve-actions';
+	import { showToast } from '$lib/state/toasts.svelte';
+	import { ringPathErrorText } from '$lib/components/ring-path-error';
 	import ApplyToRingSheet from '$lib/components/ApplyToRingSheet.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { curveName } from '$lib/state/curve-name';
@@ -40,7 +42,8 @@
 		if (target.kind === 'new') {
 			addRingWithCurve(selected.id);
 		} else {
-			setRingCurve(target.index, 'shape', selected.id);
+			const error = applyCurveToRing(target.index, 'shape', selected.id);
+			if (error) showToast({ message: ringPathErrorText(error) });
 		}
 	}
 </script>

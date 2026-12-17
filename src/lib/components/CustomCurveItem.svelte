@@ -5,15 +5,9 @@
 	import { CaretDown, CaretRight, Trash, Copy, PencilSimple } from 'phosphor-svelte';
 	import RingCanvas from './RingCanvas.svelte';
 	import PathThumbnail from './PathThumbnail.svelte';
-	import {
-		renameEntry,
-		removeEntry,
-		duplicateEntry,
-		updateEntryGridOptions
-	} from '$lib/state/path-library';
-	import { editCurve } from '$lib/state/curve-links';
+	import { renameEntry, duplicateEntry, updateEntryGridOptions } from '$lib/state/path-library';
+	import { deleteCurveWithUndo, editLibraryCurve } from '$lib/state/curve-actions';
 	import { curveName } from '$lib/state/curve-name';
-	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { m } from '$lib/paraglide/messages';
 	import type { PathLibraryEntry, Path } from '$lib/types';
 	import { DEFAULT_GRID_OPTIONS } from '$lib/types';
@@ -32,11 +26,7 @@
 	let renaming = $state(false);
 
 	function handlePathChange(path: Path) {
-		editCurve(entry.id, path);
-	}
-
-	function deleteEntry() {
-		deleteWithUndo(m.toast_curve_deleted({ name: curveName(entry) }), () => removeEntry(entry.id));
+		editLibraryCurve(entry.id, path);
 	}
 
 	function commitRename(value: string) {
@@ -108,7 +98,7 @@
 			class="h-7 w-7 text-muted-foreground hover:text-destructive"
 			aria-label={m.common_delete()}
 			data-testid="custom-delete-{entry.id}"
-			onclick={deleteEntry}
+			onclick={() => deleteCurveWithUndo(entry)}
 		>
 			<Trash size={14} />
 		</Button>

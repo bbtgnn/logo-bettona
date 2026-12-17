@@ -4,12 +4,21 @@ import type { DrawableComposition, DrawableRing, Path, PathLibraryEntry, Ring } 
 import { composition, removeRingMorphTarget, setRingMorphT, updateRing } from './composition';
 import { curveName } from './curve-name';
 import { keyframes } from './keyframes.svelte';
-import { addCurve, duplicateEntry, pathLibrary, updateEntryPath } from './path-library';
+import {
+	addCurve,
+	duplicateEntry,
+	pathLibrary,
+	removeEntry,
+	updateEntryPath
+} from './path-library';
 import { resolveRing } from './ring-curves';
 import { ringLabel } from './ring-label';
 
 /** The two shapes of a ring: the one it starts from and the one its morph arrives at. */
 export type CurveSlot = 'shape' | 'arrival';
+
+/** One place a curve is used: a ring, by position, and which of its shapes. */
+export type CurveUse = { index: number; slot: CurveSlot };
 
 /** Why a curve was not applied to a ring. A code, not a sentence: the UI translates it. */
 export type RingCurveError =
@@ -35,6 +44,16 @@ export function drawableRing(ring: Ring): DrawableRing {
 /** The composition as the canvas, the kaleidoscope tile and the exports draw it. */
 export function drawableComposition(): DrawableComposition {
 	return { ...composition, rings: composition.rings.map(drawableRing) };
+}
+
+/** Where a curve is used: in ring order, the starting shape before the arrival one. */
+export function curveUses(id: string): CurveUse[] {
+	return composition.rings.flatMap((ring, index) => {
+		const uses: CurveUse[] = [];
+		if (ring.curveId === id) uses.push({ index, slot: 'shape' });
+		if (ring.arrivalCurveId === id) uses.push({ index, slot: 'arrival' });
+		return uses;
+	});
 }
 
 function done(
@@ -128,6 +147,28 @@ export function editRingCurve(index: number, slot: CurveSlot, path: Path): RingC
 	const { id } = duplicateEntry(curve);
 	updateEntryPath(id, path);
 	return done(link(index, slot, id), findCurve(id));
+}
+
+/** Moves one use of `curve` to a copy of it. The shape stays the same, so the morph does too. */
+function moveToCopy(curve: PathLibraryEntry, { index, slot }: CurveUse): PathLibraryEntry {
+	const copy = duplicateEntry(curve);
+	updateRing(index, slot === 'shape' ? { curveId: copy.id } : { arrivalCurveId: copy.id });
+	return copy;
+}
+
+/** Gives one shape of a ring a copy only it uses; null when that shape has no curve. */
+export function detachRingCurve(index: number, slot: CurveSlot): PathLibraryEntry | null {
+	const ring = composition.rings[index];
+	const curve = ring ? findCurve(slot === 'shape' ? ring.curveId : ring.arrivalCurveId) : null;
+	return curve && moveToCopy(curve, { index, slot });
+}
+
+/** Removes a user curve; every use of it moves to a copy of its own. Base curves stay. */
+export function deleteCurve(id: string): void {
+	const curve = findCurve(id);
+	if (!curve || curve.builtin) return;
+	for (const use of curveUses(id)) moveToCopy(curve, use);
+	removeEntry(id);
 }
 
 function newCurveName(index: number, slot: CurveSlot): string {

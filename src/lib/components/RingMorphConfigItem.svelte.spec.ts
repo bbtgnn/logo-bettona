@@ -101,6 +101,19 @@ describe('RingMorphConfigItem', () => {
 		expect(findCurve('start')!.path).toEqual(PATH);
 	});
 
+	it('shows which curve the arrival shape uses and detaches it from the other rings', async () => {
+		composition.rings = [ring(true), { ...ring(true), id: 'other', name: 'Corona' }];
+		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
+		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
+		const info = page.getByTestId('morph-curve-info-0');
+		await expect.element(info).toHaveTextContent(/Forma · arrival\s+also used by Corona/);
+		await page.getByTestId('morph-detach-0').click();
+		const [first, second] = composition.rings;
+		expect(findCurve(first.arrivalCurveId)!.name).toBe('Forma · arrival (copy)');
+		expect(first.curveId).toBe('start');
+		expect(second.arrivalCurveId).toBe('arrival');
+	});
+
 	it('shows the primary reference above Create morph when there is no target', async () => {
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
