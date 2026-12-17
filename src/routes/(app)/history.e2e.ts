@@ -54,18 +54,22 @@ const keyframes = {
 	}
 };
 
+/** Long enough that playback never ends by itself during a test. */
+const animation = { durationSec: 60 };
+
 /** Seeds a one-ring project in the legacy (no envelope) format. */
 async function seed(page: Page) {
 	await page.goto('/editor');
 	// The SPA loads its stores after the load event: wait for the UI before touching storage.
 	await expect(page.getByTestId('nav-editor')).toBeVisible();
 	await page.evaluate(
-		([c, k]) => {
+		([c, k, a]) => {
 			localStorage.clear();
 			localStorage.setItem('composition', c);
 			localStorage.setItem('bettona-keyframes', k);
+			localStorage.setItem('bettona-animation', a);
 		},
-		[JSON.stringify(composition), JSON.stringify(keyframes)]
+		[JSON.stringify(composition), JSON.stringify(keyframes), JSON.stringify(animation)]
 	);
 	await page.reload();
 	await expect(page.getByTestId('ring-delete-0')).toBeVisible();
@@ -165,4 +169,45 @@ test('visiting every section adds no undo step', async ({ page }) => {
 	await expect(page.getByTestId('timeline-play')).toBeVisible();
 	await page.waitForTimeout(800);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
+});
+
+test('deleting a curve while the timeline plays offers Undo, which brings it back', async ({
+	page
+}) => {
+	await seed(page);
+	await page.getByTestId('nav-paths').click();
+	await page.getByTestId('tracciati-create').click();
+	const deleteCurve = page.locator('[data-testid^="custom-delete-"]');
+	await expect(deleteCurve).toHaveCount(1);
+	await expect(page.getByTestId('history-undo')).toBeEnabled();
+
+	await page.getByTestId('nav-animate').click();
+	await page.getByTestId('timeline-play').click();
+	await page.getByTestId('nav-paths').click();
+	// Still playing: the step of the new curve cannot be undone right now.
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+
+	await deleteCurve.click();
+	await expect(deleteCurve).toHaveCount(0);
+	await page.getByTestId('toast-action').click();
+	await expect(deleteCurve).toHaveCount(1);
+});
+
+test('deleting a ring while the timeline plays offers Undo, which brings it back', async ({
+	page
+}) => {
+	await seed(page);
+	await page.getByTestId('ring-duplicate-0').click();
+	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	await expect(page.getByTestId('history-undo')).toBeEnabled();
+
+	await page.getByTestId('nav-animate').click();
+	await page.getByTestId('timeline-play').click();
+	await page.getByTestId('nav-editor').click();
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+
+	await page.getByTestId('ring-delete-1').click();
+	await expect(page.getByTestId('ring-delete-1')).toHaveCount(0);
+	await page.getByTestId('toast-action').click();
+	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
 });

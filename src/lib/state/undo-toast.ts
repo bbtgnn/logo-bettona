@@ -1,11 +1,21 @@
 import { flushSync } from 'svelte';
 import { m } from '$lib/paraglide/messages';
+import { pauseAnimation } from './animation';
 import { history } from './history.svelte';
 import { showToast } from './toasts.svelte';
 
-/** Closes the change just made as its own history step and shows a notice whose Undo reverts it. */
-export function showUndoToast(message: string): void {
-	// Store changes reach the history through effects; flush them so they are in the step.
+/**
+ * Runs `remove` as a history step of its own and shows a notice whose Undo reverts it.
+ * Playback is paused first: while it runs the history records nothing, and the deletion
+ * could not be undone.
+ */
+export function deleteWithUndo(message: string, remove: () => void): void {
+	pauseAnimation();
+	// Store changes, and the end of playback, reach the history through effects. This flush
+	// makes what playback changed the baseline and lets earlier edits close their own step.
+	flushSync();
+	history.commit();
+	remove();
 	flushSync();
 	const id = history.commit();
 	showToast({

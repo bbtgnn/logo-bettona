@@ -19,7 +19,7 @@
 		composition
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
-	import { showUndoToast } from '$lib/state/undo-toast';
+	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { importSvg } from '$lib/geometry/svg-import';
 	import { saveEntry } from '$lib/state/path-library';
 	import { m } from '$lib/paraglide/messages';
@@ -56,8 +56,7 @@
 
 	function deleteRing() {
 		const name = ring.name?.trim() || m.editor_ring_label({ index: index + 1 });
-		removeRing(index);
-		showUndoToast(m.toast_ring_deleted({ name }));
+		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
 	}
 
 	function clonePath(p: { cmds: string[]; crds: number[] }) {

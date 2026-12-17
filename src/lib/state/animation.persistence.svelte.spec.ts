@@ -4,6 +4,7 @@ import {
 	animationState,
 	audioSource,
 	createRingMorph,
+	pauseAnimation,
 	scrubTo,
 	setAnimationDurationSec,
 	setAudioSource,
@@ -54,6 +55,24 @@ describe('animation settings persistence', () => {
 		togglePlay(); // pause
 		flushSync();
 		expect(keysWritten(setItem).filter((k) => k === 'bettona-kaleidoscope')).toHaveLength(1);
+	});
+});
+
+describe('pauseAnimation', () => {
+	it('pauses like Play/Pause does while playing', () => {
+		togglePlay();
+		pauseAnimation();
+		expect([animationState.isPlaying, animationState.isPaused]).toEqual([false, true]);
+		togglePlay(); // resumes instead of starting over
+		expect([animationState.isPlaying, animationState.isPaused]).toEqual([true, false]);
+	});
+	it('does nothing when stopped or already paused', () => {
+		pauseAnimation();
+		expect([animationState.isPlaying, animationState.isPaused]).toEqual([false, false]);
+		togglePlay();
+		pauseAnimation();
+		pauseAnimation();
+		expect([animationState.isPlaying, animationState.isPaused]).toEqual([false, true]);
 	});
 });
 

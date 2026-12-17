@@ -520,6 +520,15 @@ export async function setAudioSource(mode: AnimationState['audioSource']): Promi
 
 export { audioSource };
 
+/** Pauses the timeline where it is; does nothing unless it is playing. */
+export function pauseAnimation(): void {
+	if (!animationState.isPlaying) return;
+	cleanupCurrentAnimation();
+	lastTickNowMs = null;
+	animationState.isPlaying = false;
+	animationState.isPaused = true;
+}
+
 export function togglePlay() {
 	if (!animationState.isPlaying && !animationState.isPaused) {
 		startNewAnimation();
@@ -527,10 +536,7 @@ export function togglePlay() {
 	}
 
 	if (animationState.isPlaying) {
-		cleanupCurrentAnimation();
-		lastTickNowMs = null;
-		animationState.isPlaying = false;
-		animationState.isPaused = true;
+		pauseAnimation();
 		return;
 	}
 

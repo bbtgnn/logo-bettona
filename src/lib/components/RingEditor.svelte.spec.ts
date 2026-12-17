@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import RingEditor from './RingEditor.svelte';
 import type { Path, Ring } from '$lib/types';
 import { composition, setRingExpanded } from '$lib/state/composition';
-import { setLayerEnabled } from '$lib/state/animation';
+import { animationState, setLayerEnabled, stopAnimation, togglePlay } from '$lib/state/animation';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { toasts } from '$lib/state/toasts.svelte';
 import { history } from '$lib/state/history.svelte';
@@ -105,5 +105,24 @@ describe('RingEditor', () => {
 		notice.action!.run();
 		expect(composition.rings.map((r) => r.id)).toEqual(['test-ring']);
 		expect(keyframes.tracks[track]?.keyframes).toHaveLength(1);
+	});
+
+	it('deleting a ring during playback pauses first, so the notice can undo it', async () => {
+		composition.rings = [morphRing(), { ...morphRing(), id: 'other-ring' }];
+		flushSync();
+		history.commit();
+		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		togglePlay();
+		flushSync();
+		try {
+			await page.getByTestId('ring-delete-0').click();
+			expect(composition.rings.map((r) => r.id)).toEqual(['other-ring']);
+			expect(animationState.isPlaying).toBe(false);
+			expect(animationState.isPaused).toBe(true);
+			toasts.items.at(-1)!.action!.run();
+			expect(composition.rings.map((r) => r.id)).toEqual(['test-ring', 'other-ring']);
+		} finally {
+			stopAnimation();
+		}
 	});
 });

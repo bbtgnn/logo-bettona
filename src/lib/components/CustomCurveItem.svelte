@@ -12,7 +12,7 @@
 		duplicateEntry,
 		updateEntryGridOptions
 	} from '$lib/state/path-library';
-	import { showUndoToast } from '$lib/state/undo-toast';
+	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { m } from '$lib/paraglide/messages';
 	import type { PathLibraryEntry, Path } from '$lib/types';
 	import { DEFAULT_GRID_OPTIONS } from '$lib/types';
@@ -35,8 +35,7 @@
 	}
 
 	function deleteEntry() {
-		removeEntry(entry.id);
-		showUndoToast(m.toast_curve_deleted({ name: entry.name }));
+		deleteWithUndo(m.toast_curve_deleted({ name: entry.name }), () => removeEntry(entry.id));
 	}
 
 	function commitRename(value: string) {
