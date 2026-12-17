@@ -1,4 +1,5 @@
 import type { Path } from '$lib/types';
+import { COORDS_PER_COMMAND } from './path-to-svg';
 
 export class PathMorphError extends Error {
 	constructor(message: string) {
@@ -12,14 +13,12 @@ export type PathMismatch = 'commands-mismatch' | 'coordinates-mismatch';
 
 export type PathCompatibilityResult = { ok: true } | { ok: false; reason: PathMismatch };
 
-const COORDS_PER_COMMAND: Record<string, number> = { M: 2, L: 2, Q: 4, C: 6, Z: 0 };
-
 function isSegment(cmd: string): boolean {
 	return cmd === 'L' || cmd === 'Q' || cmd === 'C';
 }
 
 function coordinateCount(path: Path): number {
-	return path.cmds.reduce((sum, cmd) => sum + (COORDS_PER_COMMAND[cmd] ?? 0), 0);
+	return path.cmds.reduce((sum, cmd) => sum + COORDS_PER_COMMAND[cmd], 0);
 }
 
 /** Paths morph when they have as many commands and each pair is equal or both are segments. */
@@ -54,7 +53,7 @@ function raiseToCubic(path: Path, indices: Set<number>): Path {
 	let x = 0;
 	let y = 0;
 	path.cmds.forEach((cmd, i) => {
-		const n = COORDS_PER_COMMAND[cmd] ?? 0;
+		const n = COORDS_PER_COMMAND[cmd];
 		const c = path.crds.slice(ci, ci + n);
 		ci += n;
 		if (indices.has(i) && cmd === 'L') {

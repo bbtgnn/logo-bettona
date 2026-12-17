@@ -1,5 +1,5 @@
 import paper from 'paper';
-import type { Ring, Path } from '$lib/types';
+import type { DrawableRing, Path } from '$lib/types';
 import { toPaperPath } from './path-codec';
 
 // Audio-zone deformation, applied in FINAL polar space (see buildRingPath). Radial
@@ -24,7 +24,7 @@ const ZONE_TREBLE_TANG = 0.1; // inner: small tangential lean
  *  5. Tile the full copy `copies` times around the circle.
  */
 export function buildRingPath(
-	ring: Ring,
+	ring: DrawableRing,
 	radius: number,
 	copies: number,
 	scope: paper.PaperScope
@@ -173,7 +173,7 @@ function transformHandle(
 	anchorR: number,
 	sign: number,
 	bbox: paper.Rectangle,
-	ring: Ring,
+	ring: DrawableRing,
 	radius: number,
 	alpha: number
 ): paper.Point {

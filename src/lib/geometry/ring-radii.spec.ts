@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { computeRingRadii } from './ring-radii';
-import type { Composition, Ring } from '$lib/types';
+import type { DrawableComposition, DrawableRing } from '$lib/types';
 
-function ring(overrides: Partial<Ring> = {}): Ring {
+function ring(overrides: Partial<DrawableRing> = {}): DrawableRing {
 	return {
 		id: Math.random().toString(),
 		color: '#000',
@@ -14,7 +14,7 @@ function ring(overrides: Partial<Ring> = {}): Ring {
 	};
 }
 
-function comp(rings: Ring[]): Composition {
+function comp(rings: DrawableRing[]): DrawableComposition {
 	return {
 		baseRadius: 5,
 		ringIncrement: 2,

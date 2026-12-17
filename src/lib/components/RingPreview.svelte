@@ -1,6 +1,6 @@
 <script lang="ts">
 	import paper from 'paper';
-	import type { Composition, Path } from '$lib/types';
+	import type { DrawableComposition, Path } from '$lib/types';
 	import { createRenderPipeline } from '$lib/geometry/render-pipeline';
 	import { paperCanvas } from './paper-canvas.svelte';
 
@@ -22,7 +22,7 @@
 	const pipeline = createRenderPipeline();
 
 	function draw(scope: paper.PaperScope) {
-		const composition: Composition = {
+		const composition: DrawableComposition = {
 			baseRadius,
 			ringIncrement,
 			copies,

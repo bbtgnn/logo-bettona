@@ -27,14 +27,13 @@ export type AudioZonesConfig = {
 	defaultIntensity: ZoneIntensity;
 };
 
-export type Ring = {
+/** Everything a ring stores except its two shapes. */
+export type RingBase = {
 	id: string;
 	name?: string; // etichetta autore; vuoto/assente → fallback posizionale "Anello N"
 	incrementOverride?: number | null; // null/assente = eredita composition.ringIncrement
 	copiesOverride?: number | null; // null/assente = eredita composition.copies
 	color: string;
-	templatePath: Path | null;
-	secondaryTemplatePath: Path | null;
 	morphT: number;
 	ringHeight: number;
 	wave?: WaveState | null; // transient; stripped from persistence. absent/null → no wave
@@ -42,6 +41,14 @@ export type Ring = {
 	zoneConfig?: ZoneIntensity | null; // persisted; null = inherit global default
 	zoneDrive?: ZoneDrive | null; // transient; stripped from persistence
 };
+
+/** A ring with its shapes in hand: what the geometry draws. */
+export type DrawableRing = RingBase & {
+	templatePath: Path | null;
+	secondaryTemplatePath: Path | null;
+};
+
+export type Ring = DrawableRing;
 
 export type MonochromePalette = {
 	primary: string;
@@ -71,6 +78,8 @@ export type Composition = {
 	monochromePalettes: MonochromePalette[];
 	fullPalettes: FullPalette[];
 };
+
+export type DrawableComposition = Omit<Composition, 'rings'> & { rings: DrawableRing[] };
 
 export type PathLibraryEntry = {
 	id: string;

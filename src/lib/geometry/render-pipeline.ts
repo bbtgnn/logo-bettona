@@ -1,5 +1,5 @@
 import paper from 'paper';
-import type { Composition, Ring } from '$lib/types';
+import type { DrawableComposition, DrawableRing } from '$lib/types';
 import { buildRingPath } from './bend';
 import { composeRingTemplate } from './compose-ring';
 import { computeRingRadii } from './ring-radii';
@@ -12,7 +12,7 @@ type RenderViewport = {
 };
 
 export type RenderInput = {
-	composition: Composition;
+	composition: DrawableComposition;
 	scope: paper.PaperScope;
 	viewport: RenderViewport;
 	/**
@@ -104,7 +104,7 @@ export function createRenderPipeline(): {
 		}
 	}
 
-	function assertComposition(composition: unknown): asserts composition is Composition {
+	function assertComposition(composition: unknown): asserts composition is DrawableComposition {
 		if (
 			!composition ||
 			typeof composition !== 'object' ||
@@ -191,7 +191,7 @@ export function createRenderPipeline(): {
 				if (composed.morphWarning) {
 					warnings.push(`Ring ${i} morph fallback: ${composed.morphWarning}`);
 				}
-				let effectiveRing: Ring = { ...ring, templatePath: composed.path };
+				let effectiveRing: DrawableRing = { ...ring, templatePath: composed.path };
 
 				// Zone deformation (audioZones mode) is applied inside buildRingPath in final
 				// polar space, driven by ring.zoneDrive. Strip the drive when measuring the

@@ -43,7 +43,7 @@ export function normalizeUiState(data: unknown): CompositionUiState {
 	return { expandedRings };
 }
 
-function validPath(value: unknown): Path | null {
+export function validPath(value: unknown): Path | null {
 	if (!isRecord(value) || !Array.isArray(value.cmds) || !Array.isArray(value.crds)) return null;
 	if (!value.cmds.every((c) => typeof c === 'string' && PATH_COMMANDS.includes(c))) return null;
 	if (!value.crds.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
@@ -63,7 +63,7 @@ function validGridOptions(value: unknown): GridOptions | null {
 	return null;
 }
 
-function samePath(a: Path, b: Path): boolean {
+export function samePath(a: Path, b: Path): boolean {
 	return JSON.stringify(a) === JSON.stringify(b);
 }
 

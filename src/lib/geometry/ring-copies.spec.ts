@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { resolveRingCopies } from '$lib/geometry/ring-copies';
-import type { Ring } from '$lib/types';
+import type { DrawableRing } from '$lib/types';
 
-function ring(over?: Partial<Ring>): Ring {
+function ring(over?: Partial<DrawableRing>): DrawableRing {
 	return {
 		id: 'r',
 		color: '#000',

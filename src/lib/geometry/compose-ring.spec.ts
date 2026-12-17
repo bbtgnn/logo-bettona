@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { composeRingTemplate } from './compose-ring';
 import { applyWaveToPath } from './wave';
 import { interpolatePath } from './path-morph';
-import type { Path, Ring } from '$lib/types';
+import type { Path, DrawableRing } from '$lib/types';
 
 const A: Path = { cmds: ['M', 'L', 'L'], crds: [0, 0, 10, 0, 10, 10] };
 const B: Path = { cmds: ['M', 'L', 'L'], crds: [0, 0, 20, 0, 20, 20] };
 const INCOMPAT: Path = { cmds: ['M', 'C'], crds: [0, 0, 1, 1, 2, 2, 3, 3] };
 
-const ring = (over: Partial<Ring>): Ring =>
+const ring = (over: Partial<DrawableRing>): DrawableRing =>
 	({
 		id: 'r',
 		copies: 8,
@@ -18,7 +18,7 @@ const ring = (over: Partial<Ring>): Ring =>
 		morphT: 0,
 		ringHeight: 0.12,
 		...over
-	}) as Ring;
+	}) as DrawableRing;
 
 describe('composeRingTemplate', () => {
 	it('returns null path when the ring has no template', () => {

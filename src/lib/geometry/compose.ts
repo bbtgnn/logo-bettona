@@ -1,5 +1,5 @@
 import paper from 'paper';
-import type { Composition } from '$lib/types';
+import type { DrawableComposition } from '$lib/types';
 import { createRenderPipeline } from './render-pipeline';
 
 const defaultRenderPipeline = createRenderPipeline();
@@ -7,7 +7,7 @@ const defaultRenderPipeline = createRenderPipeline();
 /**
  * Backward-compatible facade that delegates rendering to the default pipeline.
  */
-export function renderComposition(composition: Composition, scope: paper.PaperScope): void {
+export function renderComposition(composition: DrawableComposition, scope: paper.PaperScope): void {
 	defaultRenderPipeline.render({
 		composition,
 		scope,

@@ -1,4 +1,4 @@
-import type { Path, Ring } from '$lib/types';
+import type { DrawableRing, Path } from '$lib/types';
 import { interpolatePath, validatePathCompatibility } from './path-morph';
 import { applyWaveToPath } from './wave';
 
@@ -22,7 +22,7 @@ export type ComposedRingTemplate = {
  * RenderResult warning; previews ignore it.
  */
 export function composeRingTemplate(
-	ring: Ring,
+	ring: DrawableRing,
 	opts?: { ignoreMorph?: boolean; ignoreWave?: boolean }
 ): ComposedRingTemplate {
 	let path = ring.templatePath;
