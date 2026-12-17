@@ -22,9 +22,10 @@ import type {
 } from './animation-drivers/types';
 import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
 import { createArrivalCurve } from './curve-links';
+import { restoreCitedCurves } from './curve-recovery.svelte';
 import { keyframes } from './keyframes.svelte';
 import { KALEIDO_PARAMS } from './kaleidoscope-params';
-import { createPersisted, holdWritesWhile } from './persisted.svelte';
+import { createPersisted, flushPersistedWrites, holdWritesWhile } from './persisted.svelte';
 import { ringLabel } from './ring-label';
 import { suspendHistoryWhile, withoutHistory } from './history.svelte';
 import {
@@ -111,6 +112,27 @@ holdWritesWhile(() => animationState.isPlaying);
 // For the same reason playback is not undoable: the history records nothing while it
 // runs, and what it changed becomes the baseline once it stops, without a step.
 suspendHistoryWhile(() => animationState.isPlaying);
+
+// A curve linked during playback is in no step and not saved yet: another tab's write can
+// remove it. It is put back when playback ends, however it ends, or when the page is hidden
+// or closed, which saves the held changes while the animation is still playing.
+if (typeof window !== 'undefined') {
+	const restore = () => withoutHistory(restoreCitedCurves);
+	$effect.root(() => {
+		$effect(() => {
+			if (!animationState.isPlaying) untrack(restore);
+		});
+	});
+	const restoreAndSave = () => {
+		if (!animationState.isPlaying) return;
+		restore();
+		flushPersistedWrites();
+	};
+	window.addEventListener('pagehide', restoreAndSave);
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState === 'hidden') restoreAndSave();
+	});
+}
 
 let lastRingCount = 0;
 let animatedIndices: number[] = [];
