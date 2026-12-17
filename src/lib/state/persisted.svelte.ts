@@ -1,4 +1,5 @@
 import { untrack } from 'svelte';
+import { registerUndoable } from './history.svelte';
 import {
 	backupKey,
 	decodeStored,
@@ -16,7 +17,9 @@ import {
  *  - other tabs' writes are applied live (`crossTab`);
  *  - writes pause while any `holdWritesWhile` predicate is true (e.g. during playback,
  *    which mutates saved fields every frame) and happen once when it turns false.
- *    Held changes are also written when the page is hidden or unloaded.
+ *    Held changes are also written when the page is hidden or unloaded;
+ *  - the store joins the session's undo history (`undoable`, see history.svelte.ts);
+ *    other tabs' writes never become undo steps of this tab, and undoing here keeps them.
  */
 export type PersistedOptions<T extends object> = {
 	/** localStorage key; existing keys stay unchanged so current saves are found. */
@@ -33,6 +36,11 @@ export type PersistedOptions<T extends object> = {
 	migrations?: Migrations;
 	/** Apply other tabs' writes to this tab's state (default true). */
 	crossTab?: boolean;
+	/**
+	 * What undo covers: true (default) = what `serialize` returns; false = the store stays
+	 * out of the undo history; a function = the fields undo records and puts back.
+	 */
+	undoable?: boolean | ((state: T) => Partial<T>);
 };
 
 type Store = { flush: () => void };
@@ -85,7 +93,15 @@ function writeRaw(key: string, value: string): boolean {
 }
 
 export function createPersisted<T extends object>(options: PersistedOptions<T>): T {
-	const { key, version, initial, normalize, migrations, crossTab = true } = options;
+	const {
+		key,
+		version,
+		initial,
+		normalize,
+		migrations,
+		crossTab = true,
+		undoable = true
+	} = options;
 	const serialize = options.serialize ?? ((state: T) => state);
 	const fresh = () => structuredClone(initial);
 
@@ -164,6 +180,16 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 
 	stores.push({ flush: () => save(serialized()) });
 
+	const undoProjection = undoable === true ? serialize : undoable;
+	const registration =
+		undoProjection === false
+			? null
+			: registerUndoable({
+					key,
+					snapshot: () => JSON.stringify(undoProjection($state.snapshot(state) as T)),
+					restore: (json) => Object.assign(state, JSON.parse(json))
+				});
+
 	if (crossTab) {
 		window.addEventListener('storage', (event) => {
 			if (event.key !== key || event.newValue === null) return;
@@ -173,6 +199,8 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 			try {
 				Object.assign(state, serialize(normalize(remote.data)));
 				lastSaved = JSON.stringify(serialize($state.snapshot(state) as T));
+				// Another tab's edit is not an undo step of this tab: it becomes the baseline.
+				registration?.rebase();
 			} catch {
 				// Malformed data from another tab: keep this tab's state.
 			}

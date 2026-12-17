@@ -12,6 +12,7 @@
 		duplicateEntry,
 		updateEntryGridOptions
 	} from '$lib/state/path-library';
+	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { m } from '$lib/paraglide/messages';
 	import type { PathLibraryEntry, Path } from '$lib/types';
 	import { DEFAULT_GRID_OPTIONS } from '$lib/types';
@@ -27,11 +28,14 @@
 	} = $props();
 
 	let editorOpen = $state(false);
-	let pendingDelete = $state(false);
 	let renaming = $state(false);
 
 	function handlePathChange(path: Path) {
 		updateEntryPath(entry.id, path);
+	}
+
+	function deleteEntry() {
+		deleteWithUndo(m.toast_curve_deleted({ name: entry.name }), () => removeEntry(entry.id));
 	}
 
 	function commitRename(value: string) {
@@ -97,35 +101,16 @@
 		>
 			<Copy size={14} />
 		</Button>
-		{#if pendingDelete}
-			<Button
-				variant="destructive"
-				size="sm"
-				data-testid="custom-delete-confirm-{entry.id}"
-				onclick={() => removeEntry(entry.id)}
-			>
-				{m.common_delete()}
-			</Button>
-			<Button
-				variant="ghost"
-				size="sm"
-				data-testid="custom-delete-cancel-{entry.id}"
-				onclick={() => (pendingDelete = false)}
-			>
-				{m.common_cancel()}
-			</Button>
-		{:else}
-			<Button
-				variant="ghost"
-				size="icon"
-				class="h-7 w-7 text-muted-foreground hover:text-destructive"
-				aria-label={m.common_delete()}
-				data-testid="custom-delete-{entry.id}"
-				onclick={() => (pendingDelete = true)}
-			>
-				<Trash size={14} />
-			</Button>
-		{/if}
+		<Button
+			variant="ghost"
+			size="icon"
+			class="h-7 w-7 text-muted-foreground hover:text-destructive"
+			aria-label={m.common_delete()}
+			data-testid="custom-delete-{entry.id}"
+			onclick={deleteEntry}
+		>
+			<Trash size={14} />
+		</Button>
 	</div>
 
 	<Collapsible.Collapsible bind:open={editorOpen}>

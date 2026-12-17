@@ -12,6 +12,7 @@ import {
 } from '$lib/animation/keyframes';
 import { createPersisted } from './persisted.svelte';
 import { isRecord } from './persisted-codec';
+import { withoutHistory } from './history.svelte';
 
 export const KALEIDO_GLOBAL_ROTATION = 'kaleidoscope.globalRotation';
 
@@ -55,7 +56,8 @@ export const keyframes = {
 		return state.tracks;
 	},
 	ensureTrack(paramId: string) {
-		track(paramId);
+		// Every animatable slider creates its track lazily when it appears: not an undo step.
+		if (!state.tracks[paramId]) withoutHistory(() => track(paramId));
 	},
 	setTrackEnabled(paramId: string, on: boolean) {
 		track(paramId).enabled = on;

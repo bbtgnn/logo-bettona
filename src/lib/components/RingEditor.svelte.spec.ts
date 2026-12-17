@@ -1,10 +1,14 @@
 import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach } from 'vitest';
+import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import RingEditor from './RingEditor.svelte';
 import type { Path, Ring } from '$lib/types';
 import { composition, setRingExpanded } from '$lib/state/composition';
-import { setLayerEnabled } from '$lib/state/animation';
+import { animationState, setLayerEnabled, stopAnimation, togglePlay } from '$lib/state/animation';
+import { keyframes } from '$lib/state/keyframes.svelte';
+import { toasts } from '$lib/state/toasts.svelte';
+import { history } from '$lib/state/history.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 
 const PATH: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 0] };
@@ -82,5 +86,43 @@ describe('RingEditor', () => {
 		const input = page.getByTestId('ring-increment-override-input-1');
 		await expect.element(input).toBeInTheDocument();
 		await expect.element(input).toHaveValue(composition.ringIncrement);
+	});
+
+	it('deleting a ring shows a notice whose Undo brings back the ring and its tracks', async () => {
+		composition.rings = [morphRing()];
+		const track = 'ring.test-ring.morphT';
+		keyframes.ensureTrack(track);
+		keyframes.addKeyframe(track, { time: 0, value: 0 });
+		// Close the setup as its own step, so the deletion is a step of its own.
+		flushSync();
+		history.commit();
+		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		await page.getByTestId('ring-delete-0').click();
+		expect(composition.rings).toHaveLength(0);
+		expect(keyframes.tracks[track]).toBeUndefined();
+		const notice = toasts.items.at(-1)!;
+		expect(notice.message).toContain('Ring 1');
+		notice.action!.run();
+		expect(composition.rings.map((r) => r.id)).toEqual(['test-ring']);
+		expect(keyframes.tracks[track]?.keyframes).toHaveLength(1);
+	});
+
+	it('deleting a ring during playback pauses first, so the notice can undo it', async () => {
+		composition.rings = [morphRing(), { ...morphRing(), id: 'other-ring' }];
+		flushSync();
+		history.commit();
+		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		togglePlay();
+		flushSync();
+		try {
+			await page.getByTestId('ring-delete-0').click();
+			expect(composition.rings.map((r) => r.id)).toEqual(['other-ring']);
+			expect(animationState.isPlaying).toBe(false);
+			expect(animationState.isPaused).toBe(true);
+			toasts.items.at(-1)!.action!.run();
+			expect(composition.rings.map((r) => r.id)).toEqual(['test-ring', 'other-ring']);
+		} finally {
+			stopAnimation();
+		}
 	});
 });

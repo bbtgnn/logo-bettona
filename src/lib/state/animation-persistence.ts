@@ -4,10 +4,10 @@ import type { AudioZonesConfig } from '$lib/types';
 import { isRecord } from './persisted-codec';
 
 /**
- * What of the animation state is saved between visits, and how saved data is turned
- * back into a valid state. Playback (isPlaying, isPaused, progress, elapsedMs) is never
- * saved, and a microphone or file source comes back as Demo: the permission and the
- * file cannot be restored.
+ * What of the animation state is saved between visits (and what of it undo covers), and
+ * how saved data is turned back into a valid state. Playback (isPlaying, isPaused,
+ * progress, elapsedMs) is never saved, and a microphone or file source comes back as
+ * Demo: the permission and the file cannot be restored.
  */
 
 export const ALLOWED_FPS = [25, 30, 50, 60] as const;
@@ -83,6 +83,25 @@ export function serializeAnimationState(state: AnimationState): PersistedAnimati
 		audioBars: state.audioBars,
 		audioZones: state.audioZones,
 		audioSource: state.audioSource,
+		dataSeries: state.dataSeries,
+		durationSec: state.durationSec,
+		fps: state.fps,
+		loop: state.loop,
+		alternate: state.alternate
+	};
+}
+
+/**
+ * What undo records and puts back: the saved fields except the audio source, which
+ * stays out of undo (a microphone permission or a loaded file cannot be put back).
+ */
+export function historyAnimationState(
+	state: AnimationState
+): Omit<PersistedAnimationState, 'audioSource'> {
+	return {
+		layers: state.layers,
+		audioBars: state.audioBars,
+		audioZones: state.audioZones,
 		dataSeries: state.dataSeries,
 		durationSec: state.durationSec,
 		fps: state.fps,

@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import CustomCurveItem from './CustomCurveItem.svelte';
 import { pathLibrary } from '$lib/state/path-library';
+import { toasts } from '$lib/state/toasts.svelte';
+import { history } from '$lib/state/history.svelte';
+import { animationState, stopAnimation, togglePlay } from '$lib/state/animation';
 import type { PathLibraryEntry } from '$lib/types';
 
 const ENTRY: PathLibraryEntry = {
@@ -25,13 +29,33 @@ describe('CustomCurveItem', () => {
 		expect(onselect).toHaveBeenCalledWith('u1');
 	});
 
-	it('deletes only after confirm', async () => {
+	it('deletes at once and offers Undo', async () => {
+		// Close the setup as its own step, so the deletion is a step of its own.
+		flushSync();
+		history.commit();
 		render(CustomCurveItem, { entry: ENTRY, selected: true, onselect: vi.fn() });
 		await page.getByTestId('custom-delete-u1').click();
-		// still present (armed, not removed)
-		expect(pathLibrary.entries.find((e) => e.id === 'u1')).toBeDefined();
-		await page.getByTestId('custom-delete-confirm-u1').click();
 		expect(pathLibrary.entries.find((e) => e.id === 'u1')).toBeUndefined();
+		const notice = toasts.items.at(-1)!;
+		notice.action!.run();
+		expect(pathLibrary.entries.find((e) => e.id === 'u1')).toBeDefined();
+	});
+
+	it('deleting during playback pauses first, so the notice can undo it', async () => {
+		flushSync();
+		history.commit();
+		render(CustomCurveItem, { entry: ENTRY, selected: true, onselect: vi.fn() });
+		togglePlay();
+		flushSync();
+		try {
+			await page.getByTestId('custom-delete-u1').click();
+			expect(pathLibrary.entries.find((e) => e.id === 'u1')).toBeUndefined();
+			expect(animationState.isPlaying).toBe(false);
+			toasts.items.at(-1)!.action!.run();
+			expect(pathLibrary.entries.find((e) => e.id === 'u1')).toBeDefined();
+		} finally {
+			stopAnimation();
+		}
 	});
 
 	it('reveals the rename field when the pencil is clicked', async () => {

@@ -1,5 +1,7 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"header_undo": "Undo",
+	"header_redo": "Redo",
 	"header_about": "About",
 	"header_language": "lan",
 	"editor_settings": "Settings",
@@ -214,5 +216,9 @@
 	"tracciati_grid_visible": "Visible",
 	"tracciati_grid_snap": "Snap",
 	"tracciati_grid_constrain_hint": "Hold SHIFT to constrain to 45°",
-	"tracciati_apply": "Use this curve"
+	"tracciati_apply": "Use this curve",
+	"toast_dismiss": "Dismiss",
+	"toast_undo": "Undo",
+	"toast_curve_deleted": "Curve “{name}” deleted",
+	"toast_ring_deleted": "{name} deleted"
 }

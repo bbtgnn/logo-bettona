@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Composition, ColorModeState, Path, Ring } from '$lib/types';
+import type { Composition, Path, Ring } from '$lib/types';
 import { DEFAULT_RING_PATH } from './default';
 
 const initialComposition: Composition = {
@@ -12,20 +12,6 @@ const initialComposition: Composition = {
 	fullPalettes: [{ colors: ['#1a1a2e', '#16213e', '#0f3460', '#e94560'] }]
 };
 
-const initialColorMode: ColorModeState = {
-	mode: 'monochrome',
-	palette: 0
-};
-
-vi.mock('rune-sync/localstorage', () => ({
-	lsSync: vi.fn((key: string) => {
-		if (key === 'composition') return structuredClone(initialComposition);
-		if (key === 'color-mode') return structuredClone(initialColorMode);
-		if (key === 'composition-ui') return structuredClone({ expandedRings: {} });
-		return {};
-	})
-}));
-
 // The composition is saved through the versioned store (not rune-sync): start every
 // test from the same empty composition instead of whatever localStorage holds.
 vi.mock('./composition-persistence.svelte', async (importOriginal) => ({
@@ -35,6 +21,7 @@ vi.mock('./composition-persistence.svelte', async (importOriginal) => ({
 
 describe('composition ring morph actions', () => {
 	beforeEach(() => {
+		localStorage.clear();
 		vi.resetModules();
 	});
 

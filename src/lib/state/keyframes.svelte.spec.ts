@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { keyframes, KALEIDO_GLOBAL_ROTATION as ROT } from './keyframes.svelte';
+import { history } from './history.svelte';
 
 const PERSIST_KEY = 'bettona-keyframes';
 
@@ -121,5 +122,14 @@ describe('keyframes store', () => {
 		expect(keyframes.tracks['ring.aaa.wave.crests']).toBeUndefined();
 		expect(keyframes.tracks['ring.bbb.morphT']).toBeDefined();
 		expect(keyframes.tracks['kaleidoscope.globalRotation']).toBeDefined();
+	});
+
+	it('creating an empty track lazily is not an undo step', () => {
+		flushSync();
+		history.commit();
+		keyframes.ensureTrack('test.lazy.track');
+		flushSync();
+		expect(history.commit()).toBeNull();
+		expect(keyframes.tracks['test.lazy.track']).toBeDefined();
 	});
 });

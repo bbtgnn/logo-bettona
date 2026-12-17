@@ -1,4 +1,13 @@
-import { getLocale, setLocale, type Locale } from '$lib/paraglide/runtime';
+import {
+	defineCustomClientStrategy,
+	getLocale,
+	setLocale,
+	type Locale
+} from '$lib/paraglide/runtime';
+import { LOCALE_STRATEGY, safeLocaleStorage } from './locale-storage';
+
+// Must run before the first getLocale(): the strategy list names it.
+defineCustomClientStrategy(LOCALE_STRATEGY, safeLocaleStorage);
 
 let current = $state<Locale>(getLocale());
 

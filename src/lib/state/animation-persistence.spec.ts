@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_ANIMATION_STATE as D,
+	historyAnimationState,
 	normalizeAnimationState,
 	serializeAnimationState
 } from './animation-persistence';
@@ -61,5 +62,10 @@ describe('animation persistence', () => {
 	});
 	it('returns the defaults for non-object data', () => {
 		expect(normalizeAnimationState('x')).toEqual(D);
+	});
+	it('leaves the audio source out of the undo projection', () => {
+		const projected = historyAnimationState({ ...structuredClone(D), audioSource: 'off' });
+		expect(projected).not.toHaveProperty('audioSource');
+		expect(projected.durationSec).toBe(D.durationSec);
 	});
 });

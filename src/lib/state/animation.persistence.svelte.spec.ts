@@ -2,11 +2,18 @@ import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { flushSync } from 'svelte';
 import {
 	animationState,
+	audioSource,
+	createRingMorph,
+	pauseAnimation,
+	scrubTo,
 	setAnimationDurationSec,
+	setAudioSource,
 	setLayerEnabled,
 	stopAnimation,
 	togglePlay
 } from './animation.svelte';
+import { composition } from './composition';
+import { history } from './history.svelte';
 import { KALEIDO_GLOBAL_ROTATION as ROT, keyframes } from './keyframes.svelte';
 
 const keysWritten = (spy: MockInstance) => spy.mock.calls.map(([key]) => key as string);
@@ -48,5 +55,102 @@ describe('animation settings persistence', () => {
 		togglePlay(); // pause
 		flushSync();
 		expect(keysWritten(setItem).filter((k) => k === 'bettona-kaleidoscope')).toHaveLength(1);
+	});
+});
+
+describe('pauseAnimation', () => {
+	it('pauses like Play/Pause does while playing', () => {
+		togglePlay();
+		pauseAnimation();
+		expect([animationState.isPlaying, animationState.isPaused]).toEqual([false, true]);
+		togglePlay(); // resumes instead of starting over
+		expect([animationState.isPlaying, animationState.isPaused]).toEqual([true, false]);
+	});
+	it('does nothing when stopped or already paused', () => {
+		pauseAnimation();
+		expect([animationState.isPlaying, animationState.isPaused]).toEqual([false, false]);
+		togglePlay();
+		pauseAnimation();
+		pauseAnimation();
+		expect([animationState.isPlaying, animationState.isPaused]).toEqual([false, true]);
+	});
+});
+
+describe('animation undo history', () => {
+	it('adds no undo step while playing and none on pause', async () => {
+		setLayerEnabled('kaleidoscope', true);
+		keyframes.ensureTrack(ROT);
+		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
+		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
+		keyframes.setTrackEnabled(ROT, true);
+		setAnimationDurationSec(2);
+		flushSync();
+		history.commit();
+		const before = history.latestStepId;
+		togglePlay();
+		flushSync();
+		expect(history.canUndo).toBe(false);
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		togglePlay(); // pause
+		flushSync();
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
+	});
+
+	it('adds no undo step for scrubbing the playhead or pressing Stop', () => {
+		setLayerEnabled('kaleidoscope', true);
+		keyframes.ensureTrack(ROT);
+		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
+		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
+		keyframes.setTrackEnabled(ROT, true);
+		flushSync();
+		history.commit();
+		const before = history.latestStepId;
+		scrubTo(0.5);
+		flushSync();
+		stopAnimation();
+		flushSync();
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
+	});
+
+	it('adds no undo step for pressing Stop while paused mid-morph', async () => {
+		setAnimationDurationSec(2);
+		createRingMorph(0);
+		togglePlay();
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		togglePlay(); // pause: ring 0 is part-way through its morph
+		flushSync();
+		history.commit();
+		const before = history.latestStepId;
+		expect(composition.rings[0].morphT).toBeGreaterThan(0);
+		stopAnimation(); // resets the blend to 0
+		flushSync();
+		expect(composition.rings[0].morphT).toBe(0);
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
+	});
+
+	it('keeps the audio source out of undo', async () => {
+		flushSync();
+		history.commit();
+		await setAudioSource('off');
+		flushSync();
+		history.commit();
+		history.undo();
+		expect(animationState.audioSource).toBe('off');
+	});
+
+	it('stops the audio source when undo turns off the last audio layer', () => {
+		flushSync();
+		history.commit();
+		setLayerEnabled('audioBars', true);
+		flushSync();
+		history.commit();
+		const stop = vi.spyOn(audioSource, 'stop');
+		history.undo();
+		flushSync();
+		expect(animationState.layers.audioBars).toBe(false);
+		expect(stop).toHaveBeenCalled();
 	});
 });
