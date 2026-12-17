@@ -60,7 +60,7 @@ describe('RingEditor', () => {
 		];
 		const { rerender } = render(RingEditor, { ring: composition.rings[0], index: 0 });
 		const info = page.getByTestId('ring-curve-info-0');
-		await expect.element(info).toHaveTextContent(/Forma\s+also used by Corona/);
+		await expect.element(info).toHaveTextContent(/Forma · also used by Corona/);
 		await page.getByTestId('ring-detach-0').click();
 		expect(composition.rings[1].curveId).toBe('start');
 		await rerender({ ring: composition.rings[0], index: 0 });

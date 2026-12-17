@@ -9,8 +9,8 @@ import { switchLocale } from '$lib/state/locale.svelte';
 
 const info = () => page.getByTestId('ring-curve-info-0');
 const detach = () => page.getByTestId('ring-detach-0');
-const show = (slot?: CurveSlot) =>
-	render(RingCurveInfo, { ring: composition.rings[0], index: 0, slot });
+const show = (curveSlot?: CurveSlot) =>
+	render(RingCurveInfo, { ring: composition.rings[0], index: 0, curveSlot });
 
 describe('RingCurveInfo', () => {
 	beforeEach(() => {
@@ -20,7 +20,7 @@ describe('RingCurveInfo', () => {
 	it('shows the translated name of a base curve, which can always be detached', async () => {
 		project([ring('a', 'builtin-0')]);
 		show();
-		await expect.element(info()).toHaveTextContent('Curva 1');
+		await expect.element(info()).toHaveTextContent(/^Forma Curva 1\s+Stacca$/);
 		expect(info().element().textContent).not.toContain('usata anche da');
 		await expect.element(detach()).toBeEnabled();
 		await expect
@@ -39,8 +39,9 @@ describe('RingCurveInfo', () => {
 			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE)]
 		);
 		show();
-		await expect.element(info()).toHaveTextContent('Petali');
-		await expect.element(info()).toHaveTextContent('usata anche da Corona, Anello 4');
+		await expect
+			.element(info())
+			.toHaveTextContent(/^Forma Petali · usata anche da Corona, Anello 4\s/);
 		renameRing(1, 'Bordo');
 		await expect.element(info()).toHaveTextContent('usata anche da Bordo, Anello 4');
 	});
@@ -60,11 +61,11 @@ describe('RingCurveInfo', () => {
 		project([ring('a', 'u1', 'u1')], [curve('u1', 'Petali', PETAL)]);
 		const { rerender } = show('arrival');
 		const arrivalInfo = page.getByTestId('morph-curve-info-0');
-		await expect.element(arrivalInfo).toHaveTextContent('Petali');
+		await expect.element(arrivalInfo).toHaveTextContent(/^Forma di arrivo Petali\s/);
 		expect(arrivalInfo.element().textContent).not.toContain('usata anche da');
 		await page.getByTestId('morph-detach-0').click();
 		expect(composition.rings[0].curveId).toBe('u1');
-		await rerender({ ring: composition.rings[0], index: 0, slot: 'arrival' });
+		await rerender({ ring: composition.rings[0], index: 0, curveSlot: 'arrival' });
 		await expect.element(arrivalInfo).toHaveTextContent('Petali (copia)');
 		await expect.element(page.getByTestId('morph-detach-0')).toBeDisabled();
 	});

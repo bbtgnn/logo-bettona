@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { flushSync } from 'svelte';
 import type { Path } from '$lib/types';
 import { animationState, stopAnimation, togglePlay } from './animation';
 import { BUILTIN_CURVES } from './builtin-curves';
@@ -71,6 +72,32 @@ describe('applying a curve', () => {
 		expect(toasts.items).toEqual([]);
 	});
 
+	it('choosing or importing an arrival shape leaves the animation playing', () => {
+		project([ring('a', 'u1', 'u2')], library(), ['a']);
+		togglePlay();
+		flushSync();
+		expect(applyCurveToRing(0, 'arrival', 'u1')).toBeNull();
+		expect(composition.rings[0].arrivalCurveId).toBe('u1');
+		expect(importCurveToRing(0, 'arrival', { name: 'petalo', path: LINE })).toBeNull();
+		expect(findCurve(composition.rings[0].arrivalCurveId)?.name).toBe('petalo');
+		expect(applyCurveToRing(0, 'arrival', 'u3')).toBe('commands-mismatch');
+		expect(animationState.isPlaying).toBe(true);
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('a shape that breaks the morph pauses the animation, so the notice can undo it', () => {
+		project([ring('a', 'u1', 'u2')], library(), ['a']);
+		togglePlay();
+		flushSync();
+		expect(applyCurveToRing(0, 'shape', 'u3')).toBeNull();
+		expect(composition.rings[0].arrivalCurveId).toBeNull();
+		expect(animationState.isPlaying).toBe(false);
+		expect(animationState.isPaused).toBe(true);
+		toasts.items[0].action!.run();
+		expect(composition.rings[0]).toMatchObject({ curveId: 'u1', arrivalCurveId: 'u2' });
+		expect(keyframes.tracks[track('a')].keyframes).toHaveLength(1);
+	});
+
 	it('a refused curve gives the reason, without a notice or a step', () => {
 		project([ring('a', 'u1', 'u2')], library());
 		expect(applyCurveToRing(0, 'arrival', 'u3')).toBe('commands-mismatch');
@@ -136,18 +163,16 @@ describe('editing a curve', () => {
 	it.each([
 		['in the library', () => editLibraryCurve('u1', THREE_POINTS)],
 		['from a ring', () => void editRingCurveWithNotice(2, 'shape', THREE_POINTS)]
-	])('an edit %s that breaks morphs names every ring, with Undo once it ends', (_label, edit) => {
+	])('an edit %s that breaks morphs names every ring once, without an action', (_label, edit) => {
 		project([ring('a', 'u1', 'u2'), ring('b', 'u2', 'u1'), ring('c', 'u1')], library(), ['a', 'b']);
 		edit();
 		edit();
 		expect(messages()).toEqual([
 			'Forma di arrivo tolta: aveva un altro numero di punti (Anello 1, Anello 2)'
 		]);
-		const action = toasts.items[0].action!;
-		expect(action.available!()).toBe(false);
+		expect(toasts.items[0].action).toBeUndefined();
 		closeStep();
-		expect(action.available!()).toBe(true);
-		action.run();
+		expect(history.undo()).toBe(true);
 		expect(composition.rings.map((r) => r.arrivalCurveId)).toEqual(['u2', 'u1', null]);
 		expect(Object.keys(keyframes.tracks)).toEqual([track('a'), track('b')]);
 		expect(findCurve('u1')!.path).toEqual(PETAL);

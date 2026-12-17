@@ -28,9 +28,6 @@
 
 	let { ring, index }: { ring: Ring; index: number } = $props();
 
-	// Passed as a spread: Svelte reserves a literal `slot="…"` attribute for its own use.
-	const arrivalSlot = { slot: 'arrival' } as const;
-
 	const shape = $derived(findCurve(ring.curveId)?.path ?? null);
 	const arrival = $derived(findCurve(ring.arrivalCurveId)?.path ?? null);
 
@@ -103,7 +100,7 @@
 				showTry
 			/>
 
-			<RingCurveInfo {ring} {index} {...arrivalSlot} />
+			<RingCurveInfo {ring} {index} curveSlot="arrival" />
 
 			<RingCanvas
 				templatePath={arrival}

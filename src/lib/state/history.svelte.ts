@@ -173,10 +173,6 @@ export const history = {
 	get latestStepId(): number | null {
 		return latestStepId();
 	},
-	/** The id the step in progress takes when it closes. Not reactive. */
-	get nextStepId(): number {
-		return lastStepId + 1;
-	},
 	commit,
 	undo,
 	redo,

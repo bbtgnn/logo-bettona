@@ -7,12 +7,16 @@
 	import { m } from '$lib/paraglide/messages';
 	import type { Ring } from '$lib/types';
 
-	let { ring, index, slot = 'shape' }: { ring: Ring; index: number; slot?: CurveSlot } = $props();
+	let {
+		ring,
+		index,
+		curveSlot = 'shape'
+	}: { ring: Ring; index: number; curveSlot?: CurveSlot } = $props();
 
-	const testid = $derived(slot === 'shape' ? 'ring' : 'morph');
-	const curve = $derived(findCurve(slot === 'shape' ? ring.curveId : ring.arrivalCurveId));
+	const testid = $derived(curveSlot === 'shape' ? 'ring' : 'morph');
+	const curve = $derived(findCurve(curveSlot === 'shape' ? ring.curveId : ring.arrivalCurveId));
 	const otherUses = $derived(
-		curve ? curveUses(curve.id).filter((use) => use.index !== index || use.slot !== slot) : []
+		curve ? curveUses(curve.id).filter((use) => use.index !== index || use.slot !== curveSlot) : []
 	);
 	const otherRings = $derived(
 		ringNames(
@@ -25,11 +29,13 @@
 {#if curve}
 	<div class="flex items-center gap-2" data-testid="{testid}-curve-info-{index}">
 		<p class="min-w-0 flex-1 text-xs break-words">
-			<span class="text-muted-foreground">{m.curve_in_use_label()}</span>
+			<span class="text-muted-foreground">
+				{curveSlot === 'shape' ? m.curve_in_use_label() : m.curve_arrival_label()}
+			</span>
 			{curveName(curve)}
 			{#if otherRings}
 				<span class="text-muted-foreground">
-					{m.curve_also_used_by({ rings: otherRings })}
+					· {m.curve_also_used_by({ rings: otherRings })}
 				</span>
 			{/if}
 		</p>
@@ -38,7 +44,7 @@
 			size="sm"
 			title={m.curve_detach_hint()}
 			disabled={!curve.builtin && otherUses.length === 0}
-			onclick={() => detachRingCurve(index, slot)}
+			onclick={() => detachRingCurve(index, curveSlot)}
 			data-testid="{testid}-detach-{index}"
 		>
 			{m.curve_detach()}

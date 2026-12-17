@@ -16,7 +16,7 @@ import {
 import { curveName } from './curve-name';
 import { ringLabel, ringNames } from './ring-label';
 import { showToast } from './toasts.svelte';
-import { showOpenStepNotice, withUndoNotice } from './undo-toast';
+import { withUndoNotice } from './undo-toast';
 
 /**
  * What the designer does to curves, with the notices that tell the consequences; the
@@ -30,8 +30,16 @@ function arrivalRemovedMessage(ringIds: string[]): string | null {
 	return m.toast_arrival_removed({ rings: ringNames(composition.rings, indexes) });
 }
 
-/** Links a curve as a step of its own; returns why it was refused, or null. */
-function linkWithNotice(link: () => RingCurveResult): RingCurveError | null {
+/**
+ * Links a curve and returns why it was refused, or null. A starting shape may take the
+ * arrival shape away, so it is a step of its own with a notice to undo it. An arrival shape
+ * takes nothing away: it changes in place, and an animation that is playing goes on.
+ */
+function linkWithNotice(slot: CurveSlot, link: () => RingCurveResult): RingCurveError | null {
+	if (slot === 'arrival') {
+		const result = link();
+		return result.ok ? null : result.reason;
+	}
 	let refused: RingCurveError | null = null;
 	withUndoNotice(() => {
 		const result = link();
@@ -48,7 +56,7 @@ export function applyCurveToRing(
 	slot: CurveSlot,
 	curveId: string
 ): RingCurveError | null {
-	return linkWithNotice(() => setRingCurve(index, slot, curveId));
+	return linkWithNotice(slot, () => setRingCurve(index, slot, curveId));
 }
 
 /** Adds a curve to the library and makes a ring use it. */
@@ -57,12 +65,13 @@ export function importCurveToRing(
 	slot: CurveSlot,
 	curve: { name: string; path: Path }
 ): RingCurveError | null {
-	return linkWithNotice(() => addRingCurve(index, slot, curve));
+	return linkWithNotice(slot, () => addRingCurve(index, slot, curve));
 }
 
+/** Without an action: the edit is still going on, and undoing it is the history's job. */
 function noticeRemovedArrivals(ringIds: string[]): void {
 	const message = arrivalRemovedMessage(ringIds);
-	if (message !== null) showOpenStepNotice(message);
+	if (message !== null) showToast({ message });
 }
 
 /**

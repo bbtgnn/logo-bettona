@@ -384,6 +384,7 @@ describe('undo', () => {
 	it.each([
 		['editing a base curve from a ring', () => editRingCurve(0, 'shape', WIDE)],
 		['adding a curve', () => addRingCurve(0, 'shape', { name: 'Nuova', path: PETAL })],
+		['detaching a curve', () => detachRingCurve(0, 'shape')],
 		['creating a morph', () => createRingMorph(0)]
 	])('%s is undone whole', (_label, run) => {
 		project([ring('a', 'builtin-0')]);

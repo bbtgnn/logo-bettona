@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import { animationState, stopAnimation, togglePlay } from './animation';
 import { history, registerUndoable } from './history.svelte';
 import { dismissToast, toasts } from './toasts.svelte';
-import { deleteWithUndo, showOpenStepNotice, withUndoNotice } from './undo-toast';
+import { deleteWithUndo, withUndoNotice } from './undo-toast';
 
 const store = $state({ name: 'x', items: ['a', 'b', 'c'] });
 registerUndoable({
@@ -74,27 +74,5 @@ describe('withUndoNotice', () => {
 		expect(toasts.items).toEqual([]);
 		expect(history.undo()).toBe(true);
 		expect($state.snapshot(store)).toEqual({ name: 'y', items: ['a', 'b', 'c'] });
-	});
-});
-
-describe('showOpenStepNotice', () => {
-	it('offers Undo once the step in progress has closed, while it is the latest', () => {
-		store.items = ['a'];
-		showOpenStepNotice('2 removed');
-		const { available, run } = latestNotice().action!;
-		expect(available!()).toBe(false);
-		store.name = 'y';
-		flushSync();
-		history.commit();
-		expect(available!()).toBe(true);
-		run();
-		expect($state.snapshot(store)).toEqual({ name: 'x', items: ['a', 'b', 'c'] });
-		expect(available!()).toBe(false);
-	});
-	it('offers no Undo during playback, when nothing is recorded', () => {
-		togglePlay();
-		flushSync();
-		showOpenStepNotice('2 removed');
-		expect(latestNotice().action).toBeUndefined();
 	});
 });

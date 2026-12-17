@@ -106,7 +106,7 @@ describe('RingMorphConfigItem', () => {
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
 		const info = page.getByTestId('morph-curve-info-0');
-		await expect.element(info).toHaveTextContent(/Forma · arrival\s+also used by Corona/);
+		await expect.element(info).toHaveTextContent(/Forma · arrival · also used by Corona/);
 		await page.getByTestId('morph-detach-0').click();
 		const [first, second] = composition.rings;
 		expect(findCurve(first.arrivalCurveId)!.name).toBe('Forma · arrival (copy)');
