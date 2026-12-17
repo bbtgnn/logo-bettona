@@ -9,9 +9,9 @@
 	import RingPreview from '$lib/components/RingPreview.svelte';
 	import PathThumbnail from '$lib/components/PathThumbnail.svelte';
 	import { pathLibrary, createCurveFromArc, type ApplyTarget } from '$lib/state/path-library';
-	import { composition, updateRingPathVariant, addRingWithPath } from '$lib/state/composition';
+	import { composition, addRingWithCurve } from '$lib/state/composition';
+	import { setRingCurve } from '$lib/state/curve-links';
 	import ApplyToRingSheet from '$lib/components/ApplyToRingSheet.svelte';
-	import type { Path } from '$lib/types';
 	import { m } from '$lib/paraglide/messages';
 	import { curveName } from '$lib/state/curve-name';
 	import { currentLocale } from '$lib/state/locale.svelte';
@@ -35,17 +35,12 @@
 
 	let applyOpen = $state(false);
 
-	function clonePath(p: Path): Path {
-		return { cmds: [...p.cmds], crds: [...p.crds] };
-	}
-
 	function handleApply(target: ApplyTarget) {
 		if (!selected) return;
-		const path = clonePath(selected.path);
 		if (target.kind === 'new') {
-			addRingWithPath(path);
+			addRingWithCurve(selected.id);
 		} else {
-			updateRingPathVariant(target.index, 'primary', path);
+			setRingCurve(target.index, 'shape', selected.id);
 		}
 	}
 </script>

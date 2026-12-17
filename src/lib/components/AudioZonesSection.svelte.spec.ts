@@ -15,8 +15,8 @@ describe('AudioZonesSection', () => {
 			{
 				id: 'ring-zones-test-0',
 				color: '#000000',
-				templatePath: { cmds: ['M', 'L'], crds: [0, 0, 10, 10] },
-				secondaryTemplatePath: null,
+				curveId: 'builtin-0',
+				arrivalCurveId: null,
 				morphT: 0,
 				ringHeight: 0.12
 			}

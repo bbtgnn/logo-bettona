@@ -119,7 +119,7 @@ describe('buildRingWaveParams', () => {
 
 describe('buildRingMorphParams', () => {
 	function ringWithMorph(): Ring {
-		return { id: 'r-morph-test', secondaryTemplatePath: { cmds: [], crds: [] }, morphT: 0.3 } as unknown as Ring;
+		return { id: 'r-morph-test', arrivalCurveId: 'builtin-1', morphT: 0.3 } as unknown as Ring;
 	}
 
 	it('builds a param only for rings with a morph target', () => {
@@ -155,8 +155,8 @@ const ring = (over: Partial<Ring>): Ring =>
 		id: 'r-abc',
 		copies: 8,
 		color: '#000',
-		templatePath: { cmds: ['M'], crds: [0, 0] },
-		secondaryTemplatePath: null,
+		curveId: 'builtin-0',
+		arrivalCurveId: null,
 		morphT: 0,
 		ringHeight: 0.1,
 		...over
@@ -164,7 +164,7 @@ const ring = (over: Partial<Ring>): Ring =>
 
 describe('per-ring param ids carry the ring id, not the index', () => {
 	it('morph param id is ring.<id>.morphT', () => {
-		const rings = [ring({ id: 'r-abc', secondaryTemplatePath: { cmds: ['M'], crds: [0, 0] } })];
+		const rings = [ring({ id: 'r-abc', arrivalCurveId: 'builtin-1' })];
 		const params = buildRingMorphParams(rings, {
 			setMorphT: () => {},
 			ringLabel: () => 'Ring 1',
@@ -191,7 +191,7 @@ describe('per-ring param ids carry the ring id, not the index', () => {
 	});
 
 	it('id is stable when the ring moves to a new index', () => {
-		const moved = [ring({ id: 'pad' }), ring({ id: 'r-abc', secondaryTemplatePath: { cmds: ['M'], crds: [0, 0] } })];
+		const moved = [ring({ id: 'pad' }), ring({ id: 'r-abc', arrivalCurveId: 'builtin-1' })];
 		const params = buildRingMorphParams(moved, { setMorphT: () => {}, ringLabel: () => 'x', labels: { morph: 'Morph' } });
 		expect(params.map((p) => p.id)).toEqual(['ring.r-abc.morphT']);
 	});

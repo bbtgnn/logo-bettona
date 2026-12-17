@@ -1,11 +1,20 @@
 import type { Composition, Ring } from '$lib/types';
+import { m } from '$lib/paraglide/messages';
+import { curveName } from './curve-name';
 import { DEFAULT_COMPOSITION } from './default';
+import { withoutHistory } from './history.svelte';
+import { pathLibrary } from './path-library';
+import { linkRings } from './ring-curves';
 import { newRingId } from './ring-id';
+import { ringLabel } from './ring-label';
 import { createPersisted } from './persisted.svelte';
 import { isRecord } from './persisted-codec';
 
-/** Schema version of the saved composition (data saved before versioning = 0). */
-export const COMPOSITION_STORAGE_VERSION = 1;
+/**
+ * Schema version of the saved composition. 0 = saved before versioning; up to 1 each ring
+ * carries its own shapes; from 2 rings refer to library curves by id.
+ */
+export const COMPOSITION_STORAGE_VERSION = 2;
 
 // Single source of truth for which Ring fields are audio-driven transients that
 // must never reach localStorage. Both the runtime strip and the PersistedRing type
@@ -107,16 +116,40 @@ export function normalizeStoredComposition(data: unknown, fallback: Composition)
 }
 
 /**
- * A `$state` composition saved through the versioned store. `serialize` strips the
- * audio-driven transients, so a frame that changes only `ring.wave` performs no write.
+ * Rings saved with their own shapes → rings that refer to library curves, adding the
+ * curves the library does not have. The app does this on its own: it is not an undo step.
+ */
+function linkToLibrary(c: Composition): Composition {
+	const { rings, added } = linkRings(
+		c.rings,
+		pathLibrary.entries,
+		{
+			shape: ringLabel,
+			arrival: (start) => m.library_arrival_name({ name: curveName(start) })
+		},
+		Date.now()
+	);
+	if (added.length > 0) {
+		withoutHistory(() => {
+			pathLibrary.entries = [...pathLibrary.entries, ...added];
+		});
+	}
+	return { ...c, rings };
+}
+
+/**
+ * A `$state` composition saved through the versioned store, always after the library its
+ * rings refer to. `serialize` strips the audio-driven transients, so a frame that changes
+ * only `ring.wave` performs no write.
  */
 export function createPersistedComposition(key: string, initial: Composition): Composition {
 	return createPersisted<Composition>({
 		key,
 		version: COMPOSITION_STORAGE_VERSION,
 		initial,
-		normalize: (data) => normalizeStoredComposition(data, initial),
-		serialize: stripTransients
+		normalize: (data) => linkToLibrary(normalizeStoredComposition(data, initial)),
+		serialize: stripTransients,
+		savedAfter: [pathLibrary]
 	});
 }
 

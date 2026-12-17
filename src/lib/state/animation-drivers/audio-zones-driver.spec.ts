@@ -17,8 +17,8 @@ function makeRing(zoneConfig?: ZoneIntensity | null): Ring {
   return {
     id: 'test-ring',
     color: '#000000',
-    templatePath: null,
-    secondaryTemplatePath: null,
+    curveId: null,
+    arrivalCurveId: null,
     morphT: 0,
     ringHeight: 0.4,
     zoneConfig

@@ -1,15 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { composition } from '$lib/state/composition-persistence.svelte';
-import { addRingWithPath, setRingIncrementOverride } from '$lib/state/composition';
-import type { Path } from '$lib/types';
-
-const P: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
+import { addRingWithCurve, setRingIncrementOverride } from '$lib/state/composition';
 
 describe('setRingIncrementOverride', () => {
 	beforeEach(() => {
 		composition.rings = [];
-		addRingWithPath(P);
-		addRingWithPath(P);
+		addRingWithCurve('builtin-0');
+		addRingWithCurve('builtin-0');
 	});
 
 	it('sets a numeric override on a ring', () => {

@@ -5,6 +5,7 @@ import PathsPage from './+page.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
 import { composition } from '$lib/state/composition';
+import { drawableRing } from '$lib/state/curve-links';
 import { newRingId } from '$lib/state/ring-id';
 
 describe('Tracciati v2 page', () => {
@@ -60,7 +61,8 @@ describe('Tracciati v2 page', () => {
 		await page.getByTestId('apply-target-new').click();
 		await page.getByTestId('apply-confirm').click();
 		expect(composition.rings).toHaveLength(1);
-		expect(composition.rings[0].templatePath).toEqual(curve.path);
+		expect(composition.rings[0].curveId).toBe('builtin-0');
+		expect(drawableRing(composition.rings[0]).templatePath).toEqual(curve.path);
 	});
 
 	it('applying to an existing ring replaces its primary curve, preserving other ring fields', async () => {
@@ -68,8 +70,8 @@ describe('Tracciati v2 page', () => {
 			{
 				id: newRingId(),
 				color: '#000',
-				templatePath: { cmds: ['M', 'L'], crds: [0, 0, 1, 1] },
-				secondaryTemplatePath: null,
+				curveId: 'builtin-3',
+				arrivalCurveId: null,
 				morphT: 0,
 				ringHeight: 0.1
 			}
@@ -81,7 +83,8 @@ describe('Tracciati v2 page', () => {
 		await page.getByTestId('apply-target-existing-0').click();
 		await page.getByTestId('apply-confirm').click();
 		expect(composition.rings).toHaveLength(1);
-		expect(composition.rings[0].templatePath).toEqual(curve.path);
+		expect(composition.rings[0].curveId).toBe('builtin-0');
+		expect(drawableRing(composition.rings[0]).templatePath).toEqual(curve.path);
 		expect(composition.rings[0].ringHeight).toBe(0.1);
 	});
 });

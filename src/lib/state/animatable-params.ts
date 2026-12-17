@@ -181,7 +181,7 @@ export function buildRingWaveParams(
 }
 
 // Per-ring morph is DYNAMIC like wave overrides: a ring contributes a morphT param
-// only while it has a morph target (`secondaryTemplatePath`). Ids carry the stable
+// only while it has an arrival curve (`arrivalCurveId`). Ids carry the stable
 // `ring.id`; the get/set closures address the live array by index, so build from the
 // live rings array every call.
 export function buildRingMorphParams(
@@ -194,7 +194,7 @@ export function buildRingMorphParams(
 ): AnimatableParam[] {
 	const params: AnimatableParam[] = [];
 	rings.forEach((ring, index) => {
-		if (ring.secondaryTemplatePath == null) return;
+		if (ring.arrivalCurveId == null) return;
 		const ringName = deps.ringLabel(ring, index);
 		params.push({
 			id: `ring.${ring.id}.morphT`,

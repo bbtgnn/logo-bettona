@@ -6,12 +6,12 @@
 	import RingCanvas from './RingCanvas.svelte';
 	import PathThumbnail from './PathThumbnail.svelte';
 	import {
-		updateEntryPath,
 		renameEntry,
 		removeEntry,
 		duplicateEntry,
 		updateEntryGridOptions
 	} from '$lib/state/path-library';
+	import { editCurve } from '$lib/state/curve-links';
 	import { curveName } from '$lib/state/curve-name';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { m } from '$lib/paraglide/messages';
@@ -32,7 +32,7 @@
 	let renaming = $state(false);
 
 	function handlePathChange(path: Path) {
-		updateEntryPath(entry.id, path);
+		editCurve(entry.id, path);
 	}
 
 	function deleteEntry() {

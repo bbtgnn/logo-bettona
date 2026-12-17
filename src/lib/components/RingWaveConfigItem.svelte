@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { composition, updateRing } from '$lib/state/composition';
+	import { findCurve } from '$lib/state/curve-links';
 	import { resolveWaveConfig } from '$lib/geometry/wave';
 	import { m } from '$lib/paraglide/messages';
 	import WavePreview from './WavePreview.svelte';
@@ -72,7 +73,7 @@
 >
 	{#snippet preview()}
 		<WavePreview
-			template={ring.templatePath ?? null}
+			template={findCurve(ring.curveId)?.path ?? null}
 			copies={composition.copies}
 			ringHeight={ring.ringHeight ?? 0.4}
 			crests={resolved.crests}

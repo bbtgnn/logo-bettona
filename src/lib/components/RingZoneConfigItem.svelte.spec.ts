@@ -6,15 +6,14 @@ import { composition } from '$lib/state/composition';
 import { switchLocale } from '$lib/state/locale.svelte';
 import type { Ring } from '$lib/types';
 
-const PATH = { cmds: ['M', 'L', 'Z'] as ('M' | 'L' | 'Z')[], crds: [0, 0, 10, 0] };
 const DEFAULT = { bass: 0.5, mid: 0.5, treble: 0.5 };
 
 function ring(withOverride: boolean): Ring {
 	return {
 		id: 'test-ring',
 		color: '#000',
-		templatePath: { cmds: [...PATH.cmds], crds: [...PATH.crds] },
-		secondaryTemplatePath: null,
+		curveId: 'builtin-0',
+		arrivalCurveId: null,
 		morphT: 0,
 		ringHeight: 0.25,
 		zoneConfig: withOverride ? { ...DEFAULT } : null

@@ -1,26 +1,24 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { composition } from '$lib/state/composition-persistence.svelte';
 import {
-	addRingWithPath,
+	addRingWithCurve,
 	colorMode,
 	duplicateRing,
 	renameRing,
 	setRingIncrementOverride
 } from '$lib/state/composition';
-import type { Path } from '$lib/types';
-
-const P: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
+import { pathLibrary } from '$lib/state/path-library';
 
 describe('duplicateRing', () => {
 	beforeEach(() => {
 		composition.rings = [];
 		// duplicateRing calls applyColorMode(), which recomputes colors from the
 		// mono/palette scheme. That's a separate concern (already exercised by
-		// addRingWithPath/reorderRings); set 'manual' so the dedicated `color`
+		// addRingWithCurve/reorderRings); set 'manual' so the dedicated `color`
 		// field on the ring is what this test actually observes.
 		colorMode.mode = 'manual';
-		addRingWithPath(P);
-		addRingWithPath(P);
+		addRingWithCurve('builtin-0');
+		addRingWithCurve('builtin-0');
 	});
 
 	it('inserts a clone right after the source with a new id', () => {
@@ -44,10 +42,16 @@ describe('duplicateRing', () => {
 		expect(clone.color).toBe('#abc');
 	});
 
-	it('deep-copies the template path (no shared reference)', () => {
+	it('the copy uses the same curves, adding none to the library', () => {
+		const curves = pathLibrary.entries.length;
+		composition.rings[0] = { ...composition.rings[0], arrivalCurveId: 'builtin-1', morphT: 0.5 };
 		duplicateRing(0);
-		expect(composition.rings[1].templatePath).toEqual(composition.rings[0].templatePath);
-		expect(composition.rings[1].templatePath).not.toBe(composition.rings[0].templatePath);
+		expect(composition.rings[1]).toMatchObject({
+			curveId: 'builtin-0',
+			arrivalCurveId: 'builtin-1',
+			morphT: 0.5
+		});
+		expect(pathLibrary.entries).toHaveLength(curves);
 	});
 
 	it('does not inherit transient wave/zoneDrive runtime state from the source', () => {

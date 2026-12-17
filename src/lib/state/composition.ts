@@ -4,7 +4,6 @@ import type {
 	ColorModeState,
 	FullPalette,
 	MonochromePalette,
-	Path,
 	Ring,
 	WaveState,
 	ZoneDrive
@@ -12,7 +11,6 @@ import type {
 import type { PrintFormatId, Orientation } from '$lib/geometry/print-format';
 import { orientedDimensionsMm } from '$lib/geometry/print-format';
 import { applyColors } from '$lib/color/apply';
-import { validatePathCompatibility, type PathMismatch } from '$lib/geometry/path-morph';
 import { composition } from './composition-persistence.svelte';
 import { freeName } from './free-name';
 import { newRingId } from './ring-id';
@@ -165,22 +163,14 @@ export function removeFullPalette(index: number) {
 	applyColorMode();
 }
 
-function clonePath(p: Path): Path {
-	return { cmds: [...p.cmds], crds: [...p.crds] };
-}
-
-/**
- * Appends a ring seeded from a chosen curve. Used by the Tracciati landing flow:
- * picking ("Usa") or finishing an edit ("Fatto") adds a ring carrying that curve.
- * A secondary path makes it a morph pair (morphT = 1); without it the ring is static.
- */
-export function addRingWithPath(path: Path, secondaryPath: Path | null = null): void {
+/** Adds a ring that uses a library curve, outside the others. */
+export function addRingWithCurve(curveId: string): void {
 	const ring: Ring = {
 		id: newRingId(),
 		color: '#000000',
-		templatePath: clonePath(path),
-		secondaryTemplatePath: secondaryPath ? clonePath(secondaryPath) : null,
-		morphT: secondaryPath ? 1 : 0,
+		curveId,
+		arrivalCurveId: null,
+		morphT: 0,
 		ringHeight: 0.12
 	};
 	composition.rings = [...composition.rings, ring];
@@ -209,6 +199,7 @@ function copyName(name: string): string {
 	return freeName((n) => `${base} ${n}`, taken, 2);
 }
 
+/** Adds a copy of the ring right after it. The copy uses the same curves. */
 export function duplicateRing(index: number) {
 	const src = composition.rings[index];
 	if (!src) return;
@@ -217,8 +208,6 @@ export function duplicateRing(index: number) {
 		...src,
 		id: newRingId(),
 		...(name ? { name: copyName(name) } : {}),
-		templatePath: src.templatePath ? clonePath(src.templatePath) : null,
-		secondaryTemplatePath: src.secondaryTemplatePath ? clonePath(src.secondaryTemplatePath) : null,
 		// Transient audio-runtime fields must never be inherited from a live source ring
 		// (config vs runtime "distinzione sacra" — see ring-editor-params design doc).
 		wave: null,
@@ -259,95 +248,11 @@ export function setRingZoneDrive(index: number, drive: ZoneDrive | null) {
 	);
 }
 
-export function createRingMorphTarget(index: number) {
-	const ring = composition.rings[index];
-	if (!ring || !ring.templatePath) return;
-	const templatePath = ring.templatePath;
-	composition.rings = composition.rings.map((candidate, i) =>
-		i === index
-			? {
-					...candidate,
-					morphT: clamp01(candidate.morphT ?? 0),
-					secondaryTemplatePath: {
-						cmds: [...templatePath.cmds],
-						crds: [...templatePath.crds]
-					}
-				}
-			: candidate
-	);
-}
-
+/** Drops the ring's arrival shape; its curve stays in the library and its track untouched. */
 export function removeRingMorphTarget(index: number) {
 	composition.rings = composition.rings.map((ring, i) =>
-		i === index ? { ...ring, secondaryTemplatePath: null, morphT: 0 } : ring
+		i === index ? { ...ring, arrivalCurveId: null, morphT: 0 } : ring
 	);
-}
-
-/** Why a shape was not applied to a ring. A code, not a sentence: the UI translates it. */
-export type RingPathError =
-	| PathMismatch
-	| 'ring-not-found'
-	| 'primary-needed-by-morph'
-	| 'arrival-needs-remove'
-	| 'primary-missing';
-
-export type UpdateRingPathVariantResult = { ok: true } | { ok: false; reason: RingPathError };
-
-/**
- * Updates primary or secondary template path. Editing the secondary enforces strict
- * structural compatibility with the primary and rejects an incompatible update without
- * mutating state. Editing the primary always succeeds: a structurally incompatible
- * primary edit re-seeds the secondary from the new primary (stopgap, see the primary
- * branch), keeping the morph pair interpolatable.
- */
-export function updateRingPathVariant(
-	index: number,
-	variant: 'primary' | 'secondary',
-	path: Ring['templatePath']
-): UpdateRingPathVariantResult {
-	const ring = composition.rings[index];
-	if (!ring) {
-		return { ok: false, reason: 'ring-not-found' };
-	}
-
-	if (variant === 'primary') {
-		if (!path && ring.secondaryTemplatePath) {
-			return { ok: false, reason: 'primary-needed-by-morph' };
-		}
-		if (path && ring.secondaryTemplatePath) {
-			const compatibility = validatePathCompatibility(path, ring.secondaryTemplatePath);
-			if (!compatibility.ok) {
-				// Stopgap: a structural primary edit re-seeds the secondary from the new
-				// primary so the morph pair stays interpolatable, instead of rejecting the
-				// edit. Proper fix relocates morph editing to Animate (spec Animate #2).
-				const reseeded = { cmds: [...path.cmds], crds: [...path.crds] };
-				composition.rings = composition.rings.map((r, i) =>
-					i === index ? { ...r, templatePath: path, secondaryTemplatePath: reseeded } : r
-				);
-				return { ok: true };
-			}
-		}
-		composition.rings = composition.rings.map((r, i) =>
-			i === index ? { ...r, templatePath: path } : r
-		);
-		return { ok: true };
-	}
-
-	// secondary
-	if (!path) {
-		return { ok: false, reason: 'arrival-needs-remove' };
-	}
-	if (!ring.templatePath) {
-		return { ok: false, reason: 'primary-missing' };
-	}
-	const compatibility = validatePathCompatibility(ring.templatePath, path);
-	if (!compatibility.ok) {
-		return compatibility;
-	}
-	composition.rings = composition.rings.map((r, i) =>
-		i === index ? { ...r, secondaryTemplatePath: path } : r
-	);
-	return { ok: true };
 }
 
 export function reorderRings(fromIndex: number, toIndex: number) {

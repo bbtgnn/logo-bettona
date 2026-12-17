@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_CURVES } from './builtin-curves';
-import { linkRings, resolveRing, type LinkedRing } from './ring-curves';
+import { DEFAULT_RING_PATH } from './default';
+import { linkRings, resolveRing } from './ring-curves';
 import { FOUR_RINGS_WITH_MORPH, MORPH_JUST_CREATED, ONE_RING } from './fixtures/saved-projects';
-import type { Path, PathLibraryEntry } from '$lib/types';
+import type { Path, PathLibraryEntry, Ring } from '$lib/types';
 
 const names = {
 	shape: (ring: { name?: string }, index: number) => ring.name || `Ring ${index + 1}`,
@@ -63,6 +64,20 @@ describe('linkRings + resolveRing', () => {
 		expect(rings[0].arrivalCurveId).toBe(added[1].id);
 		expect(added[0].id).not.toBe(added[1].id);
 		expect(added[0].path).toEqual(added[1].path);
+	});
+
+	it('gives a morph just created on a base curve an arrival curve named after it', () => {
+		const { rings, added } = link([ringWith('a', DEFAULT_RING_PATH, DEFAULT_RING_PATH)]);
+		expect(added).toMatchObject([{ name: 'Curva 11 · arrival', path: DEFAULT_RING_PATH }]);
+		expect(rings[0].curveId).toBe('builtin-10');
+		expect(rings[0].arrivalCurveId).toBe(added[0].id);
+	});
+
+	it('a new curve does not share its points with the saved ring', () => {
+		const { added } = link([ringWith('a', SHAPE_A)]);
+		expect(added[0].path).toEqual(SHAPE_A);
+		expect(added[0].path.cmds).not.toBe(SHAPE_A.cmds);
+		expect(added[0].path.crds).not.toBe(SHAPE_A.crds);
 	});
 
 	it('links two rings with the same new shape to one curve', () => {
@@ -139,7 +154,7 @@ describe('linkRings + resolveRing', () => {
 	});
 
 	it('a ring pointing to an unknown curve has no shape', () => {
-		const ring: LinkedRing = {
+		const ring: Ring = {
 			id: 'x',
 			color: '#000000',
 			curveId: 'gone',

@@ -10,15 +10,19 @@ import { keyframes } from '$lib/state/keyframes.svelte';
 import { toasts } from '$lib/state/toasts.svelte';
 import { history } from '$lib/state/history.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
+import { findCurve } from '$lib/state/curve-links';
+import { pathLibrary } from '$lib/state/path-library';
 
 const PATH: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 0] };
+const ARRIVAL: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 5] };
 
 function morphRing(): Ring {
 	return {
 		id: 'test-ring',
 		color: '#000',
-		templatePath: { cmds: [...PATH.cmds], crds: [...PATH.crds] },
-		secondaryTemplatePath: { cmds: [...PATH.cmds], crds: [...PATH.crds] },
+		curveId: 'start',
+		arrivalCurveId: 'arrival',
 		morphT: 0.5,
 		ringHeight: 0.25
 	};
@@ -31,6 +35,34 @@ describe('RingEditor', () => {
 		setLayerEnabled('audioBars', false);
 		setLayerEnabled('audioZones', false);
 		setRingExpanded(0, true);
+		pathLibrary.entries = withBuiltinCurves([
+			{ id: 'start', name: 'Forma', createdAt: 1, path: PATH },
+			{ id: 'arrival', name: 'Forma · arrival', createdAt: 1, path: ARRIVAL }
+		]);
+	});
+
+	it('loading a curve from the library links the ring to it', async () => {
+		composition.rings = [{ ...morphRing(), arrivalCurveId: null, morphT: 0 }];
+		const count = pathLibrary.entries.length;
+		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		await page.getByTestId('ring-load-from-library-0').click();
+		await page.getByTestId('library-picker-entry-builtin-2').click();
+		await page.getByTestId('library-picker-confirm').click();
+		expect(composition.rings[0].curveId).toBe('builtin-2');
+		expect(pathLibrary.entries).toHaveLength(count);
+	});
+
+	it('an imported SVG becomes a curve named after the file, and the old one stays', async () => {
+		composition.rings = [{ ...morphRing(), arrivalCurveId: null, morphT: 0 }];
+		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 C1 1 2 2 3 3"/></svg>';
+		await userEvent.upload(
+			page.getByLabelText('Import SVG'),
+			new File([svg], 'petalo.v2.svg', { type: 'image/svg+xml' })
+		);
+		await expect.poll(() => findCurve(composition.rings[0].curveId)?.name).toBe('petalo.v2');
+		expect(findCurve(composition.rings[0].curveId)!.path.cmds).toEqual(['M', 'C']);
+		expect(findCurve('start')!.path).toEqual(PATH);
 	});
 
 	it('shows only the primary path editor, no morph controls', async () => {

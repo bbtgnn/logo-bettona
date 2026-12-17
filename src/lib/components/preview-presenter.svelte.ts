@@ -1,10 +1,10 @@
 import paper from 'paper';
 import {
-	composition,
 	getCompositionBackgroundColor,
 	getEffectiveCanvasProportion
 } from '$lib/state/composition';
 import { animationState, getExportAudioStream } from '$lib/state/animation';
+import { drawableComposition } from '$lib/state/curve-links';
 import { createRenderPipeline, type RenderInput } from '$lib/geometry/render-pipeline';
 import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
@@ -91,7 +91,12 @@ export function createPreviewPresenter() {
 	function renderTile(view: PreviewView): HTMLCanvasElement {
 		ensureTileScope();
 		const viewport = { width: TILE_PX, height: TILE_PX, padding: 32 };
-		pipeline!.render({ composition, scope: tileScope!, viewport, ...poseFor(view) });
+		pipeline!.render({
+			composition: drawableComposition(),
+			scope: tileScope!,
+			viewport,
+			...poseFor(view)
+		});
 		// The tile stays transparent; the kaleidoscope paints the background itself.
 		return composeTileWithBackground(tileCanvas!, null);
 	}
@@ -171,7 +176,12 @@ export function createPreviewPresenter() {
 
 	/** The flat Composizione view, drawn off screen so the visible canvas never flickers. */
 	function renderStill(target: paper.PaperScope, viewport: RenderInput['viewport']) {
-		return pipeline!.render({ composition, scope: target, viewport, ...poseFor('layout') });
+		return pipeline!.render({
+			composition: drawableComposition(),
+			scope: target,
+			viewport,
+			...poseFor('layout')
+		});
 	}
 
 	function exportSvg(opts?: { includeBackground?: boolean }) {
@@ -261,7 +271,7 @@ export function createPreviewPresenter() {
 			canvas.style.width = `${width}px`;
 			canvas.style.height = `${height}px`;
 			pipeline!.render({
-				composition,
+				composition: drawableComposition(),
 				scope: scope!,
 				viewport: { width, height, padding: 32 },
 				...poseFor(getView())
@@ -303,11 +313,12 @@ export function createPreviewPresenter() {
 
 		// While in kaleidoscope mode the composition no longer paints the visible canvas
 		// (gated above), so this keeps the canvas sized to the aspect ratio and re-snapshots
-		// the static tile whenever the composition or aspect changes. The tile renders to the
-		// OFFSCREEN scope, so the rAF loop stays the only writer of the visible canvas (no flicker).
+		// the static tile whenever the composition, its curves or the aspect change. The tile
+		// renders to the OFFSCREEN scope, so the rAF loop stays the only writer of the visible
+		// canvas (no flicker).
 		$effect(() => {
 			if (!showsKaleidoscope()) return;
-			void $state.snapshot(composition); // deep-track composition edits
+			void $state.snapshot(drawableComposition()); // deep-track the composition and its curves
 			const { width, height } = baseCanvasSize();
 			if (canvasEl) {
 				if (canvasEl.width !== width || canvasEl.height !== height) {

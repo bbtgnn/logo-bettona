@@ -1,11 +1,7 @@
 import { COORDS_PER_COMMAND } from '$lib/geometry/path-to-svg';
-import type { DrawableRing, Path, PathLibraryEntry, RingBase } from '$lib/types';
+import type { DrawableRing, Path, PathLibraryEntry, Ring } from '$lib/types';
+import { freeName } from './free-name';
 import { samePath, validPath } from './stored-shapes';
-
-export type { RingBase };
-
-/** A ring that refers to its shapes by library curve id. */
-export type LinkedRing = RingBase & { curveId: string | null; arrivalCurveId: string | null };
 
 type Naming = {
 	shape: (ring: { name?: string }, index: number) => string;
@@ -13,7 +9,7 @@ type Naming = {
 };
 
 /** The ring with its shapes in hand; an unset or unknown id gives no shape. */
-export function resolveRing(ring: LinkedRing, curves: readonly PathLibraryEntry[]): DrawableRing {
+export function resolveRing(ring: Ring, curves: readonly PathLibraryEntry[]): DrawableRing {
 	const { curveId, arrivalCurveId, ...base } = ring;
 	const find = (id: string | null) => curves.find((c) => c.id === id)?.path ?? null;
 	return { ...base, templatePath: find(curveId), secondaryTemplatePath: find(arrivalCurveId) };
@@ -52,44 +48,36 @@ export function linkRings(
 	curves: readonly PathLibraryEntry[],
 	names: Naming,
 	now: number
-): { rings: LinkedRing[]; added: PathLibraryEntry[] } {
+): { rings: Ring[]; added: PathLibraryEntry[] } {
 	const added: PathLibraryEntry[] = [];
 	const known = (): PathLibraryEntry[] => [...curves, ...added];
 
-	function uniqueId(wanted: string): string {
-		const taken = new Set(known().map((c) => c.id));
-		let id = wanted;
-		for (let n = 2; taken.has(id); n += 1) id = `${wanted}-${n}`;
-		return id;
-	}
-
-	function uniqueName(wanted: string): string {
-		const taken = new Set(known().map((c) => c.name));
-		let name = wanted;
-		for (let n = 2; taken.has(name); n += 1) name = `${wanted} ${n}`;
-		return name;
-	}
+	const unique = (field: 'id' | 'name', wanted: string, separator: string) =>
+		freeName(
+			(n) => (n === 1 ? wanted : `${wanted}${separator}${n}`),
+			known().map((c) => c[field])
+		);
 
 	function curveFor(path: Path, avoid: string | null, id: string, name: string): string {
 		const same = known().find((c) => c.id !== avoid && samePath(c.path, path));
 		if (same) return same.id;
 		const entry: PathLibraryEntry = {
-			id: uniqueId(id),
-			name: uniqueName(name),
+			id: unique('id', id, '-'),
+			name: unique('name', name, ' '),
 			createdAt: now,
-			path
+			path: { cmds: [...path.cmds], crds: [...path.crds] }
 		};
 		added.push(entry);
 		return entry.id;
 	}
 
-	const linked = rings.map((ring, index): LinkedRing => {
+	const linked = rings.map((ring, index): Ring => {
 		const { templatePath, secondaryTemplatePath, ...rest } = ring;
 		if (isLinked(ring)) {
 			const arrival = typeof rest.arrivalCurveId === 'string' ? rest.arrivalCurveId : null;
-			return { ...rest, arrivalCurveId: arrival } as LinkedRing;
+			return { ...rest, arrivalCurveId: arrival } as Ring;
 		}
-		const base = rest as Omit<LinkedRing, 'curveId' | 'arrivalCurveId'>;
+		const base = rest as Omit<Ring, 'curveId' | 'arrivalCurveId'>;
 		const start = readableShape(templatePath);
 		if (!start) return { ...base, curveId: null, arrivalCurveId: null };
 

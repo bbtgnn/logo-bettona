@@ -27,7 +27,7 @@ export type AudioZonesConfig = {
 	defaultIntensity: ZoneIntensity;
 };
 
-/** Everything a ring stores except its two shapes. */
+/** Everything a ring has except its two shapes. */
 export type RingBase = {
 	id: string;
 	name?: string; // etichetta autore; vuoto/assente → fallback posizionale "Anello N"
@@ -48,7 +48,11 @@ export type DrawableRing = RingBase & {
 	secondaryTemplatePath: Path | null;
 };
 
-export type Ring = DrawableRing;
+/**
+ * A ring as stored: it refers to library curves by id. No arrival curve = no morph; an id
+ * the library does not have gives no shape.
+ */
+export type Ring = RingBase & { curveId: string | null; arrivalCurveId: string | null };
 
 export type MonochromePalette = {
 	primary: string;

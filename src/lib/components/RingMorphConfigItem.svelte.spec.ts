@@ -4,16 +4,19 @@ import { render } from 'vitest-browser-svelte';
 import RingMorphConfigItem from './RingMorphConfigItem.svelte';
 import { composition } from '$lib/state/composition';
 import { switchLocale } from '$lib/state/locale.svelte';
-import type { Ring } from '$lib/types';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
+import { drawableRing, findCurve } from '$lib/state/curve-links';
+import { pathLibrary } from '$lib/state/path-library';
+import type { Path, Ring } from '$lib/types';
 
-const PATH = { cmds: ['M', 'L', 'Z'] as ('M' | 'L' | 'Z')[], crds: [0, 0, 10, 0] };
+const PATH: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 0] };
 
 function ring(secondary: boolean): Ring {
 	return {
 		id: 'test-ring',
 		color: '#000',
-		templatePath: { cmds: [...PATH.cmds], crds: [...PATH.crds] },
-		secondaryTemplatePath: secondary ? { cmds: [...PATH.cmds], crds: [...PATH.crds] } : null,
+		curveId: 'start',
+		arrivalCurveId: secondary ? 'arrival' : null,
 		morphT: 0,
 		ringHeight: 0.25
 	};
@@ -23,6 +26,10 @@ describe('RingMorphConfigItem', () => {
 	beforeEach(() => {
 		switchLocale('en');
 		composition.rings = [ring(false)];
+		pathLibrary.entries = withBuiltinCurves([
+			{ id: 'start', name: 'Forma', createdAt: 1, path: PATH },
+			{ id: 'arrival', name: 'Forma · arrival', createdAt: 1, path: PATH }
+		]);
 	});
 
 	it('shows Create morph shape when the ring has no secondary', async () => {
@@ -51,13 +58,16 @@ describe('RingMorphConfigItem', () => {
 			new File([svg], 'shape.svg', { type: 'image/svg+xml' })
 		);
 		await expect.element(page.getByText(/does not work with the morph/)).toBeInTheDocument();
+		expect(composition.rings[0].arrivalCurveId).toBe('arrival');
 	});
 
-	it('creating a morph target adds a secondary path to the ring', async () => {
+	it('creating a morph shape gives the ring an arrival curve equal to the starting one', async () => {
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
 		await userEvent.click(page.getByRole('button', { name: 'Create morph shape' }));
-		expect(composition.rings[0].secondaryTemplatePath).not.toBeNull();
+		expect(drawableRing(composition.rings[0]).secondaryTemplatePath).toEqual(PATH);
+		expect(composition.rings[0].curveId).toBe('start');
+		expect(composition.rings[0].arrivalCurveId).not.toBe('start');
 	});
 
 	it('with a secondary, shows the morphT slider and Remove, and removing clears it', async () => {
@@ -71,7 +81,24 @@ describe('RingMorphConfigItem', () => {
 			.element(page.getByRole('button', { name: 'Load from library' }))
 			.toBeInTheDocument();
 		await userEvent.click(page.getByRole('button', { name: 'Remove morph shape' }));
-		expect(composition.rings[0].secondaryTemplatePath).toBeNull();
+		expect(composition.rings[0].arrivalCurveId).toBeNull();
+	});
+
+	it('loading the arrival shape from the library links it, or explains why it cannot', async () => {
+		composition.rings = [{ ...ring(true), curveId: 'builtin-0', arrivalCurveId: 'builtin-1' }];
+		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
+		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
+		const load = async (id: string) => {
+			await userEvent.click(page.getByRole('button', { name: 'Load from library' }));
+			await page.getByTestId(`library-picker-entry-${id}`).click();
+			await page.getByTestId('library-picker-confirm').click();
+		};
+		await load('builtin-5');
+		expect(composition.rings[0].arrivalCurveId).toBe('builtin-5');
+		await load('start');
+		await expect.element(page.getByText(/does not work with the morph/)).toBeInTheDocument();
+		expect(composition.rings[0].arrivalCurveId).toBe('builtin-5');
+		expect(findCurve('start')!.path).toEqual(PATH);
 	});
 
 	it('shows the primary reference above Create morph when there is no target', async () => {

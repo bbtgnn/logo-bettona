@@ -13,12 +13,18 @@
 		isRingExpanded,
 		colorMode,
 		duplicateRing,
-		updateRingPathVariant,
 		setRingIncrementOverride,
 		setRingCopiesOverride,
 		composition
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
+	import {
+		addRingCurve,
+		editRingCurve,
+		findCurve,
+		setRingCurve,
+		type RingCurveError
+	} from '$lib/state/curve-links';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
@@ -27,10 +33,8 @@
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCanvas from './RingCanvas.svelte';
-	import type { Ring } from '$lib/types';
-	import type { PathLibraryEntry } from '$lib/types';
-	import type { RingPathError } from '$lib/state/composition';
-	import { curveName } from '$lib/state/curve-name';
+	import type { Path, PathLibraryEntry, Ring } from '$lib/types';
+	import { curveName, curveNameFromFile } from '$lib/state/curve-name';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
 
 	let gridOptions = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
@@ -49,27 +53,25 @@
 		ondrop?: (e: DragEvent) => void;
 	} = $props();
 
+	const shape = $derived(findCurve(ring.curveId)?.path ?? null);
+
 	let open = $state(false);
 	let importError = $state<string | null>(null);
-	let ringPathError = $state<RingPathError | null>(null);
+	let ringPathError = $state<RingCurveError | null>(null);
 	let saveStatus = $state<string | null>(null);
 	let saveStatusTimer: ReturnType<typeof setTimeout> | null = null;
 	let libraryOpen = $state(false);
-	let libraryApplyError = $state<RingPathError | null>(null);
+	let libraryApplyError = $state<RingCurveError | null>(null);
 
 	function deleteRing() {
 		const name = ringLabel(ring, index);
 		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
 	}
 
-	function clonePath(p: { cmds: string[]; crds: number[] }) {
-		return { cmds: [...p.cmds], crds: [...p.crds] } as NonNullable<Ring['templatePath']>;
-	}
-
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
 		libraryApplyError = null;
-		const r1 = updateRingPathVariant(index, 'primary', clonePath(entry.path));
-		if (!r1.ok) libraryApplyError = r1.reason;
+		const result = setRingCurve(index, 'shape', entry.id);
+		if (!result.ok) libraryApplyError = result.reason;
 	}
 
 	function showSaveStatus(msg: string) {
@@ -81,9 +83,9 @@
 	}
 
 	function handleSaveToLibrary() {
-		if (!ring.templatePath) return;
+		if (!shape) return;
 		try {
-			const entry = saveEntry(ring.templatePath);
+			const entry = saveEntry(shape);
 			showSaveStatus(m.editor_saved_as({ name: curveName(entry) }));
 		} catch {
 			showSaveStatus(m.editor_library_full());
@@ -111,15 +113,18 @@
 		}
 
 		ringPathError = null;
-		const result = updateRingPathVariant(index, 'primary', path);
+		const result = addRingCurve(index, 'shape', {
+			name: curveNameFromFile(file.name),
+			path
+		});
 		if (!result.ok) {
 			ringPathError = result.reason;
 		}
 	}
 
-	function applyPathFromEditor(newPath: NonNullable<Ring['templatePath']>) {
+	function applyPathFromEditor(newPath: Path) {
 		ringPathError = null;
-		const result = updateRingPathVariant(index, 'primary', newPath);
+		const result = editRingCurve(index, 'shape', newPath);
 		if (!result.ok) {
 			ringPathError = result.reason;
 		}
@@ -189,7 +194,7 @@
 			</div>
 
 			<RingCanvas
-				templatePath={ring.templatePath}
+				templatePath={shape}
 				onchange={applyPathFromEditor}
 				{gridOptions}
 				ongridoptionschange={(o) => (gridOptions = o)}
@@ -204,7 +209,7 @@
 					variant="outline"
 					size="sm"
 					onclick={handleSaveToLibrary}
-					disabled={!ring.templatePath}
+					disabled={!shape}
 					data-testid="ring-save-to-library-{index}"
 				>
 					{m.editor_save_to_library()}

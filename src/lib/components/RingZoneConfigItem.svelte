@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { composition, updateRing } from '$lib/state/composition';
+	import { findCurve } from '$lib/state/curve-links';
 	import { resolveZoneIntensity } from '$lib/geometry/zones';
 	import { m } from '$lib/paraglide/messages';
 	import ZonePreview from './ZonePreview.svelte';
@@ -73,7 +74,7 @@
 >
 	{#snippet preview()}
 		<ZonePreview
-			template={ring.templatePath ?? null}
+			template={findCurve(ring.curveId)?.path ?? null}
 			copies={composition.copies}
 			ringHeight={ring.ringHeight ?? 0.4}
 			intensity={resolved}

@@ -4,6 +4,14 @@ import { createPreviewPresenter, type PreviewView } from './preview-presenter.sv
 import { composition, setAspectRatio } from '$lib/state/composition';
 import { setLayerEnabled } from '$lib/state/animation';
 import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
+import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
+import type { Path } from '$lib/types';
+
+const SHAPE: Path = {
+	cmds: ['M', 'L', 'L', 'L', 'Z'],
+	crds: [0, 0, 100, 0, 100, 50, 0, 50]
+};
 
 // Capture downloads: PNG sets anchor.href to a data: URL; SVG sets it to a blob: URL
 // created from a Blob we capture via URL.createObjectURL.
@@ -59,12 +67,15 @@ async function dataUrlSize(dataUrl: string): Promise<{ w: number; h: number }> {
 describe('preview-presenter export', () => {
 	beforeEach(() => {
 		setAspectRatio('1:1');
+		pathLibrary.entries = withBuiltinCurves([
+			{ id: 'curve', name: 'Forma', createdAt: 1, path: SHAPE }
+		]);
 		composition.rings = [
 			{
 				id: 'test-ring',
 				color: '#000000',
-				templatePath: { cmds: ['M', 'L', 'L', 'L', 'Z'], crds: [0, 0, 100, 0, 100, 50, 0, 50] },
-				secondaryTemplatePath: null,
+				curveId: 'curve',
+				arrivalCurveId: null,
 				morphT: 0,
 				ringHeight: 0.25
 			}
@@ -105,10 +116,10 @@ describe('preview-presenter export', () => {
 		['kaleidoscope', true]
 	] as const)('%s PNG and SVG are identical with audio effects on', async (_name, kaleido) => {
 		// A curve with a point in the middle: the wave fades out at the edges.
-		composition.rings[0].templatePath = {
+		updateEntryPath('curve', {
 			cmds: ['M', 'C', 'L', 'Z'],
 			crds: [0, 0, 30, 0, 60, 20, 100, 50, 0, 50]
-		};
+		});
 		setKaleidoscopeEnabled(kaleido);
 		const atRest = await exportBoth('layout');
 

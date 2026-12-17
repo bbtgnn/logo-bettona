@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUILTIN_CURVES } from './builtin-curves';
-import { curveName } from './curve-name';
+import { curveName, curveNameFromFile } from './curve-name';
 import { switchLocale } from './locale.svelte';
 
 describe('curveName', () => {
@@ -23,5 +23,16 @@ describe('curveName', () => {
 			path: { cmds: ['M' as const], crds: [0, 0] }
 		};
 		expect(curveName(mine)).toBe('Petali');
+	});
+});
+
+describe('curveNameFromFile', () => {
+	it.each([
+		['petalo.svg', 'petalo'],
+		['petalo.v2.svg', 'petalo.v2'],
+		['petalo', 'petalo'],
+		['.svg', '.svg']
+	])('%s → %s', (file, name) => {
+		expect(curveNameFromFile(file)).toBe(name);
 	});
 });
