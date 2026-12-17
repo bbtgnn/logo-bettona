@@ -33,10 +33,12 @@ describe('duplicateRing', () => {
 	it('clones dedicated params and the increment override', () => {
 		renameRing(0, 'Corona');
 		setRingIncrementOverride(0, 3);
-		composition.rings = composition.rings.map((r, i) => (i === 0 ? { ...r, ringHeight: 0.4, color: '#abc' } : r));
+		composition.rings = composition.rings.map((r, i) =>
+			i === 0 ? { ...r, ringHeight: 0.4, color: '#abc' } : r
+		);
 		duplicateRing(0);
 		const clone = composition.rings[1];
-		expect(clone.name).toBe('Corona');
+		expect(clone.name).toBe('Corona 2');
 		expect(clone.incrementOverride).toBe(3);
 		expect(clone.ringHeight).toBe(0.4);
 		expect(clone.color).toBe('#abc');
@@ -62,5 +64,24 @@ describe('duplicateRing', () => {
 		const clone = composition.rings[1];
 		expect(clone.wave).toBeFalsy();
 		expect(clone.zoneDrive).toBeFalsy();
+	});
+
+	it('gives the copy of a named ring the next free name, so the two can be told apart', () => {
+		composition.rings = [{ ...composition.rings[0], name: 'Petali' }];
+		duplicateRing(0);
+		duplicateRing(0);
+		expect(composition.rings.map((r) => r.name)).toEqual(['Petali', 'Petali 3', 'Petali 2']);
+		// Copying the numbered copy continues the series.
+		duplicateRing(2);
+		expect(composition.rings[3].name).toBe('Petali 4');
+	});
+
+	it('keeps a number that belongs to the name, and leaves unnamed rings unnamed', () => {
+		composition.rings = [{ ...composition.rings[0], name: 'Corona 2026' }];
+		duplicateRing(0);
+		expect(composition.rings[1].name).toBe('Corona 2026 2');
+		composition.rings = [{ ...composition.rings[0], name: '  ' }];
+		duplicateRing(0);
+		expect(composition.rings[1].name?.trim()).toBeFalsy();
 	});
 });

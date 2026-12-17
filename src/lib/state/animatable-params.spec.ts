@@ -92,7 +92,8 @@ describe('buildRingWaveParams', () => {
 		const params = buildRingWaveParams(rings, {
 			updateRing: () => {},
 			globalDefault: () => globalDefault,
-			ringLabel: (i) => `Ring ${i + 1}`
+			ringLabel: (_, i) => `Ring ${i + 1}`,
+			labels: { crests: 'Crests', amplitude: 'Amplitude', phase: 'Phase' }
 		});
 		// ring 0 has override → 3 params; ring 1 has none → 0 params
 		expect(params.map((p) => p.id)).toEqual([
@@ -108,7 +109,8 @@ describe('buildRingWaveParams', () => {
 		const params = buildRingWaveParams([r], {
 			updateRing: (i, patch) => calls.push([i, patch]),
 			globalDefault: () => globalDefault,
-			ringLabel: (i) => `Ring ${i + 1}`
+			ringLabel: (_, i) => `Ring ${i + 1}`,
+			labels: { crests: 'Crests', amplitude: 'Amplitude', phase: 'Phase' }
 		});
 		params.find((p) => p.id === 'ring.r-wave-test.wave.crests')!.set(6);
 		expect(calls).toEqual([[0, { waveConfig: { crests: 6, amplitudeGain: 0.4, phaseSpeed: 1 } }]]);
@@ -124,7 +126,8 @@ describe('buildRingMorphParams', () => {
 		const rings = [ringWithMorph(), { id: 'r-empty' } as Ring];
 		const params = buildRingMorphParams(rings, {
 			setMorphT: () => {},
-			ringLabel: (i) => `Ring ${i + 1}`
+			ringLabel: (_, i) => `Ring ${i + 1}`,
+			labels: { morph: 'Morph' }
 		});
 		expect(params.map((p) => p.id)).toEqual(['ring.r-morph-test.morphT']);
 		expect(params[0].min).toBe(0);
@@ -137,7 +140,8 @@ describe('buildRingMorphParams', () => {
 		const calls: Array<[number, number]> = [];
 		const params = buildRingMorphParams(rings, {
 			setMorphT: (i, v) => calls.push([i, v]),
-			ringLabel: (i) => `Ring ${i + 1}`
+			ringLabel: (_, i) => `Ring ${i + 1}`,
+			labels: { morph: 'Morph' }
 		});
 		expect(params[0].id).toBe('ring.r-morph-test.morphT');
 		expect(params[0].get()).toBe(0.3);
@@ -163,7 +167,8 @@ describe('per-ring param ids carry the ring id, not the index', () => {
 		const rings = [ring({ id: 'r-abc', secondaryTemplatePath: { cmds: ['M'], crds: [0, 0] } })];
 		const params = buildRingMorphParams(rings, {
 			setMorphT: () => {},
-			ringLabel: () => 'Ring 1'
+			ringLabel: () => 'Ring 1',
+			labels: { morph: 'Morph' }
 		});
 		expect(params.map((p) => p.id)).toEqual(['ring.r-abc.morphT']);
 	});
@@ -175,7 +180,8 @@ describe('per-ring param ids carry the ring id, not the index', () => {
 		const params = buildRingWaveParams(rings, {
 			updateRing: () => {},
 			globalDefault: () => ({ crests: 1, amplitudeGain: 0, phaseSpeed: 0 }),
-			ringLabel: () => 'Ring 1'
+			ringLabel: () => 'Ring 1',
+			labels: { crests: 'Crests', amplitude: 'Amplitude', phase: 'Phase' }
 		});
 		expect(params.map((p) => p.id)).toEqual([
 			'ring.r-xyz.wave.crests',
@@ -186,7 +192,7 @@ describe('per-ring param ids carry the ring id, not the index', () => {
 
 	it('id is stable when the ring moves to a new index', () => {
 		const moved = [ring({ id: 'pad' }), ring({ id: 'r-abc', secondaryTemplatePath: { cmds: ['M'], crds: [0, 0] } })];
-		const params = buildRingMorphParams(moved, { setMorphT: () => {}, ringLabel: () => 'x' });
+		const params = buildRingMorphParams(moved, { setMorphT: () => {}, ringLabel: () => 'x', labels: { morph: 'Morph' } });
 		expect(params.map((p) => p.id)).toEqual(['ring.r-abc.morphT']);
 	});
 });

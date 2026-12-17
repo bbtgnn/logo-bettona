@@ -3,6 +3,7 @@
 	import { resolveWaveConfig } from '$lib/geometry/wave';
 	import { m } from '$lib/paraglide/messages';
 	import WavePreview from './WavePreview.svelte';
+	import { ringLabel } from '$lib/state/ring-label';
 	import RingOverrideConfigItem from './RingOverrideConfigItem.svelte';
 	import type { Ring, WaveConfig } from '$lib/types';
 
@@ -62,7 +63,7 @@
 </script>
 
 <RingOverrideConfigItem
-	{index}
+	title={ringLabel(ring, index)}
 	{hasOverride}
 	onToggle={setOverride}
 	overrideId="wave-override-{index}"

@@ -34,7 +34,7 @@ describe('SimpleSection', () => {
 		composition.rings = [];
 		render(SimpleSection);
 		await expect
-			.element(page.getByText('Add a ring in the Editor, then create a morph target here.'))
+			.element(page.getByText('No rings yet. Create one from Paths, then add a morph shape here.'))
 			.toBeInTheDocument();
 	});
 });

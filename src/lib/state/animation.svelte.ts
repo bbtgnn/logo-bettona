@@ -25,6 +25,7 @@ import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
 import { keyframes } from './keyframes.svelte';
 import { KALEIDO_PARAMS } from './kaleidoscope-params';
 import { createPersisted, holdWritesWhile } from './persisted.svelte';
+import { ringLabel } from './ring-label';
 import { suspendHistoryWhile, withoutHistory } from './history.svelte';
 import {
 	DEFAULT_ANIMATION_STATE,
@@ -317,11 +318,17 @@ export function getAllAnimatableParams(): AnimatableParam[] {
 		...buildRingWaveParams(composition.rings, {
 			updateRing,
 			globalDefault: () => globalDefault,
-			ringLabel: (i) => m.editor_ring_label({ index: i + 1 })
+			ringLabel,
+			labels: {
+				crests: m.animate_wave_crests(),
+				amplitude: m.animate_amplitude_gain(),
+				phase: m.animate_phase_speed()
+			}
 		}),
 		...buildRingMorphParams(composition.rings, {
 			setMorphT: setRingMorphT,
-			ringLabel: (i) => m.editor_ring_label({ index: i + 1 })
+			ringLabel,
+			labels: { morph: m.animate_layer_morph() }
 		})
 	];
 }

@@ -34,6 +34,12 @@ describe('RingZoneConfigItem', () => {
 		expect(composition.rings[0].zoneConfig).not.toBeNull();
 	});
 
+	it('calls the ring by its name', async () => {
+		composition.rings = [{ ...ring(false), name: 'Petali' }];
+		render(RingZoneConfigItem, { ring: composition.rings[0], index: 0, globalDefault: DEFAULT });
+		await expect.element(page.getByRole('button', { name: 'Petali' })).toBeInTheDocument();
+	});
+
 	it('with an override, dragging the Bass slider updates zoneConfig.bass', async () => {
 		composition.rings = [ring(true)];
 		render(RingZoneConfigItem, { ring: composition.rings[0], index: 0, globalDefault: DEFAULT });

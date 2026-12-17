@@ -28,7 +28,7 @@ describe('Editor page', () => {
 		composition.rings = [];
 		render(EditorPage);
 		await expect
-			.element(page.getByText('No rings yet. Create one from Tracciati.'))
+			.element(page.getByText('No rings yet. Create one from Paths.'))
 			.toBeInTheDocument();
 	});
 });

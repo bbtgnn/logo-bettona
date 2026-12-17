@@ -25,16 +25,37 @@ describe('RingMorphConfigItem', () => {
 		composition.rings = [ring(false)];
 	});
 
-	it('shows Create morph target when the ring has no secondary', async () => {
+	it('shows Create morph shape when the ring has no secondary', async () => {
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
-		await expect.element(page.getByRole('button', { name: 'Create morph target' })).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Create morph shape' })).toBeInTheDocument();
+	});
+
+	it('calls the ring by its name, in the header and on the blend slider', async () => {
+		composition.rings = [{ ...ring(true), name: 'Petali' }];
+		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
+		await userEvent.click(page.getByRole('button', { name: 'Petali' }));
+		await expect.element(page.getByText('Petali (0.00)')).toBeInTheDocument();
+		expect(page.getByText('Ring 1').query()).toBeNull();
+	});
+
+	it('explains an incompatible shape in the current language', async () => {
+		composition.rings = [ring(true)];
+		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
+		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
+		const svg =
+			'<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 C1 1 2 2 3 3 C4 4 5 5 6 0"/></svg>';
+		await userEvent.upload(
+			page.getByLabelText('Import SVG'),
+			new File([svg], 'shape.svg', { type: 'image/svg+xml' })
+		);
+		await expect.element(page.getByText(/can't be used for the morph/)).toBeInTheDocument();
 	});
 
 	it('creating a morph target adds a secondary path to the ring', async () => {
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
-		await userEvent.click(page.getByRole('button', { name: 'Create morph target' }));
+		await userEvent.click(page.getByRole('button', { name: 'Create morph shape' }));
 		expect(composition.rings[0].secondaryTemplatePath).not.toBeNull();
 	});
 
@@ -42,9 +63,9 @@ describe('RingMorphConfigItem', () => {
 		composition.rings = [ring(true)];
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
-		await expect.element(page.getByRole('button', { name: 'Remove morph target' })).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Remove morph shape' })).toBeInTheDocument();
 		await expect.element(page.getByRole('button', { name: 'Load from library' })).toBeInTheDocument();
-		await userEvent.click(page.getByRole('button', { name: 'Remove morph target' }));
+		await userEvent.click(page.getByRole('button', { name: 'Remove morph shape' }));
 		expect(composition.rings[0].secondaryTemplatePath).toBeNull();
 	});
 
@@ -53,9 +74,9 @@ describe('RingMorphConfigItem', () => {
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
 		expect(page.getByTestId('ring-morph-preview-canvas').query()).not.toBeNull();
 		// The primary reference label is shown even before a target exists.
-		await expect.element(page.getByText('Primary (reference)')).toBeInTheDocument();
+		await expect.element(page.getByText('Starting shape')).toBeInTheDocument();
 		await expect
-			.element(page.getByRole('button', { name: 'Create morph target' }))
+			.element(page.getByRole('button', { name: 'Create morph shape' }))
 			.toBeInTheDocument();
 		// No morph result / Try button before a target exists.
 		expect(page.getByTestId('ring-morph-preview-try').query()).toBeNull();
@@ -66,6 +87,6 @@ describe('RingMorphConfigItem', () => {
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
 		expect(page.getByTestId('ring-morph-preview-try').query()).not.toBeNull();
-		await expect.element(page.getByText('Primary (reference)')).toBeInTheDocument();
+		await expect.element(page.getByText('Starting shape')).toBeInTheDocument();
 	});
 });

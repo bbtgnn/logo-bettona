@@ -1,9 +1,17 @@
 import { page } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { switchLocale } from '$lib/state/locale.svelte';
 import SidebarNav from './SidebarNav.svelte';
 
 describe('SidebarNav', () => {
+	it('names the rings section "Anelli"', async () => {
+		switchLocale('it');
+		render(SidebarNav);
+		await expect.element(page.getByTestId('nav-editor')).toHaveTextContent('Anelli');
+		switchLocale('en');
+	});
+
 	it('renders the four section tabs with hrefs in order', async () => {
 		render(SidebarNav);
 		await expect.element(page.getByTestId('nav-paths')).toHaveAttribute('href', '/paths');

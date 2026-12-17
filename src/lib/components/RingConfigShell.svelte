@@ -5,12 +5,12 @@
 	import type { Snippet } from 'svelte';
 
 	let {
-		index,
+		title,
 		badge = false,
 		testid,
 		content
 	}: {
-		index: number;
+		title: string;
 		badge?: boolean;
 		testid?: string;
 		content: Snippet;
@@ -23,17 +23,17 @@
 	<Collapsible.Collapsible bind:open>
 		<div class="flex items-center gap-1 px-2 py-1.5">
 			<Collapsible.CollapsibleTrigger
-				class="flex flex-1 items-center gap-1 text-left text-sm font-medium hover:text-foreground"
+				class="flex min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium hover:text-foreground"
 			>
 				{#if open}
-					<CaretDown size={14} />
+					<CaretDown size={14} class="shrink-0" />
 				{:else}
-					<CaretRight size={14} />
+					<CaretRight size={14} class="shrink-0" />
 				{/if}
-				{m.editor_ring_label({ index: index + 1 })}
+				<span class="min-w-0 truncate" {title}>{title}</span>
 				{#if badge}
 					<span
-						class="ml-1 rounded bg-muted px-1 py-0.5 text-[10px] font-normal text-muted-foreground"
+						class="ml-1 shrink-0 rounded bg-muted px-1 py-0.5 text-[10px] font-normal text-muted-foreground"
 						>{m.animate_custom()}</span
 					>
 				{/if}

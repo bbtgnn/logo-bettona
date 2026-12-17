@@ -8,6 +8,9 @@ import { resolveWaveConfig } from '$lib/geometry/wave';
 export type AnimatableParam = {
 	id: string;
 	label: string;
+	/** For a per-ring param: the two halves of `label`, shown apart where space is short. */
+	ringName?: string;
+	paramName?: string;
 	min: number;
 	max: number;
 	step: number;
@@ -127,20 +130,23 @@ export function buildRingWaveParams(
 	deps: {
 		updateRing: (index: number, patch: Partial<Ring>) => void;
 		globalDefault: () => WaveConfig;
-		ringLabel: (index: number) => string;
+		ringLabel: (ring: Ring, index: number) => string;
+		labels: { crests: string; amplitude: string; phase: string };
 	}
 ): AnimatableParam[] {
 	const params: AnimatableParam[] = [];
 	rings.forEach((ring, index) => {
 		if (ring.waveConfig == null) return;
-		const label = deps.ringLabel(index);
+		const label = deps.ringLabel(ring, index);
 		const resolved = () => resolveWaveConfig(rings[index], deps.globalDefault());
 		const patchWave = (patch: Partial<WaveConfig>) =>
 			deps.updateRing(index, { waveConfig: { ...resolved(), ...patch } });
 		params.push(
 			{
 				id: `ring.${ring.id}.wave.crests`,
-				label: `${label} · crests`,
+				label: `${label} · ${deps.labels.crests}`,
+				ringName: label,
+				paramName: deps.labels.crests,
 				min: 1,
 				max: 8,
 				step: 1,
@@ -149,7 +155,9 @@ export function buildRingWaveParams(
 			},
 			{
 				id: `ring.${ring.id}.wave.amplitudeGain`,
-				label: `${label} · amplitude`,
+				label: `${label} · ${deps.labels.amplitude}`,
+				ringName: label,
+				paramName: deps.labels.amplitude,
 				min: 0,
 				max: 1,
 				step: 0.01,
@@ -158,7 +166,9 @@ export function buildRingWaveParams(
 			},
 			{
 				id: `ring.${ring.id}.wave.phaseSpeed`,
-				label: `${label} · phase`,
+				label: `${label} · ${deps.labels.phase}`,
+				ringName: label,
+				paramName: deps.labels.phase,
 				min: 0,
 				max: 6,
 				step: 0.1,
@@ -178,15 +188,19 @@ export function buildRingMorphParams(
 	rings: Ring[],
 	deps: {
 		setMorphT: (index: number, v: number) => void;
-		ringLabel: (index: number) => string;
+		ringLabel: (ring: Ring, index: number) => string;
+		labels: { morph: string };
 	}
 ): AnimatableParam[] {
 	const params: AnimatableParam[] = [];
 	rings.forEach((ring, index) => {
 		if (ring.secondaryTemplatePath == null) return;
+		const ringName = deps.ringLabel(ring, index);
 		params.push({
 			id: `ring.${ring.id}.morphT`,
-			label: `${deps.ringLabel(index)} · morph`,
+			label: `${ringName} · ${deps.labels.morph}`,
+			ringName,
+			paramName: deps.labels.morph,
 			min: 0,
 			max: 1,
 			step: 0.01,

@@ -16,10 +16,10 @@ test('creates and removes ring morph target controls', async ({ page }) => {
 	// to the Morph section's own ring rows to find the last one and open it.
 	const lastRingRow = page.locator('[data-testid^="ring-morph-config-"]').last();
 	await lastRingRow.getByRole('button', { name: /^Ring \d+$/ }).click();
-	await lastRingRow.getByRole('button', { name: 'Create morph target' }).click();
-	await expect(lastRingRow.getByRole('button', { name: 'Remove morph target' })).toBeVisible();
+	await lastRingRow.getByRole('button', { name: 'Create morph shape' }).click();
+	await expect(lastRingRow.getByRole('button', { name: 'Remove morph shape' })).toBeVisible();
 
 	// Removing reverts the control.
-	await lastRingRow.getByRole('button', { name: 'Remove morph target' }).click();
-	await expect(lastRingRow.getByRole('button', { name: 'Create morph target' })).toBeVisible();
+	await lastRingRow.getByRole('button', { name: 'Remove morph shape' }).click();
+	await expect(lastRingRow.getByRole('button', { name: 'Create morph shape' })).toBeVisible();
 });

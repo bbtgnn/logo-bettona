@@ -5,13 +5,16 @@
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import { composition, updateRingPathVariant, setRingMorphT } from '$lib/state/composition';
 	import { createRingMorph, removeRingMorph } from '$lib/state/animation';
+	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
 	import { m } from '$lib/paraglide/messages';
+	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCanvas from './RingCanvas.svelte';
 	import RingConfigShell from './RingConfigShell.svelte';
 	import RingMorphPreview from './RingMorphPreview.svelte';
 	import type { Ring, PathLibraryEntry } from '$lib/types';
+	import type { RingPathError } from '$lib/state/composition';
 	import type { ApplySlot } from '$lib/state/path-library';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
 
@@ -20,9 +23,9 @@
 	let { ring, index }: { ring: Ring; index: number } = $props();
 
 	let importError = $state<string | null>(null);
-	let ringPathError = $state<string | null>(null);
+	let ringPathError = $state<RingPathError | null>(null);
 	let libraryOpen = $state(false);
-	let libraryApplyError = $state<string | null>(null);
+	let libraryApplyError = $state<RingPathError | null>(null);
 
 	function clonePath(p: { cmds: string[]; crds: number[] }) {
 		return { cmds: [...p.cmds], crds: [...p.crds] } as NonNullable<Ring['templatePath']>;
@@ -69,7 +72,7 @@
 	}
 </script>
 
-<RingConfigShell {index} testid="ring-morph-config-{index}">
+<RingConfigShell title={ringLabel(ring, index)} testid="ring-morph-config-{index}">
 	{#snippet content()}
 		<div class="flex flex-col gap-1">
 			<span class="text-xs text-muted-foreground">{m.animate_morph_primary_label()}</span>
@@ -113,12 +116,12 @@
 			/>
 
 			{#if ringPathError}
-				<p class="text-xs text-destructive">{ringPathError}</p>
+				<p class="text-xs text-destructive">{ringPathErrorText(ringPathError)}</p>
 			{/if}
 
 			<div class="flex flex-col gap-1">
 				<span class="text-xs text-muted-foreground">
-					{m.editor_ring_label({ index: index + 1 })} ({(ring.morphT ?? 0).toFixed(2)})
+					{ringLabel(ring, index)} ({(ring.morphT ?? 0).toFixed(2)})
 				</span>
 				<Slider
 					type="single"
@@ -147,7 +150,7 @@
 			</div>
 
 			{#if libraryApplyError}
-				<p class="text-xs text-destructive">{libraryApplyError}</p>
+				<p class="text-xs text-destructive">{ringPathErrorText(libraryApplyError)}</p>
 			{/if}
 
 			<LibraryPickerSheet

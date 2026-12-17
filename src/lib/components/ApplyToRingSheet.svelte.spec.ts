@@ -48,6 +48,19 @@ describe('ApplyToRingSheet', () => {
 		await expect.element(page.getByTestId('apply-target-new')).toBeInTheDocument();
 	});
 
+	it('calls each ring by its name, or by its position when it has none', async () => {
+		render(ApplyToRingSheet, {
+			props: {
+				open: true,
+				entry: entry(),
+				rings: [{ ...ring(), name: 'Petali' }, ring()],
+				onapply: vi.fn()
+			}
+		});
+		await expect.element(page.getByTestId('apply-target-existing-0')).toHaveTextContent('Petali');
+		await expect.element(page.getByTestId('apply-target-existing-1')).toHaveTextContent('Ring 2');
+	});
+
 	it('confirm on an existing ring calls onapply with that index', async () => {
 		const onapply = vi.fn();
 		render(ApplyToRingSheet, {

@@ -24,17 +24,17 @@ describe('LibraryPickerSheet', () => {
 			onapply: (entry: PathLibraryEntry, slot: ApplySlot) => (applied = { entry, slot })
 		});
 		await userEvent.click(page.getByTestId(`library-picker-entry-${pathLibrary.entries[0].id}`));
-		expect(page.getByText('Slot', { exact: true }).query()).toBeNull(); // no fieldset legend
+		expect(page.getByText('Apply to', { exact: true }).query()).toBeNull(); // no fieldset legend
 		await userEvent.click(page.getByTestId('library-picker-confirm'));
 		expect(applied).not.toBeNull();
 		expect(applied!.slot).toBe('template');
 	});
 
-	it('by default shows all three slot options', async () => {
+	it('by default shows all three shapes to apply to', async () => {
 		render(LibraryPickerSheet, { open: true, onapply: () => {} });
 		await userEvent.click(page.getByTestId(`library-picker-entry-${pathLibrary.entries[0].id}`));
-		await expect.element(page.getByText('Slot', { exact: true })).toBeInTheDocument();
-		await expect.element(page.getByText('Primary')).toBeInTheDocument();
-		await expect.element(page.getByText('Secondary')).toBeInTheDocument();
+		await expect.element(page.getByText('Apply to', { exact: true })).toBeInTheDocument();
+		await expect.element(page.getByText('Starting shape')).toBeInTheDocument();
+		await expect.element(page.getByText('Arrival shape')).toBeInTheDocument();
 	});
 });

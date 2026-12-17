@@ -18,6 +18,19 @@ function reset() {
 describe('TimelineTrack', () => {
 	beforeEach(reset);
 
+	it('shows the ring and the parameter on separate lines, so a long name never hides the parameter', async () => {
+		const ringName = 'Petali esterni della corona';
+		render(TimelineTrack, {
+			paramId: ROT,
+			label: `${ringName} · Morph`,
+			ringName,
+			paramName: 'Morph'
+		});
+		await expect.element(page.getByText('Morph', { exact: true })).toBeInTheDocument();
+		await expect.element(page.getByText(ringName, { exact: true })).toBeInTheDocument();
+		await expect.element(page.getByTitle(`${ringName} · Morph`)).toBeInTheDocument();
+	});
+
 	it('renders a diamond per keyframe', async () => {
 		const id = keyframes.addKeyframe(ROT, { time: 0.5, value: 10 });
 		render(TimelineTrack, { paramId: ROT, label: 'Rotazione' });

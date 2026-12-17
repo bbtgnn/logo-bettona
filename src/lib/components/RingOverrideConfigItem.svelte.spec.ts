@@ -17,7 +17,7 @@ describe('RingOverrideConfigItem', () => {
 	it('toggling the checkbox calls onToggle with the checked state', async () => {
 		let toggled: boolean | null = null;
 		render(RingOverrideConfigItem, {
-			index: 0,
+			title: 'Ring 1',
 			hasOverride: false,
 			onToggle: (v: boolean) => (toggled = v),
 			overrideId: 'x-override-0',
@@ -32,7 +32,7 @@ describe('RingOverrideConfigItem', () => {
 
 	it('hides sliders when hasOverride is false', async () => {
 		render(RingOverrideConfigItem, {
-			index: 0,
+			title: 'Ring 1',
 			hasOverride: false,
 			onToggle: () => {},
 			overrideId: 'x-override-0',
@@ -49,7 +49,7 @@ describe('RingOverrideConfigItem', () => {
 	it('shows sliders when hasOverride is true and reports numeric input', async () => {
 		let got: number | null = null;
 		render(RingOverrideConfigItem, {
-			index: 0,
+			title: 'Ring 1',
 			hasOverride: true,
 			onToggle: () => {},
 			overrideId: 'x-override-0',

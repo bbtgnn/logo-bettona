@@ -20,13 +20,16 @@
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
+	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
 	import { saveEntry } from '$lib/state/path-library';
 	import { m } from '$lib/paraglide/messages';
+	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCanvas from './RingCanvas.svelte';
 	import type { Ring } from '$lib/types';
 	import type { PathLibraryEntry } from '$lib/types';
+	import type { RingPathError } from '$lib/state/composition';
 	import type { ApplySlot } from '$lib/state/path-library';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
 
@@ -48,14 +51,14 @@
 
 	let open = $state(false);
 	let importError = $state<string | null>(null);
-	let ringPathError = $state<string | null>(null);
+	let ringPathError = $state<RingPathError | null>(null);
 	let saveStatus = $state<string | null>(null);
 	let saveStatusTimer: ReturnType<typeof setTimeout> | null = null;
 	let libraryOpen = $state(false);
-	let libraryApplyError = $state<string | null>(null);
+	let libraryApplyError = $state<RingPathError | null>(null);
 
 	function deleteRing() {
-		const name = ring.name?.trim() || m.editor_ring_label({ index: index + 1 });
+		const name = ringLabel(ring, index);
 		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
 	}
 
@@ -142,14 +145,15 @@
 				<DotsSixVertical size={16} />
 			</button>
 			<Collapsible.CollapsibleTrigger
-				class="flex flex-1 items-center gap-1 text-left text-sm font-medium hover:text-foreground"
+				class="flex min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium hover:text-foreground"
 			>
 				{#if open}
-					<CaretDown size={14} />
+					<CaretDown size={14} class="shrink-0" />
 				{:else}
-					<CaretRight size={14} />
+					<CaretRight size={14} class="shrink-0" />
 				{/if}
-				{ring.name?.trim() ? ring.name : m.editor_ring_label({ index: index + 1 })}
+				<span class="min-w-0 truncate" title={ringLabel(ring, index)}>{ringLabel(ring, index)}</span
+				>
 			</Collapsible.CollapsibleTrigger>
 			<Button
 				variant="ghost"
@@ -194,7 +198,7 @@
 			/>
 
 			{#if ringPathError}
-				<p class="text-xs text-destructive">{ringPathError}</p>
+				<p class="text-xs text-destructive">{ringPathErrorText(ringPathError)}</p>
 			{/if}
 
 			<div class="flex flex-wrap items-center gap-2">
@@ -224,7 +228,7 @@
 
 			{#if libraryApplyError}
 				<p class="text-xs text-destructive" data-testid="ring-library-apply-error-{index}">
-					{libraryApplyError}
+					{ringPathErrorText(libraryApplyError)}
 				</p>
 			{/if}
 

@@ -30,9 +30,22 @@ describe('saveEntry', () => {
 
 		expect(mod.pathLibrary.entries).toHaveLength(2);
 		expect(a.id).not.toBe(b.id);
-		expect(a.name).toBe('Path 1');
-		expect(b.name).toBe('Path 2');
+		expect(a.name).toBe('Saved curve 1');
+		expect(b.name).toBe('Saved curve 2');
 		expect(a.secondaryPath).toBeNull();
+	});
+
+	it('numbers saved curves on their own, reusing only free numbers', async () => {
+		const mod = await import('./path-library');
+		mod.pathLibrary.entries = [];
+		mod.seedBuiltinCurves();
+		const path: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
+		const first = mod.saveEntry(path, null);
+		expect(first.name).toBe('Saved curve 1');
+		mod.saveEntry(path, null);
+		mod.removeEntry(first.id);
+		expect(mod.saveEntry(path, null).name).toBe('Saved curve 1');
+		expect(mod.saveEntry(path, null).name).toBe('Saved curve 3');
 	});
 
 	it('deep-clones the stored path (mutating source does not change entry)', async () => {
@@ -103,7 +116,7 @@ describe('renameEntry', () => {
 
 		mod.renameEntry(a.id, '   ');
 
-		expect(mod.pathLibrary.entries[0].name).toBe('Path 1');
+		expect(mod.pathLibrary.entries[0].name).toBe('Saved curve 1');
 	});
 
 	it('never renames a builtin entry', async () => {
@@ -116,7 +129,7 @@ describe('renameEntry', () => {
 
 		mod.renameEntry(a.id, 'Cambiato');
 
-		expect(mod.pathLibrary.entries[0].name).toBe('Path 1');
+		expect(mod.pathLibrary.entries[0].name).toBe('Saved curve 1');
 	});
 });
 

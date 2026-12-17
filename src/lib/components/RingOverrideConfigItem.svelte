@@ -14,7 +14,7 @@
 	};
 
 	let {
-		index,
+		title,
 		hasOverride,
 		onToggle,
 		overrideId,
@@ -23,7 +23,7 @@
 		testid,
 		preview
 	}: {
-		index: number;
+		title: string;
 		hasOverride: boolean;
 		onToggle: (enabled: boolean) => void;
 		overrideId: string;
@@ -34,7 +34,7 @@
 	} = $props();
 </script>
 
-<RingConfigShell {index} {testid} badge={hasOverride}>
+<RingConfigShell {title} {testid} badge={hasOverride}>
 	{#snippet content()}
 		{@render preview()}
 
