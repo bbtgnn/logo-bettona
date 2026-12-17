@@ -156,6 +156,28 @@ describe('preview-presenter export', () => {
 		}
 	});
 
+	it('PNG has the stated size on a hi-DPI screen too', async () => {
+		const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')!;
+		Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+		const { presenter, cleanup } = mountPresenter();
+		try {
+			await withCapturedDownloads(async (caught) => {
+				presenter.exportPng({ includeBackground: true, scale: 1 });
+				presenter.exportPng({ includeBackground: true, size: { width: 800, height: 1000 } });
+				setKaleidoscopeEnabled(true);
+				presenter.exportPng({ includeBackground: true, scale: 1 });
+				expect(await Promise.all(caught.map((c) => dataUrlSize(c.href)))).toEqual([
+					{ w: 600, h: 600 },
+					{ w: 800, h: 1000 },
+					{ w: 600, h: 600 }
+				]);
+			});
+		} finally {
+			cleanup();
+			Object.defineProperty(window, 'devicePixelRatio', ratio);
+		}
+	});
+
 	it('flat SVG with background off omits the preview-background rect', async () => {
 		const { presenter, cleanup } = mountPresenter();
 		await withCapturedDownloads(async (_caught, blobs) => {
