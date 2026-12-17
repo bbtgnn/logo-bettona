@@ -84,7 +84,7 @@
 5. `undo()`: se sospesa → `false`. Altrimenti `flushSync()`, `commit()`; se la pila è vuota → `false`; toglie il passo in cima, per ogni chiave `restore(before[key])` e subito base = `snapshot()` (letto dopo il restore: così l'effetto che seguirà troverà base = istantanea e non registrerà il ripristino); sposta il passo nella pila Ripristina; `true`. `redo()` è simmetrico con `after`.
 6. `undoIfLatest(id)`: `flushSync()`, `commit()`; se `latestStepId === id` → `undo()`, altrimenti `false`.
 7. `canUndo`/`canRedo` sono falsi mentre la cronologia è sospesa. `latestStepId` = id in cima alla pila Annulla o `null`.
-8. `withoutHistory(fn)`: chiama `fn()`, poi per ogni archivio registrato base = `snapshot()` (dentro `untrack`, così chiamarla da un `$effect` non ne allarga le dipendenze). Un passo pendente resta com'è: tiene il suo `before`/`after`.
+8. `withoutHistory(fn)`: prima di `fn()`, in `untrack` e solo se la cronologia non è sospesa, registra nel passo pendente ogni archivio non sospeso la cui istantanea differisce dalla base (una modifica dell'utente che il suo effetto non ha ancora visto: senza questo verrebbe assorbita e non sarebbe annullabile); poi chiama `fn()`; poi per ogni archivio registrato base = `snapshot()` (dentro `untrack`, così chiamarla da un `$effect` non ne allarga le dipendenze). Un passo pendente resta com'è: tiene il suo `before`/`after`.
 
 - [ ] **Step 1: scrivi i test che falliscono** in `src/lib/state/history.svelte.spec.ts`:
 
