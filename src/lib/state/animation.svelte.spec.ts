@@ -517,3 +517,34 @@ describe('removeRing also deletes the ring tracks', () => {
 		expect(composition.rings.some((r) => r.id === victim)).toBe(false);
 	});
 });
+
+describe('leaveAnimation', () => {
+	beforeEach(() => vi.resetModules());
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('pauses the timeline where it is and silences the file', async () => {
+		installRafMock();
+		const animation = await import('./animation.svelte');
+		const pauseSpy = vi.spyOn(animation.audioSource, 'pause');
+		animation.togglePlay();
+		animation.animationState.progress = 0.4;
+
+		animation.leaveAnimation();
+
+		expect(animation.animationState.isPlaying).toBe(false);
+		expect(animation.animationState.isPaused).toBe(true);
+		expect(animation.animationState.progress).toBe(0.4);
+		expect(pauseSpy).toHaveBeenCalledOnce();
+	});
+
+	it('silences the file even when the timeline is stopped, without marking it paused', async () => {
+		installRafMock();
+		const animation = await import('./animation.svelte');
+		const pauseSpy = vi.spyOn(animation.audioSource, 'pause');
+
+		animation.leaveAnimation();
+
+		expect(animation.animationState.isPaused).toBe(false);
+		expect(pauseSpy).toHaveBeenCalledOnce();
+	});
+});
