@@ -38,7 +38,7 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 
 	// Without a name the ring goes back to its position; its keyframes stay.
 	await page.getByTestId('nav-editor').click();
-	await page.getByRole('button', { name: 'Petali', exact: true }).click();
+	// The card comes back open, as it was left: clicking it would close it.
 	await page.getByTestId('ring-name-0').fill('');
 	await page.getByTestId('nav-animate').click();
 	await expect(timeline.getByTitle('Anello 1 · Morph')).toBeVisible();

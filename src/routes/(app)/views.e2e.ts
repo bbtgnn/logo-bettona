@@ -1,0 +1,113 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Retina: the kaleidoscope and the flat drawing size the canvas differently there.
+test.use({ deviceScaleFactor: 2 });
+
+const composition = {
+	baseRadius: 5,
+	ringIncrement: 2,
+	copies: 8,
+	aspectRatio: '1:1',
+	rings: [
+		{
+			id: 'r1',
+			color: '#000000',
+			templatePath: {
+				cmds: ['M', 'C', 'C'],
+				crds: [
+					20, 117.61326806392421, 59, 117.50800490602947, 32.43817613081838, 82.72961144836285,
+					61.688995215311024, 62.77907643368346, 83.43200751345759, 47.9492445945898, 101,
+					66.54953384995142, 180, 67.38673193607579
+				]
+			},
+			secondaryTemplatePath: null,
+			morphT: 0,
+			ringHeight: 0.12
+		}
+	],
+	monochromePalettes: [{ primary: '#000000', secondary: '#ffffff', background: '#ffffff' }],
+	fullPalettes: [{ colors: ['#1a1a2e', '#16213e', '#0f3460', '#e94560'] }]
+};
+
+async function seed(page: Page, stores: { animation?: object; kaleidoscope?: object } = {}) {
+	await page.goto('/editor');
+	await expect(page.getByTestId('nav-editor')).toBeVisible();
+	await page.evaluate(
+		(entries) => {
+			localStorage.clear();
+			for (const [key, value] of entries) localStorage.setItem(key, value);
+		},
+		[
+			['composition', JSON.stringify(composition)],
+			['bettona-animation', JSON.stringify(stores.animation ?? { durationSec: 60 })],
+			['bettona-kaleidoscope', JSON.stringify(stores.kaleidoscope ?? {})]
+		]
+	);
+	await page.reload();
+	await expect(page.getByTestId('ring-delete-0')).toBeVisible();
+}
+
+const previewCanvas = (page: Page) => page.getByTestId('app-canvas').locator('canvas');
+const picture = (page: Page) =>
+	previewCanvas(page).evaluate((c: HTMLCanvasElement) => `${c.width}:${c.toDataURL()}`);
+
+for (const section of ['nav-composition', 'nav-paths']) {
+	test(`leaving Animate pauses playback (${section})`, async ({ page }) => {
+		await seed(page);
+		await page.getByTestId('nav-animate').click();
+		const play = page.getByTestId('timeline-play');
+		const time = page.getByLabel(/^Current time/);
+		await play.click();
+		await expect(play).toHaveAttribute('aria-pressed', 'true');
+		const start = await time.inputValue();
+		await expect(time).not.toHaveValue(start);
+
+		await page.getByTestId(section).click();
+		await expect(page).not.toHaveURL(/animate/);
+		await page.getByTestId('nav-animate').click();
+		await expect(play).toHaveAttribute('aria-pressed', 'false');
+		const held = await time.inputValue();
+		expect(held).not.toBe('00:00:00');
+		await page.waitForTimeout(300);
+		expect(await time.inputValue()).toBe(held);
+	});
+}
+
+test('switching language keeps playing', async ({ page }) => {
+	await seed(page);
+	await page.getByTestId('nav-animate').click();
+	await page.getByTestId('timeline-play').click();
+	await page.getByTestId('language-switcher').selectOption('it');
+	await expect(page.getByTestId('timeline-play')).toHaveText('Pausa');
+	await expect(page.getByTestId('timeline-play')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Rings shows the plain mark while the kaleidoscope is on', async ({ page }) => {
+	await seed(page);
+	const plain = await picture(page);
+	expect(plain).toMatch(/^1200:/);
+
+	await seed(page, { kaleidoscope: { enabled: true } });
+	expect(await picture(page)).toBe(plain);
+	await page.getByTestId('nav-composition').click();
+	await expect.poll(() => picture(page)).not.toBe(plain);
+	await page.getByTestId('nav-editor').click();
+	// Back to full sharpness, not the kaleidoscope's 600 px buffer.
+	await expect.poll(() => picture(page)).toBe(plain);
+});
+
+test('a recording cannot be interrupted by changing section', async ({ page }) => {
+	await seed(page, { animation: { durationSec: 2 } });
+	await page.getByTestId('nav-animate').click();
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Export animation' }).click();
+	await expect(page.getByRole('progressbar')).toBeVisible();
+	await page.getByTestId('nav-composition').click();
+	await expect(page.getByTestId('toast')).toBeVisible();
+	await expect(page).toHaveURL(/animate/);
+
+	await download;
+	await expect(page.getByRole('progressbar')).toBeHidden();
+	await page.getByTestId('nav-composition').click();
+	await expect(page).toHaveURL(/composition/);
+});

@@ -22,13 +22,15 @@ export type RenderInput = {
 	 * shape is the petal the user actually authored, not a residual morph blend.
 	 */
 	ignoreMorph?: boolean;
+	/** When true, skip the audio wave, so a still view shows the mark without it. */
+	ignoreWave?: boolean;
 	/**
 	 * When set (finite, > 0), apply this fixed scale + recenter in the finalize phase
 	 * instead of the bounds-derived `fitToView`. Lets audioZones hold a stable scale so
 	 * opening petals extend toward the canvas edge instead of being re-fitted away.
 	 */
 	fitScale?: number;
-	/** When true, skip zone deformation so the rest pose can be measured. */
+	/** When true, skip zone deformation: still views, and measuring the rest pose. */
 	ignoreZoneDrive?: boolean;
 	/**
 	 * When set, render twice: first measure the rest pose with zone drive ignored, then
@@ -182,7 +184,10 @@ export function createRenderPipeline(): {
 
 				// Template-space prep (morph → wave) is pure; zone deformation stays in
 				// polar space inside buildRingPath below. See compose-ring.ts / ADR-0001.
-				const composed = composeRingTemplate(ring, { ignoreMorph: input.ignoreMorph });
+				const composed = composeRingTemplate(ring, {
+					ignoreMorph: input.ignoreMorph,
+					ignoreWave: input.ignoreWave
+				});
 				if (composed.morphWarning) {
 					warnings.push(`Ring ${i} morph fallback: ${composed.morphWarning}`);
 				}

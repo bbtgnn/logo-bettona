@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { createPreviewPresenter } from './preview-presenter.svelte';
+import { createPreviewPresenter, type PreviewView } from './preview-presenter.svelte';
 import { composition, setAspectRatio } from '$lib/state/composition';
+import { setLayerEnabled } from '$lib/state/animation';
 import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
 
 // Capture downloads: PNG sets anchor.href to a data: URL; SVG sets it to a blob: URL
@@ -24,7 +25,7 @@ function withCapturedDownloads(fn: (caught: { href: string; name: string }[], bl
 	});
 }
 
-function mountPresenter() {
+function mountPresenter(view: PreviewView = 'layout') {
 	const canvas = document.createElement('canvas');
 	canvas.width = 600;
 	canvas.height = 600;
@@ -34,7 +35,7 @@ function mountPresenter() {
 	// $effect.root gives it one outside an actual component tree.
 	let detach: (() => void) | undefined;
 	const disposeRoot = $effect.root(() => {
-		detach = presenter.attach(canvas);
+		detach = presenter.attach(canvas, () => view);
 	});
 	flushSync();
 	const cleanup = () => {
@@ -71,7 +72,52 @@ describe('preview-presenter export', () => {
 	});
 	afterEach(() => {
 		setKaleidoscopeEnabled(false);
+		setLayerEnabled('audioBars', false);
+		setLayerEnabled('audioZones', false);
 		setAspectRatio('1:1');
+	});
+
+	// What the two audio effects leave on a ring when playback is paused halfway.
+	const leftovers = {
+		wave: { amplitude: 0.3, crests: 3, phase: 1 },
+		zoneDrive: { bassPush: 1, midPush: 1, trebleRetract: 1, trebleVibrate: 1 }
+	};
+
+	async function exportBoth(view: PreviewView) {
+		const { presenter, cleanup } = mountPresenter(view);
+		let png = '';
+		let svg = '';
+		try {
+			await withCapturedDownloads(async (caught, blobs) => {
+				presenter.exportPng({ includeBackground: true, scale: 1 });
+				presenter.exportSvg({ includeBackground: true });
+				png = caught[0].href;
+				svg = await blobs[0].text();
+			});
+		} finally {
+			cleanup();
+		}
+		return { png, svg };
+	}
+
+	it.each([
+		['flat', false],
+		['kaleidoscope', true]
+	] as const)('%s PNG and SVG are identical with audio effects on', async (_name, kaleido) => {
+		// A curve with a point in the middle: the wave fades out at the edges.
+		composition.rings[0].templatePath = {
+			cmds: ['M', 'C', 'L', 'Z'],
+			crds: [0, 0, 30, 0, 60, 20, 100, 50, 0, 50]
+		};
+		setKaleidoscopeEnabled(kaleido);
+		const atRest = await exportBoth('layout');
+
+		setLayerEnabled('audioBars', true);
+		setLayerEnabled('audioZones', true);
+		composition.rings = composition.rings.map((ring) => ({ ...ring, ...leftovers }));
+		expect(await exportBoth('layout')).toEqual(atRest);
+		// Whatever is on screen, a static export is the Composition view.
+		expect(await exportBoth('animation')).toEqual(atRest);
 	});
 
 	it('exports a PNG named composition.png in flat mode', async () => {

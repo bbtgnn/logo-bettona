@@ -5,7 +5,7 @@ import {
 	getEffectiveCanvasProportion
 } from '$lib/state/composition';
 import { animationState, getExportAudioStream } from '$lib/state/animation';
-import { createRenderPipeline } from '$lib/geometry/render-pipeline';
+import { createRenderPipeline, type RenderInput } from '$lib/geometry/render-pipeline';
 import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
 import { renderKaleidoscopeToCanvas, generateKaleidoscopeSVG } from '$lib/geometry/kaleidoscope';
@@ -22,14 +22,46 @@ const REST_FRACTION = 0.45;
 const CANVAS_LONG_SIDE = 600;
 
 /**
+ * What the canvas shows, one per section: Anelli the still mark (never the kaleidoscope),
+ * Composizione the still layout, Animazione the layout in motion with its audio effects.
+ */
+export type PreviewView = 'mark' | 'layout' | 'animation';
+
+/**
+ * How the rings are drawn in a view: the one source for the canvas, the kaleidoscope tile
+ * and the static exports. Still views show the current frame: they keep the morph and leave
+ * out what the audio effects wrote on the rings, without clearing it.
+ */
+function poseFor(view: PreviewView): Partial<RenderInput> {
+	if (view !== 'animation') return { ignoreWave: true, ignoreZoneDrive: true };
+	const { audioBars, audioZones } = animationState.layers;
+	return {
+		// An active audio layer rides the primary petal; bypass morph in the render only.
+		ignoreMorph: audioBars || audioZones,
+		// audioZones reserves edge headroom by holding a stable rest-derived scale instead
+		// of re-fitting the deformed pose; the pipeline owns that two-pass.
+		restFit: audioZones ? { fraction: REST_FRACTION } : undefined
+	};
+}
+
+function paintBackground(scope: paper.PaperScope) {
+	scope.activate();
+	const background = new paper.Path.Rectangle(scope.view.bounds);
+	background.fillColor = new paper.Color(getCompositionBackgroundColor());
+	background.name = 'preview-background';
+	background.sendToBack();
+}
+
+/**
  * Owns the visible preview canvas: the paper.js composition render, the offscreen
  * kaleidoscope tile, the rAF kaleidoscope loop, and SVG export. The canvas has exactly
  * one writer at a time — the composition $effect yields while kaleidoscope mode runs its
  * own loop — and that arbitration, the tile-snapshot lifecycle, and the rAF lifecycle all
  * live here instead of being spread across the component's effects.
  *
- * `attach` is a Svelte attachment: pass it to `{@attach}` on the <canvas>. It wires the
- * reactive effects and returns the teardown. `exportSvg` is bound to the export button.
+ * `attach` is a Svelte attachment for the <canvas>, given a getter for the view to show. It
+ * wires the reactive effects and returns the teardown. `exportSvg` and `exportPng` always
+ * draw the Composizione view, whatever is on screen.
  */
 export function createPreviewPresenter() {
 	let scope: paper.PaperScope | undefined;
@@ -42,6 +74,11 @@ export function createPreviewPresenter() {
 	let kaleidoFrame: number | null = null;
 	let exportProgress = $state(0);
 
+	function baseCanvasSize() {
+		const p = getEffectiveCanvasProportion();
+		return proportionToCanvasSize(p.width, p.height, CANVAS_LONG_SIDE);
+	}
+
 	function ensureTileScope() {
 		if (tileScope) return;
 		tileCanvas = document.createElement('canvas');
@@ -51,20 +88,12 @@ export function createPreviewPresenter() {
 		tileScope.setup(tileCanvas);
 	}
 
-	function renderTile(): HTMLCanvasElement {
+	function renderTile(view: PreviewView): HTMLCanvasElement {
 		ensureTileScope();
 		const viewport = { width: TILE_PX, height: TILE_PX, padding: 32 };
-		const ignoreMorph = animationState.layers.audioBars || animationState.layers.audioZones;
-		// audioZones holds a stable rest-derived scale; pass it here too so the kaleidoscope
-		// tile matches the visible canvas instead of re-fitting the deformed pose.
-		const restFit = animationState.layers.audioZones ? { fraction: REST_FRACTION } : undefined;
-		pipeline!.render({ composition, scope: tileScope!, ignoreMorph, viewport, restFit });
+		pipeline!.render({ composition, scope: tileScope!, viewport, ...poseFor(view) });
 		// The tile stays transparent; the kaleidoscope paints the background itself.
 		return composeTileWithBackground(tileCanvas!, null);
-	}
-
-	function refreshTile() {
-		staticTile = renderTile();
 	}
 
 	// Kaleidoscope render params with the carpet background sourced from the palette
@@ -77,11 +106,11 @@ export function createPreviewPresenter() {
 			: { ...base, drawBackground: overrides.drawBackground };
 	}
 
-	function drawKaleidoscope() {
+	function drawKaleidoscope(view: PreviewView) {
 		if (!canvasEl) return;
 		const ctx = canvasEl.getContext('2d');
 		if (!ctx) return;
-		const tile = kaleidoscope.liveTile ? renderTile() : (staticTile ??= renderTile());
+		const tile = kaleidoscope.liveTile ? renderTile(view) : (staticTile ??= renderTile(view));
 		renderKaleidoscopeToCanvas(ctx, tile, tile.width, tile.height, kaleidoParams(), {
 			width: canvasEl.width,
 			height: canvasEl.height
@@ -106,8 +135,7 @@ export function createPreviewPresenter() {
 	}
 
 	function exportKaleidoscopeSvg(includeBackground: boolean) {
-		ensureTileScope();
-		renderTile();
+		renderTile('layout');
 		tileScope!.activate();
 		const tileSvg = tileScope!.project.exportSVG({ asString: true }) as string;
 		const frame = canvasEl
@@ -141,34 +169,28 @@ export function createPreviewPresenter() {
 		}
 	}
 
+	/** The flat Composizione view, drawn off screen so the visible canvas never flickers. */
+	function renderStill(target: paper.PaperScope, viewport: RenderInput['viewport']) {
+		return pipeline!.render({ composition, scope: target, viewport, ...poseFor('layout') });
+	}
+
 	function exportSvg(opts?: { includeBackground?: boolean }) {
 		const includeBackground = opts?.includeBackground ?? true;
 
-		// In kaleidoscope mode the visible canvas IS the kaleidoscope, so Export SVG
-		// exports the kaleidoscope render; otherwise it exports the flat composition.
 		if (kaleidoscope.enabled) {
 			exportKaleidoscopeSvg(includeBackground);
 			return;
 		}
 
-		if (!scope) return;
-		const layer = scope.project.activeLayer;
-		const hasContent = layer.children.some((child) => child.name !== 'preview-background');
-		if (!hasContent) return;
-
-		scope.activate();
-		// Background off: drop the tagged rect for the duration of the serialization, then
-		// re-insert it at the back. Synchronous and no view.update() → the visible canvas
-		// never repaints, so this cannot flicker.
-		const bg = includeBackground
-			? null
-			: (layer.children.find((c) => c.name === 'preview-background') ?? null);
-		if (bg) bg.remove();
-		const svgData = scope.project.exportSVG({ asString: true }) as string;
-		if (bg) {
-			layer.addChild(bg);
-			bg.sendToBack();
-		}
+		if (!pipeline) return;
+		const { width, height } = baseCanvasSize();
+		const off = new paper.PaperScope();
+		off.setup(document.createElement('canvas'));
+		const { renderedCount } = renderStill(off, { width, height, padding: 32 });
+		if (renderedCount === 0) return;
+		if (includeBackground) paintBackground(off);
+		const svgData = off.project.exportSVG({ asString: true }) as string;
+		off.project.clear();
 		downloadSvg(svgData, 'composition.svg');
 	}
 
@@ -190,7 +212,7 @@ export function createPreviewPresenter() {
 		if (kaleidoscope.enabled) {
 			const ctx = off.getContext('2d');
 			if (!ctx) return;
-			const tile = renderTile();
+			const tile = renderTile('layout');
 			const params = kaleidoParams({
 				drawBackground: includeBackground ? kaleidoscope.drawBackground : false
 			});
@@ -204,66 +226,53 @@ export function createPreviewPresenter() {
 		// The offscreen canvas starts transparent → background off yields a transparent PNG.
 		const tempScope = new paper.PaperScope();
 		tempScope.setup(off);
-		const ignoreMorph = animationState.layers.audioBars || animationState.layers.audioZones;
-		const restFit = animationState.layers.audioZones ? { fraction: REST_FRACTION } : undefined;
-		pipeline!.render({
-			composition,
-			scope: tempScope,
-			ignoreMorph,
-			viewport: { width, height, padding: 32 * scale },
-			restFit
-		});
-		if (includeBackground) {
-			tempScope.activate();
-			const background = new paper.Path.Rectangle(tempScope.view.bounds);
-			background.fillColor = new paper.Color(getCompositionBackgroundColor());
-			background.sendToBack();
-		}
+		renderStill(tempScope, { width, height, padding: 32 * scale });
+		if (includeBackground) paintBackground(tempScope);
 		tempScope.view.update();
 		downloadDataUrl(off.toDataURL('image/png'), 'composition.png');
 		tempScope.project.clear();
 	}
 
-	function attach(canvas: HTMLCanvasElement) {
+	function attach(canvas: HTMLCanvasElement, getView: () => PreviewView = () => 'layout') {
 		canvasEl = canvas;
 		scope = new paper.PaperScope();
 		scope.setup(canvas);
 		pipeline = createRenderPipeline();
+		const showsKaleidoscope = () => kaleidoscope.enabled && getView() !== 'mark';
 
-		// Paint the flat composition to the visible canvas while NOT in kaleidoscope mode.
+		// Paint the flat composition to the visible canvas while the kaleidoscope is not shown.
 		// Kaleidoscope mode owns the canvas via its rAF loop below, so this yields to it to
 		// keep the two writers from racing (flicker) on shared canvas pixels.
 		$effect(() => {
-			if (kaleidoscope.enabled) return;
-			const comp = composition;
+			if (showsKaleidoscope()) return;
 			// Canvas pixel size comes from the persisted aspect ratio; the render pipeline
 			// applies this as the paper view size, so changing the ratio reshapes the canvas.
-			const p = getEffectiveCanvasProportion();
-			const { width, height } = proportionToCanvasSize(p.width, p.height, CANVAS_LONG_SIDE);
-			const viewport = { width, height, padding: 32 };
-			// An active audio layer rides the primary petal; bypass morph in the render only.
-			const ignoreMorph = animationState.layers.audioBars || animationState.layers.audioZones;
-			// audioZones reserves edge headroom by holding a rest-derived scale; the pipeline
-			// owns that two-pass now, so the caller just declares it.
-			const restFit = animationState.layers.audioZones ? { fraction: REST_FRACTION } : undefined;
-			pipeline!.render({ composition: comp, scope: scope!, ignoreMorph, viewport, restFit });
+			const { width, height } = baseCanvasSize();
+			// The kaleidoscope sizes the canvas itself, behind paper's back: on a hi-DPI screen
+			// paper would keep drawing at half resolution, because its own size did not change.
+			// Any other size makes it set the canvas up again in the render below.
+			if (canvas.width !== Math.floor(width * scope!.view.pixelRatio)) {
+				scope!.view.viewSize = new paper.Size(1, 1);
+			}
+			// Same for the CSS box, which paper only updates on a hi-DPI screen.
+			canvas.style.width = `${width}px`;
+			canvas.style.height = `${height}px`;
+			pipeline!.render({
+				composition,
+				scope: scope!,
+				viewport: { width, height, padding: 32 },
+				...poseFor(getView())
+			});
 
 			// Paint the palette background behind the rings. pipeline.render() cleared the
-			// scope, so re-add it every render; sendToBack keeps it under the marks. The flat
-			// SVG export reads this same scene and the WebM export captures this canvas, so all
-			// three surfaces inherit the background from here. Tagged so exportSvg can tell the
-			// background apart from real content.
-			scope!.activate();
-			const background = new paper.Path.Rectangle(scope!.view.bounds);
-			background.fillColor = new paper.Color(getCompositionBackgroundColor());
-			background.name = 'preview-background';
-			background.sendToBack();
+			// scope, so re-add it every render. The WebM export captures this canvas.
+			paintBackground(scope!);
 			scope!.view.update();
 		});
 
 		// Kaleidoscope rAF loop: the sole writer of the visible canvas while enabled.
 		$effect(() => {
-			if (!kaleidoscope.enabled) {
+			if (!showsKaleidoscope()) {
 				if (kaleidoFrame !== null) {
 					cancelAnimationFrame(kaleidoFrame);
 					kaleidoFrame = null;
@@ -275,8 +284,9 @@ export function createPreviewPresenter() {
 			// keyframing them would otherwise tear down and rebuild the rAF loop every frame.
 			void kaleidoscope.liveTile;
 			staticTile = undefined;
+			const view = getView();
 			const loop = () => {
-				drawKaleidoscope();
+				drawKaleidoscope(view);
 				kaleidoFrame = requestAnimationFrame(loop);
 			};
 			kaleidoFrame = requestAnimationFrame(loop);
@@ -293,10 +303,9 @@ export function createPreviewPresenter() {
 		// the static tile whenever the composition or aspect changes. The tile renders to the
 		// OFFSCREEN scope, so the rAF loop stays the only writer of the visible canvas (no flicker).
 		$effect(() => {
-			if (!kaleidoscope.enabled) return;
+			if (!showsKaleidoscope()) return;
 			void $state.snapshot(composition); // deep-track composition edits
-			const p = getEffectiveCanvasProportion();
-			const { width, height } = proportionToCanvasSize(p.width, p.height, CANVAS_LONG_SIDE);
+			const { width, height } = baseCanvasSize();
 			if (canvasEl) {
 				if (canvasEl.width !== width || canvasEl.height !== height) {
 					canvasEl.width = width;
@@ -308,7 +317,7 @@ export function createPreviewPresenter() {
 				canvasEl.style.width = `${width}px`;
 				canvasEl.style.height = `${height}px`;
 			}
-			if (!kaleidoscope.liveTile) refreshTile();
+			if (!kaleidoscope.liveTile) staticTile = renderTile(getView());
 		});
 
 		return () => {

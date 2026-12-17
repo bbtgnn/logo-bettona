@@ -10,7 +10,14 @@
 
 	let { children } = $props();
 
-	const isAnimate = $derived((page.url?.pathname ?? '').startsWith(resolve('/animate')));
+	const pathname = $derived(page.url?.pathname ?? '');
+	const view = $derived(
+		pathname.startsWith(resolve('/animate'))
+			? 'animation'
+			: pathname.startsWith(resolve('/composition'))
+				? 'layout'
+				: 'mark'
+	);
 </script>
 
 {#key currentLocale()}
@@ -27,9 +34,9 @@
 		<SidebarUI.SidebarInset>
 			<AppHeader />
 			<main class="flex flex-1 items-center justify-center p-8" data-testid="app-canvas">
-				<PreviewCanvas animate={isAnimate} />
+				<PreviewCanvas {view} />
 			</main>
-			{#if isAnimate}
+			{#if view === 'animation'}
 				<TimelinePanel />
 			{/if}
 		</SidebarUI.SidebarInset>

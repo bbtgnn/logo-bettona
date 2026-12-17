@@ -133,7 +133,7 @@ describe('PreviewCanvas.svelte', () => {
 		const { rerender } = render(PreviewCanvas);
 		expect(page.getByRole('button', { name: 'Export animation' }).query()).toBeNull();
 
-		await rerender({ animate: true });
+		await rerender({ view: 'animation' });
 		await expect
 			.element(page.getByRole('button', { name: 'Export animation' }))
 			.toBeInTheDocument();

@@ -536,6 +536,15 @@ export function pauseAnimation(): void {
 	animationState.isPaused = true;
 }
 
+/**
+ * Leaving the Animate section: nothing moves or sounds elsewhere. The file is silenced
+ * even when the timeline is already still, because its own Play can outlive it.
+ */
+export function leaveAnimation(): void {
+	pauseAnimation();
+	audioSource.pause();
+}
+
 export function togglePlay() {
 	if (!animationState.isPlaying && !animationState.isPaused) {
 		startNewAnimation();

@@ -64,4 +64,19 @@ describe('composeRingTemplate', () => {
 		const out = composeRingTemplate(ring({ wave: { amplitude: 0, crests: 2, phase: 0 } }));
 		expect(out.path).toEqual(A);
 	});
+
+	it('ignoreWave skips the wave and keeps the morph', () => {
+		// The wave fades out at the left and right edges: it only shows on a point in between.
+		const from: Path = { cmds: ['M', 'L', 'L'], crds: [0, 0, 5, 3, 10, 10] };
+		const to: Path = { cmds: ['M', 'L', 'L'], crds: [0, 0, 10, 6, 20, 20] };
+		const waved = ring({
+			templatePath: from,
+			secondaryTemplatePath: to,
+			morphT: 0.5,
+			wave: { amplitude: 0.3, crests: 2, phase: 0 }
+		});
+		const still = interpolatePath(from, to, 0.5);
+		expect(composeRingTemplate(waved).path).not.toEqual(still);
+		expect(composeRingTemplate(waved, { ignoreWave: true }).path).toEqual(still);
+	});
 });

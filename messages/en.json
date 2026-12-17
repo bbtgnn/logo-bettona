@@ -188,6 +188,8 @@
 	"composition_layout_kaleidoscope": "Kaleidoscope",
 	"composition_poster_hint": "Single mark, no controls yet",
 	"composition_export": "Export",
+	"composition_export_hint": "Exports the Composition view: current frame, without audio effects.",
+	"animate_leave_while_rendering": "Recording the video: stay here until it ends.",
 	"composition_background_color": "Background color",
 	"animate_kaleidoscope_audio": "Kaleidoscope (audio)",
 	"about_page_title": "About — logo-bettona",

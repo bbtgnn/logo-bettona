@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
-	import { previewPresenter } from './preview-presenter.svelte';
+	import { previewPresenter, type PreviewView } from './preview-presenter.svelte';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { m } from '$lib/paraglide/messages';
 
-	// `animate` is set by the (app) layout only on the /animate route. Animation export
-	// captures a timed animation, so it belongs to the animate surface. Static PNG/SVG
-	// export now lives in the Composition sidebar (ExportSection).
-	let { animate = false }: { animate?: boolean } = $props();
+	// `view` is set by the (app) layout from the route. Animation export captures a timed
+	// animation, so it belongs to the animation view. Static PNG/SVG export lives in the
+	// Composition sidebar (ExportSection).
+	let { view = 'layout' }: { view?: PreviewView } = $props();
 
 	const progressPercent = $derived(
 		Math.round(Math.max(0, Math.min(1, previewPresenter.exportProgress)) * 100)
@@ -15,10 +15,14 @@
 </script>
 
 <div class="flex shrink-0 flex-col items-center gap-3">
-	<canvas {@attach previewPresenter.attach} width="600" height="600" class="rounded-lg border"
+	<canvas
+		{@attach (canvas) => previewPresenter.attach(canvas, () => view)}
+		width="600"
+		height="600"
+		class="rounded-lg border"
 	></canvas>
 
-	{#if animate}
+	{#if view === 'animation'}
 		<div class="flex w-full max-w-[600px] flex-col gap-2">
 			<Button
 				variant="outline"
