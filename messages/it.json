@@ -1,5 +1,7 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"header_undo": "Annulla",
+	"header_redo": "Ripristina",
 	"header_about": "About",
 	"header_language": "lan",
 	"editor_settings": "Impostazioni",

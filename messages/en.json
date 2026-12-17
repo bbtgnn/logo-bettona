@@ -1,5 +1,7 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"header_undo": "Undo",
+	"header_redo": "Redo",
 	"header_about": "About",
 	"header_language": "lan",
 	"editor_settings": "Settings",
