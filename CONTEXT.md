@@ -5,7 +5,7 @@ A generative logo/animation tool: concentric **Rings** built from vector paths, 
 ## Language
 
 **Ring**:
-One concentric band of the composition — a vector template path repeated `copies` times, optionally morphed toward a secondary path and deformed by wave/zone effects. Lives in `Composition.rings`.
+One concentric band of the composition — the shape of a **Curve** of the library (`curveId`) repeated `copies` times, optionally morphed toward the shape of another Curve (its **Arrival curve**) and deformed by wave/zone effects. Lives in `Composition.rings`.
 _Avoid_: layer, band, circle, level.
 
 **Ring id**:
@@ -20,8 +20,16 @@ _Avoid_: channel, curve, lane.
 A global on/off animation source over the whole timeline. The word spans three mechanisms, made explicit by `LAYER_KIND` in `animation.svelte.ts`: **driver** (audioBars, audioZones — register + activate a runtime driver), **gate** (kaleidoscope — its flag gates whether its `<layer>.*` keyframe params apply), **inert** (dataSeries — a parked placeholder, shown as unavailable, never runs). Distinct from a Ring.
 _Avoid_: track, effect.
 
+**Curve**:
+An entry of the library (Tracciati), either a base curve (`builtin: true`, never edited, renamed or deleted) or one of the user's. A Ring refers to it by id, so editing a Curve updates every Ring that uses it; editing a base curve from a Ring makes a copy for that Ring, and deleting a Curve in use gives each user a copy of its own. A Curve holds a **Path**.
+_Avoid_: path, template, slot.
+
+**Arrival curve**:
+The Curve a Ring morphs toward (`arrivalCurveId`). It has the same number of points as the Ring's starting Curve and is never the same entry; applying a starting Curve with another number of points removes it.
+_Avoid_: secondary path, morph target.
+
 **Path / Path codec**:
-The persisted shape of a Ring template is a **Path**: `cmds` (an `M/L/Q/C/Z` list) plus a flat `crds` number array packed by command arity (`$lib/types`). The **Path codec** (`geometry/path-codec.ts`) is the single translation between a Path and a live `paper.Path` — `toPaperPath(path, scope)` and `fromPaperPath(paperPath)`. It is the one home for that conversion; the point editor, `bend`, and SVG import all go through it rather than re-walking `cmds`/`crds`. `bend.getSegments` deliberately stays separate: it reads the same Path but into polar-prep `SegmentData`, a different output.
+The persisted shape of a **Curve** is a **Path**: `cmds` (an `M/L/Q/C/Z` list) plus a flat `crds` number array packed by command arity (`$lib/types`). The **Path codec** (`geometry/path-codec.ts`) is the single translation between a Path and a live `paper.Path` — `toPaperPath(path, scope)` and `fromPaperPath(paperPath)`. It is the one home for that conversion; the point editor, `bend`, and SVG import all go through it rather than re-walking `cmds`/`crds`. `bend.getSegments` deliberately stays separate: it reads the same Path but into polar-prep `SegmentData`, a different output.
 _Avoid_: for the codec — serializer, parser, adapter.
 
 **Template space / polar space**:

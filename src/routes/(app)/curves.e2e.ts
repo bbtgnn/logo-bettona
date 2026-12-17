@@ -1,0 +1,235 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+type Shape = { cmds: string[]; crds: number[] };
+
+// Not one of the base curves. Every segment is monotonic, so its bounds are its end points
+// (x 20..180, y 50..150), and the points editor puts the anchors at known places.
+const ARCH: Shape = {
+	cmds: ['M', 'C', 'C'],
+	crds: [20, 150, 50, 150, 70, 50, 100, 50, 130, 50, 150, 150, 180, 150]
+};
+// Base curve 1 (`builtin-0`), as the library holds it.
+const CURVE_1: Shape = {
+	cmds: ['M', 'C', 'C'],
+	crds: [
+		20, 134.8309709191255, 52, 134.72570776123075, 39.43817613081838, 95.94731430356411,
+		68.68899521531102, 75.99677928888472, 90.43200751345759, 61.16694744979107, 146,
+		62.76723670515267, 180, 65.60443479127704
+	]
+};
+
+const base = {
+	baseRadius: 5,
+	ringIncrement: 2,
+	copies: 8,
+	aspectRatio: '1:1',
+	monochromePalettes: [{ primary: '#000000', secondary: '#ffffff', background: '#ffffff' }],
+	fullPalettes: [{ colors: ['#1a1a2e', '#16213e', '#0f3460', '#e94560'] }]
+};
+const ring = { color: '#000000', morphT: 0, ringHeight: 0.12 };
+
+/** A project as the previous version saved it: version 1, each ring carries its shape. */
+const savedBefore = JSON.stringify({
+	$version: 1,
+	data: {
+		...base,
+		rings: [
+			{ id: 'r1', ...ring, templatePath: ARCH, secondaryTemplatePath: null },
+			{ id: 'r2', ...ring, templatePath: ARCH, secondaryTemplatePath: null }
+		]
+	}
+});
+
+/** The same two rings in the current format, both on the base curve `builtin-0`. */
+const savedNow = JSON.stringify({
+	$version: 2,
+	data: {
+		...base,
+		rings: [
+			{ id: 'r1', ...ring, curveId: 'builtin-0', arrivalCurveId: null },
+			{ id: 'r2', ...ring, curveId: 'builtin-0', arrivalCurveId: null }
+		]
+	}
+});
+
+async function seed(page: Page, composition: string) {
+	await page.goto('/editor');
+	await expect(page.getByTestId('nav-editor')).toBeVisible();
+	await page.evaluate((saved) => {
+		localStorage.clear();
+		localStorage.setItem('PARAGLIDE_LOCALE', 'it');
+		localStorage.setItem('composition', saved);
+	}, composition);
+	await page.reload();
+	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+}
+
+const stored = (page: Page, key: string) =>
+	page.evaluate((k) => {
+		const raw = localStorage.getItem(k);
+		return raw ? JSON.parse(raw) : null;
+	}, key);
+
+type StoredRing = { curveId: string | null };
+const storedRings = async (page: Page): Promise<StoredRing[]> =>
+	(await stored(page, 'composition')).data.rings;
+const storedCurves = async (page: Page): Promise<{ id: string; name: string; path: Shape }[]> =>
+	(await stored(page, 'path-library')).data.entries;
+
+/** The SVG that Composition exports for the current marks. */
+async function exportedSvg(page: Page): Promise<string> {
+	await page.getByTestId('nav-composition').click();
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Esporta SVG' }).click();
+	return readFile(await (await download).path(), 'utf8');
+}
+
+/** Where the points editor draws each anchor of `shape`, in CSS pixels of its canvas. */
+function anchorsOn(shape: Shape, box: { width: number; height: number }) {
+	const points: [number, number][] = [];
+	let at = 0;
+	for (const cmd of shape.cmds) {
+		const n = cmd === 'C' ? 3 : cmd === 'Q' ? 2 : 1;
+		points.push([shape.crds[at + 2 * (n - 1)], shape.crds[at + 2 * (n - 1) + 1]]);
+		at += 2 * n;
+	}
+	const xs = [Math.min(...points.map((p) => p[0])), Math.max(...points.map((p) => p[0]))];
+	const ys = [Math.min(...points.map((p) => p[1])), Math.max(...points.map((p) => p[1]))];
+	// The editor fits the curve's bounds into the canvas minus a 16 px padding, centred.
+	const scale = (Math.min(box.width, box.height) - 32) / Math.max(xs[1] - xs[0], ys[1] - ys[0]);
+	return points.map(([x, y]) => ({
+		x: box.width / 2 + (x - (xs[0] + xs[1]) / 2) * scale,
+		y: box.height / 2 + (y - (ys[0] + ys[1]) / 2) * scale
+	}));
+}
+
+/** Drags anchor `anchor` of the curve drawn in `canvas` by `dy` px, with several moves. */
+async function dragAnchor(page: Page, canvas: Locator, shape: Shape, anchor: number, dy: number) {
+	await canvas.scrollIntoViewIfNeeded();
+	const box = (await canvas.boundingBox())!;
+	const at = anchorsOn(shape, box)[anchor];
+	const [x, y] = [box.x + at.x, box.y + at.y];
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	for (const part of [1 / 3, 2 / 3, 1]) await page.mouse.move(x, y + dy * part, { steps: 3 });
+	await page.mouse.up();
+}
+
+async function openCard(page: Page, name: string) {
+	const trigger = page.getByRole('button', { name, exact: true });
+	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+}
+
+/** Opens the points editor of a curve in Tracciati and returns its canvas. */
+async function openCurveEditor(page: Page, id: string) {
+	await page.getByTestId('nav-paths').click();
+	await page
+		.getByTestId(`custom-curve-${id}`)
+		.getByRole('button', { name: 'Editor punti' })
+		.click();
+	return page.getByTestId(`custom-editor-${id}`).locator('canvas');
+}
+
+test('a project saved by the previous version opens with the same picture', async ({ page }) => {
+	await seed(page, savedBefore);
+
+	await expect.poll(async () => (await stored(page, 'composition'))?.$version).toBe(2);
+	const [first, second] = await storedRings(page);
+	expect(first.curveId).toBeTruthy();
+	expect(second.curveId).toBe(first.curveId);
+	const linked = (await storedCurves(page)).find((c) => c.id === first.curveId);
+	expect(linked?.path).toEqual(ARCH);
+	expect(await stored(page, 'bettona-backup:composition:v1')).toEqual(JSON.parse(savedBefore));
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+
+	const curves = (await storedCurves(page)).length;
+	await page.reload();
+	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	expect((await storedCurves(page)).length).toBe(curves);
+	expect((await storedRings(page)).map((r) => r.curveId)).toEqual([first.curveId, first.curveId]);
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+});
+
+test('editing a curve in Tracciati changes every ring that uses it', async ({ page }) => {
+	await seed(page, savedBefore);
+	const [{ curveId }] = await storedRings(page);
+	const before = await exportedSvg(page);
+
+	const canvas = await openCurveEditor(page, curveId!);
+	await dragAnchor(page, canvas, ARCH, 0, -30);
+	await expect
+		.poll(async () => (await storedCurves(page)).find((c) => c.id === curveId)?.path)
+		.not.toEqual(ARCH);
+
+	await page.getByTestId('nav-editor').click();
+	await openCard(page, 'Anello 1');
+	await openCard(page, 'Anello 2');
+	const first = page.getByTestId('ring-curve-info-0');
+	const second = page.getByTestId('ring-curve-info-1');
+	await expect(first).toContainText('usata anche da Anello 2');
+	await expect(second).toContainText('usata anche da Anello 1');
+	const name = (await storedCurves(page)).find((c) => c.id === curveId)!.name;
+	await expect(first).toContainText(name);
+	await expect(second).toContainText(name);
+	expect((await storedRings(page)).map((r) => r.curveId)).toEqual([curveId, curveId]);
+
+	expect(await exportedSvg(page)).not.toBe(before);
+});
+
+test('dragging a point of a base curve in a ring makes one copy for that ring', async ({
+	page
+}) => {
+	await seed(page, savedNow);
+	await openCard(page, 'Anello 1');
+	await expect(page.getByTestId('ring-curve-info-0')).toContainText('Curva 1');
+
+	const canvas = page.getByRole('listitem').first().locator('canvas');
+	await dragAnchor(page, canvas, CURVE_1, 1, 30);
+
+	const first = page.getByTestId('ring-curve-info-0');
+	await expect(first).toContainText('Curva 1 (copia)');
+	await expect(page.getByTestId('toast')).toBeVisible();
+	const [ring1, ring2] = await storedRings(page);
+	expect(ring1.curveId).not.toBe('builtin-0');
+	expect(ring2.curveId).toBe('builtin-0');
+	const copies = (await storedCurves(page)).filter((c) => c.name === 'Curva 1 (copia)');
+	expect(copies).toHaveLength(1);
+
+	await openCard(page, 'Anello 2');
+	await expect(page.getByTestId('ring-curve-info-1')).toContainText('Curva 1');
+	await expect(page.getByTestId('ring-curve-info-1')).not.toContainText('(copia)');
+
+	await page.getByTestId('history-undo').click();
+	await expect(first).toContainText('Curva 1');
+	await expect(first).not.toContainText('(copia)');
+	expect((await storedRings(page)).map((r) => r.curveId)).toEqual(['builtin-0', 'builtin-0']);
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+});
+
+test('deleting a curve in use keeps the mark, and Undo brings the curve back', async ({ page }) => {
+	await seed(page, savedBefore);
+	const [{ curveId }] = await storedRings(page);
+	const before = await exportedSvg(page);
+
+	await page.getByTestId('nav-paths').click();
+	await page.getByTestId(`custom-delete-${curveId}`).click();
+	await expect(page.getByTestId(`custom-curve-${curveId}`)).toBeHidden();
+	await expect(page.getByTestId('toast')).toContainText('Copia propria per');
+
+	const [first, second] = await storedRings(page);
+	expect(first.curveId).not.toBe(second.curveId);
+	for (const { curveId: id } of [first, second]) {
+		expect((await storedCurves(page)).some((c) => c.id === id)).toBe(true);
+	}
+	expect(await exportedSvg(page)).toBe(before);
+
+	await page.getByTestId('toast-action').click();
+	await expect
+		.poll(async () => (await storedRings(page)).map((r) => r.curveId))
+		.toEqual([curveId, curveId]);
+	const curves = await storedCurves(page);
+	expect(curves.some((c) => c.id === curveId)).toBe(true);
+	expect(curves.filter((c) => c.name.includes('(copia)'))).toHaveLength(0);
+	expect(await exportedSvg(page)).toBe(before);
+});
