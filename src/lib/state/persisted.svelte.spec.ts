@@ -355,8 +355,8 @@ describe('createPersisted: savedAfter', () => {
 		localStorage.setItem(key, raw);
 		const dep = make(depKey);
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
-		failFor(() => depKey);
-		make(key, {
+		const blocker = failFor(() => depKey);
+		const state = make(key, {
 			savedAfter: [dep],
 			normalize: (data) => {
 				dep.n = 3;
@@ -365,6 +365,11 @@ describe('createPersisted: savedAfter', () => {
 		});
 		expect(localStorage.getItem(key)).toBe(raw);
 		expect(localStorage.getItem(`bettona-backup:${key}:v0`)).toBe(raw);
+		blocker.mockRestore();
+		flushPersistedWrites();
+		expect(stored(depKey).data.n).toBe(3);
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 5, label: 'old' } });
+		expect(state.n).toBe(5);
 	});
 	it('a store whose content is already saved does not stop the ones that depend on it', () => {
 		const dep = make(freshKey());
@@ -372,5 +377,91 @@ describe('createPersisted: savedAfter', () => {
 		const state = make(key, { savedAfter: [dep] });
 		flushSync(() => (state.n = 2));
 		expect(stored(key).data.n).toBe(2);
+	});
+});
+
+describe('createPersisted: a rewrite that did not happen stays pending', () => {
+	const failFor = (blocked: () => string) => {
+		const real = Storage.prototype.setItem;
+		return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+			this: Storage,
+			k,
+			v
+		) {
+			if (k === blocked()) throw new DOMException('full', 'QuotaExceededError');
+			return real.call(this, k, v);
+		});
+	};
+	const oldRaw = JSON.stringify({ n: 5, label: 'old' });
+	const backupOf = (key: string, label = 'v0') => `bettona-backup:${key}:${label}`;
+
+	it('retries its own write after it failed at load', () => {
+		const key = freshKey();
+		localStorage.setItem(key, oldRaw);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const blocker = failFor(() => key);
+		make(key);
+		expect(localStorage.getItem(key)).toBe(oldRaw);
+		blocker.mockRestore();
+		flushPersistedWrites();
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 5, label: 'old' } });
+		expect(localStorage.getItem(backupOf(key))).toBe(oldRaw);
+	});
+	it('writes nothing while only the conversion waits for a backup, then catches up with it', () => {
+		const key = freshKey();
+		localStorage.setItem(key, oldRaw);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const blocker = failFor(() => backupOf(key));
+		make(key);
+		flushSync();
+		flushPersistedWrites();
+		expect(localStorage.getItem(key)).toBe(oldRaw);
+		blocker.mockRestore();
+		flushPersistedWrites();
+		expect(localStorage.getItem(backupOf(key))).toBe(oldRaw);
+		expect(stored(key).$version).toBe(1);
+	});
+	it('writes a real change even when the backup still cannot be saved', () => {
+		const key = freshKey();
+		localStorage.setItem(key, oldRaw);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		failFor(() => backupOf(key));
+		const state = make(key);
+		flushSync(() => (state.n = 9));
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 9, label: 'old' } });
+	});
+	it('backs up and rewrites an older version written by another tab', () => {
+		const key = freshKey();
+		const state = make(key);
+		flushSync();
+		const remote = JSON.stringify({ n: 4, label: 'r' });
+		localStorage.setItem(key, remote);
+		window.dispatchEvent(new StorageEvent('storage', { key, newValue: remote }));
+		expect(state.n).toBe(4);
+		expect(localStorage.getItem(backupOf(key))).toBe(remote);
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 4, label: 'r' } });
+	});
+	it('writes the stores it depends on even while writes are held, on flush', () => {
+		const depKey = freshKey();
+		const key = freshKey();
+		const dep = make(depKey);
+		const state = make(key, { savedAfter: [dep] });
+		flushSync();
+		const release = holdWritesWhile(() => true);
+		try {
+			flushSync(() => {
+				dep.n = 2;
+				state.n = 1;
+			});
+			expect(localStorage.getItem(key)).toBeNull();
+			flushPersistedWrites();
+			expect(stored(depKey).data.n).toBe(2);
+			expect(stored(key).data.n).toBe(1);
+		} finally {
+			release();
+		}
+	});
+	it('throws when savedAfter holds a state that is not persisted', () => {
+		expect(() => make(freshKey(), { savedAfter: [{}] })).toThrow(/not persisted/);
 	});
 });

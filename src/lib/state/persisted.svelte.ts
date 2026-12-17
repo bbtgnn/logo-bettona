@@ -42,11 +42,13 @@ export type PersistedOptions<T extends object> = {
 	 */
 	undoable?: boolean | ((state: T) => Partial<T>);
 	/**
-	 * States of other persisted stores this one refers to. Before every write of this
-	 * store (automatic rewrite on load, write effect, `flushPersistedWrites`) each listed
-	 * store is written first, even while writes are held. If one cannot be saved, this
-	 * store does not write and tries again on its next change or flush, so saved data
-	 * never refers to something that was not saved.
+	 * States of other persisted stores this one refers to (each must come from
+	 * `createPersisted`, else it throws). Before every write of this store (automatic
+	 * rewrite, write effect, `flushPersistedWrites`) each listed store is written first,
+	 * even while writes are held. If one cannot be saved, or was superseded by a newer
+	 * version, this store does not write either and tries again on its next change or
+	 * flush. So what is added is saved after what it refers to; removals are not ordered.
+	 * An automatic rewrite that did not happen stays pending and is retried the same way.
 	 */
 	savedAfter?: object[];
 };
@@ -149,25 +151,21 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 
 	// Writes the stores this one refers to; true only when all of them are saved.
 	// Every one is tried, whatever the others do.
+	const dependencies = savedAfter.map((dep) => {
+		const store = storeOf.get(dep);
+		if (!store)
+			throw new Error(`[persisted] "${key}": savedAfter holds a state that is not persisted`);
+		return store;
+	});
 	const dependenciesSaved = (): boolean =>
-		untrack(() =>
-			savedAfter.map((dep) => storeOf.get(dep)?.flush() ?? true).every((saved) => saved)
-		);
+		untrack(() => dependencies.map((dep) => dep.flush()).every((saved) => saved));
 
-	if (rewriteLabel !== null && raw !== null) {
-		// Never replace saved data automatically unless its backup was written first.
-		if (writeRaw(backupKey(key, rewriteLabel), raw)) {
-			if (dependenciesSaved()) {
-				writeRaw(key, encodeEnvelope(version, lastSaved));
-			} else {
-				console.warn(`[persisted] kept "${key}" as stored: a store it refers to is not saved`);
-				// Not written yet: the write effect retries.
-				lastSaved = '';
-			}
-		} else {
-			console.warn(`[persisted] kept "${key}" as stored: its backup could not be written`);
-		}
-	}
+	// An automatic rewrite that has not happened yet, with the backup it needs first.
+	// It stays pending, whatever made it fail, until the converted value is written.
+	let pending: { label: string; raw: string; converted: string; backedUp: boolean } | null =
+		rewriteLabel !== null && raw !== null
+			? { label: rewriteLabel, raw, converted: lastSaved, backedUp: false }
+			: null;
 
 	// Once data saved by a newer version of the app shows up (another tab running newer
 	// code), this tab never writes this store again: it cannot read that data, and
@@ -189,16 +187,25 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 	const serialized = () => JSON.stringify(serialize($state.snapshot(state) as T));
 	const save = (next: string): boolean => {
 		if (superseded) return false;
-		if (next === lastSaved) return true;
-		if (newerVersionStored()) {
+		if (next === lastSaved && !pending) return true;
+		// A pending rewrite replaces the value it backed up: that is not a newer version's data.
+		if ((!pending || readRaw(key) !== pending.raw) && newerVersionStored()) {
 			supersede();
 			return false;
+		}
+		if (pending && !pending.backedUp) {
+			if (writeRaw(backupKey(key, pending.label), pending.raw)) pending.backedUp = true;
+			// Only the conversion is waiting: keep the stored value until its backup exists.
+			// A real change is written anyway: losing the session's work is worse.
+			else if (next === pending.converted) return false;
 		}
 		if (!dependenciesSaved()) return false;
 		if (!writeRaw(key, encodeEnvelope(version, next))) return false;
 		lastSaved = next;
+		pending = null;
 		return true;
 	};
+	if (pending) save(lastSaved);
 
 	$effect.root(() => {
 		$effect(() => {
@@ -233,8 +240,20 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 			try {
 				Object.assign(state, serialize(normalize(remote.data)));
 				lastSaved = JSON.stringify(serialize($state.snapshot(state) as T));
+				// An older version's value is not saved in this version yet: rewrite it here.
+				// Same-version values are never written back, so tabs do not ping-pong.
+				pending =
+					remote.from < version
+						? {
+								label: `v${remote.from}`,
+								raw: event.newValue,
+								converted: lastSaved,
+								backedUp: false
+							}
+						: null;
 				// Another tab's edit is not an undo step of this tab: it becomes the baseline.
 				registration?.rebase();
+				if (pending) save(lastSaved);
 			} catch {
 				// Malformed data from another tab: keep this tab's state.
 			}
