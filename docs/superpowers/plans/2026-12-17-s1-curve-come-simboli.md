@@ -247,7 +247,7 @@ export function linkRings(
 	curves: readonly PathLibraryEntry[],
 	names: {
 		shape: (ring: { name?: string }, index: number) => string;
-		arrival: (curveName: string) => string;
+		arrival: (startingCurve: PathLibraryEntry) => string;
 	},
 	now: number
 ): { rings: LinkedRing[]; added: PathLibraryEntry[] };
@@ -260,7 +260,7 @@ Geometria e anteprime accettano `DrawableRing`/`DrawableComposition` (`ring-copi
   1. Ha la proprietà `curveId` (stringa o `null`) → già collegato: passa com'è (`arrivalCurveId` non stringa → `null`), senza eventuali `templatePath`/`secondaryTemplatePath`.
   2. Altrimenti la forma valida è quella accettata da `validPath` (esportala da `stored-shapes.ts`), non vuota e con coordinate in numero giusto per i comandi (riusa la tabella di `path-to-svg.ts`). Non valida → `curveId: null, arrivalCurveId: null`.
   3. `curveId` = la prima curva uguale tra `curves` e quelle già aggiunte; altrimenti una nuova: id `ring-curve-<ring.id>`, nome `names.shape(ring, index)`, `createdAt: now`.
-  4. `arrivalCurveId` = `null` se manca, non è valida, o non ha gli **stessi comandi e tante coordinate quante** la forma (la versione di oggi la ignorava nel disegno: collegarla cambierebbe l'aspetto). Altrimenti la prima curva uguale **diversa da `curveId`**, o una nuova: id `ring-arrival-<ring.id>`, nome `names.arrival(<nome della curva di partenza>)`.
+  4. `arrivalCurveId` = `null` se manca, non è valida, o non ha gli **stessi comandi e tante coordinate quante** la forma (la versione di oggi la ignorava nel disegno: collegarla cambierebbe l'aspetto). Altrimenti la prima curva uguale **diversa da `curveId`**, o una nuova: id `ring-arrival-<ring.id>`, nome `names.arrival(<curva di partenza>)`.
   5. Id o nome già presi → suffisso (`-2`, ` 2`…). Gli altri campi dell'anello passano intatti.
 
 - [ ] **Step 1: Salvataggi di prova** in `saved-projects.ts`, esattamente come li scrive la versione di oggi: `ONE_RING` (la `DEFAULT_COMPOSITION` attuale, con `templatePath`), `FOUR_RINGS_WITH_MORPH` (i 4 anelli di `git show bf55239:src/lib/state/default.ts`, `copies` già globale = 8), `MORPH_JUST_CREATED` (un anello di nome "Petali" la cui forma di arrivo è identica alla partenza, forma non presente in libreria).
@@ -335,7 +335,7 @@ export function createArrivalCurve(index: number): boolean;
 
 Regole:
 
-- **Salvataggio.** `COMPOSITION_STORAGE_VERSION = 2`; `savedAfter: [pathLibrary]`. `normalizeStoredComposition` resta pura; `createPersistedComposition` poi applica `linkRings` (nomi: `ringLabel`, `m.library_arrival_name`) e aggiunge le curve nuove a `pathLibrary` dentro `withoutHistory`. Vale anche per i dati arrivati da un'altra scheda del browser.
+- **Salvataggio.** `COMPOSITION_STORAGE_VERSION = 2`; `savedAfter: [pathLibrary]`. `normalizeStoredComposition` resta pura; `createPersistedComposition` poi applica `linkRings` (nomi: `ringLabel`, `m.library_arrival_name` con `curveName(curva di partenza)`) e aggiunge le curve nuove a `pathLibrary` dentro `withoutHistory`. Vale anche per i dati arrivati da un'altra scheda del browser.
 - **`DEFAULT_COMPOSITION`**: `curveId: 'builtin-10'`, `arrivalCurveId: null`.
 - **`setRingCurve`** su `shape`: collega; se la forma di arrivo non è più compatibile la toglie (`arrivalCurveId: null`, `morphT: 0`) insieme alla traccia `ring.<id>.morphT`. Su `arrival`: serve una forma di partenza (`primary-missing`) e una curva compatibile, altrimenti errore senza toccare nulla.
 - **`addRingCurve`**: controlli di `setRingCurve` prima di creare: se rifiutata la libreria non cambia.
