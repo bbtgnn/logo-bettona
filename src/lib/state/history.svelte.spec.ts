@@ -256,6 +256,67 @@ describe('history', () => {
 		expect(restoreB).not.toHaveBeenCalled();
 	});
 
+	// Runs `edit` as playback would: the history is suspended around it.
+	function whileSuspended(h: HistoryModule, edit: () => void) {
+		const gate = $state({ on: true });
+		const release = h.suspendHistoryWhile(() => gate.on);
+		flushSync();
+		edit();
+		flushSync();
+		gate.on = false;
+		flushSync();
+		release();
+		flushSync();
+	}
+
+	it('undo then redo returns the value the step field was tuned to while suspended', async () => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { v: 5 });
+		state.v = 6;
+		settle(h);
+		whileSuspended(h, () => (state.v = 9));
+		h.history.undo();
+		expect(state.v).toBe(5);
+		h.history.redo();
+		expect(state.v).toBe(9);
+		h.history.undo();
+		expect(state.v).toBe(5);
+	});
+
+	it('undo then redo brings back an added item with the edits made to it while suspended', async () => {
+		const h = await freshHistory();
+		const state = $state({ rings: [{ id: 'a', height: 1 }] });
+		h.registerUndoable({
+			key: 'rings',
+			snapshot: () => JSON.stringify(state),
+			restore: (json) => Object.assign(state, JSON.parse(json))
+		});
+		flushSync();
+		state.rings.push({ id: 'b', height: 1 });
+		settle(h);
+		whileSuspended(h, () => (state.rings[1].height = 7));
+		h.history.undo();
+		expect(state.rings.map((r) => r.id)).toEqual(['a']);
+		h.history.redo();
+		expect($state.snapshot(state.rings)).toEqual([
+			{ id: 'a', height: 1 },
+			{ id: 'b', height: 7 }
+		]);
+	});
+
+	it('redo then undo returns the value tuned while suspended after the first undo', async () => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { v: 5 });
+		state.v = 6;
+		settle(h);
+		h.history.undo();
+		whileSuspended(h, () => (state.v = 7));
+		h.history.redo();
+		expect(state.v).toBe(6);
+		h.history.undo();
+		expect(state.v).toBe(7);
+	});
+
 	it('undo and redo keep an edit made while suspended', async () => {
 		const h = await freshHistory();
 		const gate = $state({ on: false });

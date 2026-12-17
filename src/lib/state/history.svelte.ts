@@ -107,14 +107,22 @@ function commit(): number | null {
 
 // The baseline is read right after the restore: the effect that follows finds no
 // difference, so putting a step back is never recorded as a new step.
-function applyStep(from: Snapshots, to: Snapshots): void {
+// Returns what each store held right before and after: the opposite move starts from
+// these, so a value tuned during playback after the step was made is not lost by an undo
+// followed by a redo (or the other way round).
+function applyStep(from: Snapshots, to: Snapshots): { previous: Snapshots; applied: Snapshots } {
+	const previous = { ...from };
+	const applied = { ...to };
 	for (const key of Object.keys(to)) {
 		const entry = entries.get(key);
 		if (entry === undefined) continue;
 		const current = untrack(() => entry.handle.snapshot());
 		entry.handle.restore(mergeSnapshot(current, from[key], to[key]));
 		rebase(entry);
+		previous[key] = current;
+		applied[key] = entry.base;
 	}
+	return { previous, applied };
 }
 
 function undo(): boolean {
@@ -124,8 +132,8 @@ function undo(): boolean {
 	const step = undoStack.at(-1);
 	if (step === undefined) return false;
 	undoStack = undoStack.slice(0, -1);
-	applyStep(step.after, step.before);
-	redoStack = [...redoStack, step];
+	const { previous, applied } = applyStep(step.after, step.before);
+	redoStack = [...redoStack, { id: step.id, before: applied, after: previous }];
 	return true;
 }
 
@@ -136,8 +144,8 @@ function redo(): boolean {
 	const step = redoStack.at(-1);
 	if (step === undefined) return false;
 	redoStack = redoStack.slice(0, -1);
-	applyStep(step.before, step.after);
-	undoStack = [...undoStack, step];
+	const { previous, applied } = applyStep(step.before, step.after);
+	undoStack = [...undoStack, { id: step.id, before: previous, after: applied }];
 	return true;
 }
 
