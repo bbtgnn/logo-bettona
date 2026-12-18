@@ -2,15 +2,18 @@
 	import * as SidebarUI from '$lib/shadcn/ui/sidebar/index.js';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
-	import { CaretDown, CaretRight, Plus } from 'phosphor-svelte';
+	import paper from 'paper';
+	import { CaretDown, CaretRight, Copy, Plus, UploadSimple } from 'phosphor-svelte';
 	import SidebarNav from '$lib/components/SidebarNav.svelte';
 	import AppHeader from '$lib/components/AppHeader.svelte';
 	import CustomCurveItem from '$lib/components/CustomCurveItem.svelte';
 	import CurveEditor from '$lib/components/CurveEditor.svelte';
 	import MarkPreview from '$lib/components/MarkPreview.svelte';
 	import PathThumbnail from '$lib/components/PathThumbnail.svelte';
+	import CurveUses from '$lib/components/CurveUses.svelte';
 	import {
 		pathLibrary,
+		addCurve,
 		createCurveFromArc,
 		duplicateEntry,
 		updateEntryGridOptions,
@@ -25,7 +28,8 @@
 	import { ringPathErrorText } from '$lib/components/ring-path-error';
 	import ApplyToRingSheet from '$lib/components/ApplyToRingSheet.svelte';
 	import { m } from '$lib/paraglide/messages';
-	import { curveName } from '$lib/state/curve-name';
+	import { curveName, curveNameFromFile } from '$lib/state/curve-name';
+	import { importSvg } from '$lib/geometry/svg-import';
 	import { currentLocale } from '$lib/state/locale.svelte';
 
 	let baseOpen = $state(true);
@@ -63,6 +67,26 @@
 		customOpen = true;
 	}
 
+	// Dedicated PaperScope for SVG import (the editor and the previews have their own).
+	const importScope = new paper.PaperScope();
+	importScope.setup(new paper.Size(1, 1));
+	let importInput = $state<HTMLInputElement | null>(null);
+
+	async function handleImport(e: Event) {
+		const input = e.target as HTMLInputElement;
+		const file = input.files?.[0];
+		// Cleared at once, so choosing the same file again fires a change.
+		input.value = '';
+		if (!file) return;
+		const path = await importSvg(file, importScope);
+		if (!path) {
+			showToast({ message: m.editor_svg_invalid() });
+			return;
+		}
+		selectedId = addCurve({ name: curveNameFromFile(file.name), path }).id;
+		customOpen = true;
+	}
+
 	let applyOpen = $state(false);
 
 	function handleApply(target: ApplyTarget) {
@@ -96,16 +120,30 @@
 						data-testid="tracciati-base-list"
 					>
 						{#each builtins as entry (entry.id)}
-							<button
-								type="button"
-								data-testid="base-curve-{entry.id}"
-								aria-current={selected?.id === entry.id ? 'true' : undefined}
-								class="flex items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted"
-								onclick={() => (selectedId = entry.id)}
-							>
-								<PathThumbnail path={entry.path} size={28} />
-								<span class="truncate">{curveName(entry)}</span>
-							</button>
+							<div class="flex items-center gap-1">
+								<button
+									type="button"
+									data-testid="base-curve-{entry.id}"
+									aria-current={selected?.id === entry.id ? 'true' : undefined}
+									class="flex min-w-0 flex-1 items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted"
+									onclick={() => (selectedId = entry.id)}
+								>
+									<PathThumbnail path={entry.path} size={28} />
+									<span class="min-w-0 flex-1 truncate">{curveName(entry)}</span>
+									<CurveUses curveId={entry.id} />
+								</button>
+								<Button
+									variant="ghost"
+									size="icon"
+									class="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+									aria-label={m.tracciati_duplicate_to_edit()}
+									title={m.tracciati_duplicate_to_edit()}
+									data-testid="base-copy-{entry.id}"
+									onclick={() => duplicateToEdit(entry)}
+								>
+									<Copy size={14} />
+								</Button>
+							</div>
 						{/each}
 					</Collapsible.CollapsibleContent>
 				</Collapsible.Collapsible>
@@ -121,16 +159,37 @@
 						class="flex flex-col gap-1.5 p-1"
 						data-testid="tracciati-custom-list"
 					>
-						<Button
-							variant="outline"
-							size="sm"
-							class="w-full"
-							data-testid="tracciati-create"
-							onclick={handleCreate}
-						>
-							<Plus size={14} />
-							{m.tracciati_create_curve()}
-						</Button>
+						<div class="flex gap-1">
+							<Button
+								variant="outline"
+								size="sm"
+								class="flex-1"
+								data-testid="tracciati-create"
+								onclick={handleCreate}
+							>
+								<Plus size={14} />
+								{m.tracciati_create_curve()}
+							</Button>
+							<Button
+								variant="outline"
+								size="sm"
+								class="flex-1"
+								data-testid="tracciati-import"
+								onclick={() => importInput?.click()}
+							>
+								<UploadSimple size={14} />
+								{m.editor_import_svg()}
+							</Button>
+							<input
+								bind:this={importInput}
+								type="file"
+								accept=".svg,image/svg+xml"
+								class="hidden"
+								aria-label={m.editor_import_svg()}
+								data-testid="tracciati-import-input"
+								onchange={handleImport}
+							/>
+						</div>
 						{#each mine as entry (entry.id)}
 							<CustomCurveItem
 								{entry}

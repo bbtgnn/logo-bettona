@@ -220,6 +220,7 @@
 	"tracciati_candidate_hint": "Dashed: it would become a new outer ring",
 	"tracciati_duplicate_to_edit": "Duplicate to edit",
 	"tracciati_base_readonly": "Base curves can't be edited.",
+	"tracciati_uses_count": "Rings using it: {count}",
 	"curve_in_use_label": "Shape",
 	"curve_arrival_label": "Arrival shape",
 	"curve_also_used_by": "also used by {rings}",

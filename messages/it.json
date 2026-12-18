@@ -220,6 +220,7 @@
 	"tracciati_candidate_hint": "Tratteggiata: diventerebbe un nuovo anello esterno",
 	"tracciati_duplicate_to_edit": "Duplica per modificare",
 	"tracciati_base_readonly": "Le curve di base non si modificano.",
+	"tracciati_uses_count": "Anelli che la usano: {count}",
 	"curve_in_use_label": "Forma",
 	"curve_arrival_label": "Forma di arrivo",
 	"curve_also_used_by": "usata anche da {rings}",

@@ -3,6 +3,7 @@
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import { Trash, Copy, PencilSimple } from 'phosphor-svelte';
 	import PathThumbnail from './PathThumbnail.svelte';
+	import CurveUses from './CurveUses.svelte';
 	import { renameEntry, duplicateEntry } from '$lib/state/path-library';
 	import { deleteCurveWithUndo } from '$lib/state/curve-actions';
 	import { curveName } from '$lib/state/curve-name';
@@ -62,6 +63,7 @@
 			>
 				<PathThumbnail path={entry.path} size={20} />
 				<span class="truncate">{curveName(entry)}</span>
+				<CurveUses curveId={entry.id} />
 			</button>
 			<Button
 				variant="ghost"
