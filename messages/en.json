@@ -216,6 +216,7 @@
 	"curve_editor_empty": "No shape",
 	"curve_editor_advanced": "Advanced",
 	"tracciati_apply": "Use this curve",
+	"tracciati_becomes_first_ring": "Becomes Ring 1",
 	"tracciati_kind_base": "base curve",
 	"tracciati_kind_custom": "custom curve",
 	"tracciati_used_by": "used by: {rings}",

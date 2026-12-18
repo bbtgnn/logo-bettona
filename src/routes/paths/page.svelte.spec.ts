@@ -1,10 +1,17 @@
 import { page, userEvent } from 'vitest/browser';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+const goto = vi.hoisted(() => vi.fn());
+vi.mock('$app/navigation', async (original) => ({
+	...(await original<typeof import('$app/navigation')>()),
+	goto
+}));
 import { render } from 'vitest-browser-svelte';
 import PathsPage from './+page.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
-import { composition } from '$lib/state/composition';
+import { composition, isRingExpanded, setRingExpanded } from '$lib/state/composition';
+import { resolve } from '$app/paths';
 import { drawableRing } from '$lib/state/curve-links';
 import { LINE, PETAL, curve, ring } from '$lib/state/fixtures/curve-project';
 import { deleteCurveWithUndo } from '$lib/state/curve-actions';
@@ -52,23 +59,70 @@ describe('Tracciati v2 page', () => {
 	});
 
 	it('opens the apply sheet from the "Use this curve" button', async () => {
+		composition.rings = [ring('a', 'builtin-3')];
 		render(PathsPage);
 		await page.getByTestId('tracciati-apply').click();
 		await expect.element(page.getByTestId('apply-confirm')).toBeInTheDocument();
 	});
 
-	it('applying to a new ring appends a ring carrying the selected curve', async () => {
-		composition.rings = [];
+	it('on an empty mark, the first curve makes Ring 1 at once', async () => {
+		project([]);
 		render(PathsPage);
-		// selected falls back to builtins[0]; capture its path before applying.
+		await page.getByTestId('base-curve-builtin-0').click();
+		await expect.element(page.getByText('Becomes Ring 1')).toBeInTheDocument();
+		await page.getByTestId('tracciati-apply').click();
+		expect(composition.rings.map((r) => r.curveId)).toEqual(['builtin-0']);
+		await expect.element(page.getByTestId('apply-confirm')).not.toBeInTheDocument();
+		expect(toasts.items.at(-1)!.message).toBe('Ring 1 created');
+		await expect.element(page.getByText('Becomes Ring 1')).not.toBeInTheDocument();
+	});
+
+	it('with rings, it opens the apply panel on a new ring', async () => {
+		project([ring('a', 'builtin-3')]);
+		render(PathsPage);
+		await page.getByTestId('tracciati-apply').click();
+		const input = page.getByTestId('apply-target-new').element().querySelector('input')!;
+		expect((input as HTMLInputElement).checked).toBe(true);
+	});
+
+	it('a new ring from the panel gives the notice with Undo', async () => {
+		project([ring('a', 'builtin-3')]);
+		render(PathsPage);
 		await page.getByTestId('base-curve-builtin-0').click();
 		const curve = pathLibrary.entries.find((e) => e.id === 'builtin-0')!;
 		await page.getByTestId('tracciati-apply').click();
-		await page.getByTestId('apply-target-new').click();
 		await page.getByTestId('apply-confirm').click();
-		expect(composition.rings).toHaveLength(1);
-		expect(composition.rings[0].curveId).toBe('builtin-0');
-		expect(drawableRing(composition.rings[0]).templatePath).toEqual(curve.path);
+		expect(composition.rings.map((r) => r.curveId)).toEqual(['builtin-3', 'builtin-0']);
+		expect(drawableRing(composition.rings[1]).templatePath).toEqual(curve.path);
+		const notice = toasts.items.at(-1)!;
+		expect(notice.message).toBe('Ring 2 created');
+		notice.action!.run();
+		expect(composition.rings.map((r) => r.id)).toEqual(['a']);
+	});
+
+	it('Go to Rings opens the new ring', async () => {
+		project([ring('a', 'builtin-3')]);
+		goto.mockClear();
+		render(PathsPage);
+		await page.getByTestId('tracciati-apply').click();
+		await page.getByTestId('apply-confirm').click();
+		toasts.items.at(-1)!.secondaryAction!.run();
+		expect(isRingExpanded(1)).toBe(true);
+		expect(goto).toHaveBeenCalledWith(resolve('/editor'));
+	});
+
+	it('Go to Rings after Undo still goes to Rings without errors', async () => {
+		project([]);
+		setRingExpanded(0, false);
+		goto.mockClear();
+		render(PathsPage);
+		await page.getByTestId('tracciati-apply').click();
+		const notice = toasts.items.at(-1)!;
+		notice.action!.run();
+		expect(composition.rings).toEqual([]);
+		notice.secondaryAction!.run();
+		expect(isRingExpanded(0)).toBe(false);
+		expect(goto).toHaveBeenCalledWith(resolve('/editor'));
 	});
 
 	it('applying to an existing ring replaces its primary curve, preserving other ring fields', async () => {

@@ -19,8 +19,10 @@
 		updateEntryGridOptions,
 		type ApplyTarget
 	} from '$lib/state/path-library';
-	import { composition, addRingWithCurve } from '$lib/state/composition';
-	import { applyCurveToRing, editLibraryCurve } from '$lib/state/curve-actions';
+	import { composition, setRingExpanded } from '$lib/state/composition';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { applyCurveToRing, editLibraryCurve, useCurveInNewRing } from '$lib/state/curve-actions';
 	import { ringsUsingCurve } from '$lib/state/curve-links';
 	import { ringNames } from '$lib/state/ring-label';
 	import { DEFAULT_GRID_OPTIONS, type PathLibraryEntry } from '$lib/types';
@@ -89,10 +91,23 @@
 
 	let applyOpen = $state(false);
 
+	/** "Go to Rings": the card of the new ring opens, if Undo has not taken it away. */
+	function openRing(index: number) {
+		if (composition.rings[index]) setRingExpanded(index, true);
+		goto(resolve('/editor'));
+	}
+
+	/** On an empty mark the curve becomes Ring 1 at once; otherwise the panel asks where. */
+	function handleUse() {
+		if (!selected) return;
+		if (composition.rings.length === 0) useCurveInNewRing(selected.id, openRing);
+		else applyOpen = true;
+	}
+
 	function handleApply(target: ApplyTarget) {
 		if (!selected) return;
 		if (target.kind === 'new') {
-			addRingWithCurve(selected.id);
+			useCurveInNewRing(selected.id, openRing);
 		} else {
 			const error = applyCurveToRing(target.index, 'shape', selected.id);
 			if (error) showToast({ message: ringPathErrorText(error) });
@@ -246,9 +261,16 @@
 								{/if}
 							</section>
 						</div>
-						<Button data-testid="tracciati-apply" onclick={() => (applyOpen = true)}>
-							{m.tracciati_apply()}
-						</Button>
+						<div class="flex flex-col items-center gap-1">
+							<Button data-testid="tracciati-apply" onclick={handleUse}>
+								{m.tracciati_apply()}
+							</Button>
+							{#if composition.rings.length === 0}
+								<span class="text-xs text-muted-foreground">
+									{m.tracciati_becomes_first_ring()}
+								</span>
+							{/if}
+						</div>
 					</div>
 					<ApplyToRingSheet
 						bind:open={applyOpen}

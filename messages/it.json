@@ -216,6 +216,7 @@
 	"curve_editor_empty": "Nessuna forma",
 	"curve_editor_advanced": "Avanzate",
 	"tracciati_apply": "Usa questa curva",
+	"tracciati_becomes_first_ring": "Diventa Anello 1",
 	"tracciati_kind_base": "curva di base",
 	"tracciati_kind_custom": "curva personalizzata",
 	"tracciati_used_by": "usata da: {rings}",
