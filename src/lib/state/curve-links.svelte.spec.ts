@@ -260,6 +260,16 @@ describe('creating a morph', () => {
 		expect(pathLibrary.entries).toHaveLength(count);
 	});
 
+	it('undoing a new morph leaves no track behind', () => {
+		project([ring('a', 'builtin-0')]);
+		createRingMorph(0);
+		closeStep();
+		expect(Object.keys(keyframes.tracks)).toEqual([track('a')]);
+		expect(history.undo()).toBe(true);
+		expect(keyframes.tracks).toEqual({});
+		expect(composition.rings[0].arrivalCurveId).toBeNull();
+	});
+
 	it('removing the morph or the ring leaves the curves in the library', () => {
 		project([ring('a', 'builtin-0')]);
 		createRingMorph(0);

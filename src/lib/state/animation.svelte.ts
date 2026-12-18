@@ -600,10 +600,11 @@ export function stopAnimation(resetProgress = true) {
 export function createRingMorph(index: number): void {
 	if (!createArrivalCurve(index)) return;
 	const id = `ring.${composition.rings[index].id}.morphT`;
-	keyframes.ensureTrack(id);
-	keyframes.setTrackEnabled(id, true);
+	// The keyframes make the track inside this undo step; `ensureTrack` would make it
+	// outside the history, and undoing the morph would leave it behind, empty.
 	keyframes.addKeyframe(id, { time: 0, value: 0, interp: 'bezier' });
 	keyframes.addKeyframe(id, { time: 1, value: 1, interp: 'bezier' });
+	keyframes.setTrackEnabled(id, true);
 	refreshPreview();
 }
 
