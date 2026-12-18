@@ -257,4 +257,23 @@ describe('using a curve in a new ring', () => {
 		toasts.items[0].action!.run();
 		expect(composition.rings.map((r) => r.id)).toEqual(['a']);
 	});
+
+	it('Go to Rings follows the ring it made when the rings move', () => {
+		project([ring('a', 'u1'), ring('b', 'u2')], library());
+		const opened: number[] = [];
+		useCurveInNewRing('u3', (index) => opened.push(index));
+		const made = composition.rings[2];
+		composition.rings = [made, composition.rings[0], composition.rings[1]];
+		toasts.items[0].secondaryAction!.run();
+		expect(opened).toEqual([0]);
+	});
+
+	it('Go to Rings is offered only while the ring it made exists', () => {
+		project([ring('a', 'u1')], library());
+		useCurveInNewRing('u2', () => {});
+		const go = toasts.items[0].secondaryAction!;
+		expect(go.available!()).toBe(true);
+		expect(history.undo()).toBe(true);
+		expect(go.available!()).toBe(false);
+	});
 });

@@ -121,15 +121,29 @@ export function deleteCurveWithUndo(entry: PathLibraryEntry): void {
 
 /**
  * Makes a new ring, outside the others, that uses the curve: one undo step, with a notice
- * that can undo it or open the ring (`openRing` gets its position).
+ * that can undo it or open the ring. "Go to Rings" follows the ring by id, so `openRing`
+ * gets its position at the click, and is offered only while the ring exists.
  */
 export function useCurveInNewRing(curveId: string, openRing: (index: number) => void): void {
 	const index = composition.rings.length;
+	let ringId: string | null = null;
+	const position = () => composition.rings.findIndex((ring) => ring.id === ringId);
 	withUndoNotice(
 		() => {
 			addRingWithCurve(curveId);
-			return m.toast_ring_created({ ring: ringLabel(composition.rings[index], index) });
+			const ring = composition.rings[index];
+			ringId = ring.id;
+			return m.toast_ring_created({ ring: ringLabel(ring, index) });
 		},
-		{ secondaryAction: { label: m.toast_go_to_rings(), run: () => openRing(index) } }
+		{
+			secondaryAction: {
+				label: m.toast_go_to_rings(),
+				run: () => {
+					const at = position();
+					if (at >= 0) openRing(at);
+				},
+				available: () => position() >= 0
+			}
+		}
 	);
 }

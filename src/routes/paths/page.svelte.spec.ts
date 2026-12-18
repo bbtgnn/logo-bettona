@@ -10,7 +10,7 @@ import { render } from 'vitest-browser-svelte';
 import PathsPage from './+page.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
-import { composition, isRingExpanded, setRingExpanded } from '$lib/state/composition';
+import { composition, isRingExpanded } from '$lib/state/composition';
 import { resolve } from '$app/paths';
 import { drawableRing } from '$lib/state/curve-links';
 import { LINE, PETAL, curve, ring } from '$lib/state/fixtures/curve-project';
@@ -111,18 +111,18 @@ describe('Tracciati v2 page', () => {
 		expect(goto).toHaveBeenCalledWith(resolve('/editor'));
 	});
 
-	it('Go to Rings after Undo still goes to Rings without errors', async () => {
+	it('after Undo, Go to Rings is no longer offered', async () => {
 		project([]);
-		setRingExpanded(0, false);
 		goto.mockClear();
 		render(PathsPage);
 		await page.getByTestId('tracciati-apply').click();
 		const notice = toasts.items.at(-1)!;
+		expect(notice.secondaryAction!.available!()).toBe(true);
 		notice.action!.run();
 		expect(composition.rings).toEqual([]);
+		expect(notice.secondaryAction!.available!()).toBe(false);
 		notice.secondaryAction!.run();
-		expect(isRingExpanded(0)).toBe(false);
-		expect(goto).toHaveBeenCalledWith(resolve('/editor'));
+		expect(goto).not.toHaveBeenCalled();
 	});
 
 	it('applying to an existing ring replaces its primary curve, preserving other ring fields', async () => {

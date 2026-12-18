@@ -29,7 +29,7 @@
 					{action.label}
 				</Button>
 			{/if}
-			{#if toast.secondaryAction}
+			{#if toast.secondaryAction && (toast.secondaryAction.available?.() ?? true)}
 				{@const secondary = toast.secondaryAction}
 				<Button
 					variant="outline"

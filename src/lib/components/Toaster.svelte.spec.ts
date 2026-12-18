@@ -33,6 +33,20 @@ describe('Toaster', () => {
 		expect(undo).not.toHaveBeenCalled();
 		expect(toasts.items).toHaveLength(0);
 	});
+	it('hides the second action while it is not available', async () => {
+		const gate = $state({ on: true });
+		render(Toaster);
+		showToast({
+			message: 'Ring 5 created',
+			secondaryAction: { label: 'Go to Rings', run: () => {}, available: () => gate.on }
+		});
+		await expect.element(page.getByTestId('toast-secondary-action')).toBeInTheDocument();
+		gate.on = false;
+		await expect.element(page.getByTestId('toast-secondary-action')).not.toBeInTheDocument();
+		await expect.element(page.getByTestId('toast')).toHaveTextContent('Ring 5 created');
+		await page.getByTestId('toast-dismiss').click();
+	});
+
 	it('closes the notice with the dismiss button', async () => {
 		render(Toaster);
 		showToast({ message: 'Ciao' });
