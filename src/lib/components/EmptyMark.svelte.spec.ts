@@ -32,4 +32,29 @@ describe('EmptyMark', () => {
 		await page.getByTestId('empty-mark-bettona').click();
 		expect(composition.rings).toHaveLength(4);
 	});
+
+	it('ties each door to its detail for screen readers', async () => {
+		switchLocale('en');
+		render(EmptyMark, {
+			firstDoor: {
+				label: 'Use this curve',
+				detail: 'Becomes Ring 1',
+				testid: 'door-1',
+				onclick: () => {}
+			}
+		});
+		await expect.element(page.getByTestId('door-1')).toHaveAccessibleDescription('Becomes Ring 1');
+		await expect
+			.element(page.getByTestId('empty-mark-bettona'))
+			.toHaveAccessibleDescription('4 rings with morph');
+	});
+
+	it('drops its frame when it sits in one already', async () => {
+		render(EmptyMark, {
+			firstDoor: { label: 'x', detail: 'y', testid: 'door-1', onclick: () => {} },
+			framed: false
+		});
+		const root = page.getByTestId('empty-mark').element();
+		expect(root.classList.contains('border')).toBe(false);
+	});
 });

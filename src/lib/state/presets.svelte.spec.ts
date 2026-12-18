@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
 import { animationState, stopAnimation, togglePlay } from './animation';
-import { composition, setCopies } from './composition';
+import { composition, setBaseRadius, setCopies, setRingIncrement } from './composition';
 import { drawableRing } from './curve-links';
 import { FOUR_RINGS_WITH_MORPH } from './fixtures/saved-projects';
 import { PETAL, WIDE, curve, project, ring, track } from './fixtures/curve-project';
@@ -71,6 +71,8 @@ describe('the Bettona mark', () => {
 	it('loading Bettona over a mark is one undo step with a notice', () => {
 		project([ring('a', 'u1', 'u2'), ring('b', 'u2')], library(), ['a']);
 		setCopies(12);
+		setBaseRadius(7);
+		setRingIncrement(3);
 		flushSync();
 		history.commit();
 		const before = $state.snapshot(composition.rings);
@@ -81,15 +83,17 @@ describe('the Bettona mark', () => {
 
 		toasts.items[0].action!.run();
 		expect($state.snapshot(composition.rings)).toEqual(before);
-		expect(composition.copies).toBe(12);
+		expect(composition).toMatchObject({ copies: 12, baseRadius: 7, ringIncrement: 3 });
 		expect(trackIds()).toEqual([track('a')]);
 	});
 
 	it('loading Bettona twice leaves the tracks of the four rings only', () => {
 		project([]);
 		startFromBettona();
+		const first = composition.rings.map((r) => r.id);
 		startFromBettona();
 		expect(composition.rings).toHaveLength(4);
+		expect(composition.rings.some((r) => first.includes(r.id))).toBe(false);
 		expect(trackIds()).toEqual(ringTracks());
 	});
 });

@@ -259,6 +259,7 @@
 								{#if composition.rings.length === 0}
 									<div class="flex size-[360px] items-center justify-center rounded border">
 										<EmptyMark
+											framed={false}
 											firstDoor={{
 												label: m.tracciati_apply(),
 												detail: m.tracciati_becomes_first_ring(),
