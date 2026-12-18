@@ -63,7 +63,7 @@
 **Files:**
 
 - Modify: `src/lib/state/toasts.svelte.ts`, `src/lib/components/Toaster.svelte`, `src/lib/state/undo-toast.ts`, `src/lib/state/curve-actions.ts`, `messages/*.json`
-- Test: `src/lib/state/undo-toast.svelte.spec.ts`, `src/lib/state/curve-actions.svelte.spec.ts`, `src/lib/components/Toaster.svelte.spec.ts` (se manca, crealo)
+- Test: `src/lib/state/undo-toast.svelte.spec.ts`, `src/lib/state/curve-actions.svelte.spec.ts`, `src/lib/components/Toaster.svelte.spec.ts`
 
 **Interfaces:**
 
