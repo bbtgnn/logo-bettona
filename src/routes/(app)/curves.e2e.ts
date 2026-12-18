@@ -122,14 +122,18 @@ async function openCard(page: Page, name: string) {
 	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
 }
 
+/** Closes the notice about the converted project: it covers the bottom of the sidebar. */
+async function dismissNotices(page: Page) {
+	for (const close of await page.getByTestId('toast-dismiss').all()) await close.click();
+	await expect(page.getByTestId('toast')).toHaveCount(0);
+}
+
 /** Opens the points editor of a curve in Tracciati and returns its canvas. */
 async function openCurveEditor(page: Page, id: string) {
 	await page.getByTestId('nav-paths').click();
-	await page
-		.getByTestId(`custom-curve-${id}`)
-		.getByRole('button', { name: 'Editor punti' })
-		.click();
-	return page.getByTestId(`custom-editor-${id}`).locator('canvas');
+	await dismissNotices(page);
+	await page.getByTestId(`custom-name-${id}`).click();
+	return page.getByTestId('tracciati-editor').locator('canvas');
 }
 
 test('a project saved by the previous version opens with the same picture', async ({ page }) => {
@@ -217,6 +221,7 @@ test('deleting a curve in use keeps the mark, and Undo brings the curve back', a
 	const before = await exportedSvg(page);
 
 	await page.getByTestId('nav-paths').click();
+	await dismissNotices(page);
 	await page.getByTestId(`custom-delete-${curveId}`).click();
 	await expect(page.getByTestId(`custom-curve-${curveId}`)).toBeHidden();
 	await expect(page.getByTestId('toast').filter({ hasText: 'Copia propria per' })).toBeVisible();

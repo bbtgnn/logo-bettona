@@ -205,7 +205,7 @@
 		<SidebarUI.SidebarInset>
 			<AppHeader />
 
-			<main class="flex flex-1 flex-col items-center justify-center gap-4 p-8">
+			<main class="flex flex-1 flex-col items-center justify-center gap-4 p-6">
 				{#if selected}
 					<div class="flex flex-col items-center gap-4" data-testid="tracciati-preview">
 						<p class="text-sm" data-testid="tracciati-curve-header">
@@ -222,7 +222,7 @@
 									onchange={(path) => editLibraryCurve(selected.id, path)}
 									gridOptions={selected.gridOptions ?? DEFAULT_GRID_OPTIONS}
 									ongridoptionschange={(o) => updateEntryGridOptions(selected.id, o)}
-									size={400}
+									size={360}
 								/>
 								{#if selected.builtin}
 									<p class="text-xs text-muted-foreground">{m.tracciati_base_readonly()}</p>
@@ -240,7 +240,7 @@
 								<h2 class="text-xs font-semibold text-muted-foreground">
 									{m.tracciati_in_mark()}
 								</h2>
-								<MarkPreview curveId={selected.id} size={400} />
+								<MarkPreview curveId={selected.id} size={360} />
 								{#if users.length === 0}
 									<p class="text-xs text-muted-foreground">{m.tracciati_candidate_hint()}</p>
 								{/if}
