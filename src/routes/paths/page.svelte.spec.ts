@@ -295,4 +295,26 @@ describe('Tracciati v2 page', () => {
 			expect((input.element() as HTMLInputElement).value).toBe('');
 		});
 	});
+
+	describe('empty mark', () => {
+		it('on an empty mark, "In the mark" shows the two doors', async () => {
+			project([]);
+			render(PathsPage);
+			const doors = page.getByTestId('tracciati-in-mark').getByTestId('empty-mark');
+			await expect.element(doors).toBeInTheDocument();
+			await expect
+				.element(doors.getByTestId('tracciati-apply'))
+				.toHaveTextContent('Use this curve');
+			await expect.element(doors.getByText('Becomes Ring 1')).toBeInTheDocument();
+			expect(page.getByTestId('tracciati-apply').elements()).toHaveLength(1);
+			expect(page.getByTestId('mark-preview').query()).toBeNull();
+		});
+
+		it('with rings, "In the mark" shows the mark', async () => {
+			project([ring('a', 'builtin-0')]);
+			render(PathsPage);
+			await expect.element(page.getByTestId('mark-preview')).toBeInTheDocument();
+			expect(page.getByTestId('empty-mark').query()).toBeNull();
+		});
+	});
 });

@@ -9,6 +9,7 @@
 	import CustomCurveItem from '$lib/components/CustomCurveItem.svelte';
 	import CurveEditor from '$lib/components/CurveEditor.svelte';
 	import MarkPreview from '$lib/components/MarkPreview.svelte';
+	import EmptyMark from '$lib/components/EmptyMark.svelte';
 	import PathThumbnail from '$lib/components/PathThumbnail.svelte';
 	import CurveUses from '$lib/components/CurveUses.svelte';
 	import {
@@ -255,22 +256,31 @@
 								<h2 class="text-xs font-semibold text-muted-foreground">
 									{m.tracciati_in_mark()}
 								</h2>
-								<MarkPreview curveId={selected.id} size={360} />
-								{#if users.length === 0}
-									<p class="text-xs text-muted-foreground">{m.tracciati_candidate_hint()}</p>
+								{#if composition.rings.length === 0}
+									<div class="flex size-[360px] items-center justify-center rounded border">
+										<EmptyMark
+											firstDoor={{
+												label: m.tracciati_apply(),
+												detail: m.tracciati_becomes_first_ring(),
+												testid: 'tracciati-apply',
+												onclick: handleUse
+											}}
+										/>
+									</div>
+								{:else}
+									<MarkPreview curveId={selected.id} size={360} />
+									{#if users.length === 0}
+										<p class="text-xs text-muted-foreground">{m.tracciati_candidate_hint()}</p>
+									{/if}
 								{/if}
 							</section>
 						</div>
-						<div class="flex flex-col items-center gap-1">
+						<!-- On an empty mark this action is the first door of "In the mark". -->
+						{#if composition.rings.length > 0}
 							<Button data-testid="tracciati-apply" onclick={handleUse}>
 								{m.tracciati_apply()}
 							</Button>
-							{#if composition.rings.length === 0}
-								<span class="text-xs text-muted-foreground">
-									{m.tracciati_becomes_first_ring()}
-								</span>
-							{/if}
-						</div>
+						{/if}
 					</div>
 					<ApplyToRingSheet
 						bind:open={applyOpen}
