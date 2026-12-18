@@ -235,6 +235,8 @@
 	"toast_base_curve_copied": "“{curve}” is a base curve: {ring} now uses “{copy}”",
 	"toast_arrival_removed": "Arrival shape removed: it had a different number of points ({rings})",
 	"toast_curve_deleted_in_use": "Curve “{name}” deleted. Own copy for: {rings}",
+	"toast_ring_created": "{ring} created",
+	"toast_go_to_rings": "Go to Rings",
 	"toast_rings_linked": "Rings now use the curves of the library: editing a curve changes every ring that uses it. “Detach” makes a copy.",
 	"outdated_tab_message": "This tab is from an earlier version: changes here are no longer saved.",
 	"outdated_tab_reload": "Reload the page",

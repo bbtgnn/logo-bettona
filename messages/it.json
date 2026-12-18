@@ -235,6 +235,8 @@
 	"toast_base_curve_copied": "«{curve}» è una curva di base: {ring} ora usa «{copy}»",
 	"toast_arrival_removed": "Forma di arrivo tolta: aveva un altro numero di punti ({rings})",
 	"toast_curve_deleted_in_use": "Curva «{name}» eliminata. Copia propria per: {rings}",
+	"toast_ring_created": "{ring} creato",
+	"toast_go_to_rings": "Vai ad Anelli",
 	"toast_rings_linked": "Ora gli anelli usano le curve della libreria: modificare una curva cambia tutti gli anelli che la usano. «Stacca» crea una copia.",
 	"outdated_tab_message": "Questa scheda è di una versione precedente: qui le modifiche non si salvano più.",
 	"outdated_tab_reload": "Ricarica la pagina",

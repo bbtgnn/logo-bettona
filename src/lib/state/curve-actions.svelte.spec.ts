@@ -9,7 +9,8 @@ import {
 	deleteCurveWithUndo,
 	editLibraryCurve,
 	editRingCurveWithNotice,
-	importCurveToRing
+	importCurveToRing,
+	useCurveInNewRing
 } from './curve-actions';
 import { drawableRing, findCurve } from './curve-links';
 import {
@@ -219,5 +220,41 @@ describe('deleting a curve', () => {
 		expect(findCurve('builtin-0')).not.toBeNull();
 		expect(toasts.items).toEqual([]);
 		expect(animationState.isPlaying).toBe(true);
+	});
+});
+
+describe('using a curve in a new ring', () => {
+	it('a curve used in a new ring is one undo step with a notice', () => {
+		project([], library());
+		const curves = pathLibrary.entries.length;
+		useCurveInNewRing('builtin-0', () => {});
+		expect(composition.rings.map((r) => r.curveId)).toEqual(['builtin-0']);
+		expect(messages()).toEqual(['Anello 1 creato']);
+
+		toasts.items[0].action!.run();
+		expect(composition.rings).toEqual([]);
+		expect(pathLibrary.entries).toHaveLength(curves);
+		expect(history.undo()).toBe(false);
+	});
+
+	it('the second action opens the ring it created', () => {
+		project([ring('a', 'u1'), ring('b', 'u2')], library());
+		const opened: number[] = [];
+		useCurveInNewRing('u3', (index) => opened.push(index));
+		expect(messages()).toEqual(['Anello 3 creato']);
+		expect(toasts.items[0].secondaryAction!.label).toBe('Vai ad Anelli');
+		toasts.items[0].secondaryAction!.run();
+		expect(opened).toEqual([2]);
+	});
+
+	it('pauses playback before creating, so Undo works', () => {
+		project([ring('a', 'u1')], library());
+		togglePlay();
+		flushSync();
+		useCurveInNewRing('u2', () => {});
+		expect(animationState.isPlaying).toBe(false);
+		expect(toasts.items[0].action!.available!()).toBe(true);
+		toasts.items[0].action!.run();
+		expect(composition.rings.map((r) => r.id)).toEqual(['a']);
 	});
 });
