@@ -6,11 +6,21 @@
 	import SidebarNav from '$lib/components/SidebarNav.svelte';
 	import AppHeader from '$lib/components/AppHeader.svelte';
 	import CustomCurveItem from '$lib/components/CustomCurveItem.svelte';
-	import RingPreview from '$lib/components/RingPreview.svelte';
+	import CurveEditor from '$lib/components/CurveEditor.svelte';
+	import MarkPreview from '$lib/components/MarkPreview.svelte';
 	import PathThumbnail from '$lib/components/PathThumbnail.svelte';
-	import { pathLibrary, createCurveFromArc, type ApplyTarget } from '$lib/state/path-library';
+	import {
+		pathLibrary,
+		createCurveFromArc,
+		duplicateEntry,
+		updateEntryGridOptions,
+		type ApplyTarget
+	} from '$lib/state/path-library';
 	import { composition, addRingWithCurve } from '$lib/state/composition';
-	import { applyCurveToRing } from '$lib/state/curve-actions';
+	import { applyCurveToRing, editLibraryCurve } from '$lib/state/curve-actions';
+	import { ringsUsingCurve } from '$lib/state/curve-links';
+	import { ringNames } from '$lib/state/ring-label';
+	import { DEFAULT_GRID_OPTIONS, type PathLibraryEntry } from '$lib/types';
 	import { showToast } from '$lib/state/toasts.svelte';
 	import { ringPathErrorText } from '$lib/components/ring-path-error';
 	import ApplyToRingSheet from '$lib/components/ApplyToRingSheet.svelte';
@@ -28,6 +38,24 @@
 	const selected = $derived(
 		pathLibrary.entries.find((e) => e.id === selectedId) ?? builtins[0] ?? null
 	);
+
+	const users = $derived(selected ? ringsUsingCurve(selected.id) : []);
+
+	/** "Petali · curva personalizzata · usata da: Anello 2, Onde". */
+	function curveHeader(entry: PathLibraryEntry, indexes: number[]): string {
+		const kind = entry.builtin ? m.tracciati_kind_base() : m.tracciati_kind_custom();
+		const use =
+			indexes.length > 0
+				? m.tracciati_used_by({ rings: ringNames(composition.rings, indexes) })
+				: m.tracciati_unused();
+		return [curveName(entry), kind, use].join(' · ');
+	}
+
+	/** Base curves cannot change: editing one starts from a copy of it. */
+	function duplicateToEdit(entry: PathLibraryEntry) {
+		selectedId = duplicateEntry(entry).id;
+		customOpen = true;
+	}
 
 	function handleCreate() {
 		const entry = createCurveFromArc();
@@ -118,18 +146,47 @@
 		<SidebarUI.SidebarInset>
 			<AppHeader />
 
-			<main class="flex flex-1 items-center justify-center p-8">
+			<main class="flex flex-1 flex-col items-center justify-center gap-4 p-8">
 				{#if selected}
 					<div class="flex flex-col items-center gap-4" data-testid="tracciati-preview">
-						{#key selected.id}
-							<RingPreview
-								path={selected.path}
-								copies={composition.copies}
-								baseRadius={composition.baseRadius}
-								ringIncrement={composition.ringIncrement}
-								size={360}
-							/>
-						{/key}
+						<p class="text-sm" data-testid="tracciati-curve-header">
+							{curveHeader(selected, users)}
+						</p>
+						<div class="flex flex-wrap items-start justify-center gap-6">
+							<section class="flex flex-col gap-2" data-testid="tracciati-editor">
+								<h2 class="text-xs font-semibold text-muted-foreground">
+									{m.tracciati_editor_title()}
+								</h2>
+								<CurveEditor
+									templatePath={selected.path}
+									readonly={selected.builtin === true}
+									onchange={(path) => editLibraryCurve(selected.id, path)}
+									gridOptions={selected.gridOptions ?? DEFAULT_GRID_OPTIONS}
+									ongridoptionschange={(o) => updateEntryGridOptions(selected.id, o)}
+									size={400}
+								/>
+								{#if selected.builtin}
+									<p class="text-xs text-muted-foreground">{m.tracciati_base_readonly()}</p>
+									<Button
+										variant="outline"
+										size="sm"
+										data-testid="tracciati-duplicate-to-edit"
+										onclick={() => duplicateToEdit(selected)}
+									>
+										{m.tracciati_duplicate_to_edit()}
+									</Button>
+								{/if}
+							</section>
+							<section class="flex flex-col gap-2" data-testid="tracciati-in-mark">
+								<h2 class="text-xs font-semibold text-muted-foreground">
+									{m.tracciati_in_mark()}
+								</h2>
+								<MarkPreview curveId={selected.id} size={400} />
+								{#if users.length === 0}
+									<p class="text-xs text-muted-foreground">{m.tracciati_candidate_hint()}</p>
+								{/if}
+							</section>
+						</div>
 						<Button data-testid="tracciati-apply" onclick={() => (applyOpen = true)}>
 							{m.tracciati_apply()}
 						</Button>

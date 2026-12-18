@@ -1,16 +1,13 @@
 <script lang="ts">
-	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
-	import { CaretDown, CaretRight, Trash, Copy, PencilSimple } from 'phosphor-svelte';
-	import CurveEditor from './CurveEditor.svelte';
+	import { Trash, Copy, PencilSimple } from 'phosphor-svelte';
 	import PathThumbnail from './PathThumbnail.svelte';
-	import { renameEntry, duplicateEntry, updateEntryGridOptions } from '$lib/state/path-library';
-	import { deleteCurveWithUndo, editLibraryCurve } from '$lib/state/curve-actions';
+	import { renameEntry, duplicateEntry } from '$lib/state/path-library';
+	import { deleteCurveWithUndo } from '$lib/state/curve-actions';
 	import { curveName } from '$lib/state/curve-name';
 	import { m } from '$lib/paraglide/messages';
-	import type { PathLibraryEntry, Path } from '$lib/types';
-	import { DEFAULT_GRID_OPTIONS } from '$lib/types';
+	import type { PathLibraryEntry } from '$lib/types';
 
 	let {
 		entry,
@@ -22,12 +19,7 @@
 		onselect: (id: string) => void;
 	} = $props();
 
-	let editorOpen = $state(false);
 	let renaming = $state(false);
-
-	function handlePathChange(path: Path) {
-		editLibraryCurve(entry.id, path);
-	}
 
 	function commitRename(value: string) {
 		renameEntry(entry.id, value);
@@ -103,25 +95,4 @@
 			<Trash size={14} />
 		</Button>
 	</div>
-
-	<Collapsible.Collapsible bind:open={editorOpen}>
-		<Collapsible.CollapsibleTrigger
-			class="flex w-full items-center gap-1 px-2 pb-1.5 text-[10px] text-muted-foreground hover:text-foreground"
-		>
-			{#if editorOpen}
-				<CaretDown size={12} />
-			{:else}
-				<CaretRight size={12} />
-			{/if}
-			{m.tracciati_points_editor()}
-		</Collapsible.CollapsibleTrigger>
-		<Collapsible.CollapsibleContent class="px-2 pb-2" data-testid="custom-editor-{entry.id}">
-			<CurveEditor
-				templatePath={entry.path}
-				onchange={handlePathChange}
-				gridOptions={entry.gridOptions ?? DEFAULT_GRID_OPTIONS}
-				ongridoptionschange={(o) => updateEntryGridOptions(entry.id, o)}
-			/>
-		</Collapsible.CollapsibleContent>
-	</Collapsible.Collapsible>
 </div>
