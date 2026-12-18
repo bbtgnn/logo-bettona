@@ -191,8 +191,11 @@ test('dragging a point of a base curve in a ring makes one copy for that ring', 
 	await openCard(page, 'Anello 1');
 	await expect(page.getByTestId('ring-curve-info-0')).toContainText('Curva 1');
 
-	const canvas = page.getByRole('listitem').first().locator('canvas');
+	await page.getByTestId('ring-shape-edit-0').click();
+	const canvas = page.getByTestId('curve-editor-panel').locator('canvas');
 	await dragAnchor(page, canvas, CURVE_1, 1, 30);
+	await expect(page.getByTestId('curve-editor-panel')).toContainText('Modifica «Curva 1 (copia)»');
+	await page.getByTestId('curve-editor-panel-done').click();
 
 	const first = page.getByTestId('ring-curve-info-0');
 	await expect(first).toContainText('Curva 1 (copia)');
