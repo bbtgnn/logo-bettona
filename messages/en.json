@@ -265,5 +265,6 @@
 	"mark_load_bettona": "Load the Bettona mark",
 	"mark_clear": "Clear the mark",
 	"toast_bettona_loaded": "Bettona mark loaded",
-	"toast_mark_cleared": "Mark cleared"
+	"toast_mark_cleared": "Mark cleared",
+	"library_in_use": "in use"
 }

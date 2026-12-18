@@ -265,5 +265,6 @@
 	"mark_load_bettona": "Carica marchio Bettona",
 	"mark_clear": "Svuota marchio",
 	"toast_bettona_loaded": "Marchio Bettona caricato",
-	"toast_mark_cleared": "Marchio svuotato"
+	"toast_mark_cleared": "Marchio svuotato",
+	"library_in_use": "in uso"
 }

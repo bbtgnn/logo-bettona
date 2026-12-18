@@ -54,4 +54,16 @@ describe('LibraryPickerSheet', () => {
 		await expect.element(page.getByTestId('path-preview-popover')).toBeInTheDocument();
 		await expect.poll(() => drawnCopies).toEqual([5]);
 	});
+
+	it('marks the curve in use', async () => {
+		pathLibrary.entries = withBuiltinCurves(pathLibrary.entries);
+		const mine = pathLibrary.entries.find((e) => e.name === 'Mine')!;
+		render(LibraryPickerSheet, { open: true, currentId: mine.id, onapply: () => {} });
+		const inUse = page.getByTestId(`library-picker-entry-${mine.id}`);
+		await expect.element(inUse).toHaveAttribute('aria-current', 'true');
+		await expect.element(inUse).toHaveTextContent('in use');
+		const other = page.getByTestId('library-picker-entry-builtin-0');
+		await expect.element(other).not.toHaveAttribute('aria-current');
+		await expect.element(other).not.toHaveTextContent('in use');
+	});
 });
