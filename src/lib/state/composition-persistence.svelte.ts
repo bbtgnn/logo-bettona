@@ -1,11 +1,20 @@
 import type { Composition, Ring } from '$lib/types';
+import { m } from '$lib/paraglide/messages';
+import { curveName } from './curve-name';
 import { DEFAULT_COMPOSITION } from './default';
+import { withoutHistory } from './history.svelte';
+import { pathLibrary } from './path-library';
+import { linkRings } from './ring-curves';
 import { newRingId } from './ring-id';
-import { createPersisted } from './persisted.svelte';
+import { ringLabel } from './ring-label';
+import { asConversion, createPersisted } from './persisted.svelte';
 import { isRecord } from './persisted-codec';
 
-/** Schema version of the saved composition (data saved before versioning = 0). */
-export const COMPOSITION_STORAGE_VERSION = 1;
+/**
+ * Schema version of the saved composition. 0 = saved before versioning; up to 1 each ring
+ * carries its own shapes; from 2 rings refer to library curves by id.
+ */
+export const COMPOSITION_STORAGE_VERSION = 2;
 
 // Single source of truth for which Ring fields are audio-driven transients that
 // must never reach localStorage. Both the runtime strip and the PersistedRing type
@@ -22,7 +31,7 @@ export type PersistedComposition = Omit<Composition, 'rings'> & { rings: Persist
  * Returns a copy of the composition with transient fields (`TRANSIENT_RING_FIELDS`)
  * removed from every ring. Persistence and the dirty-check both operate on this
  * shape, so audio-driven transients never reach localStorage and a reload never
- * restores them. The stored shape is byte-identical to the pre-transient format.
+ * restores them.
  */
 function stripTransients(composition: Composition): PersistedComposition {
 	return {
@@ -107,17 +116,65 @@ export function normalizeStoredComposition(data: unknown, fallback: Composition)
 }
 
 /**
- * A `$state` composition saved through the versioned store. `serialize` strips the
- * audio-driven transients, so a frame that changes only `ring.wave` performs no write.
+ * Rings saved with their own shapes → rings that refer to library curves, adding the
+ * curves the library does not have. The app does this on its own: it is not an undo step.
+ */
+function linkToLibrary(c: Composition): Composition {
+	const { rings, added } = linkRings(
+		c.rings,
+		pathLibrary.entries,
+		{
+			shape: ringLabel,
+			arrival: (start) => m.library_arrival_name({ name: curveName(start) })
+		},
+		Date.now()
+	);
+	if (added.length > 0) {
+		withoutHistory(() =>
+			asConversion(pathLibrary, () => {
+				pathLibrary.entries = [...pathLibrary.entries, ...added];
+			})
+		);
+	}
+	return { ...c, rings };
+}
+
+let ringsLinked = false;
+
+/**
+ * True once, after the composition saved in this browser was loaded and some of its rings
+ * went from shapes of their own to library curves. For the UI, which tells the designer.
+ */
+export function takeRingsLinked(): boolean {
+	const linked = ringsLinked;
+	ringsLinked = false;
+	return linked;
+}
+
+/**
+ * A `$state` composition saved through the versioned store, always after the library its
+ * rings refer to. `serialize` strips the audio-driven transients, so a frame that changes
+ * only `ring.wave` performs no write.
  */
 export function createPersistedComposition(key: string, initial: Composition): Composition {
-	return createPersisted<Composition>({
+	let loading = true;
+	const state = createPersisted<Composition>({
 		key,
 		version: COMPOSITION_STORAGE_VERSION,
 		initial,
-		normalize: (data) => normalizeStoredComposition(data, initial),
-		serialize: stripTransients
+		normalize: (data) => {
+			const saved = normalizeStoredComposition(data, initial);
+			const linked = linkToLibrary(saved);
+			ringsLinked ||=
+				loading &&
+				linked.rings.some((r, i) => r.curveId !== null && saved.rings[i].curveId !== r.curveId);
+			return linked;
+		},
+		serialize: stripTransients,
+		savedAfter: [pathLibrary]
 	});
+	loading = false;
+	return state;
 }
 
 export const composition = createPersistedComposition('composition', DEFAULT_COMPOSITION);

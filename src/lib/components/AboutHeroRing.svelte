@@ -1,9 +1,9 @@
 <script lang="ts">
 	import paper from 'paper';
-	import type { Composition } from '$lib/types';
+	import type { DrawableComposition } from '$lib/types';
 	import { createRenderPipeline } from '$lib/geometry/render-pipeline';
 
-	const HERO_COMPOSITION: Composition = {
+	const HERO_COMPOSITION: DrawableComposition = {
 		baseRadius: 5,
 		ringIncrement: 2,
 		copies: 8,
@@ -60,7 +60,7 @@
 		const pipeline = createRenderPipeline();
 
 		const rings = HERO_COMPOSITION.rings.map((ring) => ({ ...ring }));
-		const localComposition: Composition = { ...HERO_COMPOSITION, rings };
+		const localComposition: DrawableComposition = { ...HERO_COMPOSITION, rings };
 
 		let rafId: number | null = null;
 		let startMs: number | null = null;

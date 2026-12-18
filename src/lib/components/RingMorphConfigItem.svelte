@@ -3,49 +3,42 @@
 	import { Slider } from '$lib/shadcn/ui/slider/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
-	import { composition, updateRingPathVariant, setRingMorphT } from '$lib/state/composition';
+	import { composition, setRingMorphT } from '$lib/state/composition';
 	import { createRingMorph, removeRingMorph } from '$lib/state/animation';
+	import {
+		applyCurveToRing,
+		editRingCurveWithNotice,
+		importCurveToRing
+	} from '$lib/state/curve-actions';
+	import { findCurve, type RingCurveError } from '$lib/state/curve-links';
+	import { curveNameFromFile } from '$lib/state/curve-name';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCanvas from './RingCanvas.svelte';
+	import RingCurveInfo from './RingCurveInfo.svelte';
 	import RingConfigShell from './RingConfigShell.svelte';
 	import RingMorphPreview from './RingMorphPreview.svelte';
-	import type { Ring, PathLibraryEntry } from '$lib/types';
-	import type { RingPathError } from '$lib/state/composition';
-	import type { ApplySlot } from '$lib/state/path-library';
+	import type { Path, PathLibraryEntry, Ring } from '$lib/types';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
 
 	let gridOptions = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
 
 	let { ring, index }: { ring: Ring; index: number } = $props();
 
+	const shape = $derived(findCurve(ring.curveId)?.path ?? null);
+	const arrival = $derived(findCurve(ring.arrivalCurveId)?.path ?? null);
+
 	let importError = $state<string | null>(null);
-	let ringPathError = $state<RingPathError | null>(null);
+	let ringPathError = $state<RingCurveError | null>(null);
 	let libraryOpen = $state(false);
-	let libraryApplyError = $state<RingPathError | null>(null);
+	let libraryApplyError = $state<RingCurveError | null>(null);
 
-	function clonePath(p: { cmds: string[]; crds: number[] }) {
-		return { cmds: [...p.cmds], crds: [...p.crds] } as NonNullable<Ring['templatePath']>;
-	}
-
-	function handleApplyFromLibrary(entry: PathLibraryEntry, slot: ApplySlot) {
-		libraryApplyError = null;
-		if (slot === 'secondary') {
-			const r = updateRingPathVariant(index, 'secondary', clonePath(entry.path));
-			if (!r.ok) libraryApplyError = r.reason;
-			return;
-		}
-		if (slot === 'both') {
-			if (entry.secondaryPath) {
-				const r = updateRingPathVariant(index, 'secondary', clonePath(entry.secondaryPath));
-				if (!r.ok) libraryApplyError = r.reason;
-			} else if (ring.secondaryTemplatePath) {
-				removeRingMorph(index);
-			}
-		}
+	// The chosen curve becomes the arrival shape.
+	function handleApplyFromLibrary(entry: PathLibraryEntry) {
+		libraryApplyError = applyCurveToRing(index, 'arrival', entry.id);
 	}
 
 	const importScope = new paper.PaperScope();
@@ -60,15 +53,14 @@
 			importError = m.editor_svg_invalid();
 			return;
 		}
-		ringPathError = null;
-		const result = updateRingPathVariant(index, 'secondary', path);
-		if (!result.ok) ringPathError = result.reason;
+		ringPathError = importCurveToRing(index, 'arrival', {
+			name: curveNameFromFile(file.name),
+			path
+		});
 	}
 
-	function applyPathFromEditor(newPath: NonNullable<Ring['templatePath']>) {
-		ringPathError = null;
-		const result = updateRingPathVariant(index, 'secondary', newPath);
-		if (!result.ok) ringPathError = result.reason;
+	function applyPathFromEditor(newPath: Path) {
+		ringPathError = editRingCurveWithNotice(index, 'arrival', newPath);
 	}
 </script>
 
@@ -77,7 +69,7 @@
 		<div class="flex flex-col gap-1">
 			<span class="text-xs text-muted-foreground">{m.animate_morph_primary_label()}</span>
 			<RingMorphPreview
-				path={ring.templatePath}
+				path={shape}
 				copies={composition.copies}
 				baseRadius={composition.baseRadius}
 				ringIncrement={composition.ringIncrement}
@@ -85,7 +77,7 @@
 			/>
 		</div>
 
-		{#if !ring.secondaryTemplatePath}
+		{#if ring.arrivalCurveId == null}
 			<Button
 				variant="outline"
 				size="sm"
@@ -98,8 +90,8 @@
 			</Button>
 		{:else}
 			<RingMorphPreview
-				path={ring.templatePath}
-				secondaryPath={ring.secondaryTemplatePath}
+				path={shape}
+				secondaryPath={arrival}
 				morphT={ring.morphT ?? 0}
 				copies={composition.copies}
 				baseRadius={composition.baseRadius}
@@ -108,8 +100,10 @@
 				showTry
 			/>
 
+			<RingCurveInfo {ring} {index} curveSlot="arrival" />
+
 			<RingCanvas
-				templatePath={ring.secondaryTemplatePath}
+				templatePath={arrival}
 				onchange={applyPathFromEditor}
 				{gridOptions}
 				ongridoptionschange={(o) => (gridOptions = o)}
@@ -153,11 +147,7 @@
 				<p class="text-xs text-destructive">{ringPathErrorText(libraryApplyError)}</p>
 			{/if}
 
-			<LibraryPickerSheet
-				bind:open={libraryOpen}
-				slots={['secondary', 'both']}
-				onapply={handleApplyFromLibrary}
-			/>
+			<LibraryPickerSheet bind:open={libraryOpen} onapply={handleApplyFromLibrary} />
 
 			<div class="flex flex-col gap-1">
 				<Label for="morph-svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>

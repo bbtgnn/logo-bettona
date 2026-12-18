@@ -1,14 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { composition } from '$lib/state/composition-persistence.svelte';
-import { addRingWithPath, renameRing } from '$lib/state/composition';
-import type { Path } from '$lib/types';
-
-const P: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
+import { addRingWithCurve, renameRing } from '$lib/state/composition';
 
 describe('renameRing', () => {
 	beforeEach(() => {
 		composition.rings = [];
-		addRingWithPath(P);
+		addRingWithCurve('builtin-0');
 	});
 
 	it('stores a trimmed custom name', () => {

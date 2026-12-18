@@ -2,23 +2,27 @@ import { page } from 'vitest/browser';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import PathsPage from './+page.svelte';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
 import { composition } from '$lib/state/composition';
+import { drawableRing } from '$lib/state/curve-links';
+import { LINE, curve, ring } from '$lib/state/fixtures/curve-project';
+import { toasts } from '$lib/state/toasts.svelte';
 import { newRingId } from '$lib/state/ring-id';
 
 describe('Tracciati v2 page', () => {
 	beforeEach(async () => {
-		pathLibrary.entries = [];
+		pathLibrary.entries = withBuiltinCurves([]);
 		// The shadcn Sidebar renders an off-canvas Sheet (closed by default) below the
 		// `md` breakpoint, which hides SidebarContent (and its testids) from the DOM.
 		// Force a desktop-sized viewport so the sidebar's inline content renders.
 		await page.viewport(1280, 800);
 	});
 
-	it('seeds builtins and lists them as selectable base curves', async () => {
+	it('lists the base curves as selectable', async () => {
 		render(PathsPage);
 		await expect.element(page.getByTestId('base-curve-builtin-0')).toBeInTheDocument();
-		await expect.element(page.getByTestId('base-curve-builtin-9')).toBeInTheDocument();
+		await expect.element(page.getByTestId('base-curve-builtin-10')).toBeInTheDocument();
 	});
 
 	it('creates a custom curve from the Create button', async () => {
@@ -59,7 +63,8 @@ describe('Tracciati v2 page', () => {
 		await page.getByTestId('apply-target-new').click();
 		await page.getByTestId('apply-confirm').click();
 		expect(composition.rings).toHaveLength(1);
-		expect(composition.rings[0].templatePath).toEqual(curve.path);
+		expect(composition.rings[0].curveId).toBe('builtin-0');
+		expect(drawableRing(composition.rings[0]).templatePath).toEqual(curve.path);
 	});
 
 	it('applying to an existing ring replaces its primary curve, preserving other ring fields', async () => {
@@ -67,8 +72,8 @@ describe('Tracciati v2 page', () => {
 			{
 				id: newRingId(),
 				color: '#000',
-				templatePath: { cmds: ['M', 'L'], crds: [0, 0, 1, 1] },
-				secondaryTemplatePath: null,
+				curveId: 'builtin-3',
+				arrivalCurveId: null,
 				morphT: 0,
 				ringHeight: 0.1
 			}
@@ -80,7 +85,23 @@ describe('Tracciati v2 page', () => {
 		await page.getByTestId('apply-target-existing-0').click();
 		await page.getByTestId('apply-confirm').click();
 		expect(composition.rings).toHaveLength(1);
-		expect(composition.rings[0].templatePath).toEqual(curve.path);
+		expect(composition.rings[0].curveId).toBe('builtin-0');
+		expect(drawableRing(composition.rings[0]).templatePath).toEqual(curve.path);
 		expect(composition.rings[0].ringHeight).toBe(0.1);
+	});
+
+	it('applying a curve that breaks the morph of a ring shows a notice with Undo', async () => {
+		pathLibrary.entries = withBuiltinCurves([curve('u1', 'Line', LINE)]);
+		composition.rings = [ring('a', 'builtin-0', 'builtin-1')];
+		render(PathsPage);
+		await page.getByTestId('custom-name-u1').click();
+		await page.getByTestId('tracciati-apply').click();
+		await page.getByTestId('apply-target-existing-0').click();
+		await page.getByTestId('apply-confirm').click();
+		expect(composition.rings[0]).toMatchObject({ curveId: 'u1', arrivalCurveId: null });
+		const notice = toasts.items.at(-1)!;
+		expect(notice.message).toContain('Ring 1');
+		notice.action!.run();
+		expect(composition.rings[0].arrivalCurveId).toBe('builtin-1');
 	});
 });

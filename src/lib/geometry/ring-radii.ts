@@ -1,4 +1,8 @@
-import type { Composition } from '$lib/types';
+import type { Composition, RingBase } from '$lib/types';
+
+type RadiiInput = Pick<Composition, 'baseRadius' | 'ringIncrement'> & {
+	rings: readonly Pick<RingBase, 'incrementOverride'>[];
+};
 
 /**
  * Raggi cumulativi degli anelli. L'anello più interno (indice 0) sta a
@@ -7,7 +11,7 @@ import type { Composition } from '$lib/types';
  * riduce a `baseRadius + ringIncrement * i`, identico alla spaziatura piatta
  * precedente.
  */
-export function computeRingRadii(composition: Composition): number[] {
+export function computeRingRadii(composition: RadiiInput): number[] {
 	const radii: number[] = [];
 	let r = composition.baseRadius;
 	for (let i = 0; i < composition.rings.length; i++) {

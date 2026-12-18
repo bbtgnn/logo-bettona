@@ -4,15 +4,13 @@ import { getAllAnimatableParams } from './animation.svelte';
 import { composition, renameRing, reorderRings } from './composition';
 import { switchLocale } from './locale.svelte';
 
-const path: Ring['templatePath'] = { cmds: ['M', 'L'], crds: [0, 0, 10, 0] };
-
 function ring(id: string, name?: string): Ring {
 	return {
 		id,
 		name,
 		color: '#000',
-		templatePath: path,
-		secondaryTemplatePath: path,
+		curveId: 'builtin-0',
+		arrivalCurveId: 'builtin-1',
 		morphT: 0,
 		ringHeight: 0.1,
 		waveConfig: { crests: 2, amplitudeGain: 0.4, phaseSpeed: 1 }

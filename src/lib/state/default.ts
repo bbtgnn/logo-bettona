@@ -1,6 +1,6 @@
 import type { Composition, Path } from '$lib/types';
 
-/** The default arc curve, used by the seeded default ring below. */
+/** The arc of the starting ring: base curve `builtin-10`. */
 export const DEFAULT_RING_PATH: Path = {
 	cmds: ['M', 'C', 'C'],
 	crds: [
@@ -19,8 +19,8 @@ export const DEFAULT_COMPOSITION: Composition = {
 		{
 			id: 'ring-default',
 			color: '#000000',
-			templatePath: DEFAULT_RING_PATH,
-			secondaryTemplatePath: null,
+			curveId: 'builtin-10',
+			arrivalCurveId: null,
 			morphT: 0,
 			ringHeight: 0.12
 		}

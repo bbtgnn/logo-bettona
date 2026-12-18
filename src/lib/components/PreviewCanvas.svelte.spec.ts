@@ -7,6 +7,14 @@ import { composition, colorMode, setAspectRatio } from '$lib/state/composition';
 import { animationState, setAnimationDurationSec } from '$lib/state/animation';
 import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
+import { pathLibrary } from '$lib/state/path-library';
+import type { Path } from '$lib/types';
+
+const SHAPE: Path = {
+	cmds: ['M', 'L', 'L', 'L', 'Z'],
+	crds: [0, 0, 100, 0, 100, 50, 0, 50]
+};
 
 let lastRenderedScope: paper.PaperScope | undefined;
 let lastRenderInput: RenderInput | undefined;
@@ -58,27 +66,22 @@ describe('PreviewCanvas.svelte', () => {
 		originalComposition = {
 			baseRadius: composition.baseRadius,
 			ringIncrement: composition.ringIncrement,
-			rings: composition.rings.map((ring) => ({
-				...ring,
-				templatePath: ring.templatePath
-					? { cmds: [...ring.templatePath.cmds], crds: [...ring.templatePath.crds] }
-					: null
-			})),
+			rings: composition.rings.map((ring) => ({ ...ring })),
 			monochromePalettes: composition.monochromePalettes.map((palette) => ({ ...palette })),
 			fullPalettes: composition.fullPalettes.map((palette) => ({ colors: [...palette.colors] }))
 		};
 
 		composition.baseRadius = 100;
 		composition.ringIncrement = 50;
+		pathLibrary.entries = withBuiltinCurves([
+			{ id: 'curve', name: 'Forma', createdAt: 1, path: SHAPE }
+		]);
 		composition.rings = [
 			{
 				id: 'test-ring',
 				color: '#000000',
-				templatePath: {
-					cmds: ['M', 'L', 'L', 'L', 'Z'],
-					crds: [0, 0, 100, 0, 100, 50, 0, 50]
-				},
-				secondaryTemplatePath: null,
+				curveId: 'curve',
+				arrivalCurveId: null,
 				morphT: 0,
 				ringHeight: 0.25
 			}

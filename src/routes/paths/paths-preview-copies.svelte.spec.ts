@@ -17,12 +17,13 @@ vi.mock('$lib/geometry/render-pipeline', () => ({
 }));
 
 import PathsPage from './+page.svelte';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary } from '$lib/state/path-library';
 import { composition, setCopies } from '$lib/state/composition';
 
 describe('Tracciati main preview copies', () => {
 	beforeEach(async () => {
-		pathLibrary.entries = [];
+		pathLibrary.entries = withBuiltinCurves([]);
 		renderCalls.length = 0;
 		setCopies(8);
 		await page.viewport(1280, 800);

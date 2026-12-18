@@ -1,32 +1,38 @@
-import type { GridOptions, Path, PathLibrary, PathLibraryEntry, Ring } from '$lib/types';
+import './locale.svelte';
+import type { GridOptions, Path, PathLibrary, PathLibraryEntry } from '$lib/types';
 import { m } from '$lib/paraglide/messages';
-import { BUILTIN_CURVES } from './builtin-curves';
+import { BUILTIN_CURVES, withBuiltinCurves } from './builtin-curves';
+import { curveName } from './curve-name';
 import { freeName } from './free-name';
 import { createPersisted } from './persisted.svelte';
-import { withoutHistory } from './history.svelte';
 import { normalizePathLibrary } from './stored-shapes';
 
 export const pathLibrary = createPersisted<PathLibrary>({
 	key: 'path-library',
-	version: 1,
-	initial: { entries: [] },
-	normalize: normalizePathLibrary
+	version: 2,
+	initial: { entries: BUILTIN_CURVES },
+	normalize: (data) => ({
+		entries: withBuiltinCurves(
+			normalizePathLibrary(data, (name) => m.library_arrival_name({ name })).entries
+		)
+	})
 });
 
 function clonePath(p: Path): Path {
 	return { cmds: [...p.cmds], crds: [...p.crds] };
 }
 
-export function saveEntry(path: Path, secondaryPath: Path | null): PathLibraryEntry {
+/** Adds a deep copy of the curve at the end of the library, under a name no other curve has. */
+export function addCurve(curve: { name: string; path: Path }): PathLibraryEntry {
+	const taken = pathLibrary.entries.map((e) => e.name);
+	const name = taken.includes(curve.name)
+		? freeName((n) => `${curve.name} ${n}`, taken, 2)
+		: curve.name;
 	const entry: PathLibraryEntry = {
 		id: crypto.randomUUID(),
-		name: freeName(
-			(index) => m.library_curve_name({ index }),
-			pathLibrary.entries.map((e) => e.name)
-		),
+		name,
 		createdAt: Date.now(),
-		path: clonePath(path),
-		secondaryPath: secondaryPath ? clonePath(secondaryPath) : null
+		path: clonePath(curve.path)
 	};
 	pathLibrary.entries = [...pathLibrary.entries, entry];
 	return entry;
@@ -46,51 +52,14 @@ export function renameEntry(id: string, name: string): void {
 	);
 }
 
-export type ApplySlot = 'template' | 'secondary' | 'both';
-
 export type ApplyTarget = { kind: 'existing'; index: number } | { kind: 'new' };
-
-export function applyEntryToRing(ring: Ring, entry: PathLibraryEntry, slot: ApplySlot): void {
-	if (slot === 'template' || slot === 'both') {
-		ring.templatePath = clonePath(entry.path);
-	}
-	if (slot === 'secondary') {
-		ring.secondaryTemplatePath = clonePath(entry.path);
-	}
-	if (slot === 'both') {
-		ring.secondaryTemplatePath = entry.secondaryPath ? clonePath(entry.secondaryPath) : null;
-	}
-}
-
-/**
- * Seeds the 10 builtin default curves into the library if missing. Idempotent:
- * a builtin already present (matched by id) is skipped, user entries are untouched.
- * Called once on the Tracciati landing.
- */
-export function seedBuiltinCurves(): void {
-	const present = new Set(pathLibrary.entries.map((e) => e.id));
-	const missing = BUILTIN_CURVES.filter((c) => !present.has(c.id));
-	if (missing.length === 0) return;
-	// Seeding on first entry to Tracciati is not an undo step.
-	withoutHistory(() => {
-		pathLibrary.entries = [...missing, ...pathLibrary.entries];
-	});
-}
 
 /**
  * Duplicates a curve (builtin or user) into a fresh, editable user entry.
  * The source — notably a protected builtin — is never mutated. Used by "Edita".
  */
 export function duplicateEntry(source: PathLibraryEntry): PathLibraryEntry {
-	const copy: PathLibraryEntry = {
-		id: crypto.randomUUID(),
-		name: `${source.name} (copia)`,
-		createdAt: Date.now(),
-		path: clonePath(source.path),
-		secondaryPath: source.secondaryPath ? clonePath(source.secondaryPath) : null
-	};
-	pathLibrary.entries = [...pathLibrary.entries, copy];
-	return copy;
+	return addCurve({ name: m.library_copy_name({ name: curveName(source) }), path: source.path });
 }
 
 /** Replaces the path of a user entry (deep-copied). Builtins and unknown ids: no-op. */
@@ -121,14 +90,9 @@ const SEED_ARC: Path = {
 
 /** Creates and saves a new custom curve seeded from a simple arc. */
 export function createCurveFromArc(): PathLibraryEntry {
-	const count = pathLibrary.entries.filter((e) => !e.builtin).length;
-	const entry: PathLibraryEntry = {
-		id: crypto.randomUUID(),
-		name: `Nuova curva ${count + 1}`,
-		createdAt: Date.now(),
-		path: clonePath(SEED_ARC),
-		secondaryPath: null
-	};
-	pathLibrary.entries = [...pathLibrary.entries, entry];
-	return entry;
+	const name = freeName(
+		(index) => m.library_new_curve_name({ index }),
+		pathLibrary.entries.map((e) => e.name)
+	);
+	return addCurve({ name, path: SEED_ARC });
 }

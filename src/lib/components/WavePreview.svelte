@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages';
 	import paper from 'paper';
-	import type { Path, Ring } from '$lib/types';
+	import type { Path, DrawableRing } from '$lib/types';
 	import { composeRingTemplate } from '$lib/geometry/compose-ring';
 	import { buildRingPath } from '$lib/geometry/bend';
 	import { paperCanvas, fitPreviewToView } from './paper-canvas.svelte';
@@ -50,7 +50,7 @@
 		scope.project.clear();
 
 		if (template) {
-			const baseRing: Ring = {
+			const baseRing: DrawableRing = {
 				id: 'wave-preview-ring',
 				color: '#000000',
 				templatePath: template,

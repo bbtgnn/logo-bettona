@@ -7,14 +7,16 @@ import { pathLibrary } from '$lib/state/path-library';
 import { toasts } from '$lib/state/toasts.svelte';
 import { history } from '$lib/state/history.svelte';
 import { animationState, stopAnimation, togglePlay } from '$lib/state/animation';
+import { composition } from '$lib/state/composition';
+import { drawableRing } from '$lib/state/curve-links';
+import { ring } from '$lib/state/fixtures/curve-project';
 import type { PathLibraryEntry } from '$lib/types';
 
 const ENTRY: PathLibraryEntry = {
 	id: 'u1',
 	name: 'Nuova curva 1',
 	createdAt: 1,
-	path: { cmds: ['M', 'Q'], crds: [20, 100, 100, 40, 180, 100] },
-	secondaryPath: null
+	path: { cmds: ['M', 'Q'], crds: [20, 100, 100, 40, 180, 100] }
 };
 
 describe('CustomCurveItem', () => {
@@ -39,6 +41,14 @@ describe('CustomCurveItem', () => {
 		const notice = toasts.items.at(-1)!;
 		notice.action!.run();
 		expect(pathLibrary.entries.find((e) => e.id === 'u1')).toBeDefined();
+	});
+
+	it('deleting a curve in use keeps the rings drawn and names them', async () => {
+		composition.rings = [{ ...ring('a', 'u1'), name: 'Corona' }];
+		render(CustomCurveItem, { entry: ENTRY, selected: true, onselect: vi.fn() });
+		await page.getByTestId('custom-delete-u1').click();
+		expect(drawableRing(composition.rings[0]).templatePath).toEqual(ENTRY.path);
+		expect(toasts.items.at(-1)!.message).toContain('Corona');
 	});
 
 	it('deleting during playback pauses first, so the notice can undo it', async () => {

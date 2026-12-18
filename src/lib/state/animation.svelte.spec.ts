@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockComposition = {
 	rings: [
-		{ id: 'ring-a', secondaryTemplatePath: { cmds: ['M'], crds: [0, 0] }, morphT: 0 },
-		{ id: 'ring-b', secondaryTemplatePath: null, morphT: 0 }
+		{ id: 'ring-a', curveId: 'builtin-0', arrivalCurveId: 'builtin-1', morphT: 0 },
+		{ id: 'ring-b', curveId: 'builtin-2', arrivalCurveId: null, morphT: 0 }
 	]
 };
 
@@ -14,7 +14,6 @@ vi.mock('./composition', () => ({
 	setRingWave: vi.fn(),
 	setRingZoneDrive: vi.fn(),
 	updateRing: vi.fn(),
-	createRingMorphTarget: vi.fn(),
 	removeRingMorphTarget: vi.fn(),
 	removeRingFromComposition: vi.fn((index: number) => {
 		mockComposition.rings = mockComposition.rings.filter((_, i) => i !== index);
@@ -52,8 +51,8 @@ describe('animation controller', () => {
 		rafCallbacks.length = 0;
 		installRafMock();
 		mockComposition.rings = [
-			{ id: 'ring-a', secondaryTemplatePath: { cmds: ['M'], crds: [0, 0] }, morphT: 0 },
-			{ id: 'ring-b', secondaryTemplatePath: null, morphT: 0 }
+			{ id: 'ring-a', curveId: 'builtin-0', arrivalCurveId: 'builtin-1', morphT: 0 },
+			{ id: 'ring-b', curveId: 'builtin-2', arrivalCurveId: null, morphT: 0 }
 		];
 	});
 
@@ -131,7 +130,12 @@ describe('animation controller', () => {
 		flushNextAnimationFrame(300);
 		expect(animation.animationState.isPlaying).toBe(true);
 
-		mockComposition.rings.push({ id: 'ring-c', secondaryTemplatePath: null, morphT: 0 });
+		mockComposition.rings.push({
+			id: 'ring-c',
+			curveId: 'builtin-2',
+			arrivalCurveId: null,
+			morphT: 0
+		});
 		animation.handleCompositionChanged();
 		expect(animation.animationState.isPlaying).toBe(true);
 
@@ -194,8 +198,8 @@ describe('animation runtime integration', () => {
 		vi.clearAllMocks();
 		rafCallbacks.length = 0;
 		mockComposition.rings = [
-			{ id: 'ring-a', secondaryTemplatePath: { cmds: ['M'], crds: [0, 0] }, morphT: 0 },
-			{ id: 'ring-b', secondaryTemplatePath: null, morphT: 0 }
+			{ id: 'ring-a', curveId: 'builtin-0', arrivalCurveId: 'builtin-1', morphT: 0 },
+			{ id: 'ring-b', curveId: 'builtin-2', arrivalCurveId: null, morphT: 0 }
 		];
 	});
 
@@ -454,8 +458,8 @@ describe('ring morph create/remove (a morph IS keyframes)', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		mockComposition.rings = [
-			{ id: 'ring-a', secondaryTemplatePath: { cmds: ['M'], crds: [0, 0] }, morphT: 0 },
-			{ id: 'ring-b', secondaryTemplatePath: null, morphT: 0 }
+			{ id: 'ring-a', curveId: 'builtin-0', arrivalCurveId: 'builtin-1', morphT: 0 },
+			{ id: 'ring-b', curveId: 'builtin-2', arrivalCurveId: null, morphT: 0 }
 		];
 	});
 
@@ -495,8 +499,8 @@ describe('removeRing also deletes the ring tracks', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		mockComposition.rings = [
-			{ id: 'ring-a', secondaryTemplatePath: { cmds: ['M'], crds: [0, 0] }, morphT: 0 },
-			{ id: 'ring-b', secondaryTemplatePath: null, morphT: 0 }
+			{ id: 'ring-a', curveId: 'builtin-0', arrivalCurveId: 'builtin-1', morphT: 0 },
+			{ id: 'ring-b', curveId: 'builtin-2', arrivalCurveId: null, morphT: 0 }
 		];
 	});
 

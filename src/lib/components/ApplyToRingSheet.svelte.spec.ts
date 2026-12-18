@@ -20,8 +20,7 @@ function entry(): PathLibraryEntry {
 		id: 'e1',
 		name: 'Forma',
 		createdAt: 1,
-		path: { cmds: [...PATH.cmds], crds: [...PATH.crds] },
-		secondaryPath: null
+		path: { cmds: [...PATH.cmds], crds: [...PATH.crds] }
 	};
 }
 
@@ -29,8 +28,8 @@ function ring(): Ring {
 	return {
 		id: newRingId(),
 		color: '#000',
-		templatePath: { cmds: [...PATH.cmds], crds: [...PATH.crds] },
-		secondaryTemplatePath: null,
+		curveId: 'e1',
+		arrivalCurveId: null,
 		morphT: 0,
 		ringHeight: 0.25
 	};

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import paper from 'paper';
 import { renderComposition } from './compose';
-import type { Composition, Path } from '$lib/types';
+import type { DrawableComposition, Path } from '$lib/types';
 
 let scope: paper.PaperScope;
 
@@ -15,7 +15,7 @@ const rectPath: Path = {
 	crds: [0, 0, 100, 0, 100, 50, 0, 50]
 };
 
-const twoRingComposition: Composition = {
+const twoRingComposition: DrawableComposition = {
 	baseRadius: 100,
 	ringIncrement: 60,
 	copies: 4,

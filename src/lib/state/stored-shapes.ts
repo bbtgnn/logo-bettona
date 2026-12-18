@@ -43,7 +43,7 @@ export function normalizeUiState(data: unknown): CompositionUiState {
 	return { expandedRings };
 }
 
-function validPath(value: unknown): Path | null {
+export function validPath(value: unknown): Path | null {
 	if (!isRecord(value) || !Array.isArray(value.cmds) || !Array.isArray(value.crds)) return null;
 	if (!value.cmds.every((c) => typeof c === 'string' && PATH_COMMANDS.includes(c))) return null;
 	if (!value.crds.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
@@ -63,25 +63,54 @@ function validGridOptions(value: unknown): GridOptions | null {
 	return null;
 }
 
-export function normalizePathLibrary(data: unknown): PathLibrary {
+export function samePath(a: Path, b: Path): boolean {
+	return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Keeps the valid curves. A curve saved with its own arrival shape (older saves) becomes
+ * two consecutive curves: the original and one named by `arrivalName`. Ids stay unique.
+ */
+export function normalizePathLibrary(
+	data: unknown,
+	arrivalName: (name: string) => string
+): PathLibrary {
 	const entries: PathLibraryEntry[] = [];
 	if (!isRecord(data) || !Array.isArray(data.entries)) return { entries };
+	const used = new Set<string>();
+	for (const raw of data.entries) {
+		if (isRecord(raw) && typeof raw.id === 'string' && raw.id !== '') used.add(raw.id);
+	}
+	const seen = new Set<string>();
 	for (const raw of data.entries) {
 		if (!isRecord(raw) || typeof raw.id !== 'string' || raw.id === '') continue;
+		if (seen.has(raw.id)) continue;
 		const path = validPath(raw.path);
 		if (!path) continue;
+		seen.add(raw.id);
 		const entry: PathLibraryEntry = {
 			id: raw.id,
 			name: typeof raw.name === 'string' ? raw.name : '',
 			createdAt:
 				typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
-			path,
-			secondaryPath: validPath(raw.secondaryPath)
+			path
 		};
 		if (raw.builtin === true) entry.builtin = true;
 		const grid = validGridOptions(raw.gridOptions);
 		if (grid) entry.gridOptions = grid;
 		entries.push(entry);
+		const arrival = validPath(raw.secondaryPath);
+		if (arrival && !samePath(arrival, path)) {
+			let id = `${raw.id}-arrival`;
+			while (used.has(id)) id += '-arrival';
+			used.add(id);
+			entries.push({
+				id,
+				name: arrivalName(entry.name),
+				createdAt: entry.createdAt,
+				path: arrival
+			});
+		}
 	}
 	return { entries };
 }

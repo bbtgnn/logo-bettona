@@ -1,8 +1,19 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Composition } from '$lib/types';
-import { createPersistedComposition, normalizeComposition } from './composition-persistence.svelte';
-import { DEFAULT_COMPOSITION } from './default';
+import type { Composition, Path, Ring } from '$lib/types';
+import { withBuiltinCurves } from './builtin-curves';
+import {
+	createPersistedComposition,
+	normalizeComposition,
+	takeRingsLinked
+} from './composition-persistence.svelte';
+import { DEFAULT_COMPOSITION, DEFAULT_RING_PATH } from './default';
+import { FOUR_RINGS_WITH_MORPH, MORPH_JUST_CREATED } from './fixtures/saved-projects';
+import { history } from './history.svelte';
+import { switchLocale } from './locale.svelte';
+import { pathLibrary } from './path-library';
+import { flushPersistedWrites } from './persisted.svelte';
+import { resolveRing } from './ring-curves';
 
 function makeComposition(): Composition {
 	return {
@@ -14,8 +25,8 @@ function makeComposition(): Composition {
 			{
 				id: 'test-ring',
 				color: '#000000',
-				templatePath: { cmds: ['M', 'L'], crds: [0, 0, 10, 10] },
-				secondaryTemplatePath: null,
+				curveId: 'builtin-0',
+				arrivalCurveId: null,
 				morphT: 0,
 				ringHeight: 0.4
 			}
@@ -24,6 +35,28 @@ function makeComposition(): Composition {
 		fullPalettes: [{ colors: ['#000', '#fff'] }]
 	};
 }
+
+const LINE: Path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
+
+type SavedComposition = Record<string, unknown> & { rings: Record<string, unknown>[] };
+
+/** A composition as saved while each ring carried its own shapes. */
+function savedWithShapes(rings?: Record<string, unknown>[]): SavedComposition {
+	const ring = {
+		id: 'test-ring',
+		color: '#000000',
+		templatePath: LINE,
+		secondaryTemplatePath: null,
+		morphT: 0,
+		ringHeight: 0.4
+	};
+	return { ...makeComposition(), rings: rings ?? [ring] };
+}
+
+/** The rings as they are drawn, as plain data. */
+const looks = (rings: Ring[]) =>
+	rings.map((ring) => resolveRing($state.snapshot(ring), $state.snapshot(pathLibrary.entries)));
+const userCurves = () => pathLibrary.entries.filter((e) => !e.builtin);
 
 const storedData = (k: string) => JSON.parse(localStorage.getItem(k) ?? 'null')?.data;
 
@@ -34,6 +67,10 @@ beforeEach(() => {
 	counter += 1;
 	key = `test-composition-${counter}`;
 	localStorage.clear();
+	switchLocale('it');
+	pathLibrary.entries = withBuiltinCurves([]);
+	flushSync();
+	history.commit();
 });
 
 describe('createPersistedComposition', () => {
@@ -190,28 +227,26 @@ describe('createPersistedComposition', () => {
 	});
 
 	it('converts a composition saved before versioning, keeping a backup of the original', () => {
-		const saved = makeComposition();
-		saved.baseRadius = 321;
-		const raw = JSON.stringify(saved);
+		const raw = JSON.stringify({ ...savedWithShapes(), baseRadius: 321 });
 		localStorage.setItem(key, raw);
 		const state = createPersistedComposition(key, makeComposition());
 		expect(state.baseRadius).toBe(321);
 		expect(state.rings[0].id).toBe('test-ring');
 		expect(localStorage.getItem(`bettona-backup:${key}:v0`)).toBe(raw);
-		expect(JSON.parse(localStorage.getItem(key) ?? 'null').$version).toBe(1);
+		expect(JSON.parse(localStorage.getItem(key) ?? 'null').$version).toBe(2);
 	});
 
 	it('keeps legacy per-ring copies when loading an old save', () => {
-		const legacy = makeComposition() as unknown as Record<string, unknown>;
+		const legacy = savedWithShapes();
 		delete legacy.copies;
-		legacy.rings = [{ ...makeComposition().rings[0], copies: 12 }];
+		legacy.rings[0].copies = 12;
 		localStorage.setItem(key, JSON.stringify(legacy));
 		const state = createPersistedComposition(key, makeComposition());
 		expect(state.copies).toBe(12);
 	});
 
 	it('saves the ids minted for legacy rings on first load', () => {
-		const legacy = makeComposition() as unknown as { rings: Record<string, unknown>[] };
+		const legacy = savedWithShapes();
 		delete legacy.rings[0].id;
 		localStorage.setItem(key, JSON.stringify(legacy));
 		const state = createPersistedComposition(key, makeComposition());
@@ -230,6 +265,194 @@ describe('createPersistedComposition', () => {
 		localStorage.setItem(key, JSON.stringify({ $version: 1, data: { baseRadius: 5 } }));
 		const state = createPersistedComposition(key, makeComposition());
 		expect($state.snapshot(state)).toEqual(makeComposition());
+	});
+});
+
+describe('a project whose rings carry their own shapes', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	const saveV1 = (rings: Record<string, unknown>[]) => {
+		const raw = JSON.stringify({ $version: 1, data: savedWithShapes(rings) });
+		localStorage.setItem(key, raw);
+		return raw;
+	};
+
+	it.each([
+		['the June mark', FOUR_RINGS_WITH_MORPH],
+		['a morph just created', MORPH_JUST_CREATED]
+	])(
+		'a project saved by the previous version looks the same and keeps a backup (%s)',
+		(_, saved) => {
+			const raw = saveV1(saved);
+			const state = createPersistedComposition(key, makeComposition());
+			expect(looks(state.rings)).toEqual(saved);
+			expect(localStorage.getItem(`bettona-backup:${key}:v1`)).toBe(raw);
+			const stored = localStorage.getItem(key) ?? '';
+			expect(JSON.parse(stored).$version).toBe(2);
+			expect(stored).not.toMatch(/templatePath/i);
+		}
+	);
+
+	it('names the new curves after the ring and the curve it starts from', () => {
+		const unnamed = { ...savedWithShapes().rings[0], id: 'x' };
+		const onBaseCurve = {
+			...unnamed,
+			id: 'y',
+			templatePath: DEFAULT_RING_PATH,
+			secondaryTemplatePath: DEFAULT_RING_PATH
+		};
+		// What is shown for a base curve is its translated name.
+		switchLocale('en');
+		saveV1([...MORPH_JUST_CREATED, unnamed, onBaseCurve]);
+		const state = createPersistedComposition(key, makeComposition());
+		expect(userCurves().map((c) => c.name)).toEqual([
+			'Petali',
+			'Petali · arrival',
+			'Ring 2',
+			'Curve 11 · arrival'
+		]);
+		expect(state.rings[2].curveId).toBe('builtin-10');
+	});
+
+	it('keeps the old save while the library cannot be written', () => {
+		const raw = saveV1(MORPH_JUST_CREATED);
+		const setItem = Storage.prototype.setItem;
+		const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+			this: Storage,
+			name: string,
+			value: string
+		) {
+			if (name === 'path-library') throw new DOMException('full', 'QuotaExceededError');
+			setItem.call(this, name, value);
+		});
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+		const state = createPersistedComposition(key, makeComposition());
+		flushSync();
+		expect(localStorage.getItem(key)).toBe(raw);
+		expect(looks(state.rings)).toEqual(MORPH_JUST_CREATED);
+
+		blocked.mockRestore();
+		flushPersistedWrites();
+		expect(storedData(key).rings[0].curveId).toBe(state.rings[0].curveId);
+		expect(storedData('path-library').entries.map((e: { id: string }) => e.id)).toContain(
+			state.rings[0].curveId
+		);
+	});
+
+	it('keeps the old library too while its backup cannot be written', () => {
+		const backup = 'bettona-backup:path-library:v1';
+		const setItem = Storage.prototype.setItem;
+		const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+			this: Storage,
+			name: string,
+			value: string
+		) {
+			if (name === backup) throw new DOMException('full', 'QuotaExceededError');
+			setItem.call(this, name, value);
+		});
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const oldCurve = { id: 'old', name: 'Vecchia', createdAt: 1, path: LINE };
+		const oldLibrary = JSON.stringify({ $version: 1, data: { entries: [oldCurve] } });
+		localStorage.setItem('path-library', oldLibrary);
+		window.dispatchEvent(
+			new StorageEvent('storage', { key: 'path-library', newValue: oldLibrary })
+		);
+		flushSync();
+
+		const raw = saveV1(MORPH_JUST_CREATED);
+		const state = createPersistedComposition(key, makeComposition());
+		flushSync();
+		flushPersistedWrites();
+		expect(userCurves().map((c) => c.name)).toEqual(['Vecchia', 'Petali', 'Petali · arrivo']);
+		expect(localStorage.getItem('path-library')).toBe(oldLibrary);
+		expect(localStorage.getItem(key)).toBe(raw);
+
+		blocked.mockRestore();
+		flushPersistedWrites();
+		expect(localStorage.getItem(backup)).toBe(oldLibrary);
+		expect(storedData('path-library').entries.map((e: { id: string }) => e.id)).toContain(
+			state.rings[0].curveId
+		);
+		expect(storedData(key).rings[0].curveId).toBe(state.rings[0].curveId);
+	});
+
+	it('converting is not an undo step', () => {
+		const before = history.latestStepId;
+		saveV1(MORPH_JUST_CREATED);
+		createPersistedComposition(key, makeComposition());
+		flushSync();
+		expect(userCurves()).toHaveLength(2);
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
+	});
+
+	it('links rings of an old save written by another tab', () => {
+		const state = createPersistedComposition(key, makeComposition());
+		flushSync();
+		history.commit();
+		const before = history.latestStepId;
+		const raw = saveV1(MORPH_JUST_CREATED);
+		window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw }));
+		flushSync();
+		expect(looks(state.rings)).toEqual(MORPH_JUST_CREATED);
+		expect(userCurves().map((c) => c.name)).toEqual(['Petali', 'Petali · arrivo']);
+		expect(localStorage.getItem(`bettona-backup:${key}:v1`)).toBe(raw);
+		expect(storedData(key).rings[0].curveId).toBe(state.rings[0].curveId);
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
+	});
+
+	describe('tells once that rings now use library curves', () => {
+		beforeEach(() => {
+			takeRingsLinked();
+		});
+		const saveV2 = () =>
+			localStorage.setItem(key, JSON.stringify({ $version: 2, data: makeComposition() }));
+
+		it('when saved rings are converted at load', () => {
+			saveV1(MORPH_JUST_CREATED);
+			createPersistedComposition(key, makeComposition());
+			expect(takeRingsLinked()).toBe(true);
+			expect(takeRingsLinked()).toBe(false);
+		});
+		it('when their curves were already in the library', () => {
+			saveV1(FOUR_RINGS_WITH_MORPH);
+			createPersistedComposition(key, makeComposition());
+			expect(userCurves()).toEqual([]);
+			expect(takeRingsLinked()).toBe(true);
+		});
+		it.each([
+			['on a first visit', () => {}],
+			['on data already converted', saveV2],
+			['on rings without a shape', () => void saveV1([{ id: 'a', templatePath: null }])],
+			['on data that is not a project', () => localStorage.setItem(key, '{"rings":3}')]
+		])('but not %s', (_label, save) => {
+			save();
+			createPersistedComposition(key, makeComposition());
+			expect(takeRingsLinked()).toBe(false);
+		});
+		it('but not for an old save another tab writes', () => {
+			const state = createPersistedComposition(key, makeComposition());
+			const raw = saveV1(MORPH_JUST_CREATED);
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw }));
+			expect(looks(state.rings)).toEqual(MORPH_JUST_CREATED);
+			expect(takeRingsLinked()).toBe(false);
+		});
+	});
+
+	it('leaves a ring alone when its curve is not in the library', () => {
+		const ring = { ...makeComposition().rings[0], curveId: 'gone' };
+		localStorage.setItem(
+			key,
+			JSON.stringify({ $version: 2, data: { ...makeComposition(), rings: [ring] } })
+		);
+		const state = createPersistedComposition(key, makeComposition());
+		expect(state.rings[0].curveId).toBe('gone');
+		expect(looks(state.rings)[0].templatePath).toBeNull();
+		expect(localStorage.getItem(`bettona-backup:${key}:v2`)).toBeNull();
 	});
 });
 

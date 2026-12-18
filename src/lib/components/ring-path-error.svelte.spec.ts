@@ -1,14 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { RingPathError } from '$lib/state/composition';
+import type { RingCurveError } from '$lib/state/curve-links';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { ringPathErrorText } from './ring-path-error';
 
-const ERRORS: RingPathError[] = [
+const ERRORS: RingCurveError[] = [
 	'commands-mismatch',
 	'coordinates-mismatch',
 	'ring-not-found',
-	'primary-needed-by-morph',
-	'arrival-needs-remove',
+	'curve-not-found',
 	'primary-missing'
 ];
 
@@ -25,10 +24,15 @@ describe('ringPathErrorText', () => {
 		expect(italian).not.toMatch(/path|slot|target/i);
 	});
 
+	it('says that a curve is gone', () => {
+		switchLocale('it');
+		expect(ringPathErrorText('curve-not-found')).toBe('Questa curva non è più in libreria.');
+	});
+
 	it('gives both kinds of mismatch the same explanation', () => {
 		switchLocale('it');
 		expect(ringPathErrorText('commands-mismatch')).toBe(
-			'Questa forma non è compatibile con il morph: deve avere lo stesso numero di punti e gli stessi tipi di tratto della forma di partenza.'
+			'Questa forma non è compatibile con il morph: deve avere lo stesso numero di punti della forma di partenza.'
 		);
 		expect(ringPathErrorText('coordinates-mismatch')).toBe(ringPathErrorText('commands-mismatch'));
 	});

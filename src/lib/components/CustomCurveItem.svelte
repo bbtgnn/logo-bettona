@@ -5,14 +5,9 @@
 	import { CaretDown, CaretRight, Trash, Copy, PencilSimple } from 'phosphor-svelte';
 	import RingCanvas from './RingCanvas.svelte';
 	import PathThumbnail from './PathThumbnail.svelte';
-	import {
-		updateEntryPath,
-		renameEntry,
-		removeEntry,
-		duplicateEntry,
-		updateEntryGridOptions
-	} from '$lib/state/path-library';
-	import { deleteWithUndo } from '$lib/state/undo-toast';
+	import { renameEntry, duplicateEntry, updateEntryGridOptions } from '$lib/state/path-library';
+	import { deleteCurveWithUndo, editLibraryCurve } from '$lib/state/curve-actions';
+	import { curveName } from '$lib/state/curve-name';
 	import { m } from '$lib/paraglide/messages';
 	import type { PathLibraryEntry, Path } from '$lib/types';
 	import { DEFAULT_GRID_OPTIONS } from '$lib/types';
@@ -31,11 +26,7 @@
 	let renaming = $state(false);
 
 	function handlePathChange(path: Path) {
-		updateEntryPath(entry.id, path);
-	}
-
-	function deleteEntry() {
-		deleteWithUndo(m.toast_curve_deleted({ name: entry.name }), () => removeEntry(entry.id));
+		editLibraryCurve(entry.id, path);
 	}
 
 	function commitRename(value: string) {
@@ -77,8 +68,8 @@
 				class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs hover:bg-muted"
 				onclick={() => onselect(entry.id)}
 			>
-				<PathThumbnail path={entry.path} secondaryPath={entry.secondaryPath} size={20} />
-				<span class="truncate">{entry.name}</span>
+				<PathThumbnail path={entry.path} size={20} />
+				<span class="truncate">{curveName(entry)}</span>
 			</button>
 			<Button
 				variant="ghost"
@@ -107,7 +98,7 @@
 			class="h-7 w-7 text-muted-foreground hover:text-destructive"
 			aria-label={m.common_delete()}
 			data-testid="custom-delete-{entry.id}"
-			onclick={deleteEntry}
+			onclick={() => deleteCurveWithUndo(entry)}
 		>
 			<Trash size={14} />
 		</Button>

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import paper from 'paper';
 import { buildRingPath } from './bend';
-import type { Ring, Path } from '$lib/types';
+import type { DrawableRing, Path } from '$lib/types';
 
 let scope: paper.PaperScope;
 
@@ -16,7 +16,7 @@ const rectPath: Path = {
 	crds: [0, 0, 100, 0, 100, 50, 0, 50]
 };
 
-const baseRing = (overrides: Partial<Ring> = {}): Ring => ({
+const baseRing = (overrides: Partial<DrawableRing> = {}): DrawableRing => ({
 	id: 'test-ring',
 	color: '#000000',
 	ringHeight: 0.5,
@@ -91,11 +91,7 @@ describe('buildRingPath', () => {
 			// C 10,0 40,0 50,50  (cp1=(10,0), cp2=(40,0), end=(50,50))
 			// C 60,100 90,100 100,50  (cp1=(60,100), cp2=(90,100), end=(100,50))
 			cmds: ['M', 'C', 'C'],
-			crds: [
-				0, 50,
-				10, 0, 40, 0, 50, 50,
-				60, 100, 90, 100, 100, 50
-			]
+			crds: [0, 50, 10, 0, 40, 0, 50, 50, 60, 100, 90, 100, 100, 50]
 		};
 
 		const ring = baseRing({ templatePath: smoothPath });

@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { flushSync } from 'svelte';
-import { createPersisted, holdWritesWhile, type PersistedOptions } from './persisted.svelte';
+import {
+	asConversion,
+	createPersisted,
+	flushPersistedWrites,
+	holdWritesWhile,
+	savedData,
+	type PersistedOptions
+} from './persisted.svelte';
 import { history } from './history.svelte';
 
 type Doc = { n: number; label: string; temp?: number };
@@ -178,6 +185,24 @@ describe('createPersisted: other tabs', () => {
 });
 
 describe('createPersisted: data saved by a newer version of the app', () => {
+	// First: the flag stays up once any store of this module is superseded.
+	it('says this tab no longer saves, only once a newer version has written', () => {
+		const key = freshKey();
+		const state = make(key);
+		localStorage.setItem(key, JSON.stringify({ n: 9, label: 'pre-versioning' }));
+		flushSync(() => (state.n = 1));
+		const changes: boolean[] = [];
+		const stop = $effect.root(() => {
+			$effect(() => void changes.push(savedData.outdated));
+		});
+		flushSync();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const newer = envelope({ n: 50, label: 'v2' }, 2);
+		window.dispatchEvent(new StorageEvent('storage', { key, newValue: newer }));
+		flushSync();
+		expect(changes).toEqual([false, true]);
+		stop();
+	});
 	it('does not apply it from another tab and never writes over it', () => {
 		const key = freshKey();
 		const state = make(key);
@@ -294,5 +319,232 @@ describe('createPersisted: undo history', () => {
 		expect($state.snapshot(state.rings)).toEqual([{ id: 'a', height: 1 }, both[1]]);
 		expect(history.redo()).toBe(true);
 		expect($state.snapshot(state.rings)).toEqual(both);
+	});
+});
+
+describe('createPersisted: savedAfter', () => {
+	const failFor = (blocked: () => string) => {
+		const real = Storage.prototype.setItem;
+		return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+			this: Storage,
+			k,
+			v
+		) {
+			if (k === blocked()) throw new DOMException('full', 'QuotaExceededError');
+			return real.call(this, k, v);
+		});
+	};
+
+	it('writes the stores it depends on first', () => {
+		const depKey = freshKey();
+		const key = freshKey();
+		const dep = make(depKey);
+		const state = make(key, { savedAfter: [dep] });
+		flushSync();
+		const setItem = vi.spyOn(Storage.prototype, 'setItem');
+		flushSync(() => {
+			state.n = 1;
+			dep.n = 1;
+		});
+		const order = setItem.mock.calls.map(([k]) => k).filter((k) => k === depKey || k === key);
+		expect(order).toEqual([depKey, key]);
+	});
+	it('does not write while a store it depends on cannot be saved, and catches up later', () => {
+		const depKey = freshKey();
+		const key = freshKey();
+		const dep = make(depKey);
+		const state = make(key, { savedAfter: [dep] });
+		flushSync();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const blocker = failFor(() => depKey);
+		flushSync(() => {
+			state.n = 7;
+			dep.n = 8;
+		});
+		expect(localStorage.getItem(key)).toBeNull();
+		expect(state.n).toBe(7);
+		blocker.mockRestore();
+		flushPersistedWrites();
+		expect(stored(depKey).data.n).toBe(8);
+		expect(stored(key).data.n).toBe(7);
+	});
+	it('keeps an old save as stored, with its backup, while a store it depends on cannot be saved', () => {
+		const depKey = freshKey();
+		const key = freshKey();
+		const raw = JSON.stringify({ n: 5, label: 'old' });
+		localStorage.setItem(key, raw);
+		const dep = make(depKey);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const blocker = failFor(() => depKey);
+		const state = make(key, {
+			savedAfter: [dep],
+			normalize: (data) => {
+				dep.n = 3;
+				return normalizeDoc(data);
+			}
+		});
+		expect(localStorage.getItem(key)).toBe(raw);
+		expect(localStorage.getItem(`bettona-backup:${key}:v0`)).toBe(raw);
+		blocker.mockRestore();
+		flushPersistedWrites();
+		expect(stored(depKey).data.n).toBe(3);
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 5, label: 'old' } });
+		expect(state.n).toBe(5);
+	});
+	it('a store whose content is already saved does not stop the ones that depend on it', () => {
+		const dep = make(freshKey());
+		const key = freshKey();
+		const state = make(key, { savedAfter: [dep] });
+		flushSync(() => (state.n = 2));
+		expect(stored(key).data.n).toBe(2);
+	});
+});
+
+describe('createPersisted: a rewrite that did not happen stays pending', () => {
+	const failFor = (blocked: () => string) => {
+		const real = Storage.prototype.setItem;
+		return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+			this: Storage,
+			k,
+			v
+		) {
+			if (k === blocked()) throw new DOMException('full', 'QuotaExceededError');
+			return real.call(this, k, v);
+		});
+	};
+	const oldRaw = JSON.stringify({ n: 5, label: 'old' });
+	const backupOf = (key: string, label = 'v0') => `bettona-backup:${key}:${label}`;
+
+	it('retries its own write after it failed at load', () => {
+		const key = freshKey();
+		localStorage.setItem(key, oldRaw);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const blocker = failFor(() => key);
+		make(key);
+		expect(localStorage.getItem(key)).toBe(oldRaw);
+		blocker.mockRestore();
+		flushPersistedWrites();
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 5, label: 'old' } });
+		expect(localStorage.getItem(backupOf(key))).toBe(oldRaw);
+	});
+	it('writes nothing while only the conversion waits for a backup, then catches up with it', () => {
+		const key = freshKey();
+		localStorage.setItem(key, oldRaw);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const blocker = failFor(() => backupOf(key));
+		make(key);
+		flushSync();
+		flushPersistedWrites();
+		expect(localStorage.getItem(key)).toBe(oldRaw);
+		blocker.mockRestore();
+		flushPersistedWrites();
+		expect(localStorage.getItem(backupOf(key))).toBe(oldRaw);
+		expect(stored(key).$version).toBe(1);
+	});
+	it('writes a real change even when the backup still cannot be saved', () => {
+		const key = freshKey();
+		localStorage.setItem(key, oldRaw);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		failFor(() => backupOf(key));
+		const state = make(key);
+		flushSync(() => (state.n = 9));
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 9, label: 'old' } });
+	});
+	describe('a conversion of one store that adds to another', () => {
+		/** Both stores saved at version 0; converting the second adds to the first. */
+		function convertBoth(blocked: (depKey: string, key: string) => string[]) {
+			const depKey = freshKey();
+			const key = freshKey();
+			localStorage.setItem(depKey, oldRaw);
+			localStorage.setItem(key, oldRaw);
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const names = blocked(depKey, key);
+			const real = Storage.prototype.setItem;
+			const blocker = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+				this: Storage,
+				k,
+				v
+			) {
+				if (names.includes(k)) throw new DOMException('full', 'QuotaExceededError');
+				return real.call(this, k, v);
+			});
+			const dep = make(depKey);
+			flushSync();
+			const state = make(key, {
+				savedAfter: [dep],
+				normalize: (data) => {
+					asConversion(dep, () => (dep.label = 'added'));
+					return normalizeDoc(data);
+				}
+			});
+			flushSync();
+			flushPersistedWrites();
+			return { depKey, key, dep, state, blocker };
+		}
+
+		it('is still the converted value: the stored one waits for its backup', () => {
+			const { depKey, key, dep, blocker } = convertBoth((d) => [backupOf(d)]);
+			expect(dep.label).toBe('added');
+			expect(localStorage.getItem(depKey)).toBe(oldRaw);
+			expect(localStorage.getItem(key)).toBe(oldRaw);
+
+			blocker.mockRestore();
+			flushPersistedWrites();
+			expect(localStorage.getItem(backupOf(depKey))).toBe(oldRaw);
+			expect(stored(depKey).data).toEqual({ n: 5, label: 'added' });
+			expect(stored(key).$version).toBe(1);
+		});
+		it('is written, backup or not, as soon as a real change refers to it', () => {
+			const { depKey, key, state } = convertBoth((d, k) => [backupOf(d), backupOf(k)]);
+			expect(localStorage.getItem(depKey)).toBe(oldRaw);
+			flushSync(() => (state.n = 9));
+			expect(stored(key).data).toEqual({ n: 9, label: 'old' });
+			expect(stored(depKey).data).toEqual({ n: 5, label: 'added' });
+		});
+		it('does not hide a real change already made to the other store', () => {
+			const key = freshKey();
+			localStorage.setItem(key, oldRaw);
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			failFor(() => backupOf(key));
+			const state = make(key);
+			state.n = 9;
+			asConversion(state, () => (state.label = 'added'));
+			flushSync();
+			expect(stored(key).data).toEqual({ n: 9, label: 'added' });
+		});
+	});
+	it('backs up and rewrites an older version written by another tab', () => {
+		const key = freshKey();
+		const state = make(key);
+		flushSync();
+		const remote = JSON.stringify({ n: 4, label: 'r' });
+		localStorage.setItem(key, remote);
+		window.dispatchEvent(new StorageEvent('storage', { key, newValue: remote }));
+		expect(state.n).toBe(4);
+		expect(localStorage.getItem(backupOf(key))).toBe(remote);
+		expect(stored(key)).toEqual({ $version: 1, data: { n: 4, label: 'r' } });
+	});
+	it('writes the stores it depends on even while writes are held, on flush', () => {
+		const depKey = freshKey();
+		const key = freshKey();
+		const dep = make(depKey);
+		const state = make(key, { savedAfter: [dep] });
+		flushSync();
+		const release = holdWritesWhile(() => true);
+		try {
+			flushSync(() => {
+				dep.n = 2;
+				state.n = 1;
+			});
+			expect(localStorage.getItem(key)).toBeNull();
+			flushPersistedWrites();
+			expect(stored(depKey).data.n).toBe(2);
+			expect(stored(key).data.n).toBe(1);
+		} finally {
+			release();
+		}
+	});
+	it('throws when savedAfter holds a state that is not persisted', () => {
+		expect(() => make(freshKey(), { savedAfter: [{}] })).toThrow(/not persisted/);
 	});
 });

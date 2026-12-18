@@ -6,6 +6,7 @@
 	import type { PathLibraryEntry, Ring } from '$lib/types';
 	import type { ApplyTarget } from '$lib/state/path-library';
 	import { composition } from '$lib/state/composition';
+	import { curveName } from '$lib/state/curve-name';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { m } from '$lib/paraglide/messages';
 	import { untrack } from 'svelte';
@@ -57,8 +58,8 @@
 		{#if entry}
 			<div class="mt-4 space-y-4">
 				<div class="flex items-center gap-3 rounded border p-2">
-					<PathThumbnail path={entry.path} secondaryPath={entry.secondaryPath} size={64} />
-					<div class="text-sm font-medium">{entry.name}</div>
+					<PathThumbnail path={entry.path} size={64} />
+					<div class="text-sm font-medium">{curveName(entry)}</div>
 				</div>
 
 				<div class="flex flex-col gap-2" role="radiogroup">

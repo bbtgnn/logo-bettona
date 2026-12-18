@@ -38,6 +38,7 @@ type Entry = { handle: UndoableHandle; base: string; suspended: boolean };
 const entries = new Map<string, Entry>();
 // Reactive so that registering or releasing a suspension re-runs every store's effect.
 const suspensions = $state<Array<() => boolean>>([]);
+const repairs: Array<() => void> = [];
 let undoStack = $state.raw<Step[]>([]);
 let redoStack = $state.raw<Step[]>([]);
 let pending: Omit<Step, 'id'> | null = null;
@@ -56,6 +57,14 @@ export function suspendHistoryWhile(predicate: () => boolean): () => void {
 		const index = suspensions.indexOf(predicate);
 		if (index >= 0) suspensions.splice(index, 1);
 	};
+}
+
+/**
+ * Runs `repair` after each undo or redo, once every store of the step is put back: what it
+ * changes, in any store, belongs to that move and is never a step of its own.
+ */
+export function onStepPutBack(repair: () => void): void {
+	repairs.push(repair);
 }
 
 /** Applies the `from` → `to` difference to `current` (all snapshots). */
@@ -105,8 +114,8 @@ function commit(): number | null {
 	return step.id;
 }
 
-// The baseline is read right after the restore: the effect that follows finds no
-// difference, so putting a step back is never recorded as a new step.
+// The baselines are read right after the restore and the repairs: the effects that follow
+// find no difference, so putting a step back is never recorded as a new step.
 // Returns what each store held right before and after: the opposite move starts from
 // these, so a value tuned during playback after the step was made is not lost by an undo
 // followed by a redo (or the other way round).
@@ -118,9 +127,12 @@ function applyStep(from: Snapshots, to: Snapshots): { previous: Snapshots; appli
 		if (entry === undefined) continue;
 		const current = untrack(() => entry.handle.snapshot());
 		entry.handle.restore(mergeSnapshot(current, from[key], to[key]));
-		rebase(entry);
 		previous[key] = current;
-		applied[key] = entry.base;
+	}
+	untrack(() => repairs.forEach((repair) => repair()));
+	for (const [key, entry] of entries) {
+		rebase(entry);
+		if (key in to) applied[key] = entry.base;
 	}
 	return { previous, applied };
 }
@@ -181,8 +193,8 @@ export const history = {
 
 /**
  * Runs `fn`, then makes every store's current value its baseline: changes the app makes
- * on its own (builtin curves, lazily created tracks, the playhead, Stop) never become
- * steps. A pending step stays open, without them.
+ * on its own (curves added by a conversion, lazily created tracks, the playhead, Stop) never
+ * become steps. A pending step stays open, without them.
  */
 export function withoutHistory(fn: () => void): void {
 	// A user edit its store's effect has not seen yet (effects run in the microtask after

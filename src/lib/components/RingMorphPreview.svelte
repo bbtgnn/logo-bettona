@@ -1,6 +1,6 @@
 <script lang="ts">
 	import paper from 'paper';
-	import type { Composition, Path } from '$lib/types';
+	import type { DrawableComposition, Path } from '$lib/types';
 	import { createRenderPipeline } from '$lib/geometry/render-pipeline';
 	import { paperCanvas } from './paper-canvas.svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
@@ -42,7 +42,7 @@
 			hasError = true;
 			return;
 		}
-		const comp: Composition = {
+		const comp: DrawableComposition = {
 			baseRadius,
 			ringIncrement,
 			copies,
@@ -62,7 +62,11 @@
 		};
 		try {
 			scope.project.clear();
-			pipeline.render({ composition: comp, scope, viewport: { width: size, height: size, padding: 20 } });
+			pipeline.render({
+				composition: comp,
+				scope,
+				viewport: { width: size, height: size, padding: 20 }
+			});
 			hasError = false;
 		} catch {
 			hasError = true;

@@ -1,7 +1,6 @@
 import { untrack } from 'svelte';
 import {
 	composition,
-	createRingMorphTarget,
 	removeRingMorphTarget,
 	removeRingFromComposition,
 	setRingMorphT,
@@ -22,9 +21,11 @@ import type {
 	DataSeriesConfig
 } from './animation-drivers/types';
 import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
+import { createArrivalCurve } from './curve-links';
+import { restoreCitedCurves } from './curve-recovery.svelte';
 import { keyframes } from './keyframes.svelte';
 import { KALEIDO_PARAMS } from './kaleidoscope-params';
-import { createPersisted, holdWritesWhile } from './persisted.svelte';
+import { createPersisted, flushPersistedWrites, holdWritesWhile } from './persisted.svelte';
 import { ringLabel } from './ring-label';
 import { suspendHistoryWhile, withoutHistory } from './history.svelte';
 import {
@@ -111,6 +112,27 @@ holdWritesWhile(() => animationState.isPlaying);
 // For the same reason playback is not undoable: the history records nothing while it
 // runs, and what it changed becomes the baseline once it stops, without a step.
 suspendHistoryWhile(() => animationState.isPlaying);
+
+// A curve linked during playback is in no step and not saved yet: another tab's write can
+// remove it. It is put back when playback ends, however it ends, or when the page is hidden
+// or closed, which saves the held changes while the animation is still playing.
+if (typeof window !== 'undefined') {
+	const restore = () => withoutHistory(restoreCitedCurves);
+	$effect.root(() => {
+		$effect(() => {
+			if (!animationState.isPlaying) untrack(restore);
+		});
+	});
+	const restoreAndSave = () => {
+		if (!animationState.isPlaying) return;
+		restore();
+		flushPersistedWrites();
+	};
+	window.addEventListener('pagehide', restoreAndSave);
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState === 'hidden') restoreAndSave();
+	});
+}
 
 let lastRingCount = 0;
 let animatedIndices: number[] = [];
@@ -200,7 +222,7 @@ function clamp01(value: number): number {
 
 function getMorphRingIndices(): number[] {
 	return composition.rings
-		.map((ring, index) => (ring.secondaryTemplatePath ? index : -1))
+		.map((ring, index) => (ring.arrivalCurveId != null ? index : -1))
 		.filter((index) => index >= 0);
 }
 
@@ -569,16 +591,15 @@ export function stopAnimation(resetProgress = true) {
 }
 
 /**
- * Create a ring morph target and seed its default animation: an armed morphT track
+ * Give a ring an arrival shape and seed its default animation: an armed morphT track
  * easing from 0 to 1 across the timeline (bezier ease-out/ease-in via addKeyframe's
  * default handles). This is the "a morph IS keyframes" policy — composition.ts stays
- * pure geometry; the keyframe seeding lives here.
+ * pure geometry; the keyframe seeding lives here. A ring without a starting shape gets
+ * neither.
  */
 export function createRingMorph(index: number): void {
-	createRingMorphTarget(index);
-	const ring = composition.rings[index];
-	if (!ring) return;
-	const id = `ring.${ring.id}.morphT`;
+	if (!createArrivalCurve(index)) return;
+	const id = `ring.${composition.rings[index].id}.morphT`;
 	keyframes.ensureTrack(id);
 	keyframes.setTrackEnabled(id, true);
 	keyframes.addKeyframe(id, { time: 0, value: 0, interp: 'bezier' });

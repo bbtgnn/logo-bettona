@@ -2,10 +2,10 @@ import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import LibraryPickerSheet from './LibraryPickerSheet.svelte';
-import { pathLibrary, saveEntry } from '$lib/state/path-library';
+import { addCurve, pathLibrary } from '$lib/state/path-library';
 import { switchLocale } from '$lib/state/locale.svelte';
 import type { PathLibraryEntry } from '$lib/types';
-import type { ApplySlot } from '$lib/state/path-library';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
 
 const PATH = { cmds: ['M', 'L', 'Z'] as ('M' | 'L' | 'Z')[], crds: [0, 0, 10, 0] };
 
@@ -13,28 +13,25 @@ describe('LibraryPickerSheet', () => {
 	beforeEach(() => {
 		switchLocale('en');
 		pathLibrary.entries = [];
-		saveEntry(PATH, null);
+		addCurve({ name: 'Mine', path: PATH });
 	});
 
-	it('with a single slot, hides the slot chooser and applies that slot', async () => {
-		let applied: { entry: PathLibraryEntry; slot: ApplySlot } | null = null;
+	it('applies the chosen curve after the confirmation', async () => {
+		let applied: PathLibraryEntry | null = null;
 		render(LibraryPickerSheet, {
 			open: true,
-			slots: ['template'],
-			onapply: (entry: PathLibraryEntry, slot: ApplySlot) => (applied = { entry, slot })
+			onapply: (entry: PathLibraryEntry) => (applied = entry)
 		});
 		await userEvent.click(page.getByTestId(`library-picker-entry-${pathLibrary.entries[0].id}`));
-		expect(page.getByText('Apply to', { exact: true }).query()).toBeNull(); // no fieldset legend
+		expect(applied).toBeNull();
 		await userEvent.click(page.getByTestId('library-picker-confirm'));
 		expect(applied).not.toBeNull();
-		expect(applied!.slot).toBe('template');
+		expect(applied!.id).toBe(pathLibrary.entries[0].id);
 	});
 
-	it('by default shows all three shapes to apply to', async () => {
+	it('shows the base curves with their translated names', async () => {
+		pathLibrary.entries = withBuiltinCurves([]);
 		render(LibraryPickerSheet, { open: true, onapply: () => {} });
-		await userEvent.click(page.getByTestId(`library-picker-entry-${pathLibrary.entries[0].id}`));
-		await expect.element(page.getByText('Apply to', { exact: true })).toBeInTheDocument();
-		await expect.element(page.getByText('Starting shape')).toBeInTheDocument();
-		await expect.element(page.getByText('Arrival shape')).toBeInTheDocument();
+		await expect.element(page.getByText('Curve 1', { exact: true })).toBeInTheDocument();
 	});
 });

@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import { animationState, stopAnimation, togglePlay } from './animation';
 import { history, registerUndoable } from './history.svelte';
 import { dismissToast, toasts } from './toasts.svelte';
-import { deleteWithUndo } from './undo-toast';
+import { deleteWithUndo, withUndoNotice } from './undo-toast';
 
 const store = $state({ name: 'x', items: ['a', 'b', 'c'] });
 registerUndoable({
@@ -52,5 +52,27 @@ describe('deleteWithUndo', () => {
 		expect(animationState.isPaused).toBe(true);
 		latestNotice().action!.run();
 		expect($state.snapshot(store)).toEqual({ name: 'played', items: ['a', 'b', 'c'] });
+	});
+});
+
+describe('withUndoNotice', () => {
+	it('shows the message the action returns, with Undo', () => {
+		withUndoNotice(() => {
+			store.items = ['a'];
+			return `${store.items.length} left`;
+		});
+		expect(latestNotice().message).toBe('1 left');
+		latestNotice().action!.run();
+		expect(store.items).toEqual(['a', 'b', 'c']);
+	});
+	it('shows nothing without a message, and the change is still a step of its own', () => {
+		store.name = 'y';
+		withUndoNotice(() => {
+			store.items = [];
+			return null;
+		});
+		expect(toasts.items).toEqual([]);
+		expect(history.undo()).toBe(true);
+		expect($state.snapshot(store)).toEqual({ name: 'y', items: ['a', 'b', 'c'] });
 	});
 });

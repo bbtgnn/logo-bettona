@@ -101,6 +101,30 @@ describe('history', () => {
 		expect(h.history.canRedo).toBe(true);
 	});
 
+	it('what a repair changes after an undo is neither a step nor the end of redo', async () => {
+		const h = await freshHistory();
+		const a = fakeStore(h, 'a', { v: 0 });
+		const b = fakeStore(h, 'b', { w: 0 });
+		const seen: number[] = [];
+		h.onStepPutBack(() => {
+			seen.push(a.state.v);
+			b.state.w += 1;
+		});
+		a.state.v = 1;
+		settle(h);
+		expect(h.history.undo()).toBe(true);
+		settle(h);
+		expect([seen, b.state.w]).toEqual([[0], 1]);
+		expect(h.history.canUndo).toBe(false);
+		expect(h.history.redo()).toBe(true);
+		settle(h);
+		expect([seen, a.state.v, b.state.w]).toEqual([[0, 1], 1, 2]);
+		expect(h.history.canRedo).toBe(false);
+		h.history.undo();
+		expect(a.state.v).toBe(0);
+		expect(h.history.canUndo).toBe(false);
+	});
+
 	it('drops the redo steps when a new change follows an undo', async () => {
 		const h = await freshHistory();
 		const { state } = fakeStore(h, 'a', { v: 0 });

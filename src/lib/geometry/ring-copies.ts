@@ -1,4 +1,4 @@
-import type { Ring } from '$lib/types';
+import type { RingBase } from '$lib/types';
 
 /**
  * Copie effettive di un anello: `copiesOverride ?? globalCopies`. Le copie sono
@@ -7,6 +7,9 @@ import type { Ring } from '$lib/types';
  * il setter (`setRingCopiesOverride`) e la guardia del render pipeline sono i
  * proprietari del vincolo "copie >= 1".
  */
-export function resolveRingCopies(ring: Ring, globalCopies: number): number {
+export function resolveRingCopies(
+	ring: Pick<RingBase, 'copiesOverride'>,
+	globalCopies: number
+): number {
 	return ring.copiesOverride ?? globalCopies;
 }

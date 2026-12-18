@@ -13,24 +13,27 @@
 		isRingExpanded,
 		colorMode,
 		duplicateRing,
-		updateRingPathVariant,
 		setRingIncrementOverride,
 		setRingCopiesOverride,
 		composition
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
+	import {
+		applyCurveToRing,
+		editRingCurveWithNotice,
+		importCurveToRing
+	} from '$lib/state/curve-actions';
+	import { findCurve, type RingCurveError } from '$lib/state/curve-links';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
-	import { saveEntry } from '$lib/state/path-library';
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCanvas from './RingCanvas.svelte';
-	import type { Ring } from '$lib/types';
-	import type { PathLibraryEntry } from '$lib/types';
-	import type { RingPathError } from '$lib/state/composition';
-	import type { ApplySlot } from '$lib/state/path-library';
+	import RingCurveInfo from './RingCurveInfo.svelte';
+	import type { Path, PathLibraryEntry, Ring } from '$lib/types';
+	import { curveNameFromFile } from '$lib/state/curve-name';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
 
 	let gridOptions = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
@@ -49,47 +52,21 @@
 		ondrop?: (e: DragEvent) => void;
 	} = $props();
 
+	const shape = $derived(findCurve(ring.curveId)?.path ?? null);
+
 	let open = $state(false);
 	let importError = $state<string | null>(null);
-	let ringPathError = $state<RingPathError | null>(null);
-	let saveStatus = $state<string | null>(null);
-	let saveStatusTimer: ReturnType<typeof setTimeout> | null = null;
+	let ringPathError = $state<RingCurveError | null>(null);
 	let libraryOpen = $state(false);
-	let libraryApplyError = $state<RingPathError | null>(null);
+	let libraryApplyError = $state<RingCurveError | null>(null);
 
 	function deleteRing() {
 		const name = ringLabel(ring, index);
 		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
 	}
 
-	function clonePath(p: { cmds: string[]; crds: number[] }) {
-		return { cmds: [...p.cmds], crds: [...p.crds] } as NonNullable<Ring['templatePath']>;
-	}
-
-	function handleApplyFromLibrary(entry: PathLibraryEntry, slot: ApplySlot) {
-		libraryApplyError = null;
-		if (slot === 'template') {
-			const r1 = updateRingPathVariant(index, 'primary', clonePath(entry.path));
-			if (!r1.ok) libraryApplyError = r1.reason;
-		}
-	}
-
-	function showSaveStatus(msg: string) {
-		saveStatus = msg;
-		if (saveStatusTimer) clearTimeout(saveStatusTimer);
-		saveStatusTimer = setTimeout(() => {
-			saveStatus = null;
-		}, 2000);
-	}
-
-	function handleSaveToLibrary() {
-		if (!ring.templatePath) return;
-		try {
-			const entry = saveEntry(ring.templatePath, ring.secondaryTemplatePath);
-			showSaveStatus(m.editor_saved_as({ name: entry.name }));
-		} catch {
-			showSaveStatus(m.editor_library_full());
-		}
+	function handleApplyFromLibrary(entry: PathLibraryEntry) {
+		libraryApplyError = applyCurveToRing(index, 'shape', entry.id);
 	}
 
 	$effect(() => {
@@ -112,19 +89,14 @@
 			return;
 		}
 
-		ringPathError = null;
-		const result = updateRingPathVariant(index, 'primary', path);
-		if (!result.ok) {
-			ringPathError = result.reason;
-		}
+		ringPathError = importCurveToRing(index, 'shape', {
+			name: curveNameFromFile(file.name),
+			path
+		});
 	}
 
-	function applyPathFromEditor(newPath: NonNullable<Ring['templatePath']>) {
-		ringPathError = null;
-		const result = updateRingPathVariant(index, 'primary', newPath);
-		if (!result.ok) {
-			ringPathError = result.reason;
-		}
+	function applyPathFromEditor(newPath: Path) {
+		ringPathError = editRingCurveWithNotice(index, 'shape', newPath);
 	}
 </script>
 
@@ -191,7 +163,7 @@
 			</div>
 
 			<RingCanvas
-				templatePath={ring.templatePath}
+				templatePath={shape}
 				onchange={applyPathFromEditor}
 				{gridOptions}
 				ongridoptionschange={(o) => (gridOptions = o)}
@@ -201,16 +173,9 @@
 				<p class="text-xs text-destructive">{ringPathErrorText(ringPathError)}</p>
 			{/if}
 
+			<RingCurveInfo {ring} {index} />
+
 			<div class="flex flex-wrap items-center gap-2">
-				<Button
-					variant="outline"
-					size="sm"
-					onclick={handleSaveToLibrary}
-					disabled={!ring.templatePath}
-					data-testid="ring-save-to-library-{index}"
-				>
-					{m.editor_save_to_library()}
-				</Button>
 				<Button
 					variant="outline"
 					size="sm"
@@ -219,11 +184,6 @@
 				>
 					{m.editor_load_from_library()}
 				</Button>
-				{#if saveStatus}
-					<span class="text-xs text-muted-foreground" data-testid="ring-save-status-{index}">
-						{saveStatus}
-					</span>
-				{/if}
 			</div>
 
 			{#if libraryApplyError}
@@ -232,11 +192,7 @@
 				</p>
 			{/if}
 
-			<LibraryPickerSheet
-				bind:open={libraryOpen}
-				slots={['template']}
-				onapply={handleApplyFromLibrary}
-			/>
+			<LibraryPickerSheet bind:open={libraryOpen} onapply={handleApplyFromLibrary} />
 
 			<div class="flex flex-col gap-1">
 				<Label for="svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>

@@ -41,13 +41,45 @@ export type PersistedOptions<T extends object> = {
 	 * out of the undo history; a function = the fields undo records and puts back.
 	 */
 	undoable?: boolean | ((state: T) => Partial<T>);
+	/**
+	 * States of other persisted stores this one refers to (each must come from
+	 * `createPersisted`, else it throws). Before every write of this store (automatic
+	 * rewrite, write effect, `flushPersistedWrites`) each listed store is written first,
+	 * even while writes are held. If one cannot be saved, or was superseded by a newer
+	 * version, this store does not write either and tries again on its next change or
+	 * flush. So what is added is saved after what it refers to; removals are not ordered.
+	 * An automatic rewrite that did not happen stays pending and is retried the same way;
+	 * a real change here writes the pending rewrites it refers to, backup or not.
+	 */
+	savedAfter?: object[];
 };
 
-type Store = { flush: () => void };
+type Store = {
+	/**
+	 * True when reloading now would give the current value: nothing left to write, or
+	 * written. `needed`: a real change of another store refers to this value, so a pending
+	 * rewrite does not wait for its backup.
+	 */
+	flush: (needed?: boolean) => boolean;
+	asConversion: (change: () => void) => void;
+};
 
 const stores: Store[] = [];
+const storeOf = new WeakMap<object, Store>();
 // Reactive so that registering or releasing a hold re-runs every store's write effect.
 const holds = $state<Array<() => boolean>>([]);
+let outdated = $state(false);
+
+/** Reactive. */
+export const savedData = {
+	/**
+	 * True once some data in storage comes from a newer version of the app: this tab no
+	 * longer saves it, until it is reloaded.
+	 */
+	get outdated(): boolean {
+		return outdated;
+	}
+};
 
 function writesHeld(): boolean {
 	return holds.some((hold) => hold());
@@ -64,7 +96,20 @@ export function holdWritesWhile(predicate: () => boolean): () => void {
 
 /** Writes every changed store now, even while held (page hidden or unloaded). */
 export function flushPersistedWrites(): void {
+	// Every store gets its chance, even when an earlier one fails.
 	for (const store of stores) store.flush();
+}
+
+/**
+ * Runs a `change` the app makes to the persisted `state` because it is converting other
+ * saved data. While the state waits for the backup of its own conversion, what `change`
+ * does is part of it: it does not count as a change of the user's, which would be written
+ * without the backup.
+ */
+export function asConversion(state: object, change: () => void): void {
+	const store = storeOf.get(state);
+	if (store) store.asConversion(change);
+	else change();
 }
 
 if (typeof window !== 'undefined') {
@@ -100,7 +145,8 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 		normalize,
 		migrations,
 		crossTab = true,
-		undoable = true
+		undoable = true,
+		savedAfter = []
 	} = options;
 	const serialize = options.serialize ?? ((state: T) => state);
 	const fresh = () => structuredClone(initial);
@@ -135,14 +181,23 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 	const state = $state(loaded);
 	let lastSaved = JSON.stringify(serialize(loaded));
 
-	if (rewriteLabel !== null && raw !== null) {
-		// Never replace saved data automatically unless its backup was written first.
-		if (writeRaw(backupKey(key, rewriteLabel), raw)) {
-			writeRaw(key, encodeEnvelope(version, lastSaved));
-		} else {
-			console.warn(`[persisted] kept "${key}" as stored: its backup could not be written`);
-		}
-	}
+	// Writes the stores this one refers to; true only when all of them are saved.
+	// Every one is tried, whatever the others do.
+	const dependencies = savedAfter.map((dep) => {
+		const store = storeOf.get(dep);
+		if (!store)
+			throw new Error(`[persisted] "${key}": savedAfter holds a state that is not persisted`);
+		return store;
+	});
+	const dependenciesSaved = (needed: boolean): boolean =>
+		untrack(() => dependencies.map((dep) => dep.flush(needed)).every((saved) => saved));
+
+	// An automatic rewrite that has not happened yet, with the backup it needs first.
+	// It stays pending, whatever made it fail, until the converted value is written.
+	let pending: { label: string; raw: string; converted: string; backedUp: boolean } | null =
+		rewriteLabel !== null && raw !== null
+			? { label: rewriteLabel, raw, converted: lastSaved, backedUp: false }
+			: null;
 
 	// Once data saved by a newer version of the app shows up (another tab running newer
 	// code), this tab never writes this store again: it cannot read that data, and
@@ -151,6 +206,7 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 	const supersede = () => {
 		if (superseded) return;
 		superseded = true;
+		outdated = true;
 		console.warn(`[persisted] "${key}" was saved by a newer version: this tab stops saving it`);
 	};
 	const currentPrefix = `{"$version":${version},`;
@@ -162,11 +218,28 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 	};
 
 	const serialized = () => JSON.stringify(serialize($state.snapshot(state) as T));
-	const save = (next: string) => {
-		if (next === lastSaved || superseded) return;
-		if (newerVersionStored()) return supersede();
-		if (writeRaw(key, encodeEnvelope(version, next))) lastSaved = next;
+	const save = (next: string, needed = false): boolean => {
+		if (superseded) return false;
+		if (next === lastSaved && !pending) return true;
+		// A pending rewrite replaces the value it backed up: that is not a newer version's data.
+		if ((!pending || readRaw(key) !== pending.raw) && newerVersionStored()) {
+			supersede();
+			return false;
+		}
+		const mustWrite = needed || next !== pending?.converted;
+		if (pending && !pending.backedUp) {
+			if (writeRaw(backupKey(key, pending.label), pending.raw)) pending.backedUp = true;
+			// Only the conversion is waiting: keep the stored value until its backup exists.
+			// A real change is written anyway: losing the session's work is worse.
+			else if (!mustWrite) return false;
+		}
+		if (!dependenciesSaved(mustWrite)) return false;
+		if (!writeRaw(key, encodeEnvelope(version, next))) return false;
+		lastSaved = next;
+		pending = null;
+		return true;
 	};
+	if (pending) save(lastSaved);
 
 	$effect.root(() => {
 		$effect(() => {
@@ -178,7 +251,16 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 		});
 	});
 
-	stores.push({ flush: () => save(serialized()) });
+	const store: Store = {
+		flush: (needed) => save(serialized(), needed),
+		asConversion: (change) => {
+			const waiting = untrack(() => (pending?.converted === serialized() ? pending : null));
+			change();
+			if (waiting) waiting.converted = untrack(serialized);
+		}
+	};
+	stores.push(store);
+	storeOf.set(state, store);
 
 	const undoProjection = undoable === true ? serialize : undoable;
 	const registration =
@@ -199,8 +281,20 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 			try {
 				Object.assign(state, serialize(normalize(remote.data)));
 				lastSaved = JSON.stringify(serialize($state.snapshot(state) as T));
+				// An older version's value is not saved in this version yet: rewrite it here.
+				// Same-version values are never written back, so tabs do not ping-pong.
+				pending =
+					remote.from < version
+						? {
+								label: `v${remote.from}`,
+								raw: event.newValue,
+								converted: lastSaved,
+								backedUp: false
+							}
+						: null;
 				// Another tab's edit is not an undo step of this tab: it becomes the baseline.
 				registration?.rebase();
+				if (pending) save(lastSaved);
 			} catch {
 				// Malformed data from another tab: keep this tab's state.
 			}

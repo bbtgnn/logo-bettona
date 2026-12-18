@@ -91,7 +91,7 @@ test('deleting a ring offers Undo, which brings it back with its animation', asy
 	await page.getByTestId('ring-delete-0').click();
 	await expect(page.getByTestId('ring-delete-0')).toBeHidden();
 	await expect.poll(storedTracks).not.toContain('ring.r1.morphT');
-	await expect(page.getByTestId('toast')).toBeVisible();
+	await expect(page.getByTestId('toast').filter({ hasText: 'Ring 1 deleted' })).toBeVisible();
 	await page.getByTestId('toast-action').click();
 	await expect(page.getByTestId('ring-delete-0')).toBeVisible();
 	await expect.poll(storedTracks).toContain('ring.r1.morphT');
@@ -177,8 +177,11 @@ test('deleting a curve right after leaving a playing timeline offers Undo, which
 	await seed(page);
 	await page.getByTestId('nav-paths').click();
 	await page.getByTestId('tracciati-create').click();
+	// The seeded ring's arrival shape equals its starting one, so the conversion gave it a
+	// curve of its own: the library holds that one and the new one, last.
 	const deleteCurve = page.locator('[data-testid^="custom-delete-"]');
-	await expect(deleteCurve).toHaveCount(1);
+	await expect(deleteCurve).toHaveCount(2);
+	const deleteNew = page.getByTestId((await deleteCurve.last().getAttribute('data-testid'))!);
 	await expect(page.getByTestId('history-undo')).toBeEnabled();
 
 	await page.getByTestId('nav-animate').click();
@@ -188,10 +191,12 @@ test('deleting a curve right after leaving a playing timeline offers Undo, which
 	await page.getByTestId('nav-paths').click();
 	await expect(page.getByTestId('history-undo')).toBeEnabled();
 
-	await deleteCurve.click();
-	await expect(deleteCurve).toHaveCount(0);
-	await page.getByTestId('toast-action').click();
+	await deleteNew.click();
+	await expect(deleteNew).toHaveCount(0);
 	await expect(deleteCurve).toHaveCount(1);
+	await page.getByTestId('toast-action').click();
+	await expect(deleteNew).toHaveCount(1);
+	await expect(deleteCurve).toHaveCount(2);
 });
 
 test('deleting a ring right after leaving a playing timeline offers Undo, which brings it back', async ({

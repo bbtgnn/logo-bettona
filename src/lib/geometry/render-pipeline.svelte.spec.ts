@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import paper from 'paper';
-import type { Composition, Path } from '$lib/types';
+import type { DrawableComposition, Path } from '$lib/types';
 import { createRenderPipeline, RenderPipelineError, computeRestScale } from './render-pipeline';
 
 let scope: paper.PaperScope;
@@ -27,14 +27,10 @@ const incompatiblePath: Path = {
 
 const petalPath: Path = {
 	cmds: ['M', 'C', 'C'],
-	crds: [
-		0, 100,
-		0, 80, 5, 50, 10, 30,
-		20, 25, 30, 30, 40, 60
-	]
+	crds: [0, 100, 0, 80, 5, 50, 10, 30, 20, 25, 30, 30, 40, 60]
 };
 
-const composition: Composition = {
+const composition: DrawableComposition = {
 	baseRadius: 100,
 	ringIncrement: 60,
 	copies: 4,
@@ -195,7 +191,7 @@ describe('createRenderPipeline().render', () => {
 
 	it('skips all rings and warns when composition.copies is non-positive', () => {
 		const pipeline = createRenderPipeline();
-		const throwingComposition: Composition = {
+		const throwingComposition: DrawableComposition = {
 			...composition,
 			copies: 0
 		};
@@ -214,7 +210,7 @@ describe('createRenderPipeline().render', () => {
 
 	it('clears previous scene when rendering twice on the same scope', () => {
 		const pipeline = createRenderPipeline();
-		const secondComposition: Composition = {
+		const secondComposition: DrawableComposition = {
 			...composition,
 			rings: [{ ...composition.rings[0], templatePath: null }, composition.rings[1]]
 		};
@@ -274,7 +270,7 @@ describe('createRenderPipeline().render', () => {
 		const pipeline = createRenderPipeline();
 		expect(() =>
 			pipeline.render({
-				composition: { ...composition, rings: null } as unknown as Composition,
+				composition: { ...composition, rings: null } as unknown as DrawableComposition,
 				scope,
 				viewport: { width: 600, height: 600, padding: 32 }
 			})
@@ -401,25 +397,31 @@ describe('createRenderPipeline().render', () => {
 	it('applies zoneDrive deformation when ring.zoneDrive is set', () => {
 		const pipeline = createRenderPipeline();
 		const drive = { bassPush: 5, midPush: 3, trebleRetract: 2, trebleVibrate: 1 };
-		const comp: Composition = {
+		const comp: DrawableComposition = {
 			baseRadius: 100,
 			ringIncrement: 60,
 			copies: 4,
 			aspectRatio: '1:1',
-			rings: [{
-				id: 'test-ring',
-				color: '#ff0000',
-				templatePath: petalPath,
-				secondaryTemplatePath: null,
-				morphT: 0,
-				ringHeight: 0.4,
-				zoneDrive: drive
-			}],
+			rings: [
+				{
+					id: 'test-ring',
+					color: '#ff0000',
+					templatePath: petalPath,
+					secondaryTemplatePath: null,
+					morphT: 0,
+					ringHeight: 0.4,
+					zoneDrive: drive
+				}
+			],
 			monochromePalettes: [{ primary: '#000', secondary: '#fff', background: '#fff' }],
 			fullPalettes: [{ colors: ['#000', '#fff'] }]
 		};
 		// Should render without throwing and produce 1 rendered ring
-		const result = pipeline.render({ composition: comp, scope, viewport: { width: 600, height: 600 } });
+		const result = pipeline.render({
+			composition: comp,
+			scope,
+			viewport: { width: 600, height: 600 }
+		});
 		expect(result.renderedCount).toBe(1);
 		expect(result.skippedCount).toBe(0);
 	});
@@ -428,17 +430,31 @@ describe('createRenderPipeline().render', () => {
 		const pipeline1 = createRenderPipeline();
 		const pipeline2 = createRenderPipeline();
 
-		const compWithDrive: Composition = {
+		const compWithDrive: DrawableComposition = {
 			...composition,
-			rings: [{ ...composition.rings[0], templatePath: petalPath, zoneDrive: { bassPush: 0, midPush: 0, trebleRetract: 0, trebleVibrate: 0 } }]
+			rings: [
+				{
+					...composition.rings[0],
+					templatePath: petalPath,
+					zoneDrive: { bassPush: 0, midPush: 0, trebleRetract: 0, trebleVibrate: 0 }
+				}
+			]
 		};
-		const compNoDrive: Composition = {
+		const compNoDrive: DrawableComposition = {
 			...composition,
 			rings: [{ ...composition.rings[0], templatePath: petalPath }]
 		};
 
-		const r1 = pipeline1.render({ composition: compWithDrive, scope, viewport: { width: 600, height: 600 } });
-		const r2 = pipeline2.render({ composition: compNoDrive, scope, viewport: { width: 600, height: 600 } });
+		const r1 = pipeline1.render({
+			composition: compWithDrive,
+			scope,
+			viewport: { width: 600, height: 600 }
+		});
+		const r2 = pipeline2.render({
+			composition: compNoDrive,
+			scope,
+			viewport: { width: 600, height: 600 }
+		});
 
 		expect(r1.renderedCount).toBe(r2.renderedCount);
 		expect(r1.skippedCount).toBe(r2.skippedCount);
@@ -490,7 +506,7 @@ describe('createRenderPipeline().render fixed scale', () => {
 
 	it('ignoreZoneDrive renders the rest pose (zoneDrive has no effect on boundSide)', () => {
 		const pipeline = createRenderPipeline();
-		const driven: Composition = {
+		const driven: DrawableComposition = {
 			...composition,
 			rings: composition.rings.map((r) => ({
 				...r,
@@ -514,7 +530,7 @@ describe('createRenderPipeline().render fixed scale', () => {
 
 	it('restFit reproduces the manual measure-then-fix-scale two-pass', () => {
 		const viewport = { width: 600, height: 600, padding: 32 };
-		const driven: Composition = {
+		const driven: DrawableComposition = {
 			...composition,
 			rings: composition.rings.map((r) => ({
 				...r,
@@ -528,12 +544,18 @@ describe('createRenderPipeline().render fixed scale', () => {
 		const rest = manual.render({ composition: driven, scope, ignoreZoneDrive: true, viewport });
 		const fitScale = computeRestScale(rest.boundSide, viewport, 0.45);
 		manual.render({ composition: driven, scope, fitScale, viewport });
-		const manualSide = Math.max(scope.project.activeLayer.bounds.width, scope.project.activeLayer.bounds.height);
+		const manualSide = Math.max(
+			scope.project.activeLayer.bounds.width,
+			scope.project.activeLayer.bounds.height
+		);
 
 		// restFit: the pipeline owns the two-pass.
 		const auto = createRenderPipeline();
 		auto.render({ composition: driven, scope, restFit: { fraction: 0.45 }, viewport });
-		const autoSide = Math.max(scope.project.activeLayer.bounds.width, scope.project.activeLayer.bounds.height);
+		const autoSide = Math.max(
+			scope.project.activeLayer.bounds.width,
+			scope.project.activeLayer.bounds.height
+		);
 
 		expect(autoSide).toBeCloseTo(manualSide, 4);
 	});
@@ -542,9 +564,15 @@ describe('createRenderPipeline().render fixed scale', () => {
 		const pipeline = createRenderPipeline();
 		const viewport = { width: 600, height: 600, padding: 32 };
 		const plain = pipeline.render({ composition, scope, viewport });
-		const plainSide = Math.max(scope.project.activeLayer.bounds.width, scope.project.activeLayer.bounds.height);
+		const plainSide = Math.max(
+			scope.project.activeLayer.bounds.width,
+			scope.project.activeLayer.bounds.height
+		);
 		pipeline.render({ composition, scope, restFit: { fraction: 0 }, viewport });
-		const zeroSide = Math.max(scope.project.activeLayer.bounds.width, scope.project.activeLayer.bounds.height);
+		const zeroSide = Math.max(
+			scope.project.activeLayer.bounds.width,
+			scope.project.activeLayer.bounds.height
+		);
 		expect(plain.boundSide).toBeGreaterThan(0);
 		expect(zeroSide).toBeCloseTo(plainSide, 4);
 	});

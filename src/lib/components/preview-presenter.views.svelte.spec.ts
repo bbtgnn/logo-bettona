@@ -3,7 +3,18 @@ import { flushSync } from 'svelte';
 import type { RenderInput } from '$lib/geometry/render-pipeline';
 import { composition, setAspectRatio } from '$lib/state/composition';
 import { setLayerEnabled } from '$lib/state/animation';
-import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
+import { setKaleidoscopeEnabled, setLiveTile } from '$lib/state/kaleidoscope.svelte';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
+import { editCurve } from '$lib/state/curve-links';
+import { pathLibrary } from '$lib/state/path-library';
+import type { Path } from '$lib/types';
+
+const SHAPE: Path = {
+	cmds: ['M', 'L', 'L', 'L', 'Z'],
+	crds: [0, 0, 100, 0, 100, 50, 0, 50]
+};
+// As many points, another outline.
+const EDITED: Path = { ...SHAPE, crds: [0, 0, 100, 20, 90, 70, 10, 50] };
 
 let inputs: RenderInput[] = [];
 
@@ -63,12 +74,15 @@ describe('preview-presenter views', () => {
 	beforeEach(() => {
 		inputs = [];
 		setAspectRatio('1:1');
+		pathLibrary.entries = withBuiltinCurves([
+			{ id: 'curve', name: 'Forma', createdAt: 1, path: SHAPE }
+		]);
 		composition.rings = [
 			{
 				id: 'test-ring',
 				color: '#000000',
-				templatePath: { cmds: ['M', 'L', 'L', 'L', 'Z'], crds: [0, 0, 100, 0, 100, 50, 0, 50] },
-				secondaryTemplatePath: null,
+				curveId: 'curve',
+				arrivalCurveId: null,
 				morphT: 0,
 				ringHeight: 0.25
 			}
@@ -117,6 +131,38 @@ describe('preview-presenter views', () => {
 		await frames(2);
 		expect(inputs.at(-1)!.restFit).toBeUndefined();
 		expect(inputs.at(-1)!.ignoreZoneDrive).toBe(true);
+	});
+
+	it('editing a curve redraws the rings that use it', () => {
+		mounted = mountWithView('layout');
+		const plain = mounted.canvas.toDataURL();
+		expect(inputs.at(-1)!.composition.rings[0].templatePath).toEqual(SHAPE);
+		const renders = inputs.length;
+
+		editCurve('curve', EDITED);
+		flushSync();
+		expect(inputs.length).toBeGreaterThan(renders);
+		expect(inputs.at(-1)!.composition.rings[0].templatePath).toEqual(EDITED);
+		expect(mounted.canvas.toDataURL()).not.toBe(plain);
+	});
+
+	it('editing a curve redraws the still kaleidoscope tile', async () => {
+		setLiveTile(false);
+		setKaleidoscopeEnabled(true);
+		mounted = mountWithView('layout');
+		await frames(3);
+		const before = mounted.canvas.toDataURL();
+		const renders = inputs.length;
+		// A still tile is drawn once, not at every frame.
+		await frames(3);
+		expect(inputs).toHaveLength(renders);
+
+		editCurve('curve', EDITED);
+		flushSync();
+		expect(inputs).toHaveLength(renders + 1);
+		expect(inputs.at(-1)!.composition.rings[0].templatePath).toEqual(EDITED);
+		await frames(3);
+		expect(mounted.canvas.toDataURL()).not.toBe(before);
 	});
 
 	it('the mark view never paints the kaleidoscope', async () => {

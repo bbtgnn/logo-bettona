@@ -1,6 +1,7 @@
 import type { Path } from '$lib/types';
 
-const ARITY: Record<Path['cmds'][number], number> = {
+/** Coordinates each command takes. */
+export const COORDS_PER_COMMAND: Record<Path['cmds'][number], number> = {
 	M: 2,
 	L: 2,
 	Q: 4,
@@ -9,14 +10,14 @@ const ARITY: Record<Path['cmds'][number], number> = {
 };
 
 export function pathToSvgD(path: Path): string {
-	const expected = path.cmds.reduce((sum, c) => sum + ARITY[c], 0);
+	const expected = path.cmds.reduce((sum, c) => sum + COORDS_PER_COMMAND[c], 0);
 	if (expected !== path.crds.length) {
 		throw new Error(`Path arity mismatch: cmds expect ${expected} coords, got ${path.crds.length}`);
 	}
 	const out: string[] = [];
 	let i = 0;
 	for (const cmd of path.cmds) {
-		const n = ARITY[cmd];
+		const n = COORDS_PER_COMMAND[cmd];
 		const coords = path.crds.slice(i, i + n);
 		i += n;
 		out.push(n === 0 ? cmd : `${cmd} ${coords.join(' ')}`);

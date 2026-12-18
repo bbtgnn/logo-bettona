@@ -27,14 +27,13 @@ export type AudioZonesConfig = {
 	defaultIntensity: ZoneIntensity;
 };
 
-export type Ring = {
+/** Everything a ring has except its two shapes. */
+export type RingBase = {
 	id: string;
 	name?: string; // etichetta autore; vuoto/assente → fallback posizionale "Anello N"
 	incrementOverride?: number | null; // null/assente = eredita composition.ringIncrement
 	copiesOverride?: number | null; // null/assente = eredita composition.copies
 	color: string;
-	templatePath: Path | null;
-	secondaryTemplatePath: Path | null;
 	morphT: number;
 	ringHeight: number;
 	wave?: WaveState | null; // transient; stripped from persistence. absent/null → no wave
@@ -42,6 +41,18 @@ export type Ring = {
 	zoneConfig?: ZoneIntensity | null; // persisted; null = inherit global default
 	zoneDrive?: ZoneDrive | null; // transient; stripped from persistence
 };
+
+/** A ring with its shapes in hand: what the geometry draws. */
+export type DrawableRing = RingBase & {
+	templatePath: Path | null;
+	secondaryTemplatePath: Path | null;
+};
+
+/**
+ * A ring as stored: it refers to library curves by id. No arrival curve = no morph; an id
+ * the library does not have gives no shape.
+ */
+export type Ring = RingBase & { curveId: string | null; arrivalCurveId: string | null };
 
 export type MonochromePalette = {
 	primary: string;
@@ -72,12 +83,13 @@ export type Composition = {
 	fullPalettes: FullPalette[];
 };
 
+export type DrawableComposition = Omit<Composition, 'rings'> & { rings: DrawableRing[] };
+
 export type PathLibraryEntry = {
 	id: string;
 	name: string;
 	createdAt: number;
 	path: Path;
-	secondaryPath: Path | null;
 	// Built-in default curves are author-provided and cannot be deleted by the user.
 	builtin?: boolean;
 	// Per-curve grid editor options; absent ⇒ DEFAULT_GRID_OPTIONS.
