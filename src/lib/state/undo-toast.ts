@@ -2,7 +2,7 @@ import { flushSync } from 'svelte';
 import { m } from '$lib/paraglide/messages';
 import { pauseAnimation } from './animation';
 import { history } from './history.svelte';
-import { showToast } from './toasts.svelte';
+import { showToast, type ToastAction } from './toasts.svelte';
 
 /**
  * Runs `action` as a history step of its own and shows the message it returns, if any, in a
@@ -10,7 +10,10 @@ import { showToast } from './toasts.svelte';
  * history not suspended). Playback is paused first: while it runs the history records
  * nothing, and the action could not be undone.
  */
-export function withUndoNotice(action: () => string | null): void {
+export function withUndoNotice(
+	action: () => string | null,
+	options: { secondaryAction?: ToastAction } = {}
+): void {
 	pauseAnimation();
 	// Store changes, and the end of playback, reach the history through effects. This flush
 	// makes what playback changed the baseline and lets earlier edits close their own step.
@@ -22,6 +25,7 @@ export function withUndoNotice(action: () => string | null): void {
 	if (message === null) return;
 	showToast({
 		message,
+		secondaryAction: options.secondaryAction,
 		action:
 			id === null
 				? undefined

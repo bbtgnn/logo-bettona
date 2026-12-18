@@ -61,6 +61,19 @@ export function ringsUsingCurve(id: string): number[] {
 	return [...new Set(curveUses(id).map((use) => use.index))];
 }
 
+/**
+ * Whether making `curveId` the starting shape of the ring would take its arrival shape away:
+ * the two would no longer have as many points (the rule of `dropMismatchedArrivals`).
+ */
+export function arrivalWouldDrop(index: number, curveId: string): boolean {
+	const ring = composition.rings[index];
+	if (!ring || ring.curveId === curveId) return false;
+	const curve = findCurve(curveId);
+	const arrival = findCurve(ring.arrivalCurveId);
+	if (!curve || !arrival) return false;
+	return !validatePathCompatibility(curve.path, arrival.path).ok;
+}
+
 function done(
 	arrivalRemovedFrom: string[] = [],
 	copied: PathLibraryEntry | null = null

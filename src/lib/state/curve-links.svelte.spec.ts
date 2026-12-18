@@ -14,6 +14,7 @@ import {
 	editCurve,
 	editRingCurve,
 	findCurve,
+	arrivalWouldDrop,
 	ringsUsingCurve,
 	setRingCurve
 } from './curve-links';
@@ -295,6 +296,24 @@ describe('uses of a curve', () => {
 	it('a curve no ring uses is used by none', () => {
 		project([ring('a', 'u1')], [curve('u1', 'Petali', PETAL)]);
 		expect(ringsUsingCurve('builtin-0')).toEqual([]);
+	});
+
+	it('an arrival that does not fit the new curve would drop', () => {
+		project(
+			[ring('a', 'u1', 'u2')],
+			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE), curve('u3', 'Tre', THREE_POINTS)]
+		);
+		expect(arrivalWouldDrop(0, 'u3')).toBe(true);
+	});
+
+	it('nothing drops without an arrival, with a fitting curve, or with the same curve', () => {
+		project(
+			[ring('a', 'u1'), ring('b', 'u1', 'u2')],
+			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE), curve('u3', 'Tre', THREE_POINTS)]
+		);
+		expect(arrivalWouldDrop(0, 'u3')).toBe(false);
+		expect(arrivalWouldDrop(1, 'u2')).toBe(false);
+		expect(arrivalWouldDrop(1, 'u1')).toBe(false);
 	});
 
 	it('detaching separates one ring from the others', () => {

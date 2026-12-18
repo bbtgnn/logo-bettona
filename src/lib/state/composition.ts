@@ -164,8 +164,9 @@ export function removeFullPalette(index: number) {
 }
 
 /** Adds a ring that uses a library curve, outside the others. */
-export function addRingWithCurve(curveId: string): void {
-	const ring: Ring = {
+/** A ring as it is made: the one place for a new ring's values. No arrival shape. */
+export function newRing(curveId: string | null): Ring {
+	return {
 		id: newRingId(),
 		color: '#000000',
 		curveId,
@@ -173,7 +174,10 @@ export function addRingWithCurve(curveId: string): void {
 		morphT: 0,
 		ringHeight: 0.12
 	};
-	composition.rings = [...composition.rings, ring];
+}
+
+export function addRingWithCurve(curveId: string): void {
+	composition.rings = [...composition.rings, newRing(curveId)];
 	applyColorMode();
 }
 

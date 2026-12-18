@@ -1,22 +1,27 @@
 import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import type { Path, PathLibraryEntry, Ring } from '$lib/types';
+import type { DrawableComposition } from '$lib/types';
 import { switchLocale } from '$lib/state/locale.svelte';
-import { newRingId } from '$lib/state/ring-id';
-import { setCopies } from '$lib/state/composition';
+import { composition } from '$lib/state/composition';
+import { findCurve } from '$lib/state/curve-links';
+import { PETAL, THREE_POINTS, WIDE, curve, project, ring } from '$lib/state/fixtures/curve-project';
+import { m } from '$lib/paraglide/messages';
 
-// Keep RingPreview cheap and deterministic: stub the Paper.js pipeline so the
-// per-target previews render a <canvas> without real geometry work.
-// Each render records the copies it was asked for.
-const drawnCopies = vi.hoisted(() => [] as number[]);
+// The result preview draws through the render pipeline: record what it is asked to draw.
+const drawn = vi.hoisted(() => [] as DrawableComposition[]);
 vi.mock('$lib/geometry/render-pipeline', () => ({
 	createRenderPipeline: () => ({
-		render: (input: {
-			composition: { copies: number; rings: { copiesOverride?: number | null }[] };
-		}) => {
-			const ring = input.composition.rings[0];
-			drawnCopies.push(ring?.copiesOverride ?? input.composition.copies);
+		render: (input: { composition: DrawableComposition }) => {
+			drawn.push(input.composition);
+			return {
+				renderedCount: 0,
+				skippedCount: 0,
+				warnings: [],
+				renderDurationMs: 0,
+				boundSide: 0,
+				ringItems: []
+			};
 		},
 		dispose: () => {}
 	})
@@ -24,74 +29,81 @@ vi.mock('$lib/geometry/render-pipeline', () => ({
 
 import ApplyToRingSheet from './ApplyToRingSheet.svelte';
 
-const PATH: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 0] };
+const library = () => [
+	curve('u1', 'Petali', PETAL),
+	curve('u2', 'Larga', WIDE),
+	curve('u3', 'Tre punti', THREE_POINTS)
+];
 
-function entry(): PathLibraryEntry {
-	return {
-		id: 'e1',
-		name: 'Forma',
-		createdAt: 1,
-		path: { cmds: [...PATH.cmds], crds: [...PATH.crds] }
-	};
+/** Opens the panel for curve `curveId` on the rings of the project. */
+function open(curveId: string, onapply = vi.fn()) {
+	return render(ApplyToRingSheet, {
+		props: { open: true, entry: findCurve(curveId)!, rings: composition.rings, onapply }
+	});
 }
 
-function ring(): Ring {
-	return {
-		id: newRingId(),
-		color: '#000',
-		curveId: 'e1',
-		arrivalCurveId: null,
-		morphT: 0,
-		ringHeight: 0.25
-	};
-}
+const radio = (testId: string) =>
+	page.getByTestId(testId).element().querySelector('input') as HTMLInputElement;
 
 describe('ApplyToRingSheet', () => {
-	beforeEach(() => switchLocale('en'));
-
-	it('previews each ring with its own copies', async () => {
-		setCopies(8);
-		drawnCopies.length = 0;
-		render(ApplyToRingSheet, {
-			props: {
-				open: true,
-				entry: entry(),
-				rings: [{ ...ring(), copiesOverride: 5 }, ring()],
-				onapply: vi.fn()
-			}
-		});
-		await expect.poll(() => drawnCopies.length).toBe(3);
-		// Ring 1, Ring 2, then the new ring, which takes the mark's copies.
-		expect(drawnCopies).toEqual([5, 8, 8]);
+	beforeEach(() => {
+		switchLocale('en');
+		drawn.length = 0;
+		project([ring('a', 'u1'), ring('b', 'u1', 'u2')], library());
 	});
 
-	it('lists one target per ring plus a new-ring target', async () => {
-		render(ApplyToRingSheet, {
-			props: { open: true, entry: entry(), rings: [ring(), ring()], onapply: vi.fn() }
-		});
-		await expect.element(page.getByTestId('apply-target-existing-0')).toBeInTheDocument();
-		await expect.element(page.getByTestId('apply-target-existing-1')).toBeInTheDocument();
-		await expect.element(page.getByTestId('apply-target-new')).toBeInTheDocument();
+	it('names the curve in the title', async () => {
+		open('u2');
+		await expect.element(page.getByText('Apply “Larga”')).toBeInTheDocument();
+		await expect.element(page.getByText('Where do you use it?')).toBeInTheDocument();
 	});
 
-	it('calls each ring by its name, or by its position when it has none', async () => {
-		render(ApplyToRingSheet, {
-			props: {
-				open: true,
-				entry: entry(),
-				rings: [{ ...ring(), name: 'Petali' }, ring()],
-				onapply: vi.fn()
-			}
-		});
-		await expect.element(page.getByTestId('apply-target-existing-0')).toHaveTextContent('Petali');
+	it('offers a new ring first, and chooses it', async () => {
+		open('u2');
+		const targets = page.getByRole('radio');
+		await expect.element(targets.nth(0)).toBeChecked();
+		expect(radio('apply-target-new').checked).toBe(true);
+		await expect
+			.element(page.getByTestId('apply-target-new'))
+			.toHaveTextContent('becomes Ring 3 (outer)');
+	});
+
+	it('names rings by position and name', async () => {
+		composition.rings = [{ ...composition.rings[0], name: 'Cuore' }, composition.rings[1]];
+		open('u2');
+		await expect
+			.element(page.getByTestId('apply-target-existing-0'))
+			.toHaveTextContent('Ring 1 “Cuore”');
 		await expect.element(page.getByTestId('apply-target-existing-1')).toHaveTextContent('Ring 2');
+	});
+
+	it('shows the current shape and the new one for each ring', async () => {
+		open('u2');
+		await expect.element(page.getByTestId('apply-shape-now-0')).toBeInTheDocument();
+		await expect.element(page.getByTestId('apply-shape-next-0')).toBeInTheDocument();
+		await expect.element(page.getByTestId('apply-shape-now-1')).toBeInTheDocument();
+	});
+
+	it('warns when a ring would lose its arrival shape', async () => {
+		open('u3');
+		const warning = page.getByTestId('apply-morph-warning-1');
+		await expect.element(warning).toHaveTextContent('! morph');
+		await expect.element(warning).toHaveAttribute('title', m.apply_morph_warning_hint());
+		await expect.element(page.getByTestId('apply-morph-warning-0')).not.toBeInTheDocument();
+	});
+
+	it('previews the result of the choice', async () => {
+		open('u2');
+		await expect.element(page.getByTestId('apply-result-preview')).toBeInTheDocument();
+		await expect.poll(() => drawn.at(-1)?.rings.length).toBe(3);
+		await userEvent.click(page.getByTestId('apply-target-existing-1'));
+		await expect.poll(() => drawn.at(-1)?.rings.length).toBe(2);
+		expect(drawn.at(-1)!.rings[1].templatePath).toEqual(WIDE);
 	});
 
 	it('confirm on an existing ring calls onapply with that index', async () => {
 		const onapply = vi.fn();
-		render(ApplyToRingSheet, {
-			props: { open: true, entry: entry(), rings: [ring(), ring()], onapply }
-		});
+		open('u2', onapply);
 		await userEvent.click(page.getByTestId('apply-target-existing-1'));
 		await userEvent.click(page.getByTestId('apply-confirm'));
 		expect(onapply).toHaveBeenCalledWith({ kind: 'existing', index: 1 });
@@ -99,21 +111,33 @@ describe('ApplyToRingSheet', () => {
 
 	it('confirm on the new-ring target calls onapply with kind new', async () => {
 		const onapply = vi.fn();
-		render(ApplyToRingSheet, {
-			props: { open: true, entry: entry(), rings: [ring()], onapply }
-		});
-		await userEvent.click(page.getByTestId('apply-target-new'));
+		open('u2', onapply);
 		await userEvent.click(page.getByTestId('apply-confirm'));
 		expect(onapply).toHaveBeenCalledWith({ kind: 'new' });
 	});
 
+	it('opens again on a new ring after applying', async () => {
+		const onapply = vi.fn();
+		const { rerender } = open('u2', onapply);
+		const props = { entry: findCurve('u2')!, rings: composition.rings, onapply };
+		await userEvent.click(page.getByTestId('apply-target-existing-0'));
+		await userEvent.click(page.getByTestId('apply-confirm'));
+		await rerender({ ...props, open: false });
+		await rerender({ ...props, open: true });
+		await expect.element(page.getByTestId('apply-target-new')).toBeInTheDocument();
+		expect(radio('apply-target-new').checked).toBe(true);
+	});
+
 	it('does not apply when the selected ring index is out of range after rings shrink', async () => {
 		const onapply = vi.fn();
-		const { rerender } = render(ApplyToRingSheet, {
-			props: { open: true, entry: entry(), rings: [ring(), ring(), ring()], onapply }
+		const { rerender } = open('u2', onapply);
+		await userEvent.click(page.getByTestId('apply-target-existing-1'));
+		await rerender({
+			open: true,
+			entry: findCurve('u2')!,
+			rings: composition.rings.slice(0, 1),
+			onapply
 		});
-		await userEvent.click(page.getByTestId('apply-target-existing-2'));
-		await rerender({ open: true, entry: entry(), rings: [ring()], onapply });
 		await userEvent.click(page.getByTestId('apply-confirm'));
 		expect(onapply).not.toHaveBeenCalled();
 	});

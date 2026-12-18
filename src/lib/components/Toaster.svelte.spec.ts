@@ -16,6 +16,37 @@ describe('Toaster', () => {
 		expect(run).toHaveBeenCalledOnce();
 		expect(toasts.items).toHaveLength(0);
 	});
+	it('shows the second action after Undo and closes the notice when it runs', async () => {
+		const undo = vi.fn();
+		const go = vi.fn();
+		render(Toaster);
+		showToast({
+			message: 'Ring 5 created',
+			action: { label: 'Undo', run: undo },
+			secondaryAction: { label: 'Go to Rings', run: go }
+		});
+		const buttons = page.getByTestId('toast').getByRole('button');
+		await expect.element(buttons.nth(0)).toHaveTextContent('Undo');
+		await expect.element(buttons.nth(1)).toHaveTextContent('Go to Rings');
+		await page.getByTestId('toast-secondary-action').click();
+		expect(go).toHaveBeenCalledOnce();
+		expect(undo).not.toHaveBeenCalled();
+		expect(toasts.items).toHaveLength(0);
+	});
+	it('hides the second action while it is not available', async () => {
+		const gate = $state({ on: true });
+		render(Toaster);
+		showToast({
+			message: 'Ring 5 created',
+			secondaryAction: { label: 'Go to Rings', run: () => {}, available: () => gate.on }
+		});
+		await expect.element(page.getByTestId('toast-secondary-action')).toBeInTheDocument();
+		gate.on = false;
+		await expect.element(page.getByTestId('toast-secondary-action')).not.toBeInTheDocument();
+		await expect.element(page.getByTestId('toast')).toHaveTextContent('Ring 5 created');
+		await page.getByTestId('toast-dismiss').click();
+	});
+
 	it('closes the notice with the dismiss button', async () => {
 		render(Toaster);
 		showToast({ message: 'Ciao' });
