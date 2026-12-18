@@ -122,3 +122,17 @@ test('Change shows the curve in use and applies another', async ({ page }) => {
 	await expect(page.getByTestId('ring-curve-info-0')).toContainText('Curva 4');
 	expect((await stored(page)).rings.map((r) => r.curveId)).toEqual(['builtin-3', 'u1']);
 });
+
+test('closing the sidebar takes the panel with it', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await seed(page);
+	await page.getByTestId('ring-shape-edit-0').click();
+	await expect(panel(page)).toBeInViewport();
+
+	await page.locator('[data-slot="sidebar-trigger"]').click();
+	await expect(panel(page)).not.toBeInViewport();
+	await expect(markCanvas(page)).toBeInViewport({ ratio: 1 });
+
+	await page.locator('[data-slot="sidebar-trigger"]').click();
+	await expect(panel(page)).toBeInViewport();
+});

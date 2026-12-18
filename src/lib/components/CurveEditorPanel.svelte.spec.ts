@@ -81,6 +81,22 @@ describe('CurveEditorPanel', () => {
 		await expect.element(panel()).toHaveTextContent('Edit “Curve 1 (copy)”');
 	});
 
+	it('grid switches work on a base curve, and its copy keeps them', async () => {
+		project([ring('one', 'builtin-0')]);
+		pathLibrary.entries = pathLibrary.entries.map((e) =>
+			e.id === 'builtin-0' ? { ...e, path: TRIANGLE } : e
+		);
+		open();
+		const snap = page.getByTestId('grid-snap-toggle');
+		await snap.click();
+		await expect.element(snap).toHaveAttribute('aria-checked', 'true');
+		await dragTop();
+		const copy = findCurve(composition.rings[0].curveId)!;
+		expect(copy.builtin).toBeFalsy();
+		expect(copy.gridOptions).toMatchObject({ snap: true });
+		await expect.element(snap).toHaveAttribute('aria-checked', 'true');
+	});
+
 	it('a drag keeps the morph of a ring that shares the curve', async () => {
 		project(
 			[ring('one', 'a'), ring('two', 'a', 'c')],
@@ -119,5 +135,25 @@ describe('CurveEditorPanel', () => {
 		composition.rings = composition.rings.slice(1);
 		await expect.element(panel()).toHaveTextContent('Edit “A”');
 		await expect.element(panel()).toHaveTextContent('Ring 1');
+	});
+
+	it('takes the focus when it opens, named by its title', async () => {
+		project([ring('one', 'a')], [curve('a', 'A', TRIANGLE)]);
+		open();
+		await expect.element(panel()).toBeInTheDocument();
+		expect(panel().element().contains(document.activeElement)).toBe(true);
+		await expect.element(page.getByRole('complementary', { name: 'Edit “A”' })).toBeInTheDocument();
+	});
+
+	it('gives the focus back to the button that opened it', async () => {
+		project([ring('one', 'a')], [curve('a', 'A', TRIANGLE)]);
+		const opener = document.createElement('button');
+		opener.textContent = 'Edit';
+		document.body.append(opener);
+		opener.focus();
+		open();
+		await page.getByTestId('curve-editor-panel-done').click();
+		expect(document.activeElement).toBe(opener);
+		opener.remove();
 	});
 });

@@ -10,11 +10,12 @@
 	import { updateEntryGridOptions } from '$lib/state/path-library';
 	import { ringNames } from '$lib/state/ring-label';
 	import { m } from '$lib/paraglide/messages';
-	import { DEFAULT_GRID_OPTIONS, type Path } from '$lib/types';
+	import { DEFAULT_GRID_OPTIONS, type GridOptions, type Path } from '$lib/types';
 
 	/**
 	 * The points editor of a ring's starting shape, in a panel over the sidebar: the mark in
-	 * the middle stays in view and follows the drag. The ring is followed by id, so rings
+	 * the middle stays in view and follows the drag. The panel fills the sidebar's container
+	 * (positioned, not fixed to the window), so it slides away and back with the sidebar. The ring is followed by id, so rings
 	 * moving or going away never swap its panel.
 	 */
 	let { ringId, onclose }: { ringId: string; onclose: () => void } = $props();
@@ -34,6 +35,19 @@
 	);
 	let error = $state<RingCurveError | null>(null);
 
+	// A base curve keeps no options of its own: they live here until the first edit makes
+	// the ring's copy, which takes them.
+	let baseGrid = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
+	const gridOptions = $derived(
+		curve?.builtin ? baseGrid : (curve?.gridOptions ?? DEFAULT_GRID_OPTIONS)
+	);
+
+	function setGridOptions(options: GridOptions) {
+		if (!curve) return;
+		if (curve.builtin) baseGrid = options;
+		else updateEntryGridOptions(curve.id, options);
+	}
+
 	/** "Ring 2 “Petali”" for a named ring, "Ring 2" for one without a name. */
 	const ringTitle = $derived.by(() => {
 		const name = ring?.name?.trim();
@@ -43,11 +57,23 @@
 	});
 
 	function edit(path: Path) {
+		const fromBase = curve?.builtin === true;
 		error = editRingCurveWithNotice(index, 'shape', path);
+		const now = findCurve(ring?.curveId ?? null);
+		if (fromBase && now && !now.builtin) updateEntryGridOptions(now.id, baseGrid);
+	}
+
+	const id = $props.id();
+	// The button that opened the panel gets the focus back when it closes.
+	const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+	function close() {
+		if (opener?.isConnected) opener.focus();
+		onclose();
 	}
 
 	function onkeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') onclose();
+		if (e.key === 'Escape') close();
 	}
 </script>
 
@@ -56,13 +82,18 @@
 <!-- A ring deleted or undone away takes its panel with it. -->
 {#if ring}
 	<aside
-		class="fixed inset-y-0 left-0 z-40 flex w-(--sidebar-width) flex-col gap-3 overflow-y-auto border-r bg-background p-4 shadow-lg"
-		aria-label={curve ? m.curve_panel_title({ name: curveName(curve) }) : m.curve_none()}
+		class="absolute inset-0 z-40 flex flex-col gap-3 overflow-y-auto bg-background p-4"
+		aria-labelledby="{id}-title"
 		data-testid="curve-editor-panel"
 	>
 		<div class="flex items-start gap-2">
 			<div class="min-w-0 flex-1">
-				<h2 class="text-sm font-semibold">
+				<h2
+					id="{id}-title"
+					class="text-sm font-semibold outline-none"
+					tabindex="-1"
+					{@attach (heading) => heading.focus()}
+				>
 					{curve ? m.curve_panel_title({ name: curveName(curve) }) : m.curve_none()}
 				</h2>
 				<p class="text-xs text-muted-foreground">{ringTitle}</p>
@@ -72,7 +103,7 @@
 				size="icon"
 				class="h-7 w-7"
 				aria-label={m.curve_panel_done()}
-				onclick={onclose}
+				onclick={close}
 			>
 				<X size={14} />
 			</Button>
@@ -89,8 +120,8 @@
 		<CurveEditor
 			templatePath={curve?.path ?? null}
 			onchange={edit}
-			gridOptions={curve?.gridOptions ?? DEFAULT_GRID_OPTIONS}
-			ongridoptionschange={(o) => curve && updateEntryGridOptions(curve.id, o)}
+			{gridOptions}
+			ongridoptionschange={setGridOptions}
 			size={360}
 		/>
 
@@ -98,7 +129,7 @@
 			<p class="text-xs text-destructive">{ringPathErrorText(error)}</p>
 		{/if}
 
-		<Button class="self-end" data-testid="curve-editor-panel-done" onclick={onclose}>
+		<Button class="self-end" data-testid="curve-editor-panel-done" onclick={close}>
 			{m.curve_panel_done()}
 		</Button>
 	</aside>
