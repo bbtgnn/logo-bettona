@@ -1,5 +1,4 @@
 <script lang="ts">
-	import paper from 'paper';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { Slider } from '$lib/shadcn/ui/slider/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
@@ -18,46 +17,37 @@
 		composition
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
-	import {
-		applyCurveToRing,
-		editRingCurveWithNotice,
-		importCurveToRing
-	} from '$lib/state/curve-actions';
+	import { applyCurveToRing } from '$lib/state/curve-actions';
 	import { findCurve, type RingCurveError } from '$lib/state/curve-links';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { ringLabel } from '$lib/state/ring-label';
-	import { importSvg } from '$lib/geometry/svg-import';
 	import { resolveRingCopies } from '$lib/geometry/ring-copies';
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
-	import CurveEditor from './CurveEditor.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
-	import type { Path, PathLibraryEntry, Ring } from '$lib/types';
-	import { curveNameFromFile } from '$lib/state/curve-name';
-	import { DEFAULT_GRID_OPTIONS, type GridOptions } from '$lib/types';
-
-	let gridOptions = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
+	import type { PathLibraryEntry, Ring } from '$lib/types';
 
 	let {
 		ring,
 		index,
 		ondragstart,
 		ondragover,
-		ondrop
+		ondrop,
+		onedit
 	}: {
 		ring: Ring;
 		index: number;
+		/** Opens the points editor of the ring's shape (by ring id), in the page's panel. */
+		onedit?: (ringId: string) => void;
 		ondragstart?: (e: DragEvent) => void;
 		ondragover?: (e: DragEvent) => void;
 		ondrop?: (e: DragEvent) => void;
 	} = $props();
 
-	const shape = $derived(findCurve(ring.curveId)?.path ?? null);
+	const hasShape = $derived(findCurve(ring.curveId) !== null);
 
 	let open = $state(false);
-	let importError = $state<string | null>(null);
-	let ringPathError = $state<RingCurveError | null>(null);
 	let libraryOpen = $state(false);
 	let libraryApplyError = $state<RingCurveError | null>(null);
 
@@ -73,33 +63,28 @@
 	$effect(() => {
 		open = isRingExpanded(index);
 	});
-
-	// Dedicated PaperScope for SVG import (not for display — CurveEditor has its own)
-	const importScope = new paper.PaperScope();
-	importScope.setup(new paper.Size(1, 1));
-
-	async function handleFileChange(e: Event) {
-		const file = (e.target as HTMLInputElement).files?.[0];
-		if (!file) return;
-
-		importError = null;
-		const path = await importSvg(file, importScope);
-
-		if (!path) {
-			importError = m.editor_svg_invalid();
-			return;
-		}
-
-		ringPathError = importCurveToRing(index, 'shape', {
-			name: curveNameFromFile(file.name),
-			path
-		});
-	}
-
-	function applyPathFromEditor(newPath: Path) {
-		ringPathError = editRingCurveWithNotice(index, 'shape', newPath);
-	}
 </script>
+
+{#snippet shapeActions()}
+	<Button
+		variant="outline"
+		size="sm"
+		onclick={() => (libraryOpen = true)}
+		data-testid="ring-shape-change-{index}"
+	>
+		{m.curve_change()}
+	</Button>
+	{#if hasShape}
+		<Button
+			variant="outline"
+			size="sm"
+			onclick={() => onedit?.(ring.id)}
+			data-testid="ring-shape-edit-{index}"
+		>
+			{m.curve_edit()}
+		</Button>
+	{/if}
+{/snippet}
 
 <div
 	class="mb-2 rounded border bg-background"
@@ -163,29 +148,17 @@
 				/>
 			</div>
 
-			<CurveEditor
-				templatePath={shape}
-				onchange={applyPathFromEditor}
-				{gridOptions}
-				ongridoptionschange={(o) => (gridOptions = o)}
-			/>
-
-			{#if ringPathError}
-				<p class="text-xs text-destructive">{ringPathErrorText(ringPathError)}</p>
+			{#if hasShape}
+				<RingCurveInfo {ring} {index} actions={shapeActions} />
+			{:else}
+				<div class="flex flex-col gap-1.5">
+					<p class="text-xs">
+						<span class="text-muted-foreground">{m.curve_in_use_label()}</span>
+						{m.curve_none()}
+					</p>
+					<div>{@render shapeActions()}</div>
+				</div>
 			{/if}
-
-			<RingCurveInfo {ring} {index} />
-
-			<div class="flex flex-wrap items-center gap-2">
-				<Button
-					variant="outline"
-					size="sm"
-					onclick={() => (libraryOpen = true)}
-					data-testid="ring-load-from-library-{index}"
-				>
-					{m.editor_load_from_library()}
-				</Button>
-			</div>
 
 			{#if libraryApplyError}
 				<p class="text-xs text-destructive" data-testid="ring-library-apply-error-{index}">
@@ -195,23 +168,10 @@
 
 			<LibraryPickerSheet
 				bind:open={libraryOpen}
+				currentId={ring.curveId}
 				copies={resolveRingCopies(ring, composition.copies)}
 				onapply={handleApplyFromLibrary}
 			/>
-
-			<div class="flex flex-col gap-1">
-				<Label for="svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>
-				<input
-					id="svg-upload-{index}"
-					type="file"
-					accept=".svg,image/svg+xml"
-					onchange={handleFileChange}
-					class="cursor-pointer text-xs file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-xs"
-				/>
-				{#if importError}
-					<p class="text-xs text-destructive">{importError}</p>
-				{/if}
-			</div>
 
 			<div class="flex flex-col gap-2">
 				<Label class="text-xs"
