@@ -3,6 +3,8 @@
 	import type { GridOptions, Path } from '$lib/types';
 	import { Slider } from '$lib/shadcn/ui/slider/index.js';
 	import { Switch } from '$lib/shadcn/ui/switch/index.js';
+	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
+	import { CaretDown, CaretRight } from 'phosphor-svelte';
 	import { snapToGrid, constrainTo45, type Grid, type Pt } from '$lib/geometry/grid-snap';
 	import { toPaperPath, fromPaperPath } from '$lib/geometry/path-codec';
 	import { m } from '$lib/paraglide/messages';
@@ -23,13 +25,21 @@
 		templatePath,
 		onchange,
 		gridOptions,
-		ongridoptionschange
+		ongridoptionschange,
+		size = 320,
+		readonly = false
 	}: {
 		templatePath: Path | null;
 		onchange?: (path: Path) => void;
 		gridOptions: GridOptions;
 		ongridoptionschange?: (opts: GridOptions) => void;
+		/** Side of the square canvas, in CSS px. */
+		size?: number;
+		/** Draws the curve without points or handles, and without grid controls. */
+		readonly?: boolean;
 	} = $props();
+
+	let advancedOpen = $state(false);
 
 	// --- Point transform helpers (local copy, not imported from experiments) ---
 
@@ -89,9 +99,10 @@
 		$effect(() => {
 			const path = templatePath;
 			const opts = gridOptions; // visible/density/snap — redraw when any change
+			const editable = !readonly;
 			if (isDragging) return;
 			// `onchange` is looked up at each edit, so it needs no redraw and is never stale.
-			draw(scope, path, (edited) => onchange?.(edited), setDragging, opts);
+			draw(scope, path, (edited) => onchange?.(edited), setDragging, opts, editable);
 		});
 
 		return () => {
@@ -104,7 +115,8 @@
 		path: Path | null,
 		onchangeCb: (path: Path) => void,
 		setDragging: (v: boolean) => void,
-		opts: GridOptions
+		opts: GridOptions,
+		editable: boolean
 	) {
 		scope.activate();
 		scope.project.clear();
@@ -191,6 +203,11 @@
 		const scale = available / Math.max(bounds.width, bounds.height, 1);
 		group.scale(scale);
 		group.position = scope.view.center;
+
+		if (!editable) {
+			scope.view.update();
+			return;
+		}
 
 		// Clamp bounds (view-space, inset by padding)
 		const clampBounds = new paper.Rectangle(
@@ -404,52 +421,65 @@
 	}
 </script>
 
-<div class="flex flex-col gap-2">
+<div class="flex flex-col gap-2" data-testid="curve-editor">
 	<div
-		class="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded border bg-muted/50"
+		class="relative flex aspect-square max-w-full items-center justify-center overflow-hidden rounded border bg-muted/50"
+		style:width="{size}px"
 	>
 		{#if !templatePath}
-			<span class="absolute text-xs text-muted-foreground">Upload an SVG to preview</span>
+			<span class="absolute text-xs text-muted-foreground">{m.curve_editor_empty()}</span>
 		{/if}
-		<canvas {@attach setupCanvas} width="320" height="320"></canvas>
+		<canvas {@attach setupCanvas} width={size} height={size}></canvas>
 	</div>
 
-	<div class="flex flex-col gap-1.5">
-		<span class="text-[10px] font-medium text-muted-foreground">{m.tracciati_grid_options()}</span>
-		<label class="flex items-center justify-between text-xs">
-			<span>{m.tracciati_grid_visible()}</span>
-			<Switch
-				checked={gridOptions.visible}
-				onCheckedChange={(v) => ongridoptionschange?.({ ...gridOptions, visible: v })}
-				aria-label={m.tracciati_grid_visible()}
-				data-testid="grid-visible-toggle"
-			/>
-		</label>
-		<label class="flex items-center justify-between text-xs">
-			<span>{m.tracciati_grid_snap()}</span>
-			<Switch
-				checked={gridOptions.snap}
-				onCheckedChange={(v) => ongridoptionschange?.({ ...gridOptions, snap: v })}
-				aria-label={m.tracciati_grid_snap()}
-				data-testid="grid-snap-toggle"
-			/>
-		</label>
-		<label class="flex items-center gap-2 text-xs">
-			<span class="shrink-0">{m.tracciati_grid_density()}</span>
-			<Slider
-				type="single"
-				min={GRID_MIN}
-				max={GRID_MAX}
-				step={1}
-				value={gridOptions.density}
-				onValueChange={(v) => ongridoptionschange?.({ ...gridOptions, density: v })}
-				aria-label={m.tracciati_grid_density()}
-				data-testid="grid-density-slider"
-				class="w-full"
-			/>
-		</label>
-		<span class="text-[10px] leading-tight text-muted-foreground">
-			{m.tracciati_grid_constrain_hint()}
-		</span>
-	</div>
+	{#if !readonly}
+		<div class="flex flex-col gap-1.5">
+			<label class="flex items-center justify-between text-xs">
+				<span>{m.tracciati_grid_visible()}</span>
+				<Switch
+					checked={gridOptions.visible}
+					onCheckedChange={(v) => ongridoptionschange?.({ ...gridOptions, visible: v })}
+					aria-label={m.tracciati_grid_visible()}
+					data-testid="grid-visible-toggle"
+				/>
+			</label>
+			<label class="flex items-center justify-between text-xs">
+				<span>{m.tracciati_grid_snap()}</span>
+				<Switch
+					checked={gridOptions.snap}
+					onCheckedChange={(v) => ongridoptionschange?.({ ...gridOptions, snap: v })}
+					aria-label={m.tracciati_grid_snap()}
+					data-testid="grid-snap-toggle"
+				/>
+			</label>
+			<Collapsible.Collapsible bind:open={advancedOpen}>
+				<Collapsible.CollapsibleTrigger
+					class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+					data-testid="curve-editor-advanced"
+				>
+					{#if advancedOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
+					{m.curve_editor_advanced()}
+				</Collapsible.CollapsibleTrigger>
+				<Collapsible.CollapsibleContent class="flex flex-col gap-1.5 pt-1.5">
+					<label class="flex items-center gap-2 text-xs">
+						<span class="shrink-0">{m.tracciati_grid_density()}</span>
+						<Slider
+							type="single"
+							min={GRID_MIN}
+							max={GRID_MAX}
+							step={1}
+							value={gridOptions.density}
+							onValueChange={(v) => ongridoptionschange?.({ ...gridOptions, density: v })}
+							aria-label={m.tracciati_grid_density()}
+							data-testid="grid-density-slider"
+							class="w-full"
+						/>
+					</label>
+					<span class="text-[10px] leading-tight text-muted-foreground">
+						{m.tracciati_grid_constrain_hint()}
+					</span>
+				</Collapsible.CollapsibleContent>
+			</Collapsible.Collapsible>
+		</div>
+	{/if}
 </div>

@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import PathsPage from './+page.svelte';
@@ -6,9 +6,13 @@ import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
 import { composition } from '$lib/state/composition';
 import { drawableRing } from '$lib/state/curve-links';
-import { LINE, curve, ring } from '$lib/state/fixtures/curve-project';
+import { LINE, PETAL, curve, ring } from '$lib/state/fixtures/curve-project';
+import { deleteCurveWithUndo } from '$lib/state/curve-actions';
 import { toasts } from '$lib/state/toasts.svelte';
 import { newRingId } from '$lib/state/ring-id';
+import { history } from '$lib/state/history.svelte';
+import { m } from '$lib/paraglide/messages';
+import { closeStep, project } from '$lib/state/fixtures/curve-project';
 
 describe('Tracciati v2 page', () => {
 	beforeEach(async () => {
@@ -103,5 +107,138 @@ describe('Tracciati v2 page', () => {
 		expect(notice.message).toContain('Ring 1');
 		notice.action!.run();
 		expect(composition.rings[0].arrivalCurveId).toBe('builtin-1');
+	});
+
+	describe('main area', () => {
+		const header = () => page.getByTestId('tracciati-curve-header');
+
+		it('heads the curve with its kind and the rings that use it', async () => {
+			pathLibrary.entries = withBuiltinCurves([curve('u1', 'Petali', PETAL)]);
+			composition.rings = [
+				ring('a', 'builtin-0'),
+				ring('b', 'u1'),
+				ring('c', 'builtin-0'),
+				{ ...ring('d', 'builtin-1', 'u1'), name: 'Onde' }
+			];
+			render(PathsPage);
+			await page.getByTestId('custom-name-u1').click();
+			await expect
+				.element(header())
+				.toHaveTextContent('Petali · custom curve · used by: Ring 2, Onde');
+		});
+
+		it('says when no ring uses the curve', async () => {
+			composition.rings = [];
+			render(PathsPage);
+			await page.getByTestId('base-curve-builtin-0').click();
+			await expect
+				.element(header())
+				.toHaveTextContent('Curve 1 · base curve · not used in the mark');
+		});
+
+		it('edits a custom curve in the main editor', async () => {
+			pathLibrary.entries = withBuiltinCurves([curve('u1', 'Petali', PETAL)]);
+			render(PathsPage);
+			await page.getByTestId('custom-name-u1').click();
+			const editor = page.getByTestId('tracciati-editor');
+			await editor.getByTestId('grid-snap-toggle').click();
+			const entry = pathLibrary.entries.find((e) => e.id === 'u1')!;
+			expect(entry.gridOptions).toEqual({ visible: true, snap: true, density: 8 });
+		});
+
+		it('shows a base curve without handles and offers a copy to edit', async () => {
+			render(PathsPage);
+			await page.getByTestId('base-curve-builtin-0').click();
+			const editor = page.getByTestId('tracciati-editor');
+			await expect.element(editor.getByTestId('curve-editor')).toBeInTheDocument();
+			await expect.element(editor.getByTestId('grid-snap-toggle')).not.toBeInTheDocument();
+			await page.getByTestId('tracciati-duplicate-to-edit').click();
+			const copy = pathLibrary.entries.find((e) => !e.builtin)!;
+			expect(copy.name).toBe('Curve 1 (copy)');
+			await expect.element(header()).toHaveTextContent('Curve 1 (copy) · custom curve');
+			await expect.element(editor.getByTestId('grid-snap-toggle')).toBeInTheDocument();
+		});
+
+		it('goes back to the first base curve when the selected one disappears', async () => {
+			pathLibrary.entries = withBuiltinCurves([curve('u1', 'Petali', PETAL)]);
+			render(PathsPage);
+			await page.getByTestId('custom-name-u1').click();
+			await expect.element(header()).toHaveTextContent('Petali');
+			deleteCurveWithUndo(pathLibrary.entries.find((e) => e.id === 'u1')!);
+			await expect.element(header()).toHaveTextContent('Curve 1 · base curve');
+		});
+
+		it('shows the dashed hint only when no ring uses the curve', async () => {
+			composition.rings = [ring('a', 'builtin-0')];
+			render(PathsPage);
+			const hint = page.getByText('Dashed: it would become a new outer ring');
+			await page.getByTestId('base-curve-builtin-1').click();
+			await expect.element(hint).toBeInTheDocument();
+			await page.getByTestId('base-curve-builtin-0').click();
+			await expect.element(hint).not.toBeInTheDocument();
+		});
+	});
+
+	describe('curve list', () => {
+		const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L10 10 L20 0"/></svg>';
+		const custom = () => pathLibrary.entries.filter((e) => !e.builtin);
+
+		it('counts the rings that use each curve', async () => {
+			composition.rings = [ring('a', 'builtin-0'), ring('b', 'builtin-0')];
+			render(PathsPage);
+			await expect.element(page.getByTestId('curve-uses-builtin-0')).toHaveTextContent('×2');
+			await expect
+				.element(page.getByTestId('curve-uses-builtin-0'))
+				.toHaveAttribute('title', 'Rings using it: 2');
+			await expect.element(page.getByTestId('curve-uses-builtin-1')).not.toBeInTheDocument();
+		});
+
+		it('counts a ring using a curve as start and arrival once', async () => {
+			pathLibrary.entries = withBuiltinCurves([curve('u1', 'Petali', PETAL)]);
+			composition.rings = [ring('a', 'u1', 'u1')];
+			render(PathsPage);
+			await expect.element(page.getByTestId('curve-uses-u1')).toHaveTextContent('×1');
+		});
+
+		it('copies a base curve from the list and selects the copy', async () => {
+			const before = JSON.parse(
+				JSON.stringify(pathLibrary.entries.find((e) => e.id === 'builtin-0'))
+			);
+			render(PathsPage);
+			await page.getByTestId('base-copy-builtin-0').click();
+			expect(custom()).toHaveLength(1);
+			await expect
+				.element(page.getByTestId('tracciati-curve-header'))
+				.toHaveTextContent('Curve 1 (copy) · custom curve');
+			expect(pathLibrary.entries.find((e) => e.id === 'builtin-0')).toEqual(before);
+		});
+
+		it('imports an SVG as a new curve named after the file', async () => {
+			project([]);
+			render(PathsPage);
+			await userEvent.upload(
+				page.getByTestId('tracciati-import-input'),
+				new File([SVG], 'onda.svg', { type: 'image/svg+xml' })
+			);
+			await expect.poll(() => custom().map((e) => e.name)).toEqual(['onda']);
+			await expect
+				.element(page.getByTestId('tracciati-curve-header'))
+				.toHaveTextContent('onda · custom curve');
+			closeStep();
+			history.undo();
+			await expect.poll(() => custom()).toHaveLength(0);
+			await expect
+				.element(page.getByTestId('tracciati-curve-header'))
+				.toHaveTextContent('Curve 1 · base curve');
+		});
+
+		it('a file without a usable shape adds nothing and says why', async () => {
+			render(PathsPage);
+			const input = page.getByTestId('tracciati-import-input');
+			await userEvent.upload(input, new File(['ciao'], 'nota.svg', { type: 'image/svg+xml' }));
+			await expect.poll(() => toasts.items.at(-1)?.message).toBe(m.editor_svg_invalid());
+			expect(custom()).toHaveLength(0);
+			expect((input.element() as HTMLInputElement).value).toBe('');
+		});
 	});
 });

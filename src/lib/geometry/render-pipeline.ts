@@ -48,6 +48,8 @@ export type RenderResult = {
 	renderDurationMs: number;
 	/** Max side of the united layer bounds BEFORE fitting; 0 when empty. */
 	boundSide: number;
+	/** The item drawn for each ring, in drawing order (outermost first); skipped rings are absent. */
+	ringItems: { ringId: string; item: paper.Item }[];
 };
 
 export class RenderPipelineError extends Error {
@@ -163,6 +165,7 @@ export function createRenderPipeline(): {
 		const warnings: string[] = [];
 		let renderedCount = 0;
 		let skippedCount = 0;
+		const ringItems: RenderResult['ringItems'] = [];
 
 		try {
 			scope.activate();
@@ -211,6 +214,7 @@ export function createRenderPipeline(): {
 
 				ringPath.fillColor = new paper.Color(effectiveRing.color);
 				ringPath.strokeColor = null;
+				ringItems.push({ ringId: ring.id, item: ringPath });
 				renderedCount += 1;
 			} catch (error) {
 				skippedCount += 1;
@@ -240,7 +244,8 @@ export function createRenderPipeline(): {
 			skippedCount,
 			warnings,
 			renderDurationMs: performance.now() - startedAt,
-			boundSide
+			boundSide,
+			ringItems
 		};
 	}
 

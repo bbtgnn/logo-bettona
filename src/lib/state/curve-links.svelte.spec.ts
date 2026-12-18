@@ -14,6 +14,7 @@ import {
 	editCurve,
 	editRingCurve,
 	findCurve,
+	ringsUsingCurve,
 	setRingCurve
 } from './curve-links';
 import {
@@ -281,6 +282,19 @@ describe('uses of a curve', () => {
 			{ index: 2, slot: 'arrival' }
 		]);
 		expect(curveUses('builtin-0')).toEqual([]);
+	});
+
+	it('lists each ring using a curve once, as start or arrival', () => {
+		project(
+			[ring('a', 'u1', 'u1'), ring('b', 'u2'), ring('c', 'u2', 'u1')],
+			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE)]
+		);
+		expect(ringsUsingCurve('u1')).toEqual([0, 2]);
+	});
+
+	it('a curve no ring uses is used by none', () => {
+		project([ring('a', 'u1')], [curve('u1', 'Petali', PETAL)]);
+		expect(ringsUsingCurve('builtin-0')).toEqual([]);
 	});
 
 	it('detaching separates one ring from the others', () => {

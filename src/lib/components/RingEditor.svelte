@@ -27,10 +27,11 @@
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
+	import { resolveRingCopies } from '$lib/geometry/ring-copies';
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
-	import RingCanvas from './RingCanvas.svelte';
+	import CurveEditor from './CurveEditor.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
 	import type { Path, PathLibraryEntry, Ring } from '$lib/types';
 	import { curveNameFromFile } from '$lib/state/curve-name';
@@ -73,7 +74,7 @@
 		open = isRingExpanded(index);
 	});
 
-	// Dedicated PaperScope for SVG import (not for display — RingCanvas has its own)
+	// Dedicated PaperScope for SVG import (not for display — CurveEditor has its own)
 	const importScope = new paper.PaperScope();
 	importScope.setup(new paper.Size(1, 1));
 
@@ -162,7 +163,7 @@
 				/>
 			</div>
 
-			<RingCanvas
+			<CurveEditor
 				templatePath={shape}
 				onchange={applyPathFromEditor}
 				{gridOptions}
@@ -192,7 +193,11 @@
 				</p>
 			{/if}
 
-			<LibraryPickerSheet bind:open={libraryOpen} onapply={handleApplyFromLibrary} />
+			<LibraryPickerSheet
+				bind:open={libraryOpen}
+				copies={resolveRingCopies(ring, composition.copies)}
+				onapply={handleApplyFromLibrary}
+			/>
 
 			<div class="flex flex-col gap-1">
 				<Label for="svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>

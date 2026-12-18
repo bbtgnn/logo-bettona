@@ -11,9 +11,12 @@
 
 	let {
 		open = $bindable(false),
+		copies = composition.copies,
 		onapply
 	}: {
 		open?: boolean;
+		/** Copies the previews draw: those of the ring the curve is for. */
+		copies?: number;
 		onapply: (entry: PathLibraryEntry) => void;
 	} = $props();
 
@@ -71,6 +74,7 @@
 								>
 									<RingPreview
 										path={entry.path}
+										{copies}
 										baseRadius={composition.baseRadius}
 										ringIncrement={composition.ringIncrement}
 										size={220}
