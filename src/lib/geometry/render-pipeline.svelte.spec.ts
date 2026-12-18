@@ -85,9 +85,9 @@ describe('createRenderPipeline().render', () => {
 		expect(topMost.fillColor?.toCSS(true)).toBe('#ff0000');
 	});
 
-	it('tags every drawn ring with its id', () => {
+	it('reports the item drawn for each ring, by id', () => {
 		const pipeline = createRenderPipeline();
-		pipeline.render({
+		const result = pipeline.render({
 			composition: {
 				...composition,
 				rings: [
@@ -101,10 +101,19 @@ describe('createRenderPipeline().render', () => {
 		});
 
 		// Drawn from the outermost ring in; a ring without a shape has no item.
-		expect(scope.project.activeLayer.children.map((item) => item.data.ringId)).toEqual([
-			'test-ring-2',
-			'test-ring-0'
-		]);
+		expect(result.ringItems.map((r) => r.ringId)).toEqual(['test-ring-2', 'test-ring-0']);
+		expect(result.ringItems.map((r) => r.item)).toEqual([...scope.project.activeLayer.children]);
+	});
+
+	it('keeps ring ids out of the exported SVG', () => {
+		createRenderPipeline().render({
+			composition,
+			scope,
+			viewport: { width: 600, height: 600, padding: 32 }
+		});
+		const svg = scope.project.exportSVG({ asString: true }) as string;
+		expect(svg).not.toContain('data-paper-data');
+		expect(svg).not.toContain('test-ring-0');
 	});
 
 	it('returns warning and skips ring when templatePath is null', () => {

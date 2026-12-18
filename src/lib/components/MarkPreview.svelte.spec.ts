@@ -10,7 +10,14 @@ vi.mock('$lib/geometry/render-pipeline', () => ({
 	createRenderPipeline: () => ({
 		render: (input: RenderInput) => {
 			renderCalls.push(input);
-			return { renderedCount: 0, skippedCount: 0, warnings: [], renderDurationMs: 0, boundSide: 0 };
+			return {
+				renderedCount: 0,
+				skippedCount: 0,
+				warnings: [],
+				renderDurationMs: 0,
+				boundSide: 0,
+				ringItems: []
+			};
 		},
 		dispose: () => {}
 	})

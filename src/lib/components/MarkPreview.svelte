@@ -34,7 +34,7 @@
 	function draw(scope: paper.PaperScope) {
 		const { mark, users } = markWithCurve();
 		const background = getCompositionBackgroundColor();
-		pipeline.render({
+		const { ringItems } = pipeline.render({
 			composition: mark,
 			scope,
 			viewport: { width: size, height: size, padding: 20 },
@@ -42,7 +42,7 @@
 			ignoreZoneDrive: true
 		});
 		scope.activate();
-		highlightRings(scope.project.activeLayer, users);
+		highlightRings(ringItems, users);
 		const fill = new paper.Path.Rectangle(scope.view.bounds);
 		fill.fillColor = new paper.Color(background);
 		fill.sendToBack();

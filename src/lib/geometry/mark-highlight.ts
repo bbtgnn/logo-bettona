@@ -8,13 +8,15 @@ const CANDIDATE_STYLE = { strokeColor: '#64748b', strokeWidth: 1.5, dashArray: [
 
 /**
  * Shows which rings use a curve: they stay as drawn, the other rings fade. The candidate
- * ring is drawn as a dashed outline. Items without a ring id (the background) are left
- * alone. Call it after the render has fitted the mark, so the stroke is in view pixels.
+ * ring is drawn as a dashed outline. Takes the items the render pipeline reports, so
+ * nothing is tagged on the drawing (tags would end up in the exported SVG). Call it after
+ * the render has fitted the mark, so the stroke is in view pixels.
  */
-export function highlightRings(layer: paper.Layer, highlighted: ReadonlySet<string>): void {
-	for (const item of layer.children) {
-		const ringId: unknown = item.data?.ringId;
-		if (typeof ringId !== 'string') continue;
+export function highlightRings(
+	rings: readonly { ringId: string; item: paper.Item }[],
+	highlighted: ReadonlySet<string>
+): void {
+	for (const { ringId, item } of rings) {
 		if (ringId === CANDIDATE_RING_ID) {
 			item.fillColor = null;
 			item.strokeColor = new paper.Color(CANDIDATE_STYLE.strokeColor);
