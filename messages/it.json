@@ -266,5 +266,12 @@
 	"mark_clear": "Svuota marchio",
 	"toast_bettona_loaded": "Marchio Bettona caricato",
 	"toast_mark_cleared": "Marchio svuotato",
-	"library_in_use": "in uso"
+	"library_in_use": "in uso",
+	"curve_change": "Cambia",
+	"curve_edit": "Modifica",
+	"curve_none": "Nessuna forma",
+	"curve_panel_title": "Modifica «{name}»",
+	"curve_panel_shared": "Usata anche da {rings}: le modifiche valgono anche lì",
+	"curve_panel_base": "Curva di base: la prima modifica crea una copia per questo anello",
+	"curve_panel_done": "Fatto"
 }
