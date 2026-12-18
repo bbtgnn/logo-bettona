@@ -6,12 +6,21 @@
 	import { ringNames } from '$lib/state/ring-label';
 	import { m } from '$lib/paraglide/messages';
 	import type { Ring } from '$lib/types';
+	import type { Snippet } from 'svelte';
+	import PathThumbnail from './PathThumbnail.svelte';
 
 	let {
 		ring,
 		index,
-		curveSlot = 'shape'
-	}: { ring: Ring; index: number; curveSlot?: CurveSlot } = $props();
+		curveSlot = 'shape',
+		actions
+	}: {
+		ring: Ring;
+		index: number;
+		curveSlot?: CurveSlot;
+		/** Buttons shown before Detach, e.g. Change and Edit in the ring card. */
+		actions?: Snippet;
+	} = $props();
 
 	const testid = $derived(curveSlot === 'shape' ? 'ring' : 'morph');
 	const curve = $derived(findCurve(curveSlot === 'shape' ? ring.curveId : ring.arrivalCurveId));
@@ -36,25 +45,36 @@
 </script>
 
 {#if curve}
-	<div class="flex items-center gap-2" data-testid="{testid}-curve-info-{index}">
-		<p class="min-w-0 flex-1 text-xs break-words">
-			<span class="text-muted-foreground">
-				{curveSlot === 'shape' ? m.curve_in_use_label() : m.curve_arrival_label()}
+	<div class="flex flex-col gap-1.5" data-testid="{testid}-curve-info-{index}">
+		<div class="flex items-center gap-2">
+			<span
+				class="flex size-7 shrink-0 items-center justify-center rounded border bg-muted/40"
+				data-testid="{testid}-curve-thumbnail-{index}"
+			>
+				<PathThumbnail path={curve.path} size={24} />
 			</span>
-			{curveName(curve)}
-			{#if usedElsewhere}
-				<span class="text-muted-foreground">· {usedElsewhere}</span>
-			{/if}
-		</p>
-		<Button
-			variant="outline"
-			size="sm"
-			title={m.curve_detach_hint()}
-			disabled={!curve.builtin && otherUses.length === 0}
-			onclick={() => detachRingCurve(index, curveSlot)}
-			data-testid="{testid}-detach-{index}"
-		>
-			{m.curve_detach()}
-		</Button>
+			<p class="min-w-0 flex-1 text-xs break-words">
+				<span class="text-muted-foreground">
+					{curveSlot === 'shape' ? m.curve_in_use_label() : m.curve_arrival_label()}
+				</span>
+				{curveName(curve)}
+				{#if usedElsewhere}
+					<span class="text-muted-foreground">· {usedElsewhere}</span>
+				{/if}
+			</p>
+		</div>
+		<div class="flex flex-wrap items-center gap-2">
+			{@render actions?.()}
+			<Button
+				variant="outline"
+				size="sm"
+				title={m.curve_detach_hint()}
+				disabled={!curve.builtin && otherUses.length === 0}
+				onclick={() => detachRingCurve(index, curveSlot)}
+				data-testid="{testid}-detach-{index}"
+			>
+				{m.curve_detach()}
+			</Button>
+		</div>
 	</div>
 {/if}

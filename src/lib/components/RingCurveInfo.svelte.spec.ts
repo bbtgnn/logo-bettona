@@ -1,6 +1,7 @@
 import { page } from 'vitest/browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { createRawSnippet } from 'svelte';
 import RingCurveInfo from './RingCurveInfo.svelte';
 import { composition, renameRing } from '$lib/state/composition';
 import type { CurveSlot } from '$lib/state/curve-links';
@@ -80,5 +81,21 @@ describe('RingCurveInfo', () => {
 		const { container } = show();
 		expect(container.textContent!.trim()).toBe('');
 		expect(info().query()).toBeNull();
+	});
+
+	it('shows the curve with its thumbnail', async () => {
+		project([ring('a', 'builtin-0')]);
+		show();
+		await expect.element(page.getByTestId('ring-curve-thumbnail-0')).toBeInTheDocument();
+	});
+
+	it('puts the given actions before Detach', async () => {
+		project([ring('a', 'builtin-0')]);
+		const actions = createRawSnippet(() => ({ render: () => '<button>Change</button>' }));
+		render(RingCurveInfo, { ring: composition.rings[0], index: 0, actions });
+		const labels = [...info().element().querySelectorAll('button')].map((b) =>
+			b.textContent?.trim()
+		);
+		expect(labels).toEqual(['Change', 'Stacca']);
 	});
 });

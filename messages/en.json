@@ -265,5 +265,13 @@
 	"mark_load_bettona": "Load the Bettona mark",
 	"mark_clear": "Clear the mark",
 	"toast_bettona_loaded": "Bettona mark loaded",
-	"toast_mark_cleared": "Mark cleared"
+	"toast_mark_cleared": "Mark cleared",
+	"library_in_use": "in use",
+	"curve_change": "Change",
+	"curve_edit": "Edit",
+	"curve_none": "No shape",
+	"curve_panel_title": "Edit “{name}”",
+	"curve_panel_shared": "Also used by {rings}: edits apply there too",
+	"curve_panel_base": "Base curve: the first edit makes a copy for this ring",
+	"curve_panel_done": "Done"
 }

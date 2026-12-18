@@ -3,10 +3,13 @@
 	import RingEditor from '$lib/components/RingEditor.svelte';
 	import ColorsSection from '$lib/components/ColorsSection.svelte';
 	import SidebarCollapsible from '$lib/components/SidebarCollapsible.svelte';
+	import CurveEditorPanel from '$lib/components/CurveEditorPanel.svelte';
 	import { composition, reorderRings } from '$lib/state/composition';
 	import { m } from '$lib/paraglide/messages';
 
 	let dragFromIndex: number | null = null;
+	/** The ring whose shape is open in the editor panel: one at a time. */
+	let editingRingId = $state<string | null>(null);
 
 	function handleDragStart(index: number) {
 		return (e: DragEvent) => {
@@ -51,6 +54,7 @@
 						ondragstart={handleDragStart(i)}
 						ondragover={handleDragOver}
 						ondrop={handleDrop(i)}
+						onedit={(id) => (editingRingId = id)}
 					/>
 				{/each}
 			</div>
@@ -59,3 +63,7 @@
 </SidebarCollapsible>
 
 <ColorsSection />
+
+{#if editingRingId}
+	<CurveEditorPanel ringId={editingRingId} onclose={() => (editingRingId = null)} />
+{/if}

@@ -12,11 +12,14 @@
 	let {
 		open = $bindable(false),
 		copies = composition.copies,
+		currentId = null,
 		onapply
 	}: {
 		open?: boolean;
 		/** Copies the previews draw: those of the ring the curve is for. */
 		copies?: number;
+		/** The curve the ring uses now: marked "in use". */
+		currentId?: string | null;
 		onapply: (entry: PathLibraryEntry) => void;
 	} = $props();
 
@@ -60,12 +63,16 @@
 						>
 							<button
 								type="button"
-								class="flex w-full flex-col items-center gap-1 rounded border p-2 hover:bg-muted"
+								class="flex w-full flex-col items-center gap-1 rounded border p-2 hover:bg-muted aria-[current=true]:border-primary"
+								aria-current={entry.id === currentId ? 'true' : undefined}
 								onclick={() => (selected = entry)}
 								data-testid="library-picker-entry-{entry.id}"
 							>
 								<PathThumbnail path={entry.path} size={80} />
 								<span class="text-xs">{curveName(entry)}</span>
+								{#if entry.id === currentId}
+									<span class="text-[10px] text-muted-foreground">{m.library_in_use()}</span>
+								{/if}
 							</button>
 							{#if hoveredId === entry.id}
 								<div
