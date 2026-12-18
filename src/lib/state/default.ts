@@ -1,6 +1,6 @@
 import type { Composition, Path } from '$lib/types';
 
-/** The arc of the starting ring: base curve `builtin-10`. */
+/** The arc the starting ring had in older saves: base curve `builtin-10`. */
 export const DEFAULT_RING_PATH: Path = {
 	cmds: ['M', 'C', 'C'],
 	crds: [
@@ -15,16 +15,8 @@ export const DEFAULT_COMPOSITION: Composition = {
 	ringIncrement: 2,
 	copies: 8,
 	aspectRatio: '1:1',
-	rings: [
-		{
-			id: 'ring-default',
-			color: '#000000',
-			curveId: 'builtin-10',
-			arrivalCurveId: null,
-			morphT: 0,
-			ringHeight: 0.12
-		}
-	],
+	// A new profile starts with an empty mark: its two doors are a curve or the Bettona mark.
+	rings: [],
 	monochromePalettes: [
 		{
 			primary: '#000000',

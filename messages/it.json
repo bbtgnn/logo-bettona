@@ -256,5 +256,14 @@
 	"library_base_curve_name": "Curva {index}",
 	"library_new_curve_name": "Nuova curva {index}",
 	"library_copy_name": "{name} (copia)",
-	"library_arrival_name": "{name} · arrivo"
+	"library_arrival_name": "{name} · arrivo",
+	"empty_mark_title": "Il marchio è vuoto.",
+	"empty_mark_choose_curve": "Scegli una curva",
+	"empty_mark_choose_detail": "la prima diventa Anello 1",
+	"empty_mark_bettona": "Parti dal marchio Bettona",
+	"empty_mark_bettona_detail": "4 anelli con morph",
+	"mark_load_bettona": "Carica marchio Bettona",
+	"mark_clear": "Svuota marchio",
+	"toast_bettona_loaded": "Marchio Bettona caricato",
+	"toast_mark_cleared": "Marchio svuotato"
 }

@@ -256,5 +256,14 @@
 	"library_base_curve_name": "Curve {index}",
 	"library_new_curve_name": "New curve {index}",
 	"library_copy_name": "{name} (copy)",
-	"library_arrival_name": "{name} · arrival"
+	"library_arrival_name": "{name} · arrival",
+	"empty_mark_title": "The mark is empty.",
+	"empty_mark_choose_curve": "Choose a curve",
+	"empty_mark_choose_detail": "the first becomes Ring 1",
+	"empty_mark_bettona": "Start from the Bettona mark",
+	"empty_mark_bettona_detail": "4 rings with morph",
+	"mark_load_bettona": "Load the Bettona mark",
+	"mark_clear": "Clear the mark",
+	"toast_bettona_loaded": "Bettona mark loaded",
+	"toast_mark_cleared": "Mark cleared"
 }

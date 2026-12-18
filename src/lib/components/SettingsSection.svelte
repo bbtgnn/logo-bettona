@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
+	import { Button } from '$lib/shadcn/ui/button/index.js';
+	import { clearMark, startFromBettona } from '$lib/state/presets';
 	import { composition, setBaseRadius, setRingIncrement, setCopies } from '$lib/state/composition';
 	import { m } from '$lib/paraglide/messages';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
@@ -43,6 +45,27 @@
 					oninput={(e) => setCopies(Number((e.target as HTMLInputElement).value))}
 				/>
 			</div>
+		</div>
+		<div class="mt-3 flex gap-2">
+			<Button
+				variant="outline"
+				size="sm"
+				class="flex-1"
+				data-testid="mark-load-bettona"
+				onclick={startFromBettona}
+			>
+				{m.mark_load_bettona()}
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				class="flex-1"
+				data-testid="mark-clear"
+				disabled={composition.rings.length === 0}
+				onclick={clearMark}
+			>
+				{m.mark_clear()}
+			</Button>
 		</div>
 	{/snippet}
 </SidebarCollapsible>
