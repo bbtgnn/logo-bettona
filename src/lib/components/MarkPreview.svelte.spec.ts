@@ -91,4 +91,15 @@ describe('MarkPreview', () => {
 			viewport: { width: 300, height: 300, padding: 20 }
 		});
 	});
+
+	it('shows the result of applying when given a target', async () => {
+		project(
+			[ring('a', 'u1'), ring('b', 'u1')],
+			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE)]
+		);
+		// Inside `props`: a top-level `target` is read as where to mount.
+		render(MarkPreview, { props: { curveId: 'u2', target: { kind: 'existing', index: 0 } } });
+		await vi.waitFor(() => expect(renderCalls.length).toBeGreaterThan(0));
+		expect(drawnRings().map((r) => r.templatePath)).toEqual([WIDE, PETAL]);
+	});
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { composition } from '$lib/state/composition-persistence.svelte';
-import { addRingWithCurve } from '$lib/state/composition';
+import { addRingWithCurve, newRing } from '$lib/state/composition';
 
 describe('addRingWithCurve', () => {
 	beforeEach(() => {
@@ -24,5 +24,12 @@ describe('addRingWithCurve', () => {
 		addRingWithCurve('builtin-3');
 		expect(composition.rings).toHaveLength(2);
 		expect(composition.rings[0].id).not.toBe(composition.rings[1].id);
+	});
+
+	it('a new ring has the shared new-ring values', () => {
+		addRingWithCurve('builtin-3');
+		const { id, ...values } = newRing('builtin-3');
+		expect(typeof id).toBe('string');
+		expect(composition.rings[0]).toMatchObject(values);
 	});
 });
