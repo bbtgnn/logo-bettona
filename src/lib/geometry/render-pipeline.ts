@@ -211,6 +211,7 @@ export function createRenderPipeline(): {
 
 				ringPath.fillColor = new paper.Color(effectiveRing.color);
 				ringPath.strokeColor = null;
+				ringPath.data.ringId = ring.id;
 				renderedCount += 1;
 			} catch (error) {
 				skippedCount += 1;

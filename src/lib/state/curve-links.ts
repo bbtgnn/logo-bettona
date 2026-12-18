@@ -56,6 +56,11 @@ export function curveUses(id: string): CurveUse[] {
 	});
 }
 
+/** The rings that use a curve, as starting or arrival shape: in ring order, each once. */
+export function ringsUsingCurve(id: string): number[] {
+	return [...new Set(curveUses(id).map((use) => use.index))];
+}
+
 function done(
 	arrivalRemovedFrom: string[] = [],
 	copied: PathLibraryEntry | null = null

@@ -85,6 +85,28 @@ describe('createRenderPipeline().render', () => {
 		expect(topMost.fillColor?.toCSS(true)).toBe('#ff0000');
 	});
 
+	it('tags every drawn ring with its id', () => {
+		const pipeline = createRenderPipeline();
+		pipeline.render({
+			composition: {
+				...composition,
+				rings: [
+					composition.rings[0],
+					{ ...composition.rings[1], id: 'skipped', templatePath: null },
+					{ ...composition.rings[1], id: 'test-ring-2' }
+				]
+			},
+			scope,
+			viewport: { width: 600, height: 600, padding: 32 }
+		});
+
+		// Drawn from the outermost ring in; a ring without a shape has no item.
+		expect(scope.project.activeLayer.children.map((item) => item.data.ringId)).toEqual([
+			'test-ring-2',
+			'test-ring-0'
+		]);
+	});
+
 	it('returns warning and skips ring when templatePath is null', () => {
 		const pipeline = createRenderPipeline();
 		const result = pipeline.render({
