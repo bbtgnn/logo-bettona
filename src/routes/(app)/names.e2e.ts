@@ -6,6 +6,31 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 	await page.evaluate(() => {
 		localStorage.clear();
 		localStorage.setItem('PARAGLIDE_LOCALE', 'it');
+		// A new profile starts with an empty mark: this project has one ring.
+		localStorage.setItem(
+			'composition',
+			JSON.stringify({
+				$version: 2,
+				data: {
+					baseRadius: 5,
+					ringIncrement: 2,
+					copies: 8,
+					aspectRatio: '1:1',
+					monochromePalettes: [{ primary: '#000000', secondary: '#ffffff', background: '#ffffff' }],
+					fullPalettes: [{ colors: ['#000000', '#ffffff'] }],
+					rings: [
+						{
+							id: 'r1',
+							color: '#000000',
+							curveId: 'builtin-10',
+							arrivalCurveId: null,
+							morphT: 0,
+							ringHeight: 0.12
+						}
+					]
+				}
+			})
+		);
 	});
 	await page.reload();
 	await page.getByTestId('nav-editor').click();
