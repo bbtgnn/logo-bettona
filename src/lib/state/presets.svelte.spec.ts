@@ -26,36 +26,43 @@ afterEach(() => {
 });
 
 describe('the Bettona mark', () => {
-	it('the Bettona mark is the June mark', () => {
+	it('at rest the Bettona mark looks like June, and Play morphs it to June starting shapes', () => {
 		project([]);
 		const rings = bettonaRings();
+		// June showed its rings at morphT 1: the arrival shapes. Here they are the shapes at rest.
 		expect(rings.map((r) => drawableRing(r).templatePath)).toEqual(
-			FOUR_RINGS_WITH_MORPH.map((r) => r.templatePath)
+			FOUR_RINGS_WITH_MORPH.map((r) => r.secondaryTemplatePath)
 		);
 		expect(rings.map((r) => drawableRing(r).secondaryTemplatePath)).toEqual(
-			FOUR_RINGS_WITH_MORPH.map((r) => r.secondaryTemplatePath)
+			FOUR_RINGS_WITH_MORPH.map((r) => r.templatePath)
 		);
 		expect(rings.map((r) => r.ringHeight)).toEqual([0.2, 0.12, 0.12, 0.12]);
 		expect(rings.map((r) => r.color)).toEqual(['#ffffff', '#000000', '#ffffff', '#000000']);
-		expect(rings.map((r) => r.morphT)).toEqual([1, 1, 1, 1]);
+		expect(rings.map((r) => r.morphT)).toEqual([0, 0, 0, 0]);
 		expect(new Set(rings.map((r) => r.id)).size).toBe(4);
 		expect(bettonaRings()[0].id).not.toBe(rings[0].id);
+	});
+
+	it('after loading, the still mark is at rest', () => {
+		project([]);
+		startFromBettona();
+		expect(composition.rings.map((r) => r.morphT)).toEqual([0, 0, 0, 0]);
 	});
 
 	it('starting from Bettona sets the four rings, their morphs and the mark settings', () => {
 		project([]);
 		startFromBettona();
 		expect(composition.rings.map((r) => r.curveId)).toEqual([
-			'builtin-0',
-			'builtin-2',
-			'builtin-4',
-			'builtin-6'
-		]);
-		expect(composition.rings.map((r) => r.arrivalCurveId)).toEqual([
 			'builtin-1',
 			'builtin-3',
 			'builtin-5',
 			'builtin-7'
+		]);
+		expect(composition.rings.map((r) => r.arrivalCurveId)).toEqual([
+			'builtin-0',
+			'builtin-2',
+			'builtin-4',
+			'builtin-6'
 		]);
 		for (const r of composition.rings) {
 			const morph = keyframes.tracks[track(r.id)];

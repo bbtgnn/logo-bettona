@@ -7,21 +7,22 @@ import { newRingId } from './ring-id';
 import { withUndoNotice } from './undo-toast';
 
 /**
- * The Bettona mark of June, from the inside out: each ring morphs from one base curve to
- * the next (curves 1–8), with alternating colours and a thicker innermost ring.
+ * The Bettona mark of June, from the inside out, with alternating colours and a thicker
+ * innermost ring. June showed each ring at the end of its morph: those shapes (base
+ * curves 2, 4, 6, 8) are the ones at rest here, and Play morphs them to curves 1, 3, 5, 7.
  */
 const BETTONA = [
-	{ curveId: 'builtin-0', arrivalCurveId: 'builtin-1', ringHeight: 0.2, color: '#ffffff' },
-	{ curveId: 'builtin-2', arrivalCurveId: 'builtin-3', ringHeight: 0.12, color: '#000000' },
-	{ curveId: 'builtin-4', arrivalCurveId: 'builtin-5', ringHeight: 0.12, color: '#ffffff' },
-	{ curveId: 'builtin-6', arrivalCurveId: 'builtin-7', ringHeight: 0.12, color: '#000000' }
+	{ curveId: 'builtin-1', arrivalCurveId: 'builtin-0', ringHeight: 0.2, color: '#ffffff' },
+	{ curveId: 'builtin-3', arrivalCurveId: 'builtin-2', ringHeight: 0.12, color: '#000000' },
+	{ curveId: 'builtin-5', arrivalCurveId: 'builtin-4', ringHeight: 0.12, color: '#ffffff' },
+	{ curveId: 'builtin-7', arrivalCurveId: 'builtin-6', ringHeight: 0.12, color: '#000000' }
 ] as const;
 
 const BETTONA_SETTINGS = { copies: 8, baseRadius: 5, ringIncrement: 2 };
 
 /** The rings of the Bettona mark, with new ids at each call. */
 export function bettonaRings(): Ring[] {
-	return BETTONA.map((ring) => ({ ...ring, id: newRingId(), morphT: 1 }));
+	return BETTONA.map((ring) => ({ ...ring, id: newRingId(), morphT: 0 }));
 }
 
 /** Takes the rings away with their tracks: what removing each ring does. */
