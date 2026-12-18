@@ -6,6 +6,7 @@
 	import type { PathLibraryEntry, Ring } from '$lib/types';
 	import type { ApplyTarget } from '$lib/state/path-library';
 	import { composition } from '$lib/state/composition';
+	import { resolveRingCopies } from '$lib/geometry/ring-copies';
 	import { curveName } from '$lib/state/curve-name';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { m } from '$lib/paraglide/messages';
@@ -80,7 +81,7 @@
 							>
 							<RingPreview
 								path={entry.path}
-								copies={composition.copies}
+								copies={resolveRingCopies(ring, composition.copies)}
 								baseRadius={composition.baseRadius}
 								ringIncrement={composition.ringIncrement}
 								size={72}

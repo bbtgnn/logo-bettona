@@ -4,11 +4,22 @@ import { render } from 'vitest-browser-svelte';
 import type { Path, PathLibraryEntry, Ring } from '$lib/types';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { newRingId } from '$lib/state/ring-id';
+import { setCopies } from '$lib/state/composition';
 
 // Keep RingPreview cheap and deterministic: stub the Paper.js pipeline so the
 // per-target previews render a <canvas> without real geometry work.
+// Each render records the copies it was asked for.
+const drawnCopies = vi.hoisted(() => [] as number[]);
 vi.mock('$lib/geometry/render-pipeline', () => ({
-	createRenderPipeline: () => ({ render: () => {}, dispose: () => {} })
+	createRenderPipeline: () => ({
+		render: (input: {
+			composition: { copies: number; rings: { copiesOverride?: number | null }[] };
+		}) => {
+			const ring = input.composition.rings[0];
+			drawnCopies.push(ring?.copiesOverride ?? input.composition.copies);
+		},
+		dispose: () => {}
+	})
 }));
 
 import ApplyToRingSheet from './ApplyToRingSheet.svelte';
@@ -37,6 +48,22 @@ function ring(): Ring {
 
 describe('ApplyToRingSheet', () => {
 	beforeEach(() => switchLocale('en'));
+
+	it('previews each ring with its own copies', async () => {
+		setCopies(8);
+		drawnCopies.length = 0;
+		render(ApplyToRingSheet, {
+			props: {
+				open: true,
+				entry: entry(),
+				rings: [{ ...ring(), copiesOverride: 5 }, ring()],
+				onapply: vi.fn()
+			}
+		});
+		await expect.poll(() => drawnCopies.length).toBe(3);
+		// Ring 1, Ring 2, then the new ring, which takes the mark's copies.
+		expect(drawnCopies).toEqual([5, 8, 8]);
+	});
 
 	it('lists one target per ring plus a new-ring target', async () => {
 		render(ApplyToRingSheet, {

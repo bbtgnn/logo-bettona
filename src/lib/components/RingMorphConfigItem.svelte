@@ -14,6 +14,7 @@
 	import { curveNameFromFile } from '$lib/state/curve-name';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { importSvg } from '$lib/geometry/svg-import';
+	import { resolveRingCopies } from '$lib/geometry/ring-copies';
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
@@ -147,7 +148,11 @@
 				<p class="text-xs text-destructive">{ringPathErrorText(libraryApplyError)}</p>
 			{/if}
 
-			<LibraryPickerSheet bind:open={libraryOpen} onapply={handleApplyFromLibrary} />
+			<LibraryPickerSheet
+				bind:open={libraryOpen}
+				copies={resolveRingCopies(ring, composition.copies)}
+				onapply={handleApplyFromLibrary}
+			/>
 
 			<div class="flex flex-col gap-1">
 				<Label for="morph-svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>
