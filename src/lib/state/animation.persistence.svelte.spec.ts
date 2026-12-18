@@ -12,8 +12,8 @@ import {
 	stopAnimation,
 	togglePlay
 } from './animation.svelte';
-import { composition } from './composition';
-import { history } from './history.svelte';
+import { composition, newRing } from './composition';
+import { history, withoutHistory } from './history.svelte';
 import { KALEIDO_GLOBAL_ROTATION as ROT, keyframes } from './keyframes.svelte';
 
 const keysWritten = (spy: MockInstance) => spy.mock.calls.map(([key]) => key as string);
@@ -115,6 +115,10 @@ describe('animation undo history', () => {
 	});
 
 	it('adds no undo step for pressing Stop while paused mid-morph', async () => {
+		// A new profile has no rings: this one is set up outside the history.
+		withoutHistory(() => {
+			composition.rings = [newRing('builtin-0')];
+		});
 		setAnimationDurationSec(2);
 		createRingMorph(0);
 		togglePlay();
