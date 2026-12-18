@@ -1,16 +1,14 @@
 <script lang="ts">
 	import * as Sheet from '$lib/shadcn/ui/sheet/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
+	import { ArrowRight } from 'phosphor-svelte';
 	import PathThumbnail from './PathThumbnail.svelte';
-	import RingPreview from './RingPreview.svelte';
+	import MarkPreview from './MarkPreview.svelte';
 	import type { PathLibraryEntry, Ring } from '$lib/types';
 	import type { ApplyTarget } from '$lib/state/path-library';
-	import { composition } from '$lib/state/composition';
-	import { resolveRingCopies } from '$lib/geometry/ring-copies';
+	import { arrivalWouldDrop, drawableRing } from '$lib/state/curve-links';
 	import { curveName } from '$lib/state/curve-name';
-	import { ringLabel } from '$lib/state/ring-label';
 	import { m } from '$lib/paraglide/messages';
-	import { untrack } from 'svelte';
 
 	let {
 		open = $bindable(false),
@@ -24,71 +22,46 @@
 		onapply: (target: ApplyTarget) => void;
 	} = $props();
 
-	// Selected target: an existing ring index, or the 'new' sentinel.
-	let selected = $state<number | 'new'>(untrack(() => (rings.length > 0 ? 0 : 'new')));
+	// Selected target: an existing ring index, or the 'new' sentinel. A new ring is the default.
+	let selected = $state<number | 'new'>('new');
 
-	// Reset to the default target when the sheet closes so it opens fresh.
+	// Start again from a new ring each time the panel closes.
 	$effect(() => {
-		if (!open) {
-			selected = rings.length > 0 ? 0 : 'new';
-		}
+		if (!open) selected = 'new';
 	});
+
+	const target = $derived<ApplyTarget>(
+		selected === 'new' ? { kind: 'new' } : { kind: 'existing', index: selected }
+	);
+
+	/** "Ring 1 “Cuore”" for a named ring, "Ring 2" for one without a name. */
+	function ringTitle(ring: Ring, index: number): string {
+		const name = ring.name?.trim();
+		return name
+			? m.apply_ring_named({ index: index + 1, name })
+			: m.editor_ring_label({ index: index + 1 });
+	}
 
 	function confirm() {
 		if (!entry) return;
-		if (selected === 'new') {
-			onapply({ kind: 'new' });
-			open = false;
-			return;
-		}
 		// Guard: rings can shrink under the sheet; a stale index would dereference
 		// an undefined ring downstream.
-		if (selected < 0 || selected >= rings.length) return;
-		onapply({ kind: 'existing', index: selected });
+		if (selected !== 'new' && (selected < 0 || selected >= rings.length)) return;
+		onapply(target);
 		open = false;
 	}
 </script>
 
 <Sheet.Root bind:open>
-	<Sheet.Content side="right" class="w-[420px] sm:w-[480px]">
-		<Sheet.Header>
-			<Sheet.Title>{m.apply_title()}</Sheet.Title>
-			<Sheet.Description>{m.apply_desc()}</Sheet.Description>
-		</Sheet.Header>
-
+	<Sheet.Content side="right" class="w-[420px] overflow-y-auto sm:w-[480px]">
 		{#if entry}
-			<div class="mt-4 space-y-4">
-				<div class="flex items-center gap-3 rounded border p-2">
-					<PathThumbnail path={entry.path} size={64} />
-					<div class="text-sm font-medium">{curveName(entry)}</div>
-				</div>
+			<Sheet.Header>
+				<Sheet.Title>{m.apply_title({ name: curveName(entry) })}</Sheet.Title>
+				<Sheet.Description>{m.apply_desc()}</Sheet.Description>
+			</Sheet.Header>
 
-				<div class="flex flex-col gap-2" role="radiogroup">
-					{#each rings as ring, i (ring.id)}
-						<label
-							class="flex items-center gap-3 rounded border p-2 text-sm hover:bg-muted"
-							data-testid="apply-target-existing-{i}"
-						>
-							<input
-								type="radio"
-								name="apply-target"
-								value={i}
-								checked={selected === i}
-								onchange={() => (selected = i)}
-							/>
-							<span class="min-w-0 flex-1 truncate" title={ringLabel(ring, i)}
-								>{ringLabel(ring, i)}</span
-							>
-							<RingPreview
-								path={entry.path}
-								copies={resolveRingCopies(ring, composition.copies)}
-								baseRadius={composition.baseRadius}
-								ringIncrement={composition.ringIncrement}
-								size={72}
-							/>
-						</label>
-					{/each}
-
+			<div class="mt-2 space-y-4 px-4">
+				<div class="flex flex-col gap-1.5" role="radiogroup">
 					<label
 						class="flex items-center gap-3 rounded border border-dashed p-2 text-sm hover:bg-muted"
 						data-testid="apply-target-new"
@@ -100,18 +73,63 @@
 							checked={selected === 'new'}
 							onchange={() => (selected = 'new')}
 						/>
-						<span class="flex-1">{m.apply_target_new()}</span>
-						<RingPreview
-							path={entry.path}
-							copies={composition.copies}
-							baseRadius={composition.baseRadius}
-							ringIncrement={composition.ringIncrement}
-							size={72}
-						/>
+						<span class="font-medium">{m.apply_target_new()}</span>
+						<ArrowRight size={12} class="shrink-0 text-muted-foreground" />
+						<span class="text-muted-foreground">
+							{m.apply_target_new_detail({ index: rings.length + 1 })}
+						</span>
 					</label>
+
+					{#each rings as ring, i (ring.id)}
+						{@const now = drawableRing(ring).templatePath}
+						<label
+							class="flex items-center gap-3 rounded border p-2 text-sm hover:bg-muted"
+							data-testid="apply-target-existing-{i}"
+						>
+							<input
+								type="radio"
+								name="apply-target"
+								value={i}
+								checked={selected === i}
+								onchange={() => (selected = i)}
+							/>
+							<span class="min-w-0 flex-1 truncate" title={ringTitle(ring, i)}>
+								{ringTitle(ring, i)}
+							</span>
+							<span class="flex shrink-0 items-center gap-1">
+								<span
+									class="flex size-7 items-center justify-center rounded border bg-muted/40"
+									data-testid="apply-shape-now-{i}"
+								>
+									{#if now}<PathThumbnail path={now} size={24} />{/if}
+								</span>
+								<ArrowRight size={12} class="text-muted-foreground" />
+								<span
+									class="flex size-7 items-center justify-center rounded border bg-muted/40"
+									data-testid="apply-shape-next-{i}"
+								>
+									<PathThumbnail path={entry.path} size={24} />
+								</span>
+							</span>
+							<span class="w-14 shrink-0 text-right text-xs font-medium text-destructive">
+								{#if arrivalWouldDrop(i, entry.id)}
+									<span title={m.apply_morph_warning_hint()} data-testid="apply-morph-warning-{i}"
+										>{m.apply_morph_warning()}</span
+									>
+								{/if}
+							</span>
+						</label>
+					{/each}
 				</div>
 
-				<div class="flex justify-end gap-2">
+				<div class="flex flex-col items-center gap-1.5" data-testid="apply-result-preview">
+					<span class="self-start text-xs font-semibold text-muted-foreground">
+						{m.apply_result_preview()}
+					</span>
+					<MarkPreview curveId={entry.id} {target} size={260} />
+				</div>
+
+				<div class="flex justify-end gap-2 pb-4">
 					<Button variant="outline" size="sm" onclick={() => (open = false)}>
 						{m.common_back()}
 					</Button>
