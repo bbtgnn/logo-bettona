@@ -1,29 +1,59 @@
 import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import RingCanvas from './RingCanvas.svelte';
+import CurveEditor from './CurveEditor.svelte';
 import { DEFAULT_GRID_OPTIONS } from '$lib/types';
 import type { Path } from '$lib/types';
+import { m } from '$lib/paraglide/messages';
 
 const PATH: Path = { cmds: ['M', 'L'], crds: [20, 100, 180, 100] };
 
-describe('RingCanvas grid controls', () => {
-	it('renders the visible/snap toggles and density slider', async () => {
-		render(RingCanvas, { templatePath: PATH, gridOptions: DEFAULT_GRID_OPTIONS });
+describe('CurveEditor grid controls', () => {
+	it('shows grid and snap at once, density under Advanced', async () => {
+		const { container } = render(CurveEditor, {
+			templatePath: PATH,
+			gridOptions: DEFAULT_GRID_OPTIONS
+		});
+		// Component tests load no CSS: hidden content is told by the `hidden` attribute.
+		const hidden = (testId: string) =>
+			container.querySelector(`[data-testid="${testId}"]`)?.closest('[hidden]') != null;
 		await expect.element(page.getByTestId('grid-visible-toggle')).toBeInTheDocument();
-		await expect.element(page.getByTestId('grid-snap-toggle')).toBeInTheDocument();
-		await expect.element(page.getByTestId('grid-density-slider')).toBeInTheDocument();
+		expect(hidden('grid-visible-toggle')).toBe(false);
+		expect(hidden('grid-snap-toggle')).toBe(false);
+		expect(hidden('grid-density-slider')).toBe(true);
+		await page.getByTestId('curve-editor-advanced').click();
+		await expect.poll(() => hidden('grid-density-slider')).toBe(false);
+	});
+
+	it('draws at the size it is given', async () => {
+		const { container } = render(CurveEditor, {
+			templatePath: PATH,
+			gridOptions: DEFAULT_GRID_OPTIONS,
+			size: 480
+		});
+		const canvas = container.querySelector('canvas')!;
+		expect(canvas.getBoundingClientRect().width).toBe(480);
+		expect(canvas.getBoundingClientRect().height).toBe(480);
+	});
+
+	it('says there is no shape when it has none', async () => {
+		render(CurveEditor, { templatePath: null, gridOptions: DEFAULT_GRID_OPTIONS });
+		await expect.element(page.getByText(m.curve_editor_empty())).toBeInTheDocument();
 	});
 
 	it('emits a gridOptions change when the Snap toggle is clicked', async () => {
 		const ongridoptionschange = vi.fn();
-		render(RingCanvas, { templatePath: PATH, gridOptions: DEFAULT_GRID_OPTIONS, ongridoptionschange });
+		render(CurveEditor, {
+			templatePath: PATH,
+			gridOptions: DEFAULT_GRID_OPTIONS,
+			ongridoptionschange
+		});
 		await page.getByTestId('grid-snap-toggle').click();
 		expect(ongridoptionschange).toHaveBeenCalledWith({ visible: true, snap: true, density: 8 });
 	});
 });
 
-describe('RingCanvas after a drag', () => {
+describe('CurveEditor after a drag', () => {
 	// Both are 200 × 100, so the editor draws them at the same scale: the first point sits at
 	// (16, 232) in either, the top of the triangle at (160, 88).
 	const TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 100, 0, 200, 100] };
@@ -45,7 +75,7 @@ describe('RingCanvas after a drag', () => {
 			props.templatePath = path;
 		});
 		const props = $state({ templatePath: TRIANGLE, gridOptions: DEFAULT_GRID_OPTIONS, onchange });
-		const { container } = render(RingCanvas, props);
+		const { container } = render(CurveEditor, props);
 		return { container, props, onchange };
 	}
 
@@ -71,6 +101,28 @@ describe('RingCanvas after a drag', () => {
 		onchange.mockClear();
 		await drag(container, { x: 16, y: 232 }, { x: 60, y: 200 });
 		expect(next).toHaveBeenCalled();
+		expect(onchange).not.toHaveBeenCalled();
+	});
+});
+
+describe('CurveEditor read-only', () => {
+	const TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 100, 0, 200, 100] };
+
+	it('a read-only editor has no grid controls and ignores drags', async () => {
+		const onchange = vi.fn();
+		const { container } = render(CurveEditor, {
+			templatePath: TRIANGLE,
+			gridOptions: DEFAULT_GRID_OPTIONS,
+			onchange,
+			readonly: true
+		});
+		expect(container.querySelector('[data-testid="grid-visible-toggle"]')).toBeNull();
+		expect(container.querySelector('[data-testid="grid-snap-toggle"]')).toBeNull();
+		const canvas = page.elementLocator(container.querySelector('canvas')!);
+		await userEvent.dragAndDrop(canvas, canvas, {
+			sourcePosition: { x: 160, y: 88 },
+			targetPosition: { x: 200, y: 120 }
+		});
 		expect(onchange).not.toHaveBeenCalled();
 	});
 });

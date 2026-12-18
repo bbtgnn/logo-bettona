@@ -82,7 +82,7 @@ export function updateEntryGridOptions(id: string, opts: GridOptions): void {
 // the editable path exposes THREE anchor points — start, apex, end — instead of
 // two. Splitting at t=0.5 preserves the exact silhouette: the apex lands at
 // (100,70) and each half's control point is the midpoint of the original leg.
-// Q is fine for display; once edited the RingCanvas emits L/C segments.
+// Q is fine for display; once edited the CurveEditor emits L/C segments.
 const SEED_ARC: Path = {
 	cmds: ['M', 'Q', 'Q'],
 	crds: [20, 100, 60, 70, 100, 70, 140, 70, 180, 100]

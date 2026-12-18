@@ -100,7 +100,7 @@ describe('RingEditor', () => {
 		expect(page.getByRole('button', { name: 'Create morph shape' }).query()).toBeNull();
 		expect(page.getByRole('button', { name: 'Remove morph shape' }).query()).toBeNull();
 		expect(page.getByRole('button', { name: 'Secondary' }).query()).toBeNull();
-		// The primary drawing + sizing controls stay. The RingCanvas editor is identified
+		// The primary drawing + sizing controls stay. The CurveEditor editor is identified
 		// by its grid-density slider (the old "Path editor" badge was replaced by it).
 		await expect.element(page.getByTestId('grid-density-slider')).toBeInTheDocument();
 		// Copies is global (SettingsSection) with an optional per-ring override shown

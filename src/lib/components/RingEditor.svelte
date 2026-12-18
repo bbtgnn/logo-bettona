@@ -30,7 +30,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
-	import RingCanvas from './RingCanvas.svelte';
+	import CurveEditor from './CurveEditor.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
 	import type { Path, PathLibraryEntry, Ring } from '$lib/types';
 	import { curveNameFromFile } from '$lib/state/curve-name';
@@ -73,7 +73,7 @@
 		open = isRingExpanded(index);
 	});
 
-	// Dedicated PaperScope for SVG import (not for display — RingCanvas has its own)
+	// Dedicated PaperScope for SVG import (not for display — CurveEditor has its own)
 	const importScope = new paper.PaperScope();
 	importScope.setup(new paper.Size(1, 1));
 
@@ -162,7 +162,7 @@
 				/>
 			</div>
 
-			<RingCanvas
+			<CurveEditor
 				templatePath={shape}
 				onchange={applyPathFromEditor}
 				{gridOptions}

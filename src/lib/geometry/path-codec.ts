@@ -5,7 +5,7 @@ import type { Path } from '$lib/types';
  * The Path codec: the single translation between the persisted `Path` model
  * (`cmds` + flat `crds`, see `$lib/types`) and a live `paper.Path`.
  *
- * This conversion used to be hand-rolled in three places (RingCanvas's editor,
+ * This conversion used to be hand-rolled in three places (CurveEditor's editor,
  * `bend.buildTempPath`, `svg-import.segmentsToPath`); it now lives here so the
  * arity walk, the C-else-L emit rule, and the closed-path handling are defined
  * once and testable without a DOM.

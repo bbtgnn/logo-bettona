@@ -17,7 +17,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
-	import RingCanvas from './RingCanvas.svelte';
+	import CurveEditor from './CurveEditor.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
 	import RingConfigShell from './RingConfigShell.svelte';
 	import RingMorphPreview from './RingMorphPreview.svelte';
@@ -102,7 +102,7 @@
 
 			<RingCurveInfo {ring} {index} curveSlot="arrival" />
 
-			<RingCanvas
+			<CurveEditor
 				templatePath={arrival}
 				onchange={applyPathFromEditor}
 				{gridOptions}

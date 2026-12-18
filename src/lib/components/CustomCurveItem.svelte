@@ -3,7 +3,7 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import { CaretDown, CaretRight, Trash, Copy, PencilSimple } from 'phosphor-svelte';
-	import RingCanvas from './RingCanvas.svelte';
+	import CurveEditor from './CurveEditor.svelte';
 	import PathThumbnail from './PathThumbnail.svelte';
 	import { renameEntry, duplicateEntry, updateEntryGridOptions } from '$lib/state/path-library';
 	import { deleteCurveWithUndo, editLibraryCurve } from '$lib/state/curve-actions';
@@ -116,7 +116,7 @@
 			{m.tracciati_points_editor()}
 		</Collapsible.CollapsibleTrigger>
 		<Collapsible.CollapsibleContent class="px-2 pb-2" data-testid="custom-editor-{entry.id}">
-			<RingCanvas
+			<CurveEditor
 				templatePath={entry.path}
 				onchange={handlePathChange}
 				gridOptions={entry.gridOptions ?? DEFAULT_GRID_OPTIONS}
