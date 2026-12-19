@@ -273,5 +273,11 @@
 	"curve_panel_title": "Edit “{name}”",
 	"curve_panel_shared": "Also used by {rings}: edits apply there too",
 	"curve_panel_base": "Base curve: the first edit makes a copy for this ring",
-	"curve_panel_done": "Done"
+	"curve_panel_done": "Done",
+	"mark_title": "Mark",
+	"mark_ring_height": "Height",
+	"mark_spacing": "Spacing",
+	"mark_inherits": "inherits",
+	"mark_exception": "exception",
+	"mark_reset": "Back to the mark's value"
 }

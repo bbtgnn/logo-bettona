@@ -273,5 +273,11 @@
 	"curve_panel_title": "Modifica «{name}»",
 	"curve_panel_shared": "Usata anche da {rings}: le modifiche valgono anche lì",
 	"curve_panel_base": "Curva di base: la prima modifica crea una copia per questo anello",
-	"curve_panel_done": "Fatto"
+	"curve_panel_done": "Fatto",
+	"mark_title": "Marchio",
+	"mark_ring_height": "Altezza",
+	"mark_spacing": "Spaziatura",
+	"mark_inherits": "eredita",
+	"mark_exception": "eccezione",
+	"mark_reset": "Torna al valore del Marchio"
 }
