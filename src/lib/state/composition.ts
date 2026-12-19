@@ -267,12 +267,16 @@ export function reorderRings(fromIndex: number, toIndex: number) {
 	applyColorMode();
 }
 
+/** The innermost ring's radius: above zero, at least 0.1; a non-number changes nothing. */
 export function setBaseRadius(value: number) {
-	composition.baseRadius = value;
+	if (!Number.isFinite(value)) return;
+	composition.baseRadius = Math.max(0.1, value);
 }
 
+/** The spacing between rings: zero or more; a non-number changes nothing. */
 export function setRingIncrement(value: number) {
-	composition.ringIncrement = value;
+	if (!Number.isFinite(value)) return;
+	composition.ringIncrement = Math.max(0, value);
 }
 
 export function setRingIncrementOverride(index: number, value: number | null) {
