@@ -1,6 +1,5 @@
 <script lang="ts">
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
-	import { Slider } from '$lib/shadcn/ui/slider/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
@@ -23,11 +22,11 @@
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { resolveRingCopies } from '$lib/geometry/ring-copies';
-	import { resolveRingHeight } from '$lib/geometry/ring-height';
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
+	import InheritableControl from './InheritableControl.svelte';
 	import type { PathLibraryEntry, Ring } from '$lib/types';
 
 	let {
@@ -175,56 +174,46 @@
 				onapply={handleApplyFromLibrary}
 			/>
 
-			<div class="flex flex-col gap-2">
-				<Label class="text-xs"
-					>{m.editor_ring_height()}
-					<span class="text-muted-foreground"
-						>{resolveRingHeight(ring, composition.ringHeight).toFixed(2)}</span
-					></Label
-				>
-				<Slider
-					type="single"
-					min={0}
-					max={1}
-					step={0.01}
-					value={resolveRingHeight(ring, composition.ringHeight)}
-					onValueChange={(v) => setRingHeightOverride(index, v)}
-					data-testid="ring-height-{index}"
-				/>
-			</div>
+			<InheritableControl
+				label={m.mark_ring_height()}
+				inherited={composition.ringHeight}
+				override={ring.ringHeightOverride}
+				min={0.02}
+				max={1}
+				step={0.01}
+				decimals={2}
+				onchange={(v) => setRingHeightOverride(index, v)}
+				onreset={() => setRingHeightOverride(index, null)}
+				testid="ring-height-{index}"
+			/>
 
-			<div class="flex flex-col gap-1">
-				<Label class="text-xs">{m.editor_copies()}</Label>
-				<div class="flex items-center gap-2">
-					<input
-						id="copies-override-{index}"
-						type="checkbox"
-						data-testid="ring-copies-override-toggle-{index}"
-						checked={ring.copiesOverride != null}
-						onchange={(e) =>
-							setRingCopiesOverride(
-								index,
-								(e.target as HTMLInputElement).checked ? composition.copies : null
-							)}
-					/>
-					<Label for="copies-override-{index}" class="text-xs">{m.editor_copies_override()}</Label>
-					{#if ring.copiesOverride != null}
-						<Input
-							type="number"
-							min="1"
-							class="w-20"
-							data-testid="ring-copies-override-input-{index}"
-							value={ring.copiesOverride}
-							oninput={(e) =>
-								setRingCopiesOverride(index, Number((e.target as HTMLInputElement).value))}
-						/>
-					{:else}
-						<span class="text-xs text-muted-foreground">
-							{m.editor_copies_global_hint({ value: composition.copies })}
-						</span>
-					{/if}
-				</div>
-			</div>
+			<InheritableControl
+				label={m.editor_copies()}
+				inherited={composition.copies}
+				override={ring.copiesOverride}
+				min={1}
+				max={24}
+				step={1}
+				onchange={(v) => setRingCopiesOverride(index, v)}
+				onreset={() => setRingCopiesOverride(index, null)}
+				testid="ring-copies-{index}"
+			/>
+
+			<!-- The innermost ring sits at the base radius: it has no spacing. -->
+			{#if index > 0}
+				<InheritableControl
+					label={m.mark_spacing()}
+					inherited={composition.ringIncrement}
+					override={ring.incrementOverride}
+					min={0}
+					max={10}
+					step={0.5}
+					decimals={1}
+					onchange={(v) => setRingIncrementOverride(index, v)}
+					onreset={() => setRingIncrementOverride(index, null)}
+					testid="ring-spacing-{index}"
+				/>
+			{/if}
 
 			{#if colorMode.mode === 'manual'}
 				<div class="flex flex-col gap-1">
@@ -238,43 +227,6 @@
 							class="h-8 w-8 cursor-pointer rounded border border-input bg-transparent p-0.5"
 						/>
 						<span class="font-mono text-xs text-muted-foreground">{ring.color}</span>
-					</div>
-				</div>
-			{/if}
-
-			{#if index > 0}
-				<div class="flex flex-col gap-1">
-					<Label class="text-xs">{m.editor_ring_increment()}</Label>
-					<div class="flex items-center gap-2">
-						<input
-							id="increment-override-{index}"
-							type="checkbox"
-							data-testid="ring-increment-override-toggle-{index}"
-							checked={ring.incrementOverride != null}
-							onchange={(e) =>
-								setRingIncrementOverride(
-									index,
-									(e.target as HTMLInputElement).checked ? composition.ringIncrement : null
-								)}
-						/>
-						<Label for="increment-override-{index}" class="text-xs"
-							>{m.editor_increment_override()}</Label
-						>
-						{#if ring.incrementOverride != null}
-							<Input
-								type="number"
-								min="0"
-								class="w-20"
-								data-testid="ring-increment-override-input-{index}"
-								value={ring.incrementOverride}
-								oninput={(e) =>
-									setRingIncrementOverride(index, Number((e.target as HTMLInputElement).value))}
-							/>
-						{:else}
-							<span class="text-xs text-muted-foreground">
-								{m.editor_increment_global_hint({ value: composition.ringIncrement })}
-							</span>
-						{/if}
 					</div>
 				</div>
 			{/if}
