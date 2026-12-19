@@ -36,7 +36,7 @@ describe('the Bettona mark', () => {
 		expect(rings.map((r) => drawableRing(r).secondaryTemplatePath)).toEqual(
 			FOUR_RINGS_WITH_MORPH.map((r) => r.templatePath)
 		);
-		expect(rings.map((r) => r.ringHeight)).toEqual([0.2, 0.12, 0.12, 0.12]);
+		expect(rings.map((r) => r.ringHeightOverride)).toEqual([0.2, null, null, null]);
 		expect(rings.map((r) => r.color)).toEqual(['#ffffff', '#000000', '#ffffff', '#000000']);
 		expect(rings.map((r) => r.morphT)).toEqual([0, 0, 0, 0]);
 		expect(new Set(rings.map((r) => r.id)).size).toBe(4);

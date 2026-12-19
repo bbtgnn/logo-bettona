@@ -32,13 +32,13 @@ describe('duplicateRing', () => {
 		renameRing(0, 'Corona');
 		setRingIncrementOverride(0, 3);
 		composition.rings = composition.rings.map((r, i) =>
-			i === 0 ? { ...r, ringHeight: 0.4, color: '#abc' } : r
+			i === 0 ? { ...r, ringHeightOverride: 0.4, color: '#abc' } : r
 		);
 		duplicateRing(0);
 		const clone = composition.rings[1];
 		expect(clone.name).toBe('Corona 2');
 		expect(clone.incrementOverride).toBe(3);
-		expect(clone.ringHeight).toBe(0.4);
+		expect(clone.ringHeightOverride).toBe(0.4);
 		expect(clone.color).toBe('#abc');
 	});
 

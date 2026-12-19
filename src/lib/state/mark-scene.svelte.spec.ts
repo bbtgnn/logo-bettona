@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CANDIDATE_RING_ID } from '$lib/geometry/mark-highlight';
-import { newRing } from './composition';
+import { composition, newRing } from './composition';
 import { PETAL, THREE_POINTS, WIDE, curve, project, ring } from './fixtures/curve-project';
 import { markScene } from './mark-scene';
 
@@ -23,11 +23,11 @@ describe('markScene', () => {
 		project([ring('a', 'u1')], library());
 		const scene = markScene('u2');
 		expect(ids(scene)).toEqual(['a', CANDIDATE_RING_ID]);
-		const { color, morphT, ringHeight } = newRing('u2');
+		const { color, morphT } = newRing('u2');
 		expect(scene.mark.rings[1]).toMatchObject({
 			color,
 			morphT,
-			ringHeight,
+			ringHeight: composition.ringHeight,
 			templatePath: WIDE,
 			secondaryTemplatePath: null
 		});

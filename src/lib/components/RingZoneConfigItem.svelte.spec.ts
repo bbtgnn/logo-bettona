@@ -15,7 +15,7 @@ function ring(withOverride: boolean): Ring {
 		curveId: 'builtin-0',
 		arrivalCurveId: null,
 		morphT: 0,
-		ringHeight: 0.25,
+		ringHeightOverride: 0.25,
 		zoneConfig: withOverride ? { ...DEFAULT } : null
 	};
 }

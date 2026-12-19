@@ -20,6 +20,7 @@ function makeComposition(): Composition {
 		baseRadius: 100,
 		ringIncrement: 60,
 		copies: 4,
+		ringHeight: 0.12,
 		aspectRatio: '1:1',
 		rings: [
 			{
@@ -28,7 +29,7 @@ function makeComposition(): Composition {
 				curveId: 'builtin-0',
 				arrivalCurveId: null,
 				morphT: 0,
-				ringHeight: 0.4
+				ringHeightOverride: 0.4
 			}
 		],
 		monochromePalettes: [{ primary: '#000', secondary: '#fff', background: '#fff' }],
@@ -54,8 +55,10 @@ function savedWithShapes(rings?: Record<string, unknown>[]): SavedComposition {
 }
 
 /** The rings as they are drawn, as plain data. */
-const looks = (rings: Ring[]) =>
-	rings.map((ring) => resolveRing($state.snapshot(ring), $state.snapshot(pathLibrary.entries)));
+const looks = (rings: Ring[], height = 0.12) =>
+	rings.map((ring) =>
+		resolveRing($state.snapshot(ring), $state.snapshot(pathLibrary.entries), height)
+	);
 const userCurves = () => pathLibrary.entries.filter((e) => !e.builtin);
 
 const storedData = (k: string) => JSON.parse(localStorage.getItem(k) ?? 'null')?.data;

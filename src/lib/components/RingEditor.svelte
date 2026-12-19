@@ -14,6 +14,7 @@
 		duplicateRing,
 		setRingIncrementOverride,
 		setRingCopiesOverride,
+		setRingHeightOverride,
 		composition
 	} from '$lib/state/composition';
 	import { removeRing } from '$lib/state/animation';
@@ -22,6 +23,7 @@
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { resolveRingCopies } from '$lib/geometry/ring-copies';
+	import { resolveRingHeight } from '$lib/geometry/ring-height';
 	import { m } from '$lib/paraglide/messages';
 	import { ringPathErrorText } from './ring-path-error';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
@@ -176,15 +178,17 @@
 			<div class="flex flex-col gap-2">
 				<Label class="text-xs"
 					>{m.editor_ring_height()}
-					<span class="text-muted-foreground">{ring.ringHeight.toFixed(2)}</span></Label
+					<span class="text-muted-foreground"
+						>{resolveRingHeight(ring, composition.ringHeight).toFixed(2)}</span
+					></Label
 				>
 				<Slider
 					type="single"
 					min={0}
 					max={1}
 					step={0.01}
-					value={ring.ringHeight}
-					onValueChange={(v) => updateRing(index, { ringHeight: v })}
+					value={resolveRingHeight(ring, composition.ringHeight)}
+					onValueChange={(v) => setRingHeightOverride(index, v)}
 					data-testid="ring-height-{index}"
 				/>
 			</div>

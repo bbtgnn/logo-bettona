@@ -15,7 +15,9 @@ const SHAPE: Path = {
 
 // Capture downloads: PNG sets anchor.href to a data: URL; SVG sets it to a blob: URL
 // created from a Blob we capture via URL.createObjectURL.
-function withCapturedDownloads(fn: (caught: { href: string; name: string }[], blobs: Blob[]) => Promise<void>) {
+function withCapturedDownloads(
+	fn: (caught: { href: string; name: string }[], blobs: Blob[]) => Promise<void>
+) {
 	const caught: { href: string; name: string }[] = [];
 	const blobs: Blob[] = [];
 	const origClick = HTMLAnchorElement.prototype.click;
@@ -77,7 +79,7 @@ describe('preview-presenter export', () => {
 				curveId: 'curve',
 				arrivalCurveId: null,
 				morphT: 0,
-				ringHeight: 0.25
+				ringHeightOverride: 0.25
 			}
 		];
 	});

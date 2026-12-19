@@ -84,7 +84,7 @@ describe('preview-presenter views', () => {
 				curveId: 'curve',
 				arrivalCurveId: null,
 				morphT: 0,
-				ringHeight: 0.25
+				ringHeightOverride: 0.25
 			}
 		];
 	});

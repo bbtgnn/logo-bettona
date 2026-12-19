@@ -5,6 +5,7 @@ const initialComposition: Composition = {
 	baseRadius: 100,
 	ringIncrement: 50,
 	copies: 8,
+	ringHeight: 0.12,
 	aspectRatio: '1:1',
 	rings: [],
 	monochromePalettes: [{ primary: '#000000', secondary: '#ffffff', background: '#ffffff' }],

@@ -22,7 +22,7 @@ function makeRing(waveConfig?: WaveConfig | null): Ring {
 		curveId: null,
 		arrivalCurveId: null,
 		morphT: 0,
-		ringHeight: 0.4,
+		ringHeightOverride: 0.4,
 		waveConfig
 	};
 }

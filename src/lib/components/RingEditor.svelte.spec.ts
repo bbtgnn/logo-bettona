@@ -23,7 +23,7 @@ function morphRing(): Ring {
 		curveId: 'start',
 		arrivalCurveId: 'arrival',
 		morphT: 0.5,
-		ringHeight: 0.25
+		ringHeightOverride: 0.25
 	};
 }
 
