@@ -55,10 +55,17 @@ function savedWithShapes(rings?: Record<string, unknown>[]): SavedComposition {
 }
 
 /** The rings as they are drawn, as plain data. */
+/** The rings as they are drawn, as plain data (without the exception field: only the height counts). */
 const looks = (rings: Ring[], height = 0.12) =>
-	rings.map((ring) =>
-		resolveRing($state.snapshot(ring), $state.snapshot(pathLibrary.entries), height)
-	);
+	rings.map((ring) => {
+		const drawn: Record<string, unknown> = resolveRing(
+			$state.snapshot(ring),
+			$state.snapshot(pathLibrary.entries),
+			height
+		);
+		delete drawn.ringHeightOverride;
+		return drawn;
+	});
 const userCurves = () => pathLibrary.entries.filter((e) => !e.builtin);
 
 const storedData = (k: string) => JSON.parse(localStorage.getItem(k) ?? 'null')?.data;
@@ -236,7 +243,7 @@ describe('createPersistedComposition', () => {
 		expect(state.baseRadius).toBe(321);
 		expect(state.rings[0].id).toBe('test-ring');
 		expect(localStorage.getItem(`bettona-backup:${key}:v0`)).toBe(raw);
-		expect(JSON.parse(localStorage.getItem(key) ?? 'null').$version).toBe(2);
+		expect(JSON.parse(localStorage.getItem(key) ?? 'null').$version).toBe(3);
 	});
 
 	it('keeps legacy per-ring copies when loading an old save', () => {
@@ -293,7 +300,7 @@ describe('a project whose rings carry their own shapes', () => {
 			expect(looks(state.rings)).toEqual(saved);
 			expect(localStorage.getItem(`bettona-backup:${key}:v1`)).toBe(raw);
 			const stored = localStorage.getItem(key) ?? '';
-			expect(JSON.parse(stored).$version).toBe(2);
+			expect(JSON.parse(stored).$version).toBe(3);
 			expect(stored).not.toMatch(/templatePath/i);
 		}
 	);
@@ -450,12 +457,72 @@ describe('a project whose rings carry their own shapes', () => {
 		const ring = { ...makeComposition().rings[0], curveId: 'gone' };
 		localStorage.setItem(
 			key,
-			JSON.stringify({ $version: 2, data: { ...makeComposition(), rings: [ring] } })
+			JSON.stringify({ $version: 3, data: { ...makeComposition(), rings: [ring] } })
 		);
 		const state = createPersistedComposition(key, makeComposition());
 		expect(state.rings[0].curveId).toBe('gone');
 		expect(looks(state.rings)[0].templatePath).toBeNull();
-		expect(localStorage.getItem(`bettona-backup:${key}:v2`)).toBeNull();
+		expect(localStorage.getItem(`bettona-backup:${key}:v3`)).toBeNull();
+	});
+});
+
+describe('heights in a saved project', () => {
+	const ring = (id: string, height: number) => ({
+		id,
+		color: '#000000',
+		curveId: 'builtin-0',
+		arrivalCurveId: null,
+		morphT: 0,
+		ringHeight: height
+	});
+	const saveV2 = (heights: number[]) => {
+		const data = { ...makeComposition(), rings: heights.map((h, i) => ring(`r${i}`, h)) };
+		delete (data as Record<string, unknown>).ringHeight;
+		const raw = JSON.stringify({ $version: 2, data });
+		localStorage.setItem(key, raw);
+		return raw;
+	};
+	const exceptions = (rings: Ring[]) => rings.map((r) => r.ringHeightOverride ?? null);
+	const drawnHeights = (rings: Ring[], height: number) =>
+		rings.map((r) => resolveRing(r, pathLibrary.entries, height).ringHeight);
+
+	it('a save with mixed heights opens with the same heights, as exceptions', () => {
+		const raw = saveV2([0.2, 0.12, 0.12, 0.12]);
+		const state = createPersistedComposition(key, makeComposition());
+		expect(state.ringHeight).toBe(0.12);
+		expect(exceptions(state.rings)).toEqual([0.2, null, null, null]);
+		expect(drawnHeights(state.rings, state.ringHeight)).toEqual([0.2, 0.12, 0.12, 0.12]);
+		expect(localStorage.getItem(`bettona-backup:${key}:v2`)).toBe(raw);
+		flushPersistedWrites();
+		const stored = JSON.parse(localStorage.getItem(key)!);
+		expect(stored.$version).toBe(3);
+		expect(stored.data.rings.some((r: object) => 'ringHeight' in r)).toBe(false);
+	});
+
+	it('a save whose rings all have another height keeps it as their exceptions', () => {
+		saveV2([0.3, 0.3]);
+		const state = createPersistedComposition(key, makeComposition());
+		expect(state.ringHeight).toBe(0.12);
+		expect(exceptions(state.rings)).toEqual([0.3, 0.3]);
+	});
+
+	it('converting is idempotent', () => {
+		const saved = {
+			...makeComposition(),
+			rings: [ring('a', 0.2), ring('b', 0.12)]
+		} as unknown as Composition;
+		delete (saved as Record<string, unknown>).ringHeight;
+		const once = normalizeComposition(saved);
+		expect(normalizeComposition(once)).toEqual(once);
+	});
+
+	it('converting heights is not an undo step', () => {
+		const before = history.latestStepId;
+		saveV2([0.2, 0.12]);
+		createPersistedComposition(key, makeComposition());
+		flushSync();
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(before);
 	});
 });
 
