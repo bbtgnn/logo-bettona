@@ -100,7 +100,7 @@ test('deleting a ring offers Undo, which brings it back with its animation', asy
 test('one drag on the height slider is one undo step', async ({ page }) => {
 	await seed(page);
 	await openCard(page);
-	const slider = page.getByTestId('ring-height-0');
+	const slider = page.getByTestId('ring-height-0-slider');
 	const thumb = slider.locator('[role=slider]');
 	const before = await thumb.getAttribute('aria-valuenow');
 	await slider.scrollIntoViewIfNeeded();
