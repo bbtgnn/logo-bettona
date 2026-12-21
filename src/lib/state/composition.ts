@@ -10,7 +10,13 @@ import type {
 } from '$lib/types';
 import type { PrintFormatId, Orientation } from '$lib/geometry/print-format';
 import { orientedDimensionsMm } from '$lib/geometry/print-format';
-import { applyColors } from '$lib/color/apply';
+import {
+	isHexColor,
+	nextSchemeColor,
+	remapColors,
+	schemeColors,
+	type Scheme
+} from '$lib/color/apply';
 import { RING_HEIGHT_RANGE } from '$lib/geometry/ring-height';
 import { composition } from './composition-persistence.svelte';
 import { freeName } from './free-name';
@@ -86,85 +92,132 @@ export const uiState = createPersisted<CompositionUiState>({
 	undoable: false
 });
 
-function applyColorMode() {
-	const { mode, palette } = colorMode;
-	const monoPalette = composition.monochromePalettes[palette];
-	const fullPalette = composition.fullPalettes[palette];
-	const currentColors = composition.rings.map((r) => r.color);
-	const newColors = applyColors(
-		mode,
-		monoPalette,
-		fullPalette,
-		currentColors,
-		composition.rings.length
-	);
-	composition.rings = composition.rings.map((ring, i) => ({ ...ring, color: newColors[i] }));
+const DEFAULT_MONO: MonochromePalette = {
+	primary: '#000000',
+	secondary: '#ffffff',
+	background: '#ffffff'
+};
+const DEFAULT_FULL: FullPalette = { colors: ['#000000', '#ffffff'] };
+
+function paletteCount(mode: ColorMode): number {
+	return mode === 'monochrome'
+		? composition.monochromePalettes.length
+		: composition.fullPalettes.length;
 }
 
-export function reshuffle() {
-	if (colorMode.mode === 'palette') applyColorMode();
+/** The active palette's position, kept within the scheme's palettes (a save may be off). */
+export function activePaletteIndex(): number {
+	return Math.max(0, Math.min(colorMode.palette, paletteCount(colorMode.mode) - 1));
+}
+
+/** The active scheme with its palette. */
+export function activeScheme(): Scheme {
+	const i = activePaletteIndex();
+	return colorMode.mode === 'monochrome'
+		? { mode: 'monochrome', palette: composition.monochromePalettes[i] ?? DEFAULT_MONO }
+		: { mode: 'palette', palette: composition.fullPalettes[i] ?? DEFAULT_FULL };
+}
+
+/** The colour a ring added outside the others gets: the scheme continued. */
+export function nextRingColor(): string {
+	return nextSchemeColor(activeScheme(), composition.rings.at(-1)?.color);
+}
+
+/** Every ring takes the scheme's colour; a ring's exception stays. */
+function applyScheme() {
+	const next = schemeColors(activeScheme(), composition.rings.length);
+	composition.rings = composition.rings.map((ring, i) => ({ ...ring, color: next[i] }));
+}
+
+/** The rings' colours follow an edit of the active palette, by position. */
+function remapScheme(from: string[], to: string[]) {
+	const next = remapColors(
+		composition.rings.map((r) => r.color),
+		from,
+		to,
+		activeScheme()
+	);
+	composition.rings = composition.rings.map((ring, i) => ({ ...ring, color: next[i] }));
+}
+
+/** "Reapply scheme" / "Reshuffle": the designer asks for the scheme's colours again. */
+export function reapplyScheme() {
+	applyScheme();
 }
 
 export function setColorMode(mode: ColorMode) {
-	const maxIndex =
-		mode === 'monochrome'
-			? composition.monochromePalettes.length - 1
-			: mode === 'palette'
-				? composition.fullPalettes.length - 1
-				: 0;
 	colorMode.mode = mode;
-	colorMode.palette = Math.min(colorMode.palette, Math.max(0, maxIndex));
-	applyColorMode();
+	colorMode.palette = activePaletteIndex();
+	applyScheme();
 }
 
+/** Makes another palette the active one and recolours with it; the active one: nothing. */
 export function setActivePalette(index: number) {
+	if (index === activePaletteIndex()) return;
 	colorMode.palette = index;
-	applyColorMode();
+	applyScheme();
 }
 
-export function addMonochromePalette(
-	palette: MonochromePalette = { primary: '#000000', secondary: '#ffffff', background: '#ffffff' }
-) {
+export function addMonochromePalette(palette: MonochromePalette = { ...DEFAULT_MONO }) {
 	composition.monochromePalettes = [...composition.monochromePalettes, palette];
 	colorMode.palette = composition.monochromePalettes.length - 1;
-	applyColorMode();
+	applyScheme();
 }
 
 export function updateMonochromePalette(index: number, patch: Partial<MonochromePalette>) {
+	const before = composition.monochromePalettes[index];
 	composition.monochromePalettes = composition.monochromePalettes.map((p, i) =>
 		i === index ? { ...p, ...patch } : p
 	);
-	if (colorMode.palette === index) applyColorMode();
+	const after = composition.monochromePalettes[index];
+	if (colorMode.mode === 'monochrome' && index === activePaletteIndex() && before && after)
+		remapScheme([before.primary, before.secondary], [after.primary, after.secondary]);
 }
 
 export function removeMonochromePalette(index: number) {
 	if (composition.monochromePalettes.length <= 1) return;
+	const active = activePaletteIndex();
 	composition.monochromePalettes = composition.monochromePalettes.filter((_, i) => i !== index);
-	colorMode.palette = Math.min(colorMode.palette, composition.monochromePalettes.length - 1);
-	applyColorMode();
+	if (colorMode.mode === 'monochrome') shiftAfterRemoval(index, active);
 }
 
-export function addFullPalette(palette: FullPalette = { colors: ['#000000', '#ffffff'] }) {
+export function addFullPalette(palette: FullPalette = { colors: [...DEFAULT_FULL.colors] }) {
 	composition.fullPalettes = [...composition.fullPalettes, palette];
 	colorMode.palette = composition.fullPalettes.length - 1;
-	applyColorMode();
+	applyScheme();
 }
 
 export function updateFullPalette(index: number, patch: Partial<FullPalette>) {
+	const before = composition.fullPalettes[index];
 	composition.fullPalettes = composition.fullPalettes.map((p, i) =>
 		i === index ? { ...p, ...patch } : p
 	);
-	if (colorMode.palette === index) applyColorMode();
+	const after = composition.fullPalettes[index];
+	if (colorMode.mode === 'palette' && index === activePaletteIndex() && before && after)
+		remapScheme(before.colors, after.colors);
 }
 
 export function removeFullPalette(index: number) {
 	if (composition.fullPalettes.length <= 1) return;
+	const active = activePaletteIndex();
 	composition.fullPalettes = composition.fullPalettes.filter((_, i) => i !== index);
-	colorMode.palette = Math.min(colorMode.palette, composition.fullPalettes.length - 1);
-	applyColorMode();
+	if (colorMode.mode === 'palette') shiftAfterRemoval(index, active);
 }
 
-/** Adds a ring that uses a library curve, outside the others. */
+/**
+ * After the scheme's palette `index` went away: a palette before the active one moves it
+ * down one place, with no colour changing; the active one gives way to the palette that
+ * takes its place (or the last), and the rings take its colours.
+ */
+function shiftAfterRemoval(index: number, active: number) {
+	if (index === active) {
+		colorMode.palette = Math.min(index, paletteCount(colorMode.mode) - 1);
+		applyScheme();
+	} else if (index < active) {
+		colorMode.palette = active - 1;
+	}
+}
+
 /** A ring as it is made: the one place for a new ring's values. No arrival shape. */
 export function newRing(curveId: string | null): Ring {
 	return {
@@ -176,9 +229,10 @@ export function newRing(curveId: string | null): Ring {
 	};
 }
 
+/** Adds a ring outside the others, in the colour that continues the scheme. */
 export function addRingWithCurve(curveId: string): void {
-	composition.rings = [...composition.rings, newRing(curveId)];
-	applyColorMode();
+	const ring = { ...newRing(curveId), color: nextRingColor() };
+	composition.rings = [...composition.rings, ring];
 }
 
 /**
@@ -189,7 +243,6 @@ export function addRingWithCurve(curveId: string): void {
  */
 export function removeRingFromComposition(index: number) {
 	composition.rings = composition.rings.filter((_, i) => i !== index);
-	applyColorMode();
 }
 
 /**
@@ -220,7 +273,6 @@ export function duplicateRing(index: number) {
 	const rings = [...composition.rings];
 	rings.splice(index + 1, 0, clone);
 	composition.rings = rings;
-	applyColorMode();
 }
 
 export function updateRing(index: number, patch: Partial<Ring>) {
@@ -233,6 +285,14 @@ export function renameRing(index: number, name: string) {
 	const trimmed = name.trim();
 	composition.rings = composition.rings.map((ring, i) =>
 		i === index ? { ...ring, name: trimmed } : ring
+	);
+}
+
+/** A ring's own colour (`#rgb` / `#rrggbb`; anything else changes nothing), or null to follow the scheme. */
+export function setRingColorOverride(index: number, color: string | null) {
+	if (color !== null && !isHexColor(color)) return;
+	composition.rings = composition.rings.map((ring, i) =>
+		i === index ? { ...ring, colorOverride: color } : ring
 	);
 }
 
@@ -264,7 +324,6 @@ export function reorderRings(fromIndex: number, toIndex: number) {
 	const [moved] = rings.splice(fromIndex, 1);
 	rings.splice(toIndex, 0, moved);
 	composition.rings = rings;
-	applyColorMode();
 }
 
 /** The innermost ring's radius: above zero, at least 0.1; a non-number changes nothing. */

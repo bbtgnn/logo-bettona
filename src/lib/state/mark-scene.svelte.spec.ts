@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CANDIDATE_RING_ID } from '$lib/geometry/mark-highlight';
-import { composition, newRing } from './composition';
+import { composition, newRing, nextRingColor } from './composition';
 import { PETAL, THREE_POINTS, WIDE, curve, project, ring } from './fixtures/curve-project';
 import { markScene } from './mark-scene';
 
@@ -20,12 +20,13 @@ describe('markScene', () => {
 	});
 
 	it('in Tracciati, adds an unused curve as a dashed new ring', () => {
-		project([ring('a', 'u1')], library());
+		project([{ ...ring('a', 'u1'), color: '#000000' }], library());
 		const scene = markScene('u2');
 		expect(ids(scene)).toEqual(['a', CANDIDATE_RING_ID]);
-		const { color, morphT } = newRing('u2');
+		expect(nextRingColor()).not.toBe('#000000');
+		const { morphT } = newRing('u2');
 		expect(scene.mark.rings[1]).toMatchObject({
-			color,
+			color: nextRingColor(),
 			morphT,
 			ringHeight: composition.ringHeight,
 			templatePath: WIDE,

@@ -9,7 +9,7 @@
 		addFullPalette,
 		updateFullPalette,
 		removeFullPalette,
-		reshuffle
+		reapplyScheme
 	} from '$lib/state/composition';
 	import { parseHexColors } from '$lib/color/apply';
 	import { m } from '$lib/paraglide/messages';
@@ -97,7 +97,7 @@
 			variant="outline"
 			size="sm"
 			class="gap-1 text-xs"
-			onclick={reshuffle}
+			onclick={reapplyScheme}
 			title={m.colors_reshuffle()}
 		>
 			<Shuffle size={12} />
