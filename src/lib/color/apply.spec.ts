@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { applyColors, applyMonochrome, applyPalette, parseHexColors } from './apply';
+import {
+	applyMonochrome,
+	applyPalette,
+	isHexColor,
+	nextSchemeColor,
+	parseHexColors,
+	remapColors,
+	schemeColors
+} from './apply';
 
 describe('parseHexColors', () => {
 	it('parses valid 6-digit hex values', () => {
@@ -85,31 +93,87 @@ describe('applyPalette', () => {
 	});
 });
 
-describe('applyColors', () => {
-	const mono = { primary: '#000000', secondary: '#ffffff', background: '#ffffff' };
-	const full = { colors: ['#ff0000', '#00ff00', '#0000ff'] };
-	const current = ['#aabbcc', '#ddeeff'];
+const MONO = { mode: 'monochrome' as const, palette: { primary: '#000000', secondary: '#ffffff', background: '#eeeeee' } };
+const FULL = { mode: 'palette' as const, palette: { colors: ['#aa0000', '#00bb00', '#0000cc'] } };
 
-	it('manual mode returns current colors unchanged', () => {
-		expect(applyColors('manual', mono, full, current, 2)).toEqual(current);
+describe('nextSchemeColor', () => {
+	it('monochrome: the first ring gets the primary colour', () => {
+		expect(nextSchemeColor(MONO, undefined)).toBe('#000000');
 	});
 
-	it('monochrome mode delegates to applyMonochrome', () => {
-		const result = applyColors('monochrome', mono, full, current, 3);
-		expect(result).toEqual(applyMonochrome(mono, 3));
+	it('monochrome: alternates from the ring next to it', () => {
+		expect(nextSchemeColor(MONO, '#000000')).toBe('#ffffff');
+		expect(nextSchemeColor(MONO, '#ffffff')).toBe('#000000');
 	});
 
-	it('palette mode returns correct length', () => {
-		const result = applyColors('palette', mono, full, current, 5);
-		expect(result).toHaveLength(5);
+	it('monochrome: a colour outside the palette gives the primary', () => {
+		expect(nextSchemeColor(MONO, '#123456')).toBe('#000000');
 	});
 
-	it('returns empty array for zero rings', () => {
-		expect(applyColors('monochrome', mono, full, [], 0)).toEqual([]);
+	it('palette: continues the palette, starting over at the end', () => {
+		expect(nextSchemeColor(FULL, undefined)).toBe('#aa0000');
+		expect(nextSchemeColor(FULL, '#aa0000')).toBe('#00bb00');
+		expect(nextSchemeColor(FULL, '#0000cc')).toBe('#aa0000');
+		expect(nextSchemeColor(FULL, '#123456')).toBe('#aa0000');
 	});
 
-	it('falls back to default mono palette when undefined', () => {
-		const result = applyColors('monochrome', undefined, undefined, [], 2);
-		expect(result).toHaveLength(2);
+	it('palette of one colour gives that colour', () => {
+		expect(nextSchemeColor({ mode: 'palette', palette: { colors: ['#123456'] } }, '#123456')).toBe(
+			'#123456'
+		);
+	});
+});
+
+describe('applyPalette with a given random source', () => {
+	it('is deterministic and never puts one colour on two neighbours', () => {
+		const a = applyPalette(FULL.palette, 6, () => 0);
+		const b = applyPalette(FULL.palette, 6, () => 0);
+		expect(a).toEqual(b);
+		for (let i = 1; i < a.length; i++) expect(a[i]).not.toBe(a[i - 1]);
+	});
+});
+
+describe('schemeColors', () => {
+	it('monochrome alternates from the outermost ring', () => {
+		expect(schemeColors(MONO, 3)).toEqual(applyMonochrome(MONO.palette, 3));
+	});
+
+	it('palette uses the random source', () => {
+		expect(schemeColors(FULL, 4, () => 0)).toEqual(applyPalette(FULL.palette, 4, () => 0));
+	});
+});
+
+describe('remapColors', () => {
+	it('puts each palette colour on its new value, by position', () => {
+		expect(
+			remapColors(['#000000', '#ffffff', '#000000'], ['#000000', '#ffffff'], ['#ff0000', '#ffffff'], MONO)
+		).toEqual(['#ff0000', '#ffffff', '#ff0000']);
+	});
+
+	it('leaves a colour that was not in the palette', () => {
+		expect(remapColors(['#123456'], ['#000000', '#ffffff'], ['#ff0000', '#ffffff'], MONO)).toEqual([
+			'#123456'
+		]);
+	});
+
+	it('a colour gone from the palette continues the scheme from the ring before it', () => {
+		const to = { mode: 'palette' as const, palette: { colors: ['#aa0000', '#00bb00'] } };
+		expect(
+			remapColors(['#aa0000', '#0000cc', '#00bb00'], FULL.palette.colors, to.palette.colors, to)
+		).toEqual(['#aa0000', '#00bb00', '#00bb00']);
+		expect(remapColors(['#0000cc'], FULL.palette.colors, to.palette.colors, to)).toEqual([
+			'#aa0000'
+		]);
+	});
+});
+
+describe('isHexColor', () => {
+	it('accepts #rgb and #rrggbb', () => {
+		expect(isHexColor('#fff')).toBe(true);
+		expect(isHexColor('#A1b2C3')).toBe(true);
+	});
+
+	it('refuses anything else', () => {
+		for (const v of ['red', '#ffff', 3, null, undefined]) expect(isHexColor(v)).toBe(false);
 	});
 });

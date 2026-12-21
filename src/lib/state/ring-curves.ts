@@ -1,4 +1,5 @@
 import { COORDS_PER_COMMAND } from '$lib/geometry/path-to-svg';
+import { resolveRingColor } from '$lib/color/ring-color';
 import { resolveRingHeight } from '$lib/geometry/ring-height';
 import type { DrawableRing, Path, PathLibraryEntry, Ring } from '$lib/types';
 import { freeName } from './free-name';
@@ -9,7 +10,7 @@ type Naming = {
 	arrival: (startingCurve: PathLibraryEntry) => string;
 };
 
-/** The ring with its shapes and height in hand; an unset or unknown id gives no shape. */
+/** The ring with its shapes, height and colour in hand; an unset or unknown id gives no shape. */
 export function resolveRing(
 	ring: Ring,
 	curves: readonly PathLibraryEntry[],
@@ -19,6 +20,7 @@ export function resolveRing(
 	const find = (id: string | null) => curves.find((c) => c.id === id)?.path ?? null;
 	return {
 		...base,
+		color: resolveRingColor(ring),
 		ringHeight: resolveRingHeight(ring, globalHeight),
 		templatePath: find(curveId),
 		secondaryTemplatePath: find(arrivalCurveId)

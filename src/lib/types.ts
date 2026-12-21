@@ -34,7 +34,8 @@ export type RingBase = {
 	incrementOverride?: number | null; // null/assente = eredita composition.ringIncrement
 	copiesOverride?: number | null; // null/assente = eredita composition.copies
 	ringHeightOverride?: number | null; // null/absent = inherits composition.ringHeight
-	color: string;
+	color: string; // the colour the scheme gave the ring
+	colorOverride?: string | null; // null/absent = follows the colour scheme
 	morphT: number;
 	wave?: WaveState | null; // transient; stripped from persistence. absent/null → no wave
 	waveConfig?: WaveConfig | null; // null/absent = inherit global AudioBarsConfig default
