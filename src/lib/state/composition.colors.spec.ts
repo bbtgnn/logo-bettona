@@ -14,6 +14,7 @@ import {
 	setActivePalette,
 	setColorMode,
 	setRingColorOverride,
+	updateFullPalette,
 	updateMonochromePalette
 } from '$lib/state/composition';
 
@@ -110,6 +111,23 @@ describe('colour actions', () => {
 		add(3);
 		setActivePalette(1);
 		expect(colors().every((c) => ['#111111', '#222222'].includes(c))).toBe(true);
+	});
+
+	it('clicking the scheme already chosen changes nothing', () => {
+		colorMode.mode = 'palette';
+		add(4);
+		const before = colors();
+		for (let i = 0; i < 5; i++) setColorMode('palette');
+		expect(colors()).toEqual(before);
+	});
+
+	it('editing the palette text keeps the colours still in it', () => {
+		colorMode.mode = 'palette';
+		add(3);
+		updateFullPalette(0, { colors: ['#123456', ...FULL] });
+		expect(colors()).toEqual(FULL);
+		updateFullPalette(0, { colors: ['#123456', FULL[0], FULL[2]] });
+		expect(colors()).toEqual([FULL[0], FULL[2], FULL[2]]);
 	});
 
 	it('choosing the scheme recolours with it', () => {

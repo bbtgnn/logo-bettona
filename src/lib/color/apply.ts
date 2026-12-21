@@ -43,6 +43,13 @@ export type Scheme =
 	| { mode: 'monochrome'; palette: MonochromePalette }
 	| { mode: 'palette'; palette: FullPalette };
 
+/** `#rgb` → `#rrggbb` (what a colour input takes); other values as they are. */
+export function longHex(color: string): string {
+	return /^#[0-9a-fA-F]{3}$/.test(color)
+		? '#' + [...color.slice(1)].map((d) => d + d).join('')
+		: color;
+}
+
 export function isHexColor(value: unknown): value is string {
 	return typeof value === 'string' && HEX_RE.test(value);
 }
@@ -76,9 +83,10 @@ export function schemeColors(
 }
 
 /**
- * The rings' colours after the palette went from `from` to `to`: a palette colour takes
- * the new colour in its position; one with no position left continues `scheme` from the
- * ring before it; a colour that was not in the palette stays.
+ * The rings' colours after the palette went from `from` to `to`. A colour still in the
+ * palette stays; one replaced in its position by a new colour takes it; one gone with no
+ * replacement continues `scheme` from the ring before it; a colour that was never in the
+ * palette stays.
  */
 export function remapColors(
 	colors: string[],
@@ -89,8 +97,8 @@ export function remapColors(
 	const result: string[] = [];
 	for (const color of colors) {
 		const at = from.indexOf(color);
-		if (at < 0) result.push(color);
-		else if (at < to.length) result.push(to[at]);
+		if (at < 0 || to.includes(color)) result.push(color);
+		else if (at < to.length && !from.includes(to[at])) result.push(to[at]);
 		else result.push(nextSchemeColor(scheme, result.at(-1)));
 	}
 	return result;

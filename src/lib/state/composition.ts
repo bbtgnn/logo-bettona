@@ -147,7 +147,9 @@ export function reapplyScheme() {
 	applyScheme();
 }
 
+/** Chooses the scheme and recolours with it; the scheme already chosen: nothing. */
 export function setColorMode(mode: ColorMode) {
+	if (mode === colorMode.mode) return;
 	colorMode.mode = mode;
 	colorMode.palette = activePaletteIndex();
 	applyScheme();

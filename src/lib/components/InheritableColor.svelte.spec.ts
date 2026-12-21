@@ -44,4 +44,9 @@ describe('InheritableColor', () => {
 		input().dispatchEvent(new Event('input', { bubbles: true }));
 		expect(onchange).toHaveBeenLastCalledWith('#00ff00');
 	});
+
+	it('a short colour (#f00) shows as itself in the picker, not black', async () => {
+		render(InheritableColor, { ...props(null), inherited: '#f00' });
+		await expect.element(page.getByTestId('ring-color-0-input')).toHaveValue('#ff0000');
+	});
 });

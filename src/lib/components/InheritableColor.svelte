@@ -2,6 +2,7 @@
 	import { ArrowCounterClockwise } from 'phosphor-svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
+	import { longHex } from '$lib/color/apply';
 	import { m } from '$lib/paraglide/messages';
 
 	/**
@@ -36,7 +37,7 @@
 		<input
 			id="{testid}-input"
 			type="color"
-			value={shown}
+			value={longHex(shown)}
 			oninput={(e) => onchange(e.currentTarget.value)}
 			class="h-8 w-8 cursor-pointer rounded border border-input bg-transparent p-0.5"
 			data-testid="{testid}-input"
