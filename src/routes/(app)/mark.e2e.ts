@@ -83,6 +83,7 @@ test('the mark height changes every ring but the exceptions', async ({ page }) =
 	await open(page, juneV3);
 	const before = await canvas(page).screenshot();
 	await page.getByTestId('mark-height-input').fill('0.3');
+	await page.getByTestId('mark-height-input').press('Enter');
 	await expect.poll(async () => (await stored(page)).data.ringHeight).toBe(0.3);
 	expect((await stored(page)).data.rings[0].ringHeightOverride).toBe(0.2);
 	await expect.poll(async () => (await canvas(page).screenshot()).equals(before)).toBe(false);
@@ -101,4 +102,34 @@ test('an exception goes back to the mark', async ({ page }) => {
 	await expect
 		.poll(async () => (await stored(page)).data.rings[0].ringHeightOverride ?? null)
 		.toBeNull();
+});
+
+test('a save with values off the slider steps opens unchanged', async ({ page }) => {
+	const offStep = {
+		$version: 3,
+		data: {
+			...juneV3.data,
+			baseRadius: 5.3,
+			ringIncrement: 2.25,
+			ringHeight: 0.125,
+			rings: juneV3.data.rings.map((r, i) => (i === 1 ? { ...r, incrementOverride: 2.3 } : r))
+		}
+	};
+	await open(page, offStep);
+	await page.getByRole('button', { name: 'Anello 2', exact: true }).click();
+	await expect(page.getByTestId('ring-spacing-1-input')).toHaveValue('2.3');
+	await expect(page.getByTestId('mark-height-input')).toHaveValue('0.125');
+	await page.waitForTimeout(500);
+	expect(await stored(page)).toEqual(offStep);
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+});
+
+test('a height typed key by key is the height', async ({ page }) => {
+	await open(page, juneV3);
+	const field = page.getByTestId('mark-height-input');
+	await field.click();
+	await field.press('ControlOrMeta+a');
+	await field.pressSequentially('0.3');
+	await field.press('Enter');
+	await expect.poll(async () => (await stored(page)).data.ringHeight).toBe(0.3);
 });

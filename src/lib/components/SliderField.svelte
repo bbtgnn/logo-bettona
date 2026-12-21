@@ -4,8 +4,9 @@
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 
 	/**
-	 * A value set with a slider or typed: the number field also takes values the slider
-	 * does not reach, and the setter it reports to keeps them within its own limits.
+	 * A value set with a slider or typed. The field takes values the slider does not reach,
+	 * and reports what was typed on Enter or on leaving it; the setter it reports to keeps
+	 * the value within its own limits.
 	 */
 	let {
 		label,
@@ -15,7 +16,6 @@
 		step,
 		onchange,
 		testid,
-		decimals = 0,
 		adornment
 	}: {
 		label: string;
@@ -25,21 +25,35 @@
 		step: number;
 		onchange: (value: number) => void;
 		testid: string;
-		decimals?: number;
 		/** Shown after the label, e.g. whether the value is inherited. */
 		adornment?: Snippet;
 	} = $props();
 
 	const id = $props.id();
-	const shown = $derived(Number(value.toFixed(decimals)));
 
-	function typed(e: Event) {
-		const raw = (e.target as HTMLInputElement).value;
-		if (raw.trim() === '') return;
-		const next = Number(raw);
+	// What the designer is typing, kept apart from the value until it is committed.
+	let draft = $state<string | null>(null);
+	// Float noise from steps (0.30000000000000004) is dropped; the stored value is not rounded.
+	const shown = $derived(draft ?? String(Number(value.toPrecision(12))));
+
+	function commit() {
+		if (draft === null) return;
+		const next = draft.trim() === '' ? Number.NaN : Number(draft);
+		draft = null;
 		if (Number.isFinite(next)) onchange(next);
 	}
+
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key === 'Enter') commit();
+		else if (e.key === 'Escape') draft = null;
+	}
+
+	// The slider snaps a value off its step and reports it without being touched: only
+	// what the designer does with it (pointer or keys) is reported.
+	let touching = false;
 </script>
+
+<svelte:window onpointerup={() => (touching = false)} />
 
 <div class="flex flex-col gap-1.5">
 	<div class="flex items-center gap-2">
@@ -50,7 +64,9 @@
 			type="number"
 			{step}
 			value={shown}
-			oninput={typed}
+			oninput={(e) => (draft = (e.target as HTMLInputElement).value)}
+			onblur={commit}
+			{onkeydown}
 			class="h-7 w-20 text-xs"
 			data-testid="{testid}-input"
 		/>
@@ -61,8 +77,13 @@
 		{max}
 		{step}
 		value={Math.min(max, Math.max(min, value))}
-		onValueChange={onchange}
-		aria-label={label}
+		onValueChange={(next) => {
+			if (touching) onchange(next);
+		}}
+		onpointerdowncapture={() => (touching = true)}
+		onkeydowncapture={() => (touching = true)}
+		onkeyupcapture={() => (touching = false)}
+		thumbLabel={label}
 		data-testid="{testid}-slider"
 	/>
 </div>

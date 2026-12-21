@@ -17,8 +17,7 @@
 		step,
 		onchange,
 		onreset,
-		testid,
-		decimals = 0
+		testid
 	}: {
 		label: string;
 		/** The mark's value. */
@@ -31,22 +30,12 @@
 		onchange: (value: number) => void;
 		onreset: () => void;
 		testid: string;
-		decimals?: number;
 	} = $props();
 
 	const isException = $derived(override != null);
 </script>
 
-<SliderField
-	{label}
-	value={override ?? inherited}
-	{min}
-	{max}
-	{step}
-	{decimals}
-	{onchange}
-	{testid}
->
+<SliderField {label} value={override ?? inherited} {min} {max} {step} {onchange} {testid}>
 	{#snippet adornment()}
 		<span
 			class={['text-xs', isException ? 'font-semibold' : 'text-muted-foreground']}

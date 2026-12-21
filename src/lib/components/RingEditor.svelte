@@ -181,7 +181,6 @@
 				min={0.02}
 				max={1}
 				step={0.01}
-				decimals={2}
 				onchange={(v) => setRingHeightOverride(index, v)}
 				onreset={() => setRingHeightOverride(index, null)}
 				testid="ring-height-{index}"
@@ -208,7 +207,6 @@
 					min={0}
 					max={10}
 					step={0.5}
-					decimals={1}
 					onchange={(v) => setRingIncrementOverride(index, v)}
 					onreset={() => setRingIncrementOverride(index, null)}
 					testid="ring-spacing-{index}"

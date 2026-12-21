@@ -36,7 +36,6 @@
 				min={1}
 				max={20}
 				step={0.5}
-				decimals={1}
 				onchange={setBaseRadius}
 				testid="mark-radius"
 			/>
@@ -46,7 +45,6 @@
 				min={0}
 				max={10}
 				step={0.5}
-				decimals={1}
 				onchange={setRingIncrement}
 				testid="mark-spacing"
 			/>
@@ -56,7 +54,6 @@
 				min={0.02}
 				max={1}
 				step={0.01}
-				decimals={2}
 				onchange={setRingHeight}
 				testid="mark-height"
 			/>

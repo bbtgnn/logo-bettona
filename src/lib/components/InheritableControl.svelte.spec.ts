@@ -11,7 +11,6 @@ const props = (override: number | null, onchange = vi.fn(), onreset = vi.fn()) =
 	min: 0.02,
 	max: 1,
 	step: 0.01,
-	decimals: 2,
 	onchange,
 	onreset,
 	testid: 'ring-height-0'
@@ -39,6 +38,7 @@ describe('InheritableControl', () => {
 		const onchange = vi.fn();
 		render(InheritableControl, props(null, onchange));
 		await userEvent.fill(page.getByTestId('ring-height-0-input'), '0.4');
+		await userEvent.keyboard('{Enter}');
 		expect(onchange).toHaveBeenLastCalledWith(0.4);
 	});
 });

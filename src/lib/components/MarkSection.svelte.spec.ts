@@ -27,9 +27,13 @@ describe('MarkSection', () => {
 		project([ring('a', 'builtin-9')]);
 		render(MarkSection);
 		await userEvent.fill(page.getByTestId('mark-copies-input'), '12');
+		await userEvent.keyboard('{Enter}');
 		await userEvent.fill(page.getByTestId('mark-radius-input'), '7');
+		await userEvent.keyboard('{Enter}');
 		await userEvent.fill(page.getByTestId('mark-spacing-input'), '3');
+		await userEvent.keyboard('{Enter}');
 		await userEvent.fill(page.getByTestId('mark-height-input'), '0.3');
+		await userEvent.keyboard('{Enter}');
 		expect(composition).toMatchObject({
 			copies: 12,
 			baseRadius: 7,
@@ -50,9 +54,13 @@ describe('MarkSection', () => {
 		project([]);
 		render(MarkSection);
 		await userEvent.fill(page.getByTestId('mark-copies-input'), '0');
+		await userEvent.keyboard('{Enter}');
 		await userEvent.fill(page.getByTestId('mark-radius-input'), '-5');
+		await userEvent.keyboard('{Enter}');
 		await userEvent.fill(page.getByTestId('mark-spacing-input'), '-1');
+		await userEvent.keyboard('{Enter}');
 		await userEvent.fill(page.getByTestId('mark-height-input'), '2');
+		await userEvent.keyboard('{Enter}');
 		expect(composition).toMatchObject({
 			copies: 1,
 			baseRadius: 0.1,

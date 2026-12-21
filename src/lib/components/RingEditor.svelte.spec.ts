@@ -165,6 +165,7 @@ describe('RingEditor', () => {
 		closeStep();
 		const { rerender } = render(RingEditor, { ring: composition.rings[0], index: 0 });
 		await userEvent.fill(page.getByTestId('ring-height-0-input'), '0.3');
+		await userEvent.keyboard('{Enter}');
 		closeStep();
 		await rerender({ ring: composition.rings[0], index: 0 });
 		await expect.element(page.getByTestId('ring-height-0-state')).toHaveTextContent('*');
