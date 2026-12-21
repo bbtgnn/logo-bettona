@@ -4,25 +4,27 @@
 	import { Trash, Plus } from 'phosphor-svelte';
 	import {
 		composition,
-		colorMode,
+		activePaletteIndex,
 		setActivePalette,
 		addMonochromePalette,
 		updateMonochromePalette,
 		removeMonochromePalette
 	} from '$lib/state/composition';
 	import { m } from '$lib/paraglide/messages';
+
+	const active = $derived(activePaletteIndex());
 </script>
 
 <div class="flex flex-col gap-2">
 	{#each composition.monochromePalettes as palette, i (i)}
 		<div
-			class="flex cursor-pointer items-center gap-2 rounded border p-1.5 transition-colors {colorMode.palette ===
+			class="flex cursor-pointer items-center gap-2 rounded border p-1.5 transition-colors {active ===
 			i
 				? 'border-foreground bg-muted'
 				: 'border-border hover:border-muted-foreground'}"
 			role="button"
 			tabindex="0"
-			aria-pressed={colorMode.palette === i}
+			aria-pressed={active === i}
 			onclick={() => setActivePalette(i)}
 			onkeydown={(e) => e.key === 'Enter' && setActivePalette(i)}
 		>
@@ -59,17 +61,17 @@
 		</div>
 	{/each}
 
-	{#if colorMode.palette < composition.monochromePalettes.length}
-		{@const active = composition.monochromePalettes[colorMode.palette]}
+	{#if composition.monochromePalettes[active]}
+		{@const palette = composition.monochromePalettes[active]}
 		<div class="flex flex-col gap-2 pt-1">
 			<div class="flex gap-3">
 				<div class="flex flex-col gap-1">
 					<Label class="text-xs">{m.colors_primary()}</Label>
 					<input
 						type="color"
-						value={active.primary}
+						value={palette.primary}
 						oninput={(e) =>
-							updateMonochromePalette(colorMode.palette, {
+							updateMonochromePalette(active, {
 								primary: (e.target as HTMLInputElement).value
 							})}
 						class="h-8 w-8 cursor-pointer rounded border border-input bg-transparent p-0.5"
@@ -79,9 +81,9 @@
 					<Label class="text-xs">{m.colors_secondary()}</Label>
 					<input
 						type="color"
-						value={active.secondary}
+						value={palette.secondary}
 						oninput={(e) =>
-							updateMonochromePalette(colorMode.palette, {
+							updateMonochromePalette(active, {
 								secondary: (e.target as HTMLInputElement).value
 							})}
 						class="h-8 w-8 cursor-pointer rounded border border-input bg-transparent p-0.5"
@@ -91,9 +93,9 @@
 					<Label class="text-xs">{m.colors_background()}</Label>
 					<input
 						type="color"
-						value={active.background}
+						value={palette.background}
 						oninput={(e) =>
-							updateMonochromePalette(colorMode.palette, {
+							updateMonochromePalette(active, {
 								background: (e.target as HTMLInputElement).value
 							})}
 						class="h-8 w-8 cursor-pointer rounded border border-input bg-transparent p-0.5"

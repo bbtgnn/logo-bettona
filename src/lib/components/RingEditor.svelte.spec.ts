@@ -215,4 +215,23 @@ describe('RingEditor', () => {
 			stopAnimation();
 		}
 	});
+
+	it('the colour follows the scheme until chosen, and reset brings it back', async () => {
+		composition.rings = [{ ...plainRing('a'), color: '#000000' }];
+		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		const input = page.getByTestId('ring-color-0-input');
+		await expect.element(input).toHaveValue('#000000');
+		await expect.element(page.getByTestId('ring-color-0-state')).toHaveTextContent('inherits');
+		const el = input.element() as HTMLInputElement;
+		el.value = '#ff0000';
+		el.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(composition.rings[0].colorOverride).toBe('#ff0000');
+	});
+
+	it('reset takes the colour exception away', async () => {
+		composition.rings = [{ ...plainRing('a'), color: '#000000', colorOverride: '#ff0000' }];
+		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		await page.getByTestId('ring-color-0-reset').click();
+		expect(composition.rings[0].colorOverride).toBeNull();
+	});
 });

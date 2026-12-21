@@ -66,12 +66,20 @@ export function manualColorsAsExceptions(c: Composition, palette: number): Compo
 
 /** A saved colour exception that is not a colour goes away. */
 function validColorExceptions(c: Composition): Composition {
-	if (!c.rings?.some((r) => 'colorOverride' in r && r.colorOverride !== null && !isHexColor(r.colorOverride)))
+	if (
+		!c.rings?.some(
+			(r) => 'colorOverride' in r && r.colorOverride !== null && !isHexColor(r.colorOverride)
+		)
+	)
 		return c;
 	return {
 		...c,
 		rings: c.rings.map((ring) => {
-			if (ring.colorOverride === null || ring.colorOverride === undefined || isHexColor(ring.colorOverride))
+			if (
+				ring.colorOverride === null ||
+				ring.colorOverride === undefined ||
+				isHexColor(ring.colorOverride)
+			)
 				return ring;
 			const rest = { ...ring };
 			delete rest.colorOverride;

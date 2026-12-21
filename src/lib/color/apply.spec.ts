@@ -33,34 +33,52 @@ describe('parseHexColors', () => {
 
 describe('applyMonochrome', () => {
 	it('outermost ring (last index) gets primary color', () => {
-		const result = applyMonochrome({ primary: '#000000', secondary: '#ffffff', background: '#eeeeee' }, 4);
+		const result = applyMonochrome(
+			{ primary: '#000000', secondary: '#ffffff', background: '#eeeeee' },
+			4
+		);
 		expect(result[3]).toBe('#000000');
 	});
 
 	it('alternates primary/secondary strictly inward from outermost', () => {
-		const result = applyMonochrome({ primary: '#000000', secondary: '#ffffff', background: '#eeeeee' }, 4);
+		const result = applyMonochrome(
+			{ primary: '#000000', secondary: '#ffffff', background: '#eeeeee' },
+			4
+		);
 		// index 3 = primary, 2 = secondary, 1 = primary, 0 = secondary
 		expect(result).toEqual(['#ffffff', '#000000', '#ffffff', '#000000']);
 	});
 
 	it('even ring count: innermost gets secondary', () => {
-		const result = applyMonochrome({ primary: '#111111', secondary: '#eeeeee', background: '#cccccc' }, 4);
+		const result = applyMonochrome(
+			{ primary: '#111111', secondary: '#eeeeee', background: '#cccccc' },
+			4
+		);
 		expect(result[0]).toBe('#eeeeee');
 	});
 
 	it('odd ring count: innermost gets primary', () => {
-		const result = applyMonochrome({ primary: '#111111', secondary: '#eeeeee', background: '#cccccc' }, 3);
+		const result = applyMonochrome(
+			{ primary: '#111111', secondary: '#eeeeee', background: '#cccccc' },
+			3
+		);
 		// index 2 = primary, 1 = secondary, 0 = primary
 		expect(result[0]).toBe('#111111');
 	});
 
 	it('single ring gets primary color', () => {
-		const result = applyMonochrome({ primary: '#ff0000', secondary: '#0000ff', background: '#00ff00' }, 1);
+		const result = applyMonochrome(
+			{ primary: '#ff0000', secondary: '#0000ff', background: '#00ff00' },
+			1
+		);
 		expect(result).toEqual(['#ff0000']);
 	});
 
 	it('never uses background as a ring color', () => {
-		const result = applyMonochrome({ primary: '#111111', secondary: '#222222', background: '#eeeeee' }, 5);
+		const result = applyMonochrome(
+			{ primary: '#111111', secondary: '#222222', background: '#eeeeee' },
+			5
+		);
 		expect(result).not.toContain('#eeeeee');
 	});
 });
@@ -93,7 +111,10 @@ describe('applyPalette', () => {
 	});
 });
 
-const MONO = { mode: 'monochrome' as const, palette: { primary: '#000000', secondary: '#ffffff', background: '#eeeeee' } };
+const MONO = {
+	mode: 'monochrome' as const,
+	palette: { primary: '#000000', secondary: '#ffffff', background: '#eeeeee' }
+};
 const FULL = { mode: 'palette' as const, palette: { colors: ['#aa0000', '#00bb00', '#0000cc'] } };
 
 describe('nextSchemeColor', () => {
@@ -146,7 +167,12 @@ describe('schemeColors', () => {
 describe('remapColors', () => {
 	it('puts each palette colour on its new value, by position', () => {
 		expect(
-			remapColors(['#000000', '#ffffff', '#000000'], ['#000000', '#ffffff'], ['#ff0000', '#ffffff'], MONO)
+			remapColors(
+				['#000000', '#ffffff', '#000000'],
+				['#000000', '#ffffff'],
+				['#ff0000', '#ffffff'],
+				MONO
+			)
 		).toEqual(['#ff0000', '#ffffff', '#ff0000']);
 	});
 

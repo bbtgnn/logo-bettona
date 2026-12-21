@@ -592,7 +592,10 @@ describe('colours chosen in the old Manual mode', () => {
 	});
 
 	it('a save in Manual opens with its colours as exceptions, after a backup', () => {
-		localStorage.setItem('color-mode', JSON.stringify({ $version: 1, data: { mode: 'manual', palette: 0 } }));
+		localStorage.setItem(
+			'color-mode',
+			JSON.stringify({ $version: 1, data: { mode: 'manual', palette: 0 } })
+		);
 		const raw = JSON.stringify({
 			$version: 3,
 			data: withRings([ring('a', '#ff0000'), ring('b', '#00ff00')])
@@ -607,7 +610,10 @@ describe('colours chosen in the old Manual mode', () => {
 	});
 
 	it('without Manual the colours are left alone', () => {
-		localStorage.setItem('color-mode', JSON.stringify({ $version: 1, data: { mode: 'palette', palette: 0 } }));
+		localStorage.setItem(
+			'color-mode',
+			JSON.stringify({ $version: 1, data: { mode: 'palette', palette: 0 } })
+		);
 		localStorage.setItem(
 			key,
 			JSON.stringify({ $version: 3, data: withRings([ring('a', '#ff0000')]) })

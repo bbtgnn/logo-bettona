@@ -1,4 +1,4 @@
-import type { ColorMode, FullPalette, MonochromePalette } from '$lib/types';
+import type { FullPalette, MonochromePalette } from '$lib/types';
 
 const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 

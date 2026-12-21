@@ -1,17 +1,17 @@
 <script lang="ts">
-	import { colorMode, setColorMode } from '$lib/state/composition';
+	import { ArrowsClockwise, Shuffle } from 'phosphor-svelte';
+	import { Button } from '$lib/shadcn/ui/button/index.js';
+	import { colorMode, reapplyScheme, setColorMode } from '$lib/state/composition';
 	import type { ColorMode } from '$lib/types';
 	import MonochromePaletteEditor from './MonochromePaletteEditor.svelte';
 	import FullPaletteEditor from './FullPaletteEditor.svelte';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
 	import { m } from '$lib/paraglide/messages';
 
-	const modes: ColorMode[] = ['monochrome', 'palette', 'manual'];
+	const modes: ColorMode[] = ['monochrome', 'palette'];
 
 	function modeLabel(mode: ColorMode): string {
-		if (mode === 'monochrome') return m.editor_color_monochrome();
-		if (mode === 'palette') return m.editor_color_palette();
-		return m.editor_color_manual();
+		return mode === 'monochrome' ? m.editor_color_monochrome() : m.editor_color_palette();
 	}
 </script>
 
@@ -21,23 +21,48 @@
 	{/snippet}
 
 	{#snippet content()}
-		<div class="flex overflow-hidden rounded-md border border-input text-xs">
-			{#each modes as mode (mode)}
-				<button
-					class="flex-1 py-1 transition-colors {colorMode.mode === mode
-						? 'bg-foreground text-background'
-						: 'hover:bg-muted'}"
-					onclick={() => setColorMode(mode)}
-				>
-					{modeLabel(mode)}
-				</button>
-			{/each}
+		<div class="flex items-center gap-2">
+			<span class="text-xs text-muted-foreground">{m.colors_scheme()}</span>
+			<div class="flex flex-1 overflow-hidden rounded-md border border-input text-xs">
+				{#each modes as mode (mode)}
+					<button
+						class="flex-1 py-1 transition-colors {colorMode.mode === mode
+							? 'bg-foreground text-background'
+							: 'hover:bg-muted'}"
+						aria-pressed={colorMode.mode === mode}
+						onclick={() => setColorMode(mode)}
+						data-testid="colors-mode-{mode}"
+					>
+						{modeLabel(mode)}
+					</button>
+				{/each}
+			</div>
 		</div>
 
 		{#if colorMode.mode === 'monochrome'}
 			<MonochromePaletteEditor />
-		{:else if colorMode.mode === 'palette'}
+			<Button
+				variant="outline"
+				size="sm"
+				class="w-full gap-1 text-xs"
+				onclick={reapplyScheme}
+				data-testid="colors-reapply"
+			>
+				<ArrowsClockwise size={12} />
+				{m.colors_reapply()}
+			</Button>
+		{:else}
 			<FullPaletteEditor />
+			<Button
+				variant="outline"
+				size="sm"
+				class="w-full gap-1 text-xs"
+				onclick={reapplyScheme}
+				data-testid="colors-reshuffle"
+			>
+				<Shuffle size={12} />
+				{m.colors_reshuffle()}
+			</Button>
 		{/if}
 	{/snippet}
 </SidebarCollapsible>
