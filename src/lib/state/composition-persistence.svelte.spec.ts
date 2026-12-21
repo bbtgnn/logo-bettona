@@ -3,7 +3,9 @@ import { flushSync } from 'svelte';
 import type { Composition, Path, Ring } from '$lib/types';
 import { withBuiltinCurves } from './builtin-curves';
 import {
+	COMPOSITION_STORAGE_VERSION,
 	createPersistedComposition,
+	manualColorsAsExceptions,
 	normalizeComposition,
 	takeRingsLinked
 } from './composition-persistence.svelte';
@@ -243,7 +245,7 @@ describe('createPersistedComposition', () => {
 		expect(state.baseRadius).toBe(321);
 		expect(state.rings[0].id).toBe('test-ring');
 		expect(localStorage.getItem(`bettona-backup:${key}:v0`)).toBe(raw);
-		expect(JSON.parse(localStorage.getItem(key) ?? 'null').$version).toBe(3);
+		expect(JSON.parse(localStorage.getItem(key) ?? 'null').$version).toBe(4);
 	});
 
 	it('keeps legacy per-ring copies when loading an old save', () => {
@@ -300,7 +302,7 @@ describe('a project whose rings carry their own shapes', () => {
 			expect(looks(state.rings)).toEqual(saved);
 			expect(localStorage.getItem(`bettona-backup:${key}:v1`)).toBe(raw);
 			const stored = localStorage.getItem(key) ?? '';
-			expect(JSON.parse(stored).$version).toBe(3);
+			expect(JSON.parse(stored).$version).toBe(4);
 			expect(stored).not.toMatch(/templatePath/i);
 		}
 	);
@@ -457,12 +459,12 @@ describe('a project whose rings carry their own shapes', () => {
 		const ring = { ...makeComposition().rings[0], curveId: 'gone' };
 		localStorage.setItem(
 			key,
-			JSON.stringify({ $version: 3, data: { ...makeComposition(), rings: [ring] } })
+			JSON.stringify({ $version: 4, data: { ...makeComposition(), rings: [ring] } })
 		);
 		const state = createPersistedComposition(key, makeComposition());
 		expect(state.rings[0].curveId).toBe('gone');
 		expect(looks(state.rings)[0].templatePath).toBeNull();
-		expect(localStorage.getItem(`bettona-backup:${key}:v3`)).toBeNull();
+		expect(localStorage.getItem(`bettona-backup:${key}:v4`)).toBeNull();
 	});
 });
 
@@ -495,7 +497,7 @@ describe('heights in a saved project', () => {
 		expect(localStorage.getItem(`bettona-backup:${key}:v2`)).toBe(raw);
 		flushPersistedWrites();
 		const stored = JSON.parse(localStorage.getItem(key)!);
-		expect(stored.$version).toBe(3);
+		expect(stored.$version).toBe(4);
 		expect(stored.data.rings.some((r: object) => 'ringHeight' in r)).toBe(false);
 	});
 
@@ -543,5 +545,90 @@ describe('normalizeComposition', () => {
 	it('leaves already-migrated palettes unchanged (idempotent)', () => {
 		const out = normalizeComposition(DEFAULT_COMPOSITION);
 		expect(out.monochromePalettes[0]).toEqual(DEFAULT_COMPOSITION.monochromePalettes[0]);
+	});
+});
+
+describe('colours chosen in the old Manual mode', () => {
+	const BLACK = '#000000';
+	const WHITE = '#ffffff';
+	const ring = (id: string, color: string, colorOverride?: string): Ring => ({
+		id,
+		color,
+		curveId: 'builtin-0',
+		arrivalCurveId: null,
+		morphT: 0,
+		...(colorOverride ? { colorOverride } : {})
+	});
+	const withRings = (rings: Ring[]): Composition => ({
+		...makeComposition(),
+		monochromePalettes: [{ primary: BLACK, secondary: WHITE, background: WHITE }],
+		rings
+	});
+	const look = (rings: Ring[]) => rings.map((r) => r.colorOverride ?? r.color);
+
+	it('become exceptions over the monochrome scheme, with the same look', () => {
+		const saved = withRings([ring('a', '#ff0000'), ring('b', BLACK), ring('c', '#00ff00')]);
+		const out = manualColorsAsExceptions(saved, 0);
+		expect(out.rings.map((r) => r.color)).toEqual([BLACK, WHITE, BLACK]);
+		expect(out.rings.map((r) => r.colorOverride ?? null)).toEqual(['#ff0000', BLACK, '#00ff00']);
+		expect(look(out.rings)).toEqual(look(saved.rings));
+	});
+
+	it('a colour equal to the scheme makes no exception', () => {
+		const out = manualColorsAsExceptions(withRings([ring('a', WHITE), ring('b', BLACK)]), 0);
+		expect(out.rings.map((r) => r.colorOverride ?? null)).toEqual([null, null]);
+	});
+
+	it('a ring that has an exception stays as it is, and converting twice changes nothing', () => {
+		const saved = withRings([ring('a', '#123456', '#ff0000'), ring('b', '#00ff00')]);
+		const once = manualColorsAsExceptions(saved, 0);
+		expect(once.rings[0]).toEqual(saved.rings[0]);
+		expect(manualColorsAsExceptions(once, 0)).toEqual(once);
+	});
+
+	it('a palette index beyond the palettes uses the last one', () => {
+		const saved = withRings([ring('a', '#ff0000')]);
+		expect(manualColorsAsExceptions(saved, 9).rings[0].color).toBe(BLACK);
+	});
+
+	it('a save in Manual opens with its colours as exceptions, after a backup', () => {
+		localStorage.setItem('color-mode', JSON.stringify({ $version: 1, data: { mode: 'manual', palette: 0 } }));
+		const raw = JSON.stringify({
+			$version: 3,
+			data: withRings([ring('a', '#ff0000'), ring('b', '#00ff00')])
+		});
+		localStorage.setItem(key, raw);
+		const state = createPersistedComposition(key, makeComposition());
+		expect(state.rings.map((r) => r.colorOverride ?? null)).toEqual(['#ff0000', '#00ff00']);
+		expect(localStorage.getItem(`bettona-backup:${key}:v3`)).toBe(raw);
+		flushPersistedWrites();
+		expect(JSON.parse(localStorage.getItem(key)!).$version).toBe(4);
+		localStorage.removeItem('color-mode');
+	});
+
+	it('without Manual the colours are left alone', () => {
+		localStorage.setItem('color-mode', JSON.stringify({ $version: 1, data: { mode: 'palette', palette: 0 } }));
+		localStorage.setItem(
+			key,
+			JSON.stringify({ $version: 3, data: withRings([ring('a', '#ff0000')]) })
+		);
+		const state = createPersistedComposition(key, makeComposition());
+		expect(state.rings[0]).toMatchObject({ color: '#ff0000' });
+		expect(state.rings[0].colorOverride ?? null).toBeNull();
+		localStorage.removeItem('color-mode');
+	});
+
+	it('the saved version is 4', () => {
+		expect(COMPOSITION_STORAGE_VERSION).toBe(4);
+	});
+
+	it('an exception that is not a colour goes away', () => {
+		const saved = withRings([
+			{ ...ring('a', BLACK), colorOverride: 'red' },
+			{ ...ring('b', BLACK), colorOverride: 3 as unknown as string },
+			ring('c', BLACK, '#ff0000')
+		]);
+		const out = normalizeComposition(saved);
+		expect(out.rings.map((r) => r.colorOverride ?? null)).toEqual([null, null, '#ff0000']);
 	});
 });

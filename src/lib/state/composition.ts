@@ -30,9 +30,11 @@ import {
 	type CompositionUiState
 } from './stored-shapes';
 
+// Version 2: the Manual mode is gone (its colours are ring exceptions, see
+// composition-persistence); a save in it opens in monochrome, after a backup.
 export const colorMode = createPersisted<ColorModeState>({
 	key: 'color-mode',
-	version: 1,
+	version: 2,
 	initial: { mode: 'monochrome', palette: 0 },
 	normalize: normalizeColorMode
 });

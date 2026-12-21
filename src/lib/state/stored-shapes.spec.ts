@@ -21,6 +21,11 @@ describe('stored shapes', () => {
 			palette: 0
 		});
 		expect(normalizeColorMode(null)).toEqual({ mode: 'monochrome', palette: 0 });
+		// The old Manual mode: its colours became exceptions over the monochrome scheme.
+		expect(normalizeColorMode({ mode: 'manual', palette: 1 })).toEqual({
+			mode: 'monochrome',
+			palette: 1
+		});
 	});
 	it('repairs the canvas format', () => {
 		expect(normalizeCanvasFormat({ printFormat: 'a4', orientation: 'landscape' })).toEqual({

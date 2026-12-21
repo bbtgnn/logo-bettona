@@ -66,7 +66,7 @@ export type FullPalette = {
 	colors: string[];
 };
 
-export type ColorMode = 'monochrome' | 'palette' | 'manual';
+export type ColorMode = 'monochrome' | 'palette';
 
 export type ColorModeState = {
 	mode: ColorMode;

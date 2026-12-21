@@ -72,7 +72,7 @@ test('an old save keeps its look', async ({ page }) => {
 	await expect(page.getByTestId('toast')).toHaveCount(0);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
 	const saved = await stored(page);
-	expect(saved.$version).toBe(3);
+	expect(saved.$version).toBe(4);
 	expect(saved.data.ringHeight).toBe(0.12);
 	expect(
 		saved.data.rings.map((r: { ringHeightOverride?: number }) => r.ringHeightOverride ?? null)
@@ -106,7 +106,7 @@ test('an exception goes back to the mark', async ({ page }) => {
 
 test('a save with values off the slider steps opens unchanged', async ({ page }) => {
 	const offStep = {
-		$version: 3,
+		$version: 4,
 		data: {
 			...juneV3.data,
 			baseRadius: 5.3,
