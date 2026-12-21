@@ -12,7 +12,7 @@ function ring(id: string, name?: string): Ring {
 		curveId: 'builtin-0',
 		arrivalCurveId: 'builtin-1',
 		morphT: 0,
-		ringHeight: 0.1,
+		ringHeightOverride: 0.1,
 		waveConfig: { crests: 2, amplitudeGain: 0.4, phaseSpeed: 1 }
 	};
 }

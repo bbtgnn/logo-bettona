@@ -33,17 +33,18 @@ export type RingBase = {
 	name?: string; // etichetta autore; vuoto/assente → fallback posizionale "Anello N"
 	incrementOverride?: number | null; // null/assente = eredita composition.ringIncrement
 	copiesOverride?: number | null; // null/assente = eredita composition.copies
+	ringHeightOverride?: number | null; // null/absent = inherits composition.ringHeight
 	color: string;
 	morphT: number;
-	ringHeight: number;
 	wave?: WaveState | null; // transient; stripped from persistence. absent/null → no wave
 	waveConfig?: WaveConfig | null; // null/absent = inherit global AudioBarsConfig default
 	zoneConfig?: ZoneIntensity | null; // persisted; null = inherit global default
 	zoneDrive?: ZoneDrive | null; // transient; stripped from persistence
 };
 
-/** A ring with its shapes in hand: what the geometry draws. */
+/** A ring with its shapes and its height in hand: what the geometry draws. */
 export type DrawableRing = RingBase & {
+	ringHeight: number;
 	templatePath: Path | null;
 	secondaryTemplatePath: Path | null;
 };
@@ -77,13 +78,17 @@ export type Composition = {
 	baseRadius: number;
 	ringIncrement: number;
 	copies: number; // globale: numero di copie della curva attorno al cerchio (default 8)
+	ringHeight: number; // the mark's ring height; a ring may make an exception
 	aspectRatio: AspectRatio;
 	rings: Ring[];
 	monochromePalettes: MonochromePalette[];
 	fullPalettes: FullPalette[];
 };
 
-export type DrawableComposition = Omit<Composition, 'rings'> & { rings: DrawableRing[] };
+/** The rings carry their own resolved height, so the mark's height is not needed here. */
+export type DrawableComposition = Omit<Composition, 'rings' | 'ringHeight'> & {
+	rings: DrawableRing[];
+};
 
 export type PathLibraryEntry = {
 	id: string;

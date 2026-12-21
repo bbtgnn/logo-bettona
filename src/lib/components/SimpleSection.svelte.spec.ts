@@ -22,8 +22,22 @@ describe('SimpleSection', () => {
 
 	it('renders a morph editor per ring', async () => {
 		composition.rings = [
-			{ id: 'test-ring-0', color: '#000', curveId: 'builtin-0', arrivalCurveId: null, morphT: 0, ringHeight: 0.25 },
-			{ id: 'test-ring-1', color: '#000', curveId: 'builtin-0', arrivalCurveId: null, morphT: 0, ringHeight: 0.25 }
+			{
+				id: 'test-ring-0',
+				color: '#000',
+				curveId: 'builtin-0',
+				arrivalCurveId: null,
+				morphT: 0,
+				ringHeightOverride: 0.25
+			},
+			{
+				id: 'test-ring-1',
+				color: '#000',
+				curveId: 'builtin-0',
+				arrivalCurveId: null,
+				morphT: 0,
+				ringHeightOverride: 0.25
+			}
 		];
 		render(SimpleSection);
 		await expect.element(page.getByTestId('ring-morph-config-0')).toBeInTheDocument();

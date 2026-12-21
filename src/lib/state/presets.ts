@@ -1,7 +1,13 @@
 import { m } from '$lib/paraglide/messages';
 import type { Ring } from '$lib/types';
 import { refreshPreview } from './animation';
-import { composition, setBaseRadius, setCopies, setRingIncrement } from './composition';
+import {
+	composition,
+	setBaseRadius,
+	setCopies,
+	setRingHeight,
+	setRingIncrement
+} from './composition';
 import { keyframes } from './keyframes.svelte';
 import { newRingId } from './ring-id';
 import { withUndoNotice } from './undo-toast';
@@ -12,13 +18,13 @@ import { withUndoNotice } from './undo-toast';
  * curves 2, 4, 6, 8) are the ones at rest here, and Play morphs them to curves 1, 3, 5, 7.
  */
 const BETTONA = [
-	{ curveId: 'builtin-1', arrivalCurveId: 'builtin-0', ringHeight: 0.2, color: '#ffffff' },
-	{ curveId: 'builtin-3', arrivalCurveId: 'builtin-2', ringHeight: 0.12, color: '#000000' },
-	{ curveId: 'builtin-5', arrivalCurveId: 'builtin-4', ringHeight: 0.12, color: '#ffffff' },
-	{ curveId: 'builtin-7', arrivalCurveId: 'builtin-6', ringHeight: 0.12, color: '#000000' }
+	{ curveId: 'builtin-1', arrivalCurveId: 'builtin-0', ringHeightOverride: 0.2, color: '#ffffff' },
+	{ curveId: 'builtin-3', arrivalCurveId: 'builtin-2', ringHeightOverride: null, color: '#000000' },
+	{ curveId: 'builtin-5', arrivalCurveId: 'builtin-4', ringHeightOverride: null, color: '#ffffff' },
+	{ curveId: 'builtin-7', arrivalCurveId: 'builtin-6', ringHeightOverride: null, color: '#000000' }
 ] as const;
 
-const BETTONA_SETTINGS = { copies: 8, baseRadius: 5, ringIncrement: 2 };
+const BETTONA_SETTINGS = { copies: 8, baseRadius: 5, ringIncrement: 2, ringHeight: 0.12 };
 
 /** The rings of the Bettona mark, with new ids at each call. */
 export function bettonaRings(): Ring[] {
@@ -54,6 +60,7 @@ export function startFromBettona(): void {
 		setCopies(BETTONA_SETTINGS.copies);
 		setBaseRadius(BETTONA_SETTINGS.baseRadius);
 		setRingIncrement(BETTONA_SETTINGS.ringIncrement);
+		setRingHeight(BETTONA_SETTINGS.ringHeight);
 		animateMorphs(rings);
 		refreshPreview();
 		return m.toast_bettona_loaded();

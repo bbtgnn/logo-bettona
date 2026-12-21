@@ -12,9 +12,34 @@ import { isRecord } from './persisted-codec';
 
 /**
  * Schema version of the saved composition. 0 = saved before versioning; up to 1 each ring
- * carries its own shapes; from 2 rings refer to library curves by id.
+ * carries its own shapes; from 2 rings refer to library curves by id; from 3 the mark has
+ * a ring height and a ring keeps only its exception to it.
  */
-export const COMPOSITION_STORAGE_VERSION = 2;
+export const COMPOSITION_STORAGE_VERSION = 3;
+
+/** The mark height a save without one gets (the height new rings always had). */
+const DEFAULT_MARK_HEIGHT = 0.12;
+
+/**
+ * Saved ring heights → the mark height and per-ring exceptions, with the same look: a ring
+ * whose height differs from the mark's keeps it as an exception. Idempotent: a ring with
+ * no `ringHeight` of its own is left as it is.
+ */
+function heightsAsExceptions(c: Composition): Composition {
+	const markHeight =
+		typeof (c as { ringHeight?: unknown }).ringHeight === 'number'
+			? c.ringHeight
+			: DEFAULT_MARK_HEIGHT;
+	const rings = c.rings?.map((ring) => {
+		const saved = (ring as { ringHeight?: unknown }).ringHeight;
+		if (typeof saved !== 'number') return ring;
+		const rest = { ...ring } as Record<string, unknown>;
+		delete rest.ringHeight;
+		if (Math.abs(saved - markHeight) > 1e-9) rest.ringHeightOverride = saved;
+		return rest as unknown as Ring;
+	});
+	return { ...c, ringHeight: markHeight, ...(rings ? { rings } : {}) };
+}
 
 // Single source of truth for which Ring fields are audio-driven transients that
 // must never reach localStorage. Both the runtime strip and the PersistedRing type
@@ -96,7 +121,7 @@ export function normalizeComposition(c: Composition): Composition {
 		...(ringsWithoutCopies ? { ...src, rings: ringsWithoutCopies } : src),
 		copies
 	} as Composition;
-	return ensureRingIds(withCopies);
+	return ensureRingIds(heightsAsExceptions(withCopies));
 }
 
 /**

@@ -17,7 +17,11 @@ const link = (
 
 function looks(rings: Record<string, unknown>[], curves: readonly PathLibraryEntry[]) {
 	const { rings: linked, added } = link(rings, curves);
-	return linked.map((r) => resolveRing(r, [...curves, ...added]));
+	// Linking leaves heights alone: each ring is drawn at the height it was saved with
+	// (turning saved heights into exceptions is the composition's conversion, tested there).
+	return linked.map((r) =>
+		resolveRing(r, [...curves, ...added], (r as { ringHeight?: number }).ringHeight ?? 0.12)
+	);
 }
 
 const ringWith = (id: string, templatePath: unknown, secondaryTemplatePath: unknown = null) => ({
@@ -160,9 +164,9 @@ describe('linkRings + resolveRing', () => {
 			curveId: 'gone',
 			arrivalCurveId: 'also-gone',
 			morphT: 0,
-			ringHeight: 0.1
+			ringHeightOverride: 0.1
 		};
-		const drawable = resolveRing(ring, BUILTIN_CURVES);
+		const drawable = resolveRing(ring, BUILTIN_CURVES, 0.12);
 		expect(drawable.templatePath).toBeNull();
 		expect(drawable.secondaryTemplatePath).toBeNull();
 		expect(drawable).not.toHaveProperty('curveId');

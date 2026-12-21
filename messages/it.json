@@ -6,11 +6,6 @@
 	"header_language": "lan",
 	"editor_settings": "Impostazioni",
 	"editor_base_radius": "Raggio base",
-	"editor_ring_increment": "Incremento anelli",
-	"editor_increment_override": "Override incremento",
-	"editor_increment_global_hint": "usa globale ({value})",
-	"editor_copies_override": "Override copie",
-	"editor_copies_global_hint": "usa globale ({value})",
 	"editor_canvas": "Tela",
 	"editor_aspect_ratio": "Proporzioni",
 	"editor_colors": "Colori",
@@ -46,7 +41,6 @@
 	"editor_svg_invalid": "Nessun tracciato valido. Assicurati che l'SVG contenga un tracciato a contorno singolo.",
 	"editor_import_svg": "Importa SVG",
 	"editor_copies": "Copie",
-	"editor_ring_height": "Altezza anello",
 	"editor_color": "Colore",
 	"common_play": "Riproduci",
 	"common_pause": "Pausa",
@@ -273,5 +267,11 @@
 	"curve_panel_title": "Modifica «{name}»",
 	"curve_panel_shared": "Usata anche da {rings}: le modifiche valgono anche lì",
 	"curve_panel_base": "Curva di base: la prima modifica crea una copia per questo anello",
-	"curve_panel_done": "Fatto"
+	"curve_panel_done": "Fatto",
+	"mark_title": "Marchio",
+	"mark_ring_height": "Altezza",
+	"mark_spacing": "Spaziatura",
+	"mark_inherits": "eredita",
+	"mark_exception": "eccezione",
+	"mark_reset": "Torna al valore del Marchio"
 }

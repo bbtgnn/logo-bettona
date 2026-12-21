@@ -14,6 +14,7 @@ export const DEFAULT_COMPOSITION: Composition = {
 	baseRadius: 5,
 	ringIncrement: 2,
 	copies: 8,
+	ringHeight: 0.12,
 	aspectRatio: '1:1',
 	// A new profile starts with an empty mark: its two doors are a curve or the Bettona mark.
 	rings: [],

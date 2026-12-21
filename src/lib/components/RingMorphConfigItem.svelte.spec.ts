@@ -18,7 +18,7 @@ function ring(secondary: boolean): Ring {
 		curveId: 'start',
 		arrivalCurveId: secondary ? 'arrival' : null,
 		morphT: 0,
-		ringHeight: 0.25
+		ringHeightOverride: 0.25
 	};
 }
 

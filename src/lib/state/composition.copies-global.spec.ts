@@ -9,6 +9,7 @@ function baseComposition(overrides: Partial<Composition> = {}): Composition {
 		baseRadius: 5,
 		ringIncrement: 2,
 		copies: 8,
+		ringHeight: 0.12,
 		aspectRatio: '1:1',
 		rings: [],
 		monochromePalettes: [{ primary: '#000', secondary: '#fff', background: '#fff' }],
@@ -34,7 +35,17 @@ describe('normalizeComposition copies backfill', () => {
 	it('adds copies from the first legacy ring when the global field is missing', () => {
 		const legacy = baseComposition() as unknown as Record<string, unknown>;
 		delete legacy.copies;
-		(legacy.rings as unknown[]) = [{ id: 'a', copies: 6, color: '#000', templatePath: null, secondaryTemplatePath: null, morphT: 0, ringHeight: 0.12 }];
+		(legacy.rings as unknown[]) = [
+			{
+				id: 'a',
+				copies: 6,
+				color: '#000',
+				templatePath: null,
+				secondaryTemplatePath: null,
+				morphT: 0,
+				ringHeight: 0.12
+			}
+		];
 		const out = normalizeComposition(legacy as unknown as Composition);
 		expect(out.copies).toBe(6);
 	});

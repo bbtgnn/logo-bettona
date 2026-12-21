@@ -6,11 +6,6 @@
 	"header_language": "lan",
 	"editor_settings": "Settings",
 	"editor_base_radius": "Base radius",
-	"editor_ring_increment": "Ring increment",
-	"editor_increment_override": "Override increment",
-	"editor_increment_global_hint": "uses global ({value})",
-	"editor_copies_override": "Override copies",
-	"editor_copies_global_hint": "uses global ({value})",
 	"editor_canvas": "Canvas",
 	"editor_aspect_ratio": "Aspect ratio",
 	"editor_colors": "Colors",
@@ -46,7 +41,6 @@
 	"editor_svg_invalid": "No valid path found. Make sure the SVG contains a single-contour path.",
 	"editor_import_svg": "Import SVG",
 	"editor_copies": "Copies",
-	"editor_ring_height": "Ring height",
 	"editor_color": "Color",
 	"common_play": "Play",
 	"common_pause": "Pause",
@@ -273,5 +267,11 @@
 	"curve_panel_title": "Edit “{name}”",
 	"curve_panel_shared": "Also used by {rings}: edits apply there too",
 	"curve_panel_base": "Base curve: the first edit makes a copy for this ring",
-	"curve_panel_done": "Done"
+	"curve_panel_done": "Done",
+	"mark_title": "Mark",
+	"mark_ring_height": "Height",
+	"mark_spacing": "Spacing",
+	"mark_inherits": "inherits",
+	"mark_exception": "exception",
+	"mark_reset": "Back to the mark's value"
 }

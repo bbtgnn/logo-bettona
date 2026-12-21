@@ -38,7 +38,7 @@ export function findCurve(id: string | null): PathLibraryEntry | null {
 
 /** The ring with the shapes its curves have now. */
 export function drawableRing(ring: Ring): DrawableRing {
-	return resolveRing(ring, pathLibrary.entries);
+	return resolveRing(ring, pathLibrary.entries, composition.ringHeight);
 }
 
 /** The composition as the canvas, the kaleidoscope tile and the exports draw it. */

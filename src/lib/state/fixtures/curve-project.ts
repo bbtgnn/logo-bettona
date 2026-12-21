@@ -28,8 +28,7 @@ export const ring = (
 	color: '#000000',
 	curveId,
 	arrivalCurveId,
-	morphT: arrivalCurveId ? 0.5 : 0,
-	ringHeight: 0.12
+	morphT: arrivalCurveId ? 0.5 : 0
 });
 
 export const track = (ringId: string) => `ring.${ringId}.morphT`;

@@ -12,9 +12,15 @@ import { history } from '$lib/state/history.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary } from '$lib/state/path-library';
+import { closeStep } from '$lib/state/fixtures/curve-project';
 
 const PATH: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 0] };
 const ARRIVAL: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 5] };
+
+/** A ring with no exceptions, on a base curve. */
+function plainRing(id: string): Ring {
+	return { id, color: '#000', curveId: 'builtin-0', arrivalCurveId: null, morphT: 0 };
+}
 
 function morphRing(): Ring {
 	return {
@@ -23,7 +29,7 @@ function morphRing(): Ring {
 		curveId: 'start',
 		arrivalCurveId: 'arrival',
 		morphT: 0.5,
-		ringHeight: 0.25
+		ringHeightOverride: 0.25
 	};
 }
 
@@ -108,9 +114,8 @@ describe('RingEditor', () => {
 		expect(page.getByTestId('curve-editor').query()).toBeNull();
 		expect(page.getByTestId('ring-load-from-library-0').query()).toBeNull();
 		expect(page.getByLabelText('Import SVG').query()).toBeNull();
-		// Copies is global (SettingsSection) with an optional per-ring override shown
-		// here — available on every ring, including the innermost (index 0).
-		await expect.element(page.getByTestId('ring-copies-override-toggle-0')).toBeInTheDocument();
+		// Copies follow the mark, with an exception possible on every ring (innermost too).
+		await expect.element(page.getByTestId('ring-copies-0-state')).toBeInTheDocument();
 	});
 
 	it('reflects a custom ring name in the header, falling back to the positional label when cleared', async () => {
@@ -132,26 +137,45 @@ describe('RingEditor', () => {
 		await expect.element(page.getByRole('button', { name: /Ring 1/ })).toBeInTheDocument();
 	});
 
-	it('hides the increment override block on the innermost ring (index 0)', async () => {
-		render(RingEditor, { ring: morphRing(), index: 0 });
-		expect(page.getByTestId('ring-increment-override-toggle-0').query()).toBeNull();
+	it('the innermost ring has no spacing', async () => {
+		composition.rings = [plainRing('a'), plainRing('b')];
+		setRingExpanded(1, true);
+		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		render(RingEditor, { ring: composition.rings[1], index: 1 });
+		expect(page.getByTestId('ring-spacing-0-state').query()).toBeNull();
+		await expect.element(page.getByTestId('ring-spacing-1-state')).toBeInTheDocument();
 	});
 
-	it('shows the increment override block on other rings, revealing the input seeded to the global value', async () => {
-		composition.rings = [morphRing(), morphRing()];
+	it('height, copies and spacing inherit from the mark until changed', async () => {
+		composition.rings = [plainRing('a'), plainRing('b')];
 		setRingExpanded(1, true);
-		const result = render(RingEditor, { ring: composition.rings[1], index: 1 });
+		render(RingEditor, { ring: composition.rings[1], index: 1 });
+		for (const control of ['height', 'copies', 'spacing']) {
+			await expect
+				.element(page.getByTestId(`ring-${control}-1-state`))
+				.toHaveTextContent('inherits');
+		}
+		await expect
+			.element(page.getByTestId('ring-height-1-input'))
+			.toHaveValue(composition.ringHeight);
+	});
 
-		const toggle = page.getByTestId('ring-increment-override-toggle-1');
-		await expect.element(toggle).toBeInTheDocument();
-		expect(page.getByTestId('ring-increment-override-input-1').query()).toBeNull();
-
-		await userEvent.click(toggle);
-		await result.rerender({ ring: composition.rings[1], index: 1 });
-
-		const input = page.getByTestId('ring-increment-override-input-1');
-		await expect.element(input).toBeInTheDocument();
-		await expect.element(input).toHaveValue(composition.ringIncrement);
+	it('changing the height makes an exception, and reset brings the mark value back', async () => {
+		composition.rings = [plainRing('a')];
+		closeStep();
+		const { rerender } = render(RingEditor, { ring: composition.rings[0], index: 0 });
+		await userEvent.fill(page.getByTestId('ring-height-0-input'), '0.3');
+		await userEvent.keyboard('{Enter}');
+		closeStep();
+		await rerender({ ring: composition.rings[0], index: 0 });
+		await expect.element(page.getByTestId('ring-height-0-state')).toHaveTextContent('*');
+		await page.getByTestId('ring-height-0-reset').click();
+		closeStep();
+		await rerender({ ring: composition.rings[0], index: 0 });
+		expect(composition.rings[0].ringHeightOverride).toBeNull();
+		await expect.element(page.getByTestId('ring-height-0-state')).toHaveTextContent('inherits');
+		expect(history.undo()).toBe(true);
+		expect(composition.rings[0].ringHeightOverride).toBe(0.3);
 	});
 
 	it('deleting a ring shows a notice whose Undo brings back the ring and its tracks', async () => {

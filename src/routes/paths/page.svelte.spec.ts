@@ -133,7 +133,7 @@ describe('Tracciati v2 page', () => {
 				curveId: 'builtin-3',
 				arrivalCurveId: null,
 				morphT: 0,
-				ringHeight: 0.1
+				ringHeightOverride: 0.1
 			}
 		];
 		render(PathsPage);
@@ -145,7 +145,7 @@ describe('Tracciati v2 page', () => {
 		expect(composition.rings).toHaveLength(1);
 		expect(composition.rings[0].curveId).toBe('builtin-0');
 		expect(drawableRing(composition.rings[0]).templatePath).toEqual(curve.path);
-		expect(composition.rings[0].ringHeight).toBe(0.1);
+		expect(composition.rings[0].ringHeightOverride).toBe(0.1);
 	});
 
 	it('applying a curve that breaks the morph of a ring shows a notice with Undo', async () => {

@@ -11,6 +11,7 @@ import type {
 import type { PrintFormatId, Orientation } from '$lib/geometry/print-format';
 import { orientedDimensionsMm } from '$lib/geometry/print-format';
 import { applyColors } from '$lib/color/apply';
+import { RING_HEIGHT_RANGE } from '$lib/geometry/ring-height';
 import { composition } from './composition-persistence.svelte';
 import { freeName } from './free-name';
 import { newRingId } from './ring-id';
@@ -171,8 +172,7 @@ export function newRing(curveId: string | null): Ring {
 		color: '#000000',
 		curveId,
 		arrivalCurveId: null,
-		morphT: 0,
-		ringHeight: 0.12
+		morphT: 0
 	};
 }
 
@@ -267,12 +267,16 @@ export function reorderRings(fromIndex: number, toIndex: number) {
 	applyColorMode();
 }
 
+/** The innermost ring's radius: above zero, at least 0.1; a non-number changes nothing. */
 export function setBaseRadius(value: number) {
-	composition.baseRadius = value;
+	if (!Number.isFinite(value)) return;
+	composition.baseRadius = Math.max(0.1, value);
 }
 
+/** The spacing between rings: zero or more; a non-number changes nothing. */
 export function setRingIncrement(value: number) {
-	composition.ringIncrement = value;
+	if (!Number.isFinite(value)) return;
+	composition.ringIncrement = Math.max(0, value);
 }
 
 export function setRingIncrementOverride(index: number, value: number | null) {
@@ -280,6 +284,25 @@ export function setRingIncrementOverride(index: number, value: number | null) {
 	composition.rings = composition.rings.map((ring, i) =>
 		i === index ? { ...ring, incrementOverride: next } : ring
 	);
+}
+
+/** The mark's ring height, kept within `RING_HEIGHT_RANGE`; a non-number changes nothing. */
+export function setRingHeight(value: number) {
+	if (!Number.isFinite(value)) return;
+	composition.ringHeight = clampHeight(value);
+}
+
+/** A ring's own height (kept within `RING_HEIGHT_RANGE`), or null to inherit the mark's. */
+export function setRingHeightOverride(index: number, value: number | null) {
+	if (value !== null && !Number.isFinite(value)) return;
+	const next = value === null ? null : clampHeight(value);
+	composition.rings = composition.rings.map((ring, i) =>
+		i === index ? { ...ring, ringHeightOverride: next } : ring
+	);
+}
+
+function clampHeight(value: number): number {
+	return Math.min(RING_HEIGHT_RANGE.max, Math.max(RING_HEIGHT_RANGE.min, value));
 }
 
 export function setCopies(value: number) {

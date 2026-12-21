@@ -1,0 +1,76 @@
+import { page, userEvent } from 'vitest/browser';
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import SliderField from './SliderField.svelte';
+
+const props = (onchange = vi.fn(), value = 5, step = 1) => ({
+	label: 'Copies',
+	value,
+	min: 1,
+	max: 24,
+	step,
+	onchange,
+	testid: 'copies'
+});
+
+const input = () => page.getByTestId('copies-input');
+
+describe('SliderField', () => {
+	it('shows the value in the slider and the number field', async () => {
+		render(SliderField, props());
+		await expect.element(page.getByText('Copies')).toBeInTheDocument();
+		await expect.element(input()).toHaveValue(5);
+		await expect.element(page.getByTestId('copies-slider')).toBeInTheDocument();
+	});
+
+	it('shows the stored value, not a rounded one', async () => {
+		render(SliderField, props(vi.fn(), 0.125, 0.01));
+		await expect.element(input()).toHaveValue(0.125);
+	});
+
+	it('a value off the slider step is not rewritten when it appears', async () => {
+		const onchange = vi.fn();
+		render(SliderField, props(onchange, 5.3, 0.5));
+		await expect.element(page.getByTestId('copies-slider')).toBeInTheDocument();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(onchange).not.toHaveBeenCalled();
+	});
+
+	it('typing key by key reports the whole number on Enter', async () => {
+		const onchange = vi.fn();
+		render(SliderField, props(onchange));
+		await userEvent.clear(input());
+		await userEvent.type(input(), '0.3');
+		expect(onchange).not.toHaveBeenCalled();
+		await userEvent.keyboard('{Enter}');
+		expect(onchange).toHaveBeenCalledExactlyOnceWith(0.3);
+	});
+
+	it('leaving the field reports what was typed', async () => {
+		const onchange = vi.fn();
+		render(SliderField, props(onchange));
+		await userEvent.clear(input());
+		await userEvent.type(input(), '40');
+		await userEvent.tab();
+		expect(onchange).toHaveBeenCalledExactlyOnceWith(40);
+	});
+
+	it('an empty field reports nothing, and shows the value again', async () => {
+		const onchange = vi.fn();
+		render(SliderField, props(onchange));
+		await userEvent.clear(input());
+		await userEvent.tab();
+		expect(onchange).not.toHaveBeenCalled();
+		await expect.element(input()).toHaveValue(5);
+	});
+
+	it('the slider is named by the label and moves with the keys', async () => {
+		const onchange = vi.fn();
+		render(SliderField, props(onchange));
+		const thumb = page.getByRole('slider', { name: 'Copies' });
+		await expect.element(thumb).toBeInTheDocument();
+		(thumb.element() as HTMLElement).focus();
+		await userEvent.keyboard('{ArrowRight}');
+		expect(onchange).toHaveBeenLastCalledWith(6);
+	});
+});

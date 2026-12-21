@@ -1,6 +1,6 @@
 import { CANDIDATE_RING_ID } from '$lib/geometry/mark-highlight';
 import type { DrawableComposition, DrawableRing } from '$lib/types';
-import { newRing } from './composition';
+import { composition, newRing } from './composition';
 import { arrivalWouldDrop, drawableComposition, findCurve, ringsUsingCurve } from './curve-links';
 import type { ApplyTarget } from './path-library';
 
@@ -10,11 +10,11 @@ export type MarkScene = { mark: DrawableComposition; highlighted: Set<string> };
 function candidate(mark: DrawableComposition, curveId: string): DrawableComposition {
 	const curve = findCurve(curveId);
 	if (!curve) return mark;
-	const { color, morphT, ringHeight } = newRing(curveId);
+	const { color, morphT } = newRing(curveId);
 	const ring: DrawableRing = {
 		color,
 		morphT,
-		ringHeight,
+		ringHeight: composition.ringHeight,
 		id: CANDIDATE_RING_ID,
 		templatePath: curve.path,
 		secondaryTemplatePath: null

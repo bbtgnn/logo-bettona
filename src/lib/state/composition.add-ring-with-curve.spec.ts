@@ -13,9 +13,9 @@ describe('addRingWithCurve', () => {
 		expect(composition.rings[0]).toMatchObject({
 			curveId: 'builtin-3',
 			arrivalCurveId: null,
-			morphT: 0,
-			ringHeight: 0.12
+			morphT: 0
 		});
+		expect(composition.rings[0].ringHeightOverride ?? null).toBeNull();
 		expect(typeof composition.rings[0].id).toBe('string');
 	});
 

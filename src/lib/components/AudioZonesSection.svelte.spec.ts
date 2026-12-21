@@ -17,8 +17,7 @@ describe('AudioZonesSection', () => {
 				color: '#000000',
 				curveId: 'builtin-0',
 				arrivalCurveId: null,
-				morphT: 0,
-				ringHeight: 0.12
+				morphT: 0
 			}
 		];
 	});
