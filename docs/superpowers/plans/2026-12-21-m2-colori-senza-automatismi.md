@@ -134,7 +134,7 @@ Expected: PASS. `bun run check` errors are expected only where `applyColors` is 
 - Test:
   - create `src/lib/state/composition.colors.spec.ts`;
   - modify `src/lib/state/composition.duplicate-ring.spec.ts` (drop `colorMode.mode = 'manual'`);
-  - modify `src/lib/state/mark-scene.spec.ts` (or the existing spec of `markScene`).
+  - modify `src/lib/state/mark-scene.svelte.spec.ts`.
 
 **Interfaces:**
 - Consumes (Task 1): `Scheme`, `nextSchemeColor`, `schemeColors`, `remapColors`, `isHexColor`.
@@ -189,7 +189,7 @@ Expected: PASS.
   - `src/lib/state/stored-shapes.ts` (`COLOR_MODES`);
   - `src/lib/state/composition.ts` (`colorMode` version 2);
   - `src/lib/state/composition-persistence.svelte.ts` (version 4, `manualColorsAsExceptions`, valid `colorOverride`).
-- Test: `src/lib/state/composition-persistence.svelte.spec.ts`, `src/lib/state/stored-shapes.spec.ts` (or wherever `normalizeColorMode` is tested), and the spec files that expect composition version 3 (`grep -rn "\$version" src --include=*.spec.ts`).
+- Test: `src/lib/state/composition-persistence.svelte.spec.ts`, `src/lib/state/stored-shapes.spec.ts`, and the spec files that expect composition version 3 (`grep -rn "\$version" src --include=*.spec.ts`).
 
 **Interfaces:**
 - Produces:
