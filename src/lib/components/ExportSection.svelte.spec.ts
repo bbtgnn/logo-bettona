@@ -5,15 +5,18 @@ import { switchLocale } from '$lib/state/locale.svelte';
 import { previewPresenter } from './preview-presenter.svelte';
 import ExportSection from './ExportSection.svelte';
 import { colorMode } from '$lib/state/composition';
-import { background, setBackgroundColor } from '$lib/state/background.svelte';
+import { background, setBackgroundColor, setIncludeBackground } from '$lib/state/background.svelte';
 
 describe('ExportSection', () => {
 	let originalColorMode: (typeof colorMode)['mode'];
 	let originalBackgroundColor: string;
+	let originalInclude: boolean;
 
 	beforeEach(async () => {
 		originalColorMode = colorMode.mode;
 		originalBackgroundColor = background.color;
+		originalInclude = background.include;
+		setIncludeBackground(true);
 		switchLocale('en');
 		await page.viewport(1280, 800);
 	});
@@ -21,14 +24,32 @@ describe('ExportSection', () => {
 	afterEach(() => {
 		colorMode.mode = originalColorMode;
 		setBackgroundColor(originalBackgroundColor);
+		setIncludeBackground(originalInclude);
 	});
 
-	it('renders SVG/PNG buttons, the include-background toggle and resolution', async () => {
+	it('renders SVG/PNG buttons and resolution, without the background controls', async () => {
 		render(ExportSection);
 		await expect.element(page.getByRole('button', { name: 'Export SVG' })).toBeInTheDocument();
 		await expect.element(page.getByRole('button', { name: 'Export PNG' })).toBeInTheDocument();
-		await expect.element(page.getByLabelText('Include background')).toBeInTheDocument();
 		await expect.element(page.getByLabelText('Resolution')).toBeInTheDocument();
+		expect(page.getByLabelText('Include background').query()).toBeNull();
+		expect(page.getByLabelText('Background color').query()).toBeNull();
+	});
+
+	it('Export SVG and PNG pass the saved include flag', async () => {
+		const svg = vi.spyOn(previewPresenter, 'exportSvg').mockImplementation(() => {});
+		const png = vi.spyOn(previewPresenter, 'exportPng').mockImplementation(() => {});
+		try {
+			setIncludeBackground(false);
+			render(ExportSection);
+			await userEvent.click(page.getByRole('button', { name: 'Export SVG' }));
+			expect(svg).toHaveBeenCalledWith({ includeBackground: false });
+			await userEvent.click(page.getByRole('button', { name: 'Export PNG' }));
+			expect(png).toHaveBeenCalledWith(expect.objectContaining({ includeBackground: false }));
+		} finally {
+			svg.mockRestore();
+			png.mockRestore();
+		}
 	});
 
 	it('Export SVG calls the shared presenter with the include-background flag', async () => {
@@ -75,19 +96,5 @@ describe('ExportSection', () => {
 			spy.mockRestore();
 			setPrintFormat(null);
 		}
-	});
-
-	it('the background-color picker writes the composition background', async () => {
-		colorMode.mode = 'palette';
-		setBackgroundColor('#ffffff');
-
-		render(ExportSection);
-		const picker = page.getByLabelText('Background color');
-		await expect.element(picker).toBeInTheDocument();
-
-		(picker.element() as HTMLInputElement).value = '#123456';
-		(picker.element() as HTMLInputElement).dispatchEvent(new Event('input', { bubbles: true }));
-
-		expect(background.color).toBe('#123456');
 	});
 });
