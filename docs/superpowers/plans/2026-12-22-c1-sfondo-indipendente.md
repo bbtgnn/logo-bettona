@@ -127,7 +127,7 @@ Layout of the section (SidebarCollapsible, title `composition_background`):
 - `Include background writes the store`: click → `background.include === false`.
 - `the palette button copies the mono background`: mono palette bg `#abcdef`, colour `#000000` → click "Use palette background" → `#abcdef`.
 - `the palette button is disabled in Tavolozza with its reason`: mode `'palette'` → disabled, `title` "Palettes have no background".
-- `a colour drag is one undo step`: three `input` events `#111111`, `#222222`, `#333333`, then wait past `HISTORY_SETTLE_MS` → `undo()` → colour back to the one before the drag.
+- `a colour drag is one undo step`: three `input` events `#111111`, `#222222`, `#333333`, then wait past `HISTORY_SETTLE_MS` → `history.undo()` → colour back to the one before the drag.
 
 `ExportSection.svelte.spec.ts`:
 - replace the render test: SVG/PNG buttons and Resolution present; `getByLabelText('Include background')` and `getByLabelText('Background color')` absent.
