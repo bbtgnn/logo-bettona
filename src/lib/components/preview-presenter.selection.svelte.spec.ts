@@ -1,0 +1,203 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'svelte';
+import paper from 'paper';
+import type { RenderResult } from '$lib/geometry/render-pipeline';
+import {
+	composition,
+	isRingExpanded,
+	setAspectRatio,
+	setRingExpanded
+} from '$lib/state/composition';
+import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
+import { pathLibrary } from '$lib/state/path-library';
+import { hoverRing, selectRing, selection } from '$lib/state/selection.svelte';
+import type { Path, Ring } from '$lib/types';
+
+const SHAPE: Path = {
+	cmds: ['M', 'L', 'L', 'L', 'Z'],
+	crds: [0, 0, 100, 0, 100, 50, 0, 50]
+};
+
+let results: RenderResult[] = [];
+
+vi.mock('$lib/geometry/render-pipeline', async () => {
+	const actual = await vi.importActual<typeof import('$lib/geometry/render-pipeline')>(
+		'$lib/geometry/render-pipeline'
+	);
+	return {
+		...actual,
+		createRenderPipeline: () => {
+			const pipeline = actual.createRenderPipeline();
+			return {
+				...pipeline,
+				render: (input: Parameters<typeof pipeline.render>[0]) => {
+					const result = pipeline.render(input);
+					results.push(result);
+					return result;
+				}
+			};
+		}
+	};
+});
+
+import { createPreviewPresenter, type PreviewView } from './preview-presenter.svelte';
+
+function ring(id: string): Ring {
+	return { id, color: '#000000', curveId: 'curve', arrivalCurveId: null, morphT: 0 };
+}
+
+let canvas: HTMLCanvasElement | undefined;
+let cleanup: (() => void) | undefined;
+
+function mount(view: PreviewView) {
+	canvas = document.createElement('canvas');
+	canvas.width = 600;
+	canvas.height = 600;
+	document.body.appendChild(canvas);
+	let detach: (() => void) | undefined;
+	const disposeRoot = $effect.root(() => {
+		detach = createPreviewPresenter().attach(canvas!, () => view);
+	});
+	flushSync();
+	cleanup = () => {
+		detach?.();
+		disposeRoot();
+		canvas?.remove();
+	};
+}
+
+/** The items of the last visible render: the presenter draws the canvas, nothing else here. */
+function lastItems() {
+	return results.at(-1)!.ringItems;
+}
+
+function opacityOf(ringId: string): number {
+	return lastItems().find((r) => r.ringId === ringId)!.item.opacity;
+}
+
+/**
+ * A point where the ring shows on the page: inside it and outside every ring drawn over it
+ * (rings are filled shapes, inner ones on top), clear of their edges by more than the click
+ * tolerance. Found through the same view that drew it.
+ */
+function clientPointOf(ringId: string | null): { x: number; y: number } {
+	const rect = canvas!.getBoundingClientRect();
+	if (ringId === null) return { x: rect.left + 2, y: rect.top + 2 };
+	const items = lastItems();
+	const at = items.findIndex((r) => r.ringId === ringId);
+	const item = items[at].item as paper.PathItem;
+	const above = items.slice(at + 1).map((r) => r.item as paper.PathItem);
+	const { center, leftCenter } = item.bounds;
+	for (let t = 0; t <= 1; t += 0.01) {
+		const candidate = center.add(leftCenter.subtract(center).multiply(t));
+		const clear = (other: paper.PathItem) =>
+			!other.hitTest(candidate, { fill: true, curves: true, tolerance: 8 });
+		if (item.contains(candidate) && above.every(clear)) {
+			const p = item.project.view.projectToView(candidate);
+			return { x: rect.left + p.x, y: rect.top + p.y };
+		}
+	}
+	throw new Error(`ring ${ringId} is not visible anywhere on the line to its left edge`);
+}
+
+function pointer(type: string, ringId: string | null, pointerType = 'mouse') {
+	const { x, y } = clientPointOf(ringId);
+	const init = { clientX: x, clientY: y, pointerType, bubbles: true };
+	canvas!.dispatchEvent(
+		type === 'click' ? new MouseEvent(type, init) : new PointerEvent(type, init)
+	);
+	flushSync();
+}
+
+describe('preview-presenter selection', () => {
+	beforeEach(() => {
+		results = [];
+		setAspectRatio('1:1');
+		setKaleidoscopeEnabled(false);
+		pathLibrary.entries = withBuiltinCurves([
+			{ id: 'curve', name: 'Forma', createdAt: 1, path: SHAPE }
+		]);
+		composition.baseRadius = 5;
+		composition.ringIncrement = 4;
+		composition.rings = [ring('a'), ring('b')];
+		selectRing(null);
+		hoverRing(null);
+		setRingExpanded(0, false);
+		setRingExpanded(1, false);
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		cleanup = undefined;
+	});
+
+	it('dims the other rings around the selected one in the mark view', () => {
+		mount('mark');
+		selectRing('a');
+		flushSync();
+		expect(opacityOf('a')).toBe(1);
+		expect(opacityOf('b')).toBe(0.25);
+	});
+
+	it('dims nothing in the layout view', () => {
+		mount('layout');
+		selectRing('a');
+		flushSync();
+		expect(opacityOf('b')).toBe(1);
+	});
+
+	it('dims nothing when the highlighted ring is not drawn', () => {
+		composition.rings = [ring('a'), { ...ring('b'), curveId: null }];
+		mount('mark');
+		selectRing('b');
+		flushSync();
+		expect(lastItems().map((r) => r.ringId)).toEqual(['a']);
+		expect(opacityOf('a')).toBe(1);
+	});
+
+	it('selects the ring under the click and opens its card', () => {
+		mount('mark');
+		pointer('click', 'b');
+		expect(selection.selectedId).toBe('b');
+		expect(isRingExpanded(1)).toBe(true);
+	});
+
+	it('a click outside the rings deselects', () => {
+		mount('mark');
+		selectRing('a');
+		pointer('click', null);
+		expect(selection.selectedId).toBeNull();
+	});
+
+	it('hovering a ring highlights it over the selection', () => {
+		mount('mark');
+		selectRing('a');
+		pointer('pointermove', 'b');
+		expect(selection.hoveredId).toBe('b');
+		expect(opacityOf('a')).toBe(0.25);
+	});
+
+	it('pointerleave clears the hover only', () => {
+		mount('mark');
+		selectRing('a');
+		pointer('pointermove', 'b');
+		pointer('pointerleave', null);
+		expect(selection.hoveredId).toBeNull();
+		expect(selection.selectedId).toBe('a');
+	});
+
+	it('touch pointers never hover', () => {
+		mount('mark');
+		pointer('pointermove', 'b', 'touch');
+		expect(selection.hoveredId).toBeNull();
+	});
+
+	it('ignores pointer events outside the mark view', () => {
+		mount('layout');
+		pointer('click', 'b');
+		pointer('pointermove', 'b');
+		expect(selection.selectedId).toBeNull();
+		expect(selection.hoveredId).toBeNull();
+	});
+});
