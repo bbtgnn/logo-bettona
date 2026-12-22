@@ -5,11 +5,10 @@
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import { CaretDown, CaretRight, Copy, Trash, DotsSixVertical } from 'phosphor-svelte';
 	import {
-		updateRing,
 		renameRing,
 		setRingExpanded,
 		isRingExpanded,
-		colorMode,
+		setRingColorOverride,
 		duplicateRing,
 		setRingIncrementOverride,
 		setRingCopiesOverride,
@@ -27,6 +26,7 @@
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
 	import InheritableControl from './InheritableControl.svelte';
+	import InheritableColor from './InheritableColor.svelte';
 	import type { PathLibraryEntry, Ring } from '$lib/types';
 
 	let {
@@ -213,21 +213,14 @@
 				/>
 			{/if}
 
-			{#if colorMode.mode === 'manual'}
-				<div class="flex flex-col gap-1">
-					<Label for="color-{index}" class="text-xs">{m.editor_color()}</Label>
-					<div class="flex items-center gap-2">
-						<input
-							id="color-{index}"
-							type="color"
-							value={ring.color}
-							oninput={(e) => updateRing(index, { color: (e.target as HTMLInputElement).value })}
-							class="h-8 w-8 cursor-pointer rounded border border-input bg-transparent p-0.5"
-						/>
-						<span class="font-mono text-xs text-muted-foreground">{ring.color}</span>
-					</div>
-				</div>
-			{/if}
+			<InheritableColor
+				label={m.editor_color()}
+				inherited={ring.color}
+				override={ring.colorOverride}
+				onchange={(color) => setRingColorOverride(index, color)}
+				onreset={() => setRingColorOverride(index, null)}
+				testid="ring-color-{index}"
+			/>
 		</Collapsible.CollapsibleContent>
 	</Collapsible.Collapsible>
 </div>

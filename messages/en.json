@@ -11,7 +11,6 @@
 	"editor_colors": "Colors",
 	"editor_color_monochrome": "Monochrome",
 	"editor_color_palette": "Palette",
-	"editor_color_manual": "Manual",
 	"editor_kaleidoscope": "Kaleidoscope",
 	"editor_kaleido_mode": "Kaleidoscope mode",
 	"editor_kaleido_circular_mask": "Circular mask",
@@ -197,7 +196,7 @@
 	"colors_background": "Background",
 	"colors_delete_palette": "Delete palette",
 	"colors_new_palette": "New palette",
-	"colors_reshuffle": "Reshuffle colors",
+	"colors_reshuffle": "Reshuffle",
 	"tracciati_default_group": "Base curves",
 	"tracciati_mine_group": "Custom curves",
 	"tracciati_create_curve": "Create curve",
@@ -273,5 +272,8 @@
 	"mark_spacing": "Spacing",
 	"mark_inherits": "inherits",
 	"mark_exception": "exception",
-	"mark_reset": "Back to the mark's value"
+	"mark_reset": "Back to the mark's value",
+	"colors_scheme": "Scheme",
+	"colors_reapply": "Reapply scheme",
+	"colors_reset": "Back to the scheme's color"
 }

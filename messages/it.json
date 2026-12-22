@@ -11,7 +11,6 @@
 	"editor_colors": "Colori",
 	"editor_color_monochrome": "Monocromatico",
 	"editor_color_palette": "Tavolozza",
-	"editor_color_manual": "Manuale",
 	"editor_kaleidoscope": "Caleidoscopio",
 	"editor_kaleido_mode": "Modalità caleidoscopio",
 	"editor_kaleido_circular_mask": "Maschera circolare",
@@ -197,7 +196,7 @@
 	"colors_background": "Sfondo",
 	"colors_delete_palette": "Elimina tavolozza",
 	"colors_new_palette": "Nuova tavolozza",
-	"colors_reshuffle": "Rimescola colori",
+	"colors_reshuffle": "Rimescola",
 	"tracciati_default_group": "Curve di base",
 	"tracciati_mine_group": "Curve personalizzate",
 	"tracciati_create_curve": "Crea curva",
@@ -273,5 +272,8 @@
 	"mark_spacing": "Spaziatura",
 	"mark_inherits": "eredita",
 	"mark_exception": "eccezione",
-	"mark_reset": "Torna al valore del Marchio"
+	"mark_reset": "Torna al valore del Marchio",
+	"colors_scheme": "Schema",
+	"colors_reapply": "Riapplica schema",
+	"colors_reset": "Torna al colore dello schema"
 }

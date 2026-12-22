@@ -140,7 +140,7 @@ test('a project saved by the previous version opens with the same picture', asyn
 	await seed(page, savedBefore);
 	await expect(page.getByTestId('toast')).toContainText('Ora gli anelli usano le curve');
 
-	await expect.poll(async () => (await stored(page, 'composition'))?.$version).toBe(3);
+	await expect.poll(async () => (await stored(page, 'composition'))?.$version).toBe(4);
 	const [first, second] = await storedRings(page);
 	expect(first.curveId).toBeTruthy();
 	expect(second.curveId).toBe(first.curveId);

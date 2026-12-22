@@ -172,4 +172,16 @@ describe('linkRings + resolveRing', () => {
 		expect(drawable).not.toHaveProperty('curveId');
 		expect(drawable).not.toHaveProperty('arrivalCurveId');
 	});
+
+	it('a ring with a colour exception is drawn in that colour', () => {
+		const ring: Ring = {
+			id: 'x',
+			color: '#000000',
+			colorOverride: '#ff0000',
+			curveId: 'builtin-0',
+			arrivalCurveId: null,
+			morphT: 0
+		};
+		expect(resolveRing(ring, BUILTIN_CURVES, 0.12).color).toBe('#ff0000');
+	});
 });

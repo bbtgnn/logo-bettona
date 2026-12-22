@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { composition } from '$lib/state/composition-persistence.svelte';
 import {
 	addRingWithCurve,
-	colorMode,
 	duplicateRing,
 	renameRing,
 	setRingIncrementOverride
@@ -12,11 +11,6 @@ import { pathLibrary } from '$lib/state/path-library';
 describe('duplicateRing', () => {
 	beforeEach(() => {
 		composition.rings = [];
-		// duplicateRing calls applyColorMode(), which recomputes colors from the
-		// mono/palette scheme. That's a separate concern (already exercised by
-		// addRingWithCurve/reorderRings); set 'manual' so the dedicated `color`
-		// field on the ring is what this test actually observes.
-		colorMode.mode = 'manual';
 		addRingWithCurve('builtin-0');
 		addRingWithCurve('builtin-0');
 	});

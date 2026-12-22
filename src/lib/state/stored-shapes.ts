@@ -9,7 +9,8 @@ import type {
 import { PRINT_FORMATS, type Orientation, type PrintFormatId } from '$lib/geometry/print-format';
 import { isRecord } from './persisted-codec';
 
-const COLOR_MODES: ColorMode[] = ['monochrome', 'palette', 'manual'];
+// The old 'manual' mode is gone: it reads as monochrome (its colours became exceptions).
+const COLOR_MODES: ColorMode[] = ['monochrome', 'palette'];
 const PATH_COMMANDS = ['M', 'L', 'Q', 'C', 'Z'];
 
 export function normalizeColorMode(data: unknown): ColorModeState {

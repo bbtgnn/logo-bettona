@@ -1,4 +1,5 @@
 import type { Composition, Ring } from '$lib/types';
+import { applyMonochrome, isHexColor } from '$lib/color/apply';
 import { m } from '$lib/paraglide/messages';
 import { curveName } from './curve-name';
 import { DEFAULT_COMPOSITION } from './default';
@@ -8,14 +9,84 @@ import { linkRings } from './ring-curves';
 import { newRingId } from './ring-id';
 import { ringLabel } from './ring-label';
 import { asConversion, createPersisted } from './persisted.svelte';
-import { isRecord } from './persisted-codec';
+import { decodeStored, isRecord } from './persisted-codec';
 
 /**
  * Schema version of the saved composition. 0 = saved before versioning; up to 1 each ring
  * carries its own shapes; from 2 rings refer to library curves by id; from 3 the mark has
- * a ring height and a ring keeps only its exception to it.
+ * a ring height and a ring keeps only its exception to it; from 4 a ring may have a colour
+ * exception, and the colours of the old Manual mode are such exceptions.
  */
-export const COMPOSITION_STORAGE_VERSION = 3;
+export const COMPOSITION_STORAGE_VERSION = 4;
+
+/** Where the colour mode is saved (see `colorMode` in composition.ts). */
+const COLOR_MODE_KEY = 'color-mode';
+
+/**
+ * The saved palette index when the saved colour mode is the old Manual one, else null.
+ * Read raw: the composition loads before the colour mode store, which then converts it.
+ */
+function savedManualPalette(): number | null {
+	let raw: string | null;
+	try {
+		raw = localStorage.getItem(COLOR_MODE_KEY);
+	} catch {
+		return null;
+	}
+	const decoded = decodeStored(raw, 1);
+	if (decoded.kind !== 'stored' || !isRecord(decoded.data) || decoded.data.mode !== 'manual')
+		return null;
+	const palette = decoded.data.palette;
+	return typeof palette === 'number' && Number.isInteger(palette) && palette >= 0 ? palette : 0;
+}
+
+/**
+ * Colours chosen in the old Manual mode → the monochrome scheme's colours, with each ring
+ * whose colour differs keeping it as its exception: the same look. Idempotent: a ring
+ * with an exception is left as it is.
+ */
+export function manualColorsAsExceptions(c: Composition, palette: number): Composition {
+	const palettes = c.monochromePalettes ?? [];
+	const mono = palettes[Math.max(0, Math.min(palette, palettes.length - 1))] ?? {
+		primary: '#000000',
+		secondary: '#ffffff',
+		background: '#ffffff'
+	};
+	const scheme = applyMonochrome(mono, c.rings.length);
+	return {
+		...c,
+		rings: c.rings.map((ring, i) => {
+			if (ring.colorOverride != null) return ring;
+			return ring.color === scheme[i]
+				? { ...ring, color: scheme[i] }
+				: { ...ring, color: scheme[i], colorOverride: ring.color };
+		})
+	};
+}
+
+/** A saved colour exception that is not a colour goes away. */
+function validColorExceptions(c: Composition): Composition {
+	if (
+		!c.rings?.some(
+			(r) => 'colorOverride' in r && r.colorOverride !== null && !isHexColor(r.colorOverride)
+		)
+	)
+		return c;
+	return {
+		...c,
+		rings: c.rings.map((ring) => {
+			if (
+				ring.colorOverride === null ||
+				ring.colorOverride === undefined ||
+				isHexColor(ring.colorOverride)
+			)
+				return ring;
+			const rest = { ...ring };
+			delete rest.colorOverride;
+			return rest;
+		})
+	};
+}
 
 /** The mark height a save without one gets (the height new rings always had). */
 const DEFAULT_MARK_HEIGHT = 0.12;
@@ -121,7 +192,7 @@ export function normalizeComposition(c: Composition): Composition {
 		...(ringsWithoutCopies ? { ...src, rings: ringsWithoutCopies } : src),
 		copies
 	} as Composition;
-	return ensureRingIds(heightsAsExceptions(withCopies));
+	return validColorExceptions(ensureRingIds(heightsAsExceptions(withCopies)));
 }
 
 /**
@@ -188,7 +259,9 @@ export function createPersistedComposition(key: string, initial: Composition): C
 		version: COMPOSITION_STORAGE_VERSION,
 		initial,
 		normalize: (data) => {
-			const saved = normalizeStoredComposition(data, initial);
+			const stored = normalizeStoredComposition(data, initial);
+			const manual = savedManualPalette();
+			const saved = manual === null ? stored : manualColorsAsExceptions(stored, manual);
 			const linked = linkToLibrary(saved);
 			ringsLinked ||=
 				loading &&

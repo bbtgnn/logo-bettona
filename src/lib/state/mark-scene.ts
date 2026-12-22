@@ -1,18 +1,18 @@
 import { CANDIDATE_RING_ID } from '$lib/geometry/mark-highlight';
 import type { DrawableComposition, DrawableRing } from '$lib/types';
-import { composition, newRing } from './composition';
+import { composition, newRing, nextRingColor } from './composition';
 import { arrivalWouldDrop, drawableComposition, findCurve, ringsUsingCurve } from './curve-links';
 import type { ApplyTarget } from './path-library';
 
 export type MarkScene = { mark: DrawableComposition; highlighted: Set<string> };
 
-/** The curve drawn where a new ring would go, outside the others: drawn dashed. */
+/** The curve drawn where a new ring would go, outside the others, in its colour: drawn dashed. */
 function candidate(mark: DrawableComposition, curveId: string): DrawableComposition {
 	const curve = findCurve(curveId);
 	if (!curve) return mark;
-	const { color, morphT } = newRing(curveId);
+	const { morphT } = newRing(curveId);
 	const ring: DrawableRing = {
-		color,
+		color: nextRingColor(),
 		morphT,
 		ringHeight: composition.ringHeight,
 		id: CANDIDATE_RING_ID,
