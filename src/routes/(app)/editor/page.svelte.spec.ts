@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 
 const goto = vi.hoisted(() => vi.fn());
@@ -13,6 +13,7 @@ import { switchLocale } from '$lib/state/locale.svelte';
 import { composition, setRingExpanded } from '$lib/state/composition';
 import { curve, project, ring } from '$lib/state/fixtures/curve-project';
 import { removeRing } from '$lib/state/animation';
+import { selectRing, selection } from '$lib/state/selection.svelte';
 
 describe('Editor page', () => {
 	beforeEach(() => switchLocale('en'));
@@ -76,5 +77,13 @@ describe('Editor page', () => {
 		await expect.element(page.getByTestId('curve-editor-panel')).toBeInTheDocument();
 		removeRing(0);
 		await expect.element(page.getByTestId('curve-editor-panel')).not.toBeInTheDocument();
+	});
+
+	it('Escape deselects the ring', async () => {
+		project([ring('one', 'a')], [curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] })]);
+		render(EditorPage);
+		selectRing('one');
+		await userEvent.keyboard('{Escape}');
+		expect(selection.selectedId).toBeNull();
 	});
 });

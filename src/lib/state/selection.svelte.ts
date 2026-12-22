@@ -17,10 +17,12 @@ export function hoverRing(id: string | null): void {
 	if (selection.hoveredId !== id) selection.hoveredId = id;
 }
 
-/** The ring to show in evidence: the hovered one, else the selected one, if it still exists. */
+/** The ring to show in evidence: the hovered one, else the selected one; a ring that is gone counts as none. */
 export function highlightedRingId(): string | null {
-	const id = selection.hoveredId ?? selection.selectedId;
-	return id !== null && composition.rings.some((ring) => ring.id === id) ? id : null;
+	const exists = (id: string | null) =>
+		id !== null && composition.rings.some((ring) => ring.id === id);
+	if (exists(selection.hoveredId)) return selection.hoveredId;
+	return exists(selection.selectedId) ? selection.selectedId : null;
 }
 
 /** A click on the canvas: selects the ring under it and opens its card; on no ring, deselects. */

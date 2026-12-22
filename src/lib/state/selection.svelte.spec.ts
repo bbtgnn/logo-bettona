@@ -67,4 +67,10 @@ describe('ring selection', () => {
 		history.commit();
 		expect(history.latestStepId).toBe(before);
 	});
+
+	it('a hovered ring that is gone does not hide the selection', () => {
+		selectRing('a');
+		hoverRing('gone');
+		expect(highlightedRingId()).toBe('a');
+	});
 });

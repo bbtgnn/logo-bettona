@@ -35,7 +35,7 @@
 	"editor_ring_duplicate": "Duplicate ring",
 	"editor_rings_order": "inside out",
 	"editor_ring_actions": "Ring actions",
-	"editor_ring_exceptions": "{count} exceptions",
+	"editor_ring_exceptions": "Exceptions: {count}",
 	"editor_ring_add": "Add ring → Paths",
 	"editor_create_morph": "Create morph shape",
 	"editor_remove_morph": "Remove morph shape",

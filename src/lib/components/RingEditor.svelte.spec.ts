@@ -246,7 +246,7 @@ describe('RingEditor', () => {
 			render(RingEditor, { ring: composition.rings[0], index: 0 });
 			const badge = page.getByTestId('ring-exceptions-0');
 			await expect.element(badge).toHaveTextContent('*2');
-			await expect.element(badge).toHaveAccessibleName('2 exceptions');
+			await expect.element(badge).toHaveAccessibleName('Exceptions: 2');
 		});
 
 		it('hides the exception count on a plain ring', async () => {
@@ -288,6 +288,7 @@ describe('RingEditor', () => {
 
 		it('selects the ring when its row is clicked', async () => {
 			composition.rings = [plainRing('r')];
+			setRingExpanded(0, false);
 			render(RingEditor, { ring: composition.rings[0], index: 0 });
 			await page.getByRole('button', { name: /Ring 1/ }).click();
 			expect(selection.selectedId).toBe('r');
@@ -322,6 +323,26 @@ describe('RingEditor', () => {
 			} finally {
 				Element.prototype.scrollIntoView = original;
 			}
+		});
+
+		it('closing the selected ring card deselects it', async () => {
+			composition.rings = [plainRing('r')];
+			setRingExpanded(0, false);
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			const trigger = page.getByRole('button', { name: /Ring 1/ });
+			await trigger.click();
+			expect(selection.selectedId).toBe('r');
+			await trigger.click();
+			expect(selection.selectedId).toBeNull();
+		});
+
+		it('a row that goes away while hovered leaves no hover behind', async () => {
+			composition.rings = [plainRing('r')];
+			const result = render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await userEvent.hover(page.getByTestId('ring-row-0'));
+			expect(selection.hoveredId).toBe('r');
+			result.unmount();
+			expect(selection.hoveredId).toBeNull();
 		});
 	});
 });

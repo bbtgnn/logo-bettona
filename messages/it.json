@@ -35,7 +35,7 @@
 	"editor_ring_duplicate": "Duplica anello",
 	"editor_rings_order": "dall'interno all'esterno",
 	"editor_ring_actions": "Azioni anello",
-	"editor_ring_exceptions": "{count} eccezioni",
+	"editor_ring_exceptions": "Eccezioni: {count}",
 	"editor_ring_add": "Aggiungi anello → Tracciati",
 	"editor_create_morph": "Crea forma morph",
 	"editor_remove_morph": "Rimuovi forma morph",

@@ -10,6 +10,7 @@
 	import { resolve } from '$app/paths';
 	import { composition, reorderRings } from '$lib/state/composition';
 	import { m } from '$lib/paraglide/messages';
+	import { selectRing } from '$lib/state/selection.svelte';
 
 	let dragFromIndex: number | null = null;
 	/** The ring whose shape is open in the editor panel: one at a time. */
@@ -20,6 +21,15 @@
 			dragFromIndex = index;
 			e.dataTransfer?.setData('text/plain', String(index));
 		};
+	}
+
+	// Escape lets go of the selected ring, so the whole mark shows again. A field, menu or
+	// panel that handles Escape itself keeps it.
+	function handleKeydown(e: KeyboardEvent) {
+		if (e.key !== 'Escape' || e.defaultPrevented) return;
+		const target = e.target as HTMLElement | null;
+		if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+		selectRing(null);
 	}
 
 	function handleDragOver(e: DragEvent) {
@@ -36,6 +46,8 @@
 		};
 	}
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 <MarkSection />
 

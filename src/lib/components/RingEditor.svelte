@@ -74,6 +74,19 @@
 		open = isRingExpanded(index);
 	});
 
+	// Closing the selected ring's card is done with it: the whole mark shows again.
+	function handleOpenChange(value: boolean) {
+		setRingExpanded(index, value);
+		if (!value && selected) selectRing(null);
+	}
+
+	// A row removed under the pointer never gets its pointerleave.
+	function releaseHoverOnRemove() {
+		return () => {
+			if (selection.hoveredId === ring.id) hoverRing(null);
+		};
+	}
+
 	// A ring picked on the canvas opens here: bring its card into view. The card's content
 	// takes its height some time after it opens, so wait for it, or only the header shows.
 	function revealWhenSelected(el: HTMLElement) {
@@ -112,6 +125,7 @@
 
 <div
 	{@attach revealWhenSelected}
+	{@attach releaseHoverOnRemove}
 	class={[
 		'mb-2 rounded border bg-background',
 		selected && 'border-foreground',
@@ -130,7 +144,7 @@
 	}}
 	onpointerleave={() => hoverRing(null)}
 >
-	<Collapsible.Collapsible bind:open onOpenChange={(v) => setRingExpanded(index, v)}>
+	<Collapsible.Collapsible bind:open onOpenChange={handleOpenChange}>
 		<div class="flex items-center gap-1 px-2 py-1.5">
 			<button
 				class="cursor-grab text-muted-foreground hover:text-foreground"
