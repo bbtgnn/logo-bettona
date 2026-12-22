@@ -27,3 +27,11 @@ export function highlightRings(
 		}
 	}
 }
+
+/** Shows one ring in evidence: the other rings fade. */
+export function highlightRing(
+	rings: readonly { ringId: string; item: paper.Item }[],
+	ringId: string
+): void {
+	highlightRings(rings, new Set([ringId]));
+}

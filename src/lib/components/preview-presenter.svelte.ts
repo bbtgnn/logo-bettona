@@ -10,7 +10,7 @@ import {
 	type RenderInput,
 	type RenderResult
 } from '$lib/geometry/render-pipeline';
-import { highlightRings } from '$lib/geometry/mark-highlight';
+import { highlightRing } from '$lib/geometry/mark-highlight';
 import { ringAtPoint } from '$lib/geometry/ring-hit';
 import { highlightedRingId, hoverRing, openRingFromCanvas } from '$lib/state/selection.svelte';
 import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
@@ -313,9 +313,7 @@ export function createPreviewPresenter() {
 			// Exports draw their own scope, so the highlight never reaches them.
 			const highlighted = getView() === 'mark' ? highlightedRingId() : null;
 			if (highlighted && ringItems.some((r) => r.ringId === highlighted)) {
-				// A throwaway set for this one render, not reactive state.
-				// eslint-disable-next-line svelte/prefer-svelte-reactivity
-				highlightRings(ringItems, new Set([highlighted]));
+				highlightRing(ringItems, highlighted);
 			}
 
 			// Paint the palette background behind the rings. pipeline.render() cleared the
