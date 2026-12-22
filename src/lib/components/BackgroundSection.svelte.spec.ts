@@ -57,9 +57,18 @@ describe('BackgroundSection', () => {
 		await expect
 			.element(page.getByRole('button', { name: 'Use palette background' }))
 			.toBeInTheDocument();
-		await expect
-			.element(page.getByText('Applies to PNG and SVG; the canvas and video always show it.'))
-			.toBeInTheDocument();
+	});
+
+	it('the hint sits under Include background, before the colour', async () => {
+		render(BackgroundSection);
+		const hint = page.getByText(
+			'Include applies to PNG and SVG; the canvas and video always show the background.'
+		);
+		await expect.element(hint).toBeInTheDocument();
+		const follows = (a: Element, b: Element) =>
+			Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(follows(page.getByLabelText('Include background').element(), hint.element())).toBe(true);
+		expect(follows(hint.element(), picker().element())).toBe(true);
 	});
 
 	it('the picker works in Tavolozza', async () => {
@@ -89,7 +98,9 @@ describe('BackgroundSection', () => {
 		render(BackgroundSection);
 		const button = page.getByRole('button', { name: 'Use palette background' });
 		await expect.element(button).toBeDisabled();
-		await expect.element(button).toHaveAttribute('title', 'Palettes have no background');
+		await expect
+			.element(button)
+			.toHaveAttribute('title', 'Palette mode has no background to propose');
 	});
 
 	it('a colour drag is one undo step', async () => {

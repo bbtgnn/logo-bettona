@@ -102,6 +102,7 @@
 					/>
 				</div>
 			</div>
+			<p class="text-[10px] text-muted-foreground">{m.colors_background_hint()}</p>
 		</div>
 	{/if}
 
