@@ -3,7 +3,7 @@ import { createPersisted } from './persisted.svelte';
 import { isRecord } from './persisted-codec';
 
 // backgroundColor is omitted from the live state: the carpet background is sourced from
-// the composition palette at render time (see preview-presenter `kaleidoParams`), not
+// the composition background at render time (see preview-presenter `kaleidoParams`), not
 // stored here. It stays on KaleidoscopeParams because the render layer still needs it.
 export type KaleidoscopeState = Omit<KaleidoscopeParams, 'backgroundColor'> & {
 	enabled: boolean;

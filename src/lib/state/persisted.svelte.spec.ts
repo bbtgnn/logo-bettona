@@ -100,6 +100,25 @@ describe('createPersisted: loading', () => {
 	});
 });
 
+describe('createPersisted: saveInitial', () => {
+	it('saveInitial writes the initial value when nothing is stored', () => {
+		const key = freshKey();
+		make(key, { saveInitial: true });
+		flushSync();
+		expect(stored(key)).toEqual({ $version: 1, data: INITIAL });
+		expect(Object.keys(localStorage).filter((k) => k.includes(key))).toEqual([key]);
+	});
+	it('saveInitial leaves a stored value alone', () => {
+		const key = freshKey();
+		const raw = envelope({ n: 3, label: 'b' });
+		localStorage.setItem(key, raw);
+		const state = make(key, { saveInitial: true });
+		flushSync();
+		expect(state.n).toBe(3);
+		expect(localStorage.getItem(key)).toBe(raw);
+	});
+});
+
 describe('createPersisted: writing', () => {
 	it('saves every change as a versioned envelope', () => {
 		const key = freshKey();

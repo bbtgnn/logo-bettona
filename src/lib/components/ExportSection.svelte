@@ -4,17 +4,11 @@
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
-	import {
-		getCompositionBackgroundColor,
-		setPaletteBackground,
-		colorMode,
-		canvasFormat,
-		getEffectiveCanvasProportion
-	} from '$lib/state/composition';
+	import { canvasFormat, getEffectiveCanvasProportion } from '$lib/state/composition';
+	import { background } from '$lib/state/background.svelte';
 	import { printFormatPixelSize } from '$lib/geometry/print-format';
 	import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 
-	let includeBackground = $state(true);
 	const PNG_SCALES = [1, 2, 4];
 	const DPI_PRESETS = [150, 300, 600];
 	const BASE_LONG_SIDE = 600;
@@ -31,9 +25,9 @@
 
 	function exportPng() {
 		if (canvasFormat.printFormat) {
-			previewPresenter.exportPng({ includeBackground, size: pngSize });
+			previewPresenter.exportPng({ includeBackground: background.include, size: pngSize });
 		} else {
-			previewPresenter.exportPng({ includeBackground, scale: pngScale });
+			previewPresenter.exportPng({ includeBackground: background.include, scale: pngScale });
 		}
 	}
 </script>
@@ -45,27 +39,6 @@
 
 	{#snippet content()}
 		<div class="flex flex-col gap-3">
-			<label class="flex items-center gap-1.5 text-xs">
-				<input
-					type="checkbox"
-					bind:checked={includeBackground}
-					aria-label={m.preview_include_background()}
-				/>
-				{m.preview_include_background()}
-			</label>
-
-			<label class="flex items-center gap-2 text-xs">
-				{m.composition_background_color()}
-				<input
-					type="color"
-					aria-label={m.composition_background_color()}
-					class="h-7 w-10 rounded border bg-background disabled:opacity-50"
-					value={getCompositionBackgroundColor()}
-					disabled={colorMode.mode !== 'monochrome'}
-					oninput={(e) => setPaletteBackground((e.target as HTMLInputElement).value)}
-				/>
-			</label>
-
 			<label class="flex items-center gap-2 text-xs">
 				{m.preview_resolution()}
 				{#if canvasFormat.printFormat}
@@ -99,7 +72,7 @@
 					variant="outline"
 					class="flex-1"
 					disabled={exportStatus.rendering}
-					onclick={() => previewPresenter.exportSvg({ includeBackground })}
+					onclick={() => previewPresenter.exportSvg({ includeBackground: background.include })}
 				>
 					{m.preview_export_svg()}
 				</Button>

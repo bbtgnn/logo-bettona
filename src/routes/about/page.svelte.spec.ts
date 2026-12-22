@@ -25,4 +25,11 @@ describe('About page', () => {
 			.element(page.getByRole('heading', { level: 2, name: 'How to use it' }))
 			.toBeInTheDocument();
 	});
+
+	it('says Colors proposes the background, which is set in Composition', async () => {
+		render(AboutPage);
+		await expect
+			.element(page.getByText(/Defines the ring colours and proposes a background/))
+			.toBeInTheDocument();
+	});
 });

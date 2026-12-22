@@ -4,7 +4,7 @@
 	import { highlightRings } from '$lib/geometry/mark-highlight';
 	import { markScene } from '$lib/state/mark-scene';
 	import type { ApplyTarget } from '$lib/state/path-library';
-	import { getCompositionBackgroundColor } from '$lib/state/composition';
+	import { background as compositionBackground } from '$lib/state/background.svelte';
 	import { paperCanvas } from './paper-canvas.svelte';
 
 	let {
@@ -22,7 +22,7 @@
 
 	function draw(scope: paper.PaperScope) {
 		const { mark, highlighted } = markScene(curveId, target);
-		const background = getCompositionBackgroundColor();
+		const background = compositionBackground.color;
 		const { ringItems } = pipeline.render({
 			composition: mark,
 			scope,

@@ -1,9 +1,11 @@
 import type paper from 'paper';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'svelte';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { RenderInput } from '$lib/geometry/render-pipeline';
 import { composition, colorMode, setAspectRatio } from '$lib/state/composition';
+import { background, setBackgroundColor } from '$lib/state/background.svelte';
 import { animationState, setAnimationDurationSec } from '$lib/state/animation';
 import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
@@ -49,6 +51,7 @@ vi.mock('$lib/geometry/render-pipeline', async () => {
 import PreviewCanvas from './PreviewCanvas.svelte';
 
 describe('PreviewCanvas.svelte', () => {
+	let originalBackground: string;
 	let originalComposition: {
 		baseRadius: number;
 		ringIncrement: number;
@@ -59,6 +62,7 @@ describe('PreviewCanvas.svelte', () => {
 
 	beforeEach(() => {
 		switchLocale('en');
+		originalBackground = background.color;
 		lastRenderedScope = undefined;
 		lastRenderInput = undefined;
 		renderCallCount = 0;
@@ -94,6 +98,7 @@ describe('PreviewCanvas.svelte', () => {
 		composition.rings = originalComposition.rings;
 		composition.monochromePalettes = originalComposition.monochromePalettes;
 		composition.fullPalettes = originalComposition.fullPalettes;
+		setBackgroundColor(originalBackground);
 	});
 
 	it('delegates preview rendering through pipeline and draws content', async () => {
@@ -149,11 +154,8 @@ describe('PreviewCanvas.svelte', () => {
 		expect(animationState.durationSec).toBe(7);
 	});
 
-	it('paints a palette-colored background rect behind the rings in flat mode', async () => {
-		composition.monochromePalettes = [
-			{ primary: '#000000', secondary: '#ffffff', background: '#112233' }
-		];
-		colorMode.palette = 0;
+	it('paints the composition background rect behind the rings in flat mode', async () => {
+		setBackgroundColor('#112233');
 
 		render(PreviewCanvas);
 
@@ -168,31 +170,25 @@ describe('PreviewCanvas.svelte', () => {
 		});
 	});
 
-	it('updates the background rect color when the palette background changes', async () => {
-		composition.monochromePalettes = [
-			{ primary: '#000000', secondary: '#ffffff', background: '#112233' }
-		];
-		colorMode.palette = 0;
+	it('follows the composition background, not the palette', async () => {
+		setBackgroundColor('#112233');
+		const backgroundRect = () =>
+			lastRenderedScope!.project.activeLayer.children.find(
+				(c) => c.name === 'preview-background'
+			) as paper.Path | undefined;
 
 		render(PreviewCanvas);
+		await vi.waitFor(() => expect(backgroundRect()?.fillColor?.toCSS(true)).toBe('#112233'));
 
-		await vi.waitFor(() => {
-			const bg = lastRenderedScope!.project.activeLayer.children.find(
-				(c) => c.name === 'preview-background'
-			);
-			expect((bg as paper.Path)?.fillColor?.toCSS(true)).toBe('#112233');
-		});
+		setBackgroundColor('#445566');
+		await vi.waitFor(() => expect(backgroundRect()?.fillColor?.toCSS(true)).toBe('#445566'));
 
 		composition.monochromePalettes = [
-			{ primary: '#000000', secondary: '#ffffff', background: '#445566' }
+			{ primary: '#000000', secondary: '#ffffff', background: '#778899' }
 		];
-
-		await vi.waitFor(() => {
-			const bg = lastRenderedScope!.project.activeLayer.children.find(
-				(c) => c.name === 'preview-background'
-			);
-			expect((bg as paper.Path)?.fillColor?.toCSS(true)).toBe('#445566');
-		});
+		colorMode.palette = 0;
+		flushSync();
+		expect(backgroundRect()?.fillColor?.toCSS(true)).toBe('#445566');
 	});
 
 	it('keeps the canvas CSS box in the aspect ratio under kaleidoscope mode (no stretch)', async () => {

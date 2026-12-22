@@ -4,8 +4,6 @@ import {
 	setPrintFormat,
 	setPrintOrientation,
 	getEffectiveCanvasProportion,
-	setPaletteBackground,
-	getCompositionBackgroundColor,
 	colorMode
 } from './composition';
 import { composition } from './composition-persistence.svelte';
@@ -32,11 +30,5 @@ describe('canvas format + background state', () => {
 		expect(getEffectiveCanvasProportion()).toEqual({ width: 210, height: 297 });
 		setPrintOrientation('landscape');
 		expect(getEffectiveCanvasProportion()).toEqual({ width: 297, height: 210 });
-	});
-
-	it('setPaletteBackground updates the active mono palette background', () => {
-		setPaletteBackground('#112233');
-		expect(getCompositionBackgroundColor()).toBe('#112233');
-		expect(composition.monochromePalettes[0].background).toBe('#112233');
 	});
 });

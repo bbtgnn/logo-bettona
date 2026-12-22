@@ -1,0 +1,69 @@
+<script lang="ts">
+	import { Button } from '$lib/shadcn/ui/button/index.js';
+	import { m } from '$lib/paraglide/messages';
+	import SidebarCollapsible from './SidebarCollapsible.svelte';
+	import {
+		background,
+		paletteBackground,
+		setBackgroundColor,
+		setIncludeBackground,
+		useBackgroundFromPalette
+	} from '$lib/state/background.svelte';
+
+	// Tavolozza palettes carry no background: there is nothing to propose.
+	const proposed = $derived(paletteBackground());
+</script>
+
+<SidebarCollapsible>
+	{#snippet trigger()}
+		{m.composition_background()}
+	{/snippet}
+
+	{#snippet content()}
+		<div class="flex flex-col gap-3">
+			<label class="flex items-center gap-1.5 text-xs">
+				<input
+					type="checkbox"
+					checked={background.include}
+					onchange={(e) => setIncludeBackground((e.target as HTMLInputElement).checked)}
+					aria-label={m.preview_include_background()}
+				/>
+				{m.preview_include_background()}
+			</label>
+			<p class="-mt-2 text-[10px] text-muted-foreground">{m.composition_background_hint()}</p>
+
+			<div class="flex items-center gap-2 text-xs">
+				<label class="flex items-center gap-2">
+					{m.composition_background_color()}
+					<input
+						type="color"
+						aria-label={m.composition_background_color()}
+						class="h-7 w-10 rounded border bg-background"
+						value={background.color}
+						oninput={(e) => setBackgroundColor((e.target as HTMLInputElement).value)}
+					/>
+				</label>
+				<span data-testid="background-hex" class="font-mono text-muted-foreground">
+					{background.color.toUpperCase()}
+				</span>
+			</div>
+
+			<!-- A disabled button gets no pointer events: the wrapper shows the reason on hover. -->
+			<span
+				class="self-start"
+				title={proposed === null ? m.composition_background_no_palette() : undefined}
+			>
+				<Button
+					variant="outline"
+					size="sm"
+					data-testid="background-use-palette"
+					disabled={proposed === null}
+					title={proposed === null ? m.composition_background_no_palette() : undefined}
+					onclick={useBackgroundFromPalette}
+				>
+					{m.composition_background_use_palette()}
+				</Button>
+			</span>
+		</div>
+	{/snippet}
+</SidebarCollapsible>

@@ -1,8 +1,6 @@
 import paper from 'paper';
-import {
-	getCompositionBackgroundColor,
-	getEffectiveCanvasProportion
-} from '$lib/state/composition';
+import { getEffectiveCanvasProportion } from '$lib/state/composition';
+import { background as compositionBackground } from '$lib/state/background.svelte';
 import { animationState, getExportAudioStream } from '$lib/state/animation';
 import { drawableComposition } from '$lib/state/curve-links';
 import {
@@ -54,7 +52,7 @@ function poseFor(view: PreviewView): Partial<RenderInput> {
 function paintBackground(scope: paper.PaperScope) {
 	scope.activate();
 	const background = new paper.Path.Rectangle(scope.view.bounds);
-	background.fillColor = new paper.Color(getCompositionBackgroundColor());
+	background.fillColor = new paper.Color(compositionBackground.color);
 	background.name = 'preview-background';
 	background.sendToBack();
 }
@@ -108,11 +106,11 @@ export function createPreviewPresenter() {
 		return composeTileWithBackground(tileCanvas!, null);
 	}
 
-	// Kaleidoscope render params with the carpet background sourced from the palette
-	// (no longer a stored kaleidoscope field). The drawBackground getter is evaluated
+	// Kaleidoscope render params with the carpet background from the composition
+	// background (not a stored kaleidoscope field). The drawBackground getter is evaluated
 	// into the spread, so the render layer reads a plain boolean.
 	function kaleidoParams(overrides?: { drawBackground?: boolean }) {
-		const base = { ...kaleidoscope, backgroundColor: getCompositionBackgroundColor() };
+		const base = { ...kaleidoscope, backgroundColor: compositionBackground.color };
 		return overrides?.drawBackground === undefined
 			? base
 			: { ...base, drawBackground: overrides.drawBackground };
