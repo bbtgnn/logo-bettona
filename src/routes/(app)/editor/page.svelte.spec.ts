@@ -1,5 +1,12 @@
 import { page } from 'vitest/browser';
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
+
+const goto = vi.hoisted(() => vi.fn());
+vi.mock('$app/navigation', async (original) => ({
+	...(await original<typeof import('$app/navigation')>()),
+	goto
+}));
+import { resolve } from '$app/paths';
 import { render } from 'vitest-browser-svelte';
 import EditorPage from './+page.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
@@ -21,9 +28,18 @@ describe('Editor page', () => {
 		expect(page.getByLabelText('Sectors', { exact: true }).query()).toBeNull();
 	});
 
-	it('does not render an "Add Ring" button (creation happens in Tracciati)', async () => {
+	it('adds rings only through Tracciati: the add button goes to Paths', async () => {
+		project([ring('one', 'a')], [curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] })]);
+		goto.mockClear();
 		render(EditorPage);
-		expect(page.getByRole('button', { name: 'Add Ring' }).query()).toBeNull();
+		await page.getByTestId('rings-add').click();
+		expect(goto).toHaveBeenCalledWith(resolve('/paths'));
+		expect(composition.rings).toHaveLength(1);
+	});
+
+	it('tells the order of the rings in the list header', async () => {
+		render(EditorPage);
+		await expect.element(page.getByText('(inside out)')).toBeInTheDocument();
 	});
 
 	it('shows an empty-state message pointing to Tracciati when there are no rings', async () => {

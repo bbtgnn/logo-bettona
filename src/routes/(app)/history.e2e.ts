@@ -72,7 +72,7 @@ async function seed(page: Page) {
 		[JSON.stringify(composition), JSON.stringify(keyframes), JSON.stringify(animation)]
 	);
 	await page.reload();
-	await expect(page.getByTestId('ring-delete-0')).toBeVisible();
+	await expect(page.getByTestId('ring-row-0')).toBeVisible();
 }
 
 async function openCard(page: Page) {
@@ -88,12 +88,13 @@ test('deleting a ring offers Undo, which brings it back with its animation', asy
 			const raw = localStorage.getItem('bettona-keyframes');
 			return raw ? Object.keys(JSON.parse(raw).data.tracks) : [];
 		});
+	await page.getByTestId('ring-menu-0').click();
 	await page.getByTestId('ring-delete-0').click();
-	await expect(page.getByTestId('ring-delete-0')).toBeHidden();
+	await expect(page.getByTestId('ring-row-0')).toBeHidden();
 	await expect.poll(storedTracks).not.toContain('ring.r1.morphT');
 	await expect(page.getByTestId('toast').filter({ hasText: 'Ring 1 deleted' })).toBeVisible();
 	await page.getByTestId('toast-action').click();
-	await expect(page.getByTestId('ring-delete-0')).toBeVisible();
+	await expect(page.getByTestId('ring-row-0')).toBeVisible();
 	await expect.poll(storedTracks).toContain('ring.r1.morphT');
 });
 
@@ -136,25 +137,27 @@ test('playing adds no undo steps', async ({ page }) => {
 
 test('Cmd/Ctrl+Z in a text field is left to the field', async ({ page }) => {
 	await seed(page);
+	await page.getByTestId('ring-menu-0').click();
 	await page.getByTestId('ring-duplicate-0').click();
-	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	await expect(page.getByTestId('ring-row-1')).toBeVisible();
 	await openCard(page);
 	await page.getByTestId('ring-name-0').focus();
 	await page.keyboard.press('ControlOrMeta+z');
-	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	await expect(page.getByTestId('ring-row-1')).toBeVisible();
 
 	await page.locator('body').click();
 	await page.keyboard.press('ControlOrMeta+z');
-	await expect(page.getByTestId('ring-delete-1')).toHaveCount(0);
+	await expect(page.getByTestId('ring-row-1')).toHaveCount(0);
 });
 
 test('undo works after moving to another section', async ({ page }) => {
 	await seed(page);
+	await page.getByTestId('ring-menu-0').click();
 	await page.getByTestId('ring-delete-0').click();
 	await page.getByTestId('nav-paths').click();
 	await page.getByTestId('history-undo').click();
 	await page.getByTestId('nav-editor').click();
-	await expect(page.getByTestId('ring-delete-0')).toBeVisible();
+	await expect(page.getByTestId('ring-row-0')).toBeVisible();
 });
 
 test('visiting every section adds no undo step', async ({ page }) => {
@@ -203,8 +206,9 @@ test('deleting a ring right after leaving a playing timeline offers Undo, which 
 	page
 }) => {
 	await seed(page);
+	await page.getByTestId('ring-menu-0').click();
 	await page.getByTestId('ring-duplicate-0').click();
-	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	await expect(page.getByTestId('ring-row-1')).toBeVisible();
 	await expect(page.getByTestId('history-undo')).toBeEnabled();
 
 	await page.getByTestId('nav-animate').click();
@@ -213,8 +217,9 @@ test('deleting a ring right after leaving a playing timeline offers Undo, which 
 	await page.getByTestId('nav-editor').click();
 	await expect(page.getByTestId('history-undo')).toBeEnabled();
 
+	await page.getByTestId('ring-menu-1').click();
 	await page.getByTestId('ring-delete-1').click();
-	await expect(page.getByTestId('ring-delete-1')).toHaveCount(0);
+	await expect(page.getByTestId('ring-row-1')).toHaveCount(0);
 	await page.getByTestId('toast-action').click();
-	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	await expect(page.getByTestId('ring-row-1')).toBeVisible();
 });

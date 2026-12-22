@@ -54,7 +54,7 @@ async function open(page: Page, saved: object) {
 		localStorage.setItem('composition', raw);
 	}, JSON.stringify(saved));
 	await page.reload();
-	await expect(page.getByTestId('ring-delete-3')).toBeVisible();
+	await expect(page.getByTestId('ring-row-3')).toBeVisible();
 }
 
 const stored = (page: Page) =>

@@ -63,7 +63,7 @@ async function seed(page: Page, composition: string) {
 		localStorage.setItem('composition', saved);
 	}, composition);
 	await page.reload();
-	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	await expect(page.getByTestId('ring-row-1')).toBeVisible();
 }
 
 const stored = (page: Page, key: string) =>
@@ -151,7 +151,7 @@ test('a project saved by the previous version opens with the same picture', asyn
 
 	const curves = (await storedCurves(page)).length;
 	await page.reload();
-	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	await expect(page.getByTestId('ring-row-1')).toBeVisible();
 	await expect(page.getByTestId('toast')).toHaveCount(0);
 	expect((await storedCurves(page)).length).toBe(curves);
 	expect((await storedRings(page)).map((r) => r.curveId)).toEqual([first.curveId, first.curveId]);
