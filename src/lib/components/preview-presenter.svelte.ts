@@ -5,7 +5,14 @@ import {
 } from '$lib/state/composition';
 import { animationState, getExportAudioStream } from '$lib/state/animation';
 import { drawableComposition } from '$lib/state/curve-links';
-import { createRenderPipeline, type RenderInput } from '$lib/geometry/render-pipeline';
+import {
+	createRenderPipeline,
+	type RenderInput,
+	type RenderResult
+} from '$lib/geometry/render-pipeline';
+import { highlightRing } from '$lib/geometry/mark-highlight';
+import { ringAtPoint } from '$lib/geometry/ring-hit';
+import { highlightedRingId, hoverRing, openRingFromCanvas } from '$lib/state/selection.svelte';
 import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
 import { renderKaleidoscopeToCanvas, generateKaleidoscopeSVG } from '$lib/geometry/kaleidoscope';
@@ -252,6 +259,36 @@ export function createPreviewPresenter() {
 		scope.setup(canvas);
 		pipeline = createRenderPipeline();
 		const showsKaleidoscope = () => kaleidoscope.enabled && getView() !== 'mark';
+		// The rings on screen, for picking one under the pointer.
+		let shownRings: RenderResult['ringItems'] = [];
+
+		// Anelli only: the canvas picks rings. Other views ignore the pointer.
+		function ringUnder(e: MouseEvent): string | null {
+			// The page may show the canvas smaller than it is drawn (the layout shrinks it):
+			// bring the pointer from the canvas box to the view's own pixels.
+			const { viewSize } = scope!.view;
+			const sx = canvas.clientWidth > 0 ? viewSize.width / canvas.clientWidth : 1;
+			const sy = canvas.clientHeight > 0 ? viewSize.height / canvas.clientHeight : 1;
+			const point = scope!.view.viewToProject(new paper.Point(e.offsetX * sx, e.offsetY * sy));
+			return ringAtPoint(shownRings, point);
+		}
+		function onPointerMove(e: PointerEvent) {
+			if (getView() !== 'mark' || e.pointerType === 'touch') return;
+			const id = ringUnder(e);
+			hoverRing(id);
+			canvas.style.cursor = id ? 'pointer' : '';
+		}
+		function onPointerLeave() {
+			hoverRing(null);
+			canvas.style.cursor = '';
+		}
+		function onClick(e: MouseEvent) {
+			if (getView() !== 'mark') return;
+			openRingFromCanvas(ringUnder(e));
+		}
+		canvas.addEventListener('pointermove', onPointerMove);
+		canvas.addEventListener('pointerleave', onPointerLeave);
+		canvas.addEventListener('click', onClick);
 
 		// Paint the flat composition to the visible canvas while the kaleidoscope is not shown.
 		// Kaleidoscope mode owns the canvas via its rAF loop below, so this yields to it to
@@ -270,12 +307,19 @@ export function createPreviewPresenter() {
 			// Same for the CSS box, which paper only updates on a hi-DPI screen.
 			canvas.style.width = `${width}px`;
 			canvas.style.height = `${height}px`;
-			pipeline!.render({
+			const { ringItems } = pipeline!.render({
 				composition: drawableComposition(),
 				scope: scope!,
 				viewport: { width, height, padding: 32 },
 				...poseFor(getView())
 			});
+			shownRings = ringItems;
+			// Anelli shows the selected (or hovered) ring in evidence; the others fade.
+			// Exports draw their own scope, so the highlight never reaches them.
+			const highlighted = getView() === 'mark' ? highlightedRingId() : null;
+			if (highlighted && ringItems.some((r) => r.ringId === highlighted)) {
+				highlightRing(ringItems, highlighted);
+			}
 
 			// Paint the palette background behind the rings. pipeline.render() cleared the
 			// scope, so re-add it every render. The WebM export captures this canvas.
@@ -335,6 +379,9 @@ export function createPreviewPresenter() {
 		});
 
 		return () => {
+			canvas.removeEventListener('pointermove', onPointerMove);
+			canvas.removeEventListener('pointerleave', onPointerLeave);
+			canvas.removeEventListener('click', onClick);
 			scope?.project.clear();
 			pipeline?.dispose();
 			// Release the offscreen tile scope created lazily for kaleidoscope mode.

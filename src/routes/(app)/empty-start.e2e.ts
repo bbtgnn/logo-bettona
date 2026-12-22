@@ -47,8 +47,8 @@ test('the Bettona mark plays at once', async ({ page }) => {
 	await expect.poll(async () => (await storedRings(page)).length).toBe(4);
 
 	await page.getByTestId('nav-editor').click();
-	await expect(page.getByTestId('ring-delete-3')).toBeVisible();
-	await expect(page.getByTestId('ring-delete-4')).toHaveCount(0);
+	await expect(page.getByTestId('ring-row-3')).toBeVisible();
+	await expect(page.getByTestId('ring-row-4')).toHaveCount(0);
 
 	await page.getByTestId('nav-animate').click();
 	const canvas = page.getByTestId('app-canvas').locator('canvas').first();
@@ -72,7 +72,7 @@ test('clearing the mark can be undone', async ({ page }) => {
 	await expect(page.getByTestId('mark-clear')).toBeDisabled();
 
 	await notice(page).getByTestId('toast-action').click();
-	await expect(page.getByTestId('ring-delete-3')).toBeVisible();
+	await expect(page.getByTestId('ring-row-3')).toBeVisible();
 	await expect(page.getByTestId('app-canvas').getByTestId('empty-mark')).toHaveCount(0);
 	await expect.poll(async () => (await storedRings(page)).length).toBe(4);
 });
@@ -108,7 +108,7 @@ test('a saved project keeps its rings', async ({ page }) => {
 		);
 	});
 	await page.reload();
-	await expect(page.getByTestId('ring-delete-1')).toBeVisible();
+	await expect(page.getByTestId('ring-row-1')).toBeVisible();
 	await expect(page.getByTestId('empty-mark')).toHaveCount(0);
 	await expect(page.getByTestId('toast')).toHaveCount(0);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();

@@ -45,7 +45,7 @@ async function seed(page: Page, stores: { animation?: object; kaleidoscope?: obj
 		]
 	);
 	await page.reload();
-	await expect(page.getByTestId('ring-delete-0')).toBeVisible();
+	await expect(page.getByTestId('ring-row-0')).toBeVisible();
 }
 
 const previewCanvas = (page: Page) => page.getByTestId('app-canvas').locator('canvas');

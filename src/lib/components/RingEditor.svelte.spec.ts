@@ -13,6 +13,7 @@ import { switchLocale } from '$lib/state/locale.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary } from '$lib/state/path-library';
 import { closeStep } from '$lib/state/fixtures/curve-project';
+import { hoverRing, openRingFromCanvas, selectRing, selection } from '$lib/state/selection.svelte';
 
 const PATH: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 0] };
 const ARRIVAL: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 5] };
@@ -40,6 +41,8 @@ describe('RingEditor', () => {
 		setLayerEnabled('audioBars', false);
 		setLayerEnabled('audioZones', false);
 		setRingExpanded(0, true);
+		selectRing(null);
+		hoverRing(null);
 		pathLibrary.entries = withBuiltinCurves([
 			{ id: 'start', name: 'Forma', createdAt: 1, path: PATH },
 			{ id: 'arrival', name: 'Forma · arrival', createdAt: 1, path: ARRIVAL }
@@ -187,6 +190,7 @@ describe('RingEditor', () => {
 		flushSync();
 		history.commit();
 		render(RingEditor, { ring: composition.rings[0], index: 0 });
+		await page.getByTestId('ring-menu-0').click();
 		await page.getByTestId('ring-delete-0').click();
 		expect(composition.rings).toHaveLength(0);
 		expect(keyframes.tracks[track]).toBeUndefined();
@@ -205,6 +209,7 @@ describe('RingEditor', () => {
 		togglePlay();
 		flushSync();
 		try {
+			await page.getByTestId('ring-menu-0').click();
 			await page.getByTestId('ring-delete-0').click();
 			expect(composition.rings.map((r) => r.id)).toEqual(['other-ring']);
 			expect(animationState.isPlaying).toBe(false);
@@ -233,5 +238,111 @@ describe('RingEditor', () => {
 		render(RingEditor, { ring: composition.rings[0], index: 0 });
 		await page.getByTestId('ring-color-0-reset').click();
 		expect(composition.rings[0].colorOverride).toBeNull();
+	});
+
+	describe('row', () => {
+		it('shows the exception count only when the ring has exceptions', async () => {
+			composition.rings = [{ ...plainRing('r'), copiesOverride: 6, colorOverride: '#ff0000' }];
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			const badge = page.getByTestId('ring-exceptions-0');
+			await expect.element(badge).toHaveTextContent('*2');
+			await expect.element(badge).toHaveAccessibleName('Exceptions: 2');
+		});
+
+		it('hides the exception count on a plain ring', async () => {
+			composition.rings = [plainRing('r')];
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await expect.element(page.getByTestId('ring-row-0')).toBeInTheDocument();
+			expect(page.getByTestId('ring-exceptions-0').query()).toBeNull();
+		});
+
+		it('shows the thumbnail of the ring curve', async () => {
+			composition.rings = [plainRing('r')];
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await expect.element(page.getByTestId('ring-thumb-0')).toBeInTheDocument();
+			expect(page.getByTestId('ring-thumb-empty-0').query()).toBeNull();
+		});
+
+		it('shows an empty thumbnail when the ring has no curve', async () => {
+			composition.rings = [{ ...plainRing('r'), curveId: null }];
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await expect.element(page.getByTestId('ring-thumb-empty-0')).toBeInTheDocument();
+			expect(page.getByTestId('ring-thumb-0').query()).toBeNull();
+		});
+
+		it('shows the colour the ring is drawn with', async () => {
+			composition.rings = [{ ...plainRing('r'), color: '#000000', colorOverride: '#ff0000' }];
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await expect
+				.element(page.getByTestId('ring-swatch-0'))
+				.toHaveAttribute('data-color', '#ff0000');
+		});
+
+		it('duplicates from the actions menu', async () => {
+			composition.rings = [plainRing('r')];
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await page.getByRole('button', { name: 'Ring actions' }).click();
+			await page.getByTestId('ring-duplicate-0').click();
+			expect(composition.rings).toHaveLength(2);
+		});
+
+		it('selects the ring when its row is clicked', async () => {
+			composition.rings = [plainRing('r')];
+			setRingExpanded(0, false);
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await page.getByRole('button', { name: /Ring 1/ }).click();
+			expect(selection.selectedId).toBe('r');
+			await expect.element(page.getByTestId('ring-row-0')).toHaveAttribute('aria-current', 'true');
+		});
+
+		it('hovering the row highlights the ring', async () => {
+			composition.rings = [plainRing('r')];
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			const row = page.getByTestId('ring-row-0');
+			await userEvent.hover(row);
+			expect(selection.hoveredId).toBe('r');
+			await userEvent.unhover(row);
+			expect(selection.hoveredId).toBeNull();
+		});
+
+		it('brings a card opened from the canvas into view once it has its full height', async () => {
+			composition.rings = [plainRing('r')];
+			setRingExpanded(0, false);
+			const heights: number[] = [];
+			const original = Element.prototype.scrollIntoView;
+			Element.prototype.scrollIntoView = function (this: Element) {
+				heights.push(this.getBoundingClientRect().height);
+			};
+			try {
+				render(RingEditor, { ring: composition.rings[0], index: 0 });
+				openRingFromCanvas('r');
+				await expect.element(page.getByTestId('ring-name-0')).toBeVisible();
+				await expect.poll(() => heights.length).toBeGreaterThan(0);
+				const full = page.getByTestId('ring-row-0').element().getBoundingClientRect().height;
+				expect(heights.at(-1)).toBe(full);
+			} finally {
+				Element.prototype.scrollIntoView = original;
+			}
+		});
+
+		it('closing the selected ring card deselects it', async () => {
+			composition.rings = [plainRing('r')];
+			setRingExpanded(0, false);
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			const trigger = page.getByRole('button', { name: /Ring 1/ });
+			await trigger.click();
+			expect(selection.selectedId).toBe('r');
+			await trigger.click();
+			expect(selection.selectedId).toBeNull();
+		});
+
+		it('a row that goes away while hovered leaves no hover behind', async () => {
+			composition.rings = [plainRing('r')];
+			const result = render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await userEvent.hover(page.getByTestId('ring-row-0'));
+			expect(selection.hoveredId).toBe('r');
+			result.unmount();
+			expect(selection.hoveredId).toBeNull();
+		});
 	});
 });

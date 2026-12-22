@@ -6,6 +6,7 @@ import { setLayerEnabled } from '$lib/state/animation';
 import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
+import { hoverRing, selectRing } from '$lib/state/selection.svelte';
 import type { Path } from '$lib/types';
 
 const SHAPE: Path = {
@@ -131,6 +132,21 @@ describe('preview-presenter export', () => {
 		expect(await exportBoth('layout')).toEqual(atRest);
 		// Whatever is on screen, a static export is the Composition view.
 		expect(await exportBoth('animation')).toEqual(atRest);
+	});
+
+	it('exports no highlight: PNG and SVG match the unselected mark', async () => {
+		composition.rings = [
+			...composition.rings,
+			{ ...composition.rings[0], id: 'second-ring', color: '#ff0000' }
+		];
+		const plain = await exportBoth('mark');
+		selectRing('test-ring');
+		hoverRing('second-ring');
+		const selected = await exportBoth('mark');
+		selectRing(null);
+		hoverRing(null);
+		expect(selected).toEqual(plain);
+		expect(selected.svg).not.toContain('opacity');
 	});
 
 	it('exports a PNG named composition.png in flat mode', async () => {

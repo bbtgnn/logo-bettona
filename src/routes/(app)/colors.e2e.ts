@@ -50,7 +50,7 @@ async function open(page: Page, composition: object, colorMode: object = mode(2,
 		[JSON.stringify(composition), JSON.stringify(colorMode)]
 	);
 	await page.reload();
-	await expect(page.getByTestId('ring-delete-3')).toBeVisible();
+	await expect(page.getByTestId('ring-row-3')).toBeVisible();
 }
 
 const storedJson = (page: Page, key: string) =>

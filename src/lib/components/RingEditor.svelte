@@ -3,7 +3,8 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
-	import { CaretDown, CaretRight, Copy, Trash, DotsSixVertical } from 'phosphor-svelte';
+	import * as DropdownMenu from '$lib/shadcn/ui/dropdown-menu/index.js';
+	import { CaretDown, CaretRight, Copy, Trash, DotsSixVertical, DotsThree } from 'phosphor-svelte';
 	import {
 		renameRing,
 		setRingExpanded,
@@ -22,7 +23,11 @@
 	import { ringLabel } from '$lib/state/ring-label';
 	import { resolveRingCopies } from '$lib/geometry/ring-copies';
 	import { m } from '$lib/paraglide/messages';
+	import { resolveRingColor } from '$lib/color/ring-color';
+	import { ringExceptionCount } from '$lib/state/ring-exceptions';
+	import { hoverRing, selectRing, selection } from '$lib/state/selection.svelte';
 	import { ringPathErrorText } from './ring-path-error';
+	import PathThumbnail from './PathThumbnail.svelte';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
 	import InheritableControl from './InheritableControl.svelte';
@@ -46,7 +51,11 @@
 		ondrop?: (e: DragEvent) => void;
 	} = $props();
 
-	const hasShape = $derived(findCurve(ring.curveId) !== null);
+	const curve = $derived(findCurve(ring.curveId));
+	const hasShape = $derived(curve !== null);
+	const exceptions = $derived(ringExceptionCount(ring, index));
+	const selected = $derived(selection.selectedId === ring.id);
+	const hovered = $derived(selection.hoveredId === ring.id);
 
 	let open = $state(false);
 	let libraryOpen = $state(false);
@@ -64,6 +73,33 @@
 	$effect(() => {
 		open = isRingExpanded(index);
 	});
+
+	// Closing the selected ring's card is done with it: the whole mark shows again.
+	function handleOpenChange(value: boolean) {
+		setRingExpanded(index, value);
+		if (!value && selected) selectRing(null);
+	}
+
+	// A row removed under the pointer never gets its pointerleave.
+	function releaseHoverOnRemove() {
+		return () => {
+			if (selection.hoveredId === ring.id) hoverRing(null);
+		};
+	}
+
+	// A ring picked on the canvas opens here: bring its card into view. The card's content
+	// takes its height some time after it opens, so wait for it, or only the header shows.
+	function revealWhenSelected(el: HTMLElement) {
+		if (!selected || !open) return;
+		const observer = new ResizeObserver(() => {
+			const content = el.querySelector('[data-slot="collapsible-content"]');
+			if (!content || content.getBoundingClientRect().height === 0) return;
+			el.scrollIntoView({ block: 'nearest' });
+			observer.disconnect();
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
+	}
 </script>
 
 {#snippet shapeActions()}
@@ -88,14 +124,27 @@
 {/snippet}
 
 <div
-	class="mb-2 rounded border bg-background"
+	{@attach revealWhenSelected}
+	{@attach releaseHoverOnRemove}
+	class={[
+		'mb-2 rounded border bg-background',
+		selected && 'border-foreground',
+		hovered && 'bg-muted'
+	]}
 	draggable="true"
 	role="listitem"
+	aria-current={selected ? 'true' : undefined}
+	data-hovered={hovered ? '' : undefined}
+	data-testid="ring-row-{index}"
 	{ondragstart}
 	{ondragover}
 	{ondrop}
+	onpointerenter={(e) => {
+		if (e.pointerType !== 'touch') hoverRing(ring.id);
+	}}
+	onpointerleave={() => hoverRing(null)}
 >
-	<Collapsible.Collapsible bind:open onOpenChange={(v) => setRingExpanded(index, v)}>
+	<Collapsible.Collapsible bind:open onOpenChange={handleOpenChange}>
 		<div class="flex items-center gap-1 px-2 py-1.5">
 			<button
 				class="cursor-grab text-muted-foreground hover:text-foreground"
@@ -104,36 +153,70 @@
 				<DotsSixVertical size={16} />
 			</button>
 			<Collapsible.CollapsibleTrigger
-				class="flex min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium hover:text-foreground"
+				class="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-medium hover:text-foreground"
+				onclick={() => selectRing(ring.id)}
 			>
 				{#if open}
 					<CaretDown size={14} class="shrink-0" />
 				{:else}
 					<CaretRight size={14} class="shrink-0" />
 				{/if}
+				{#if curve}
+					<span class="shrink-0" data-testid="ring-thumb-{index}">
+						<PathThumbnail path={curve.path} size={20} />
+					</span>
+				{:else}
+					<span
+						class="size-5 shrink-0 border border-dashed border-muted-foreground"
+						aria-hidden="true"
+						data-testid="ring-thumb-empty-{index}"
+					></span>
+				{/if}
 				<span class="min-w-0 truncate" title={ringLabel(ring, index)}>{ringLabel(ring, index)}</span
 				>
 			</Collapsible.CollapsibleTrigger>
-			<Button
-				variant="ghost"
-				size="icon"
-				class="h-6 w-6 text-muted-foreground hover:text-foreground"
-				onclick={() => duplicateRing(index)}
-				aria-label={m.editor_ring_duplicate()}
-				data-testid="ring-duplicate-{index}"
-			>
-				<Copy size={14} />
-			</Button>
-			<Button
-				variant="ghost"
-				size="icon"
-				class="h-6 w-6 text-muted-foreground hover:text-destructive"
-				onclick={deleteRing}
-				aria-label={m.editor_ring_delete()}
-				data-testid="ring-delete-{index}"
-			>
-				<Trash size={14} />
-			</Button>
+			{#if exceptions > 0}
+				<span
+					class="shrink-0 text-xs text-muted-foreground tabular-nums"
+					role="img"
+					aria-label={m.editor_ring_exceptions({ count: exceptions })}
+					title={m.editor_ring_exceptions({ count: exceptions })}
+					data-testid="ring-exceptions-{index}">*{exceptions}</span
+				>
+			{/if}
+			<span
+				class="size-3 shrink-0 rounded-sm border"
+				style:background-color={resolveRingColor(ring)}
+				aria-hidden="true"
+				data-color={resolveRingColor(ring)}
+				data-testid="ring-swatch-{index}"
+			></span>
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger
+					class="inline-flex h-6 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+					aria-label={m.editor_ring_actions()}
+					data-testid="ring-menu-{index}"
+				>
+					<DotsThree size={16} weight="bold" />
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end" class="w-auto">
+					<DropdownMenu.Item
+						onSelect={() => duplicateRing(index)}
+						data-testid="ring-duplicate-{index}"
+					>
+						<Copy size={14} />
+						{m.editor_ring_duplicate()}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item
+						variant="destructive"
+						onSelect={deleteRing}
+						data-testid="ring-delete-{index}"
+					>
+						<Trash size={14} />
+						{m.editor_ring_delete()}
+					</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
 		</div>
 
 		<Collapsible.CollapsibleContent class="space-y-3 px-3 pb-3">
