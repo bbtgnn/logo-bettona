@@ -264,7 +264,12 @@ export function createPreviewPresenter() {
 
 		// Anelli only: the canvas picks rings. Other views ignore the pointer.
 		function ringUnder(e: MouseEvent): string | null {
-			const point = scope!.view.viewToProject(new paper.Point(e.offsetX, e.offsetY));
+			// The page may show the canvas smaller than it is drawn (the layout shrinks it):
+			// bring the pointer from the canvas box to the view's own pixels.
+			const { viewSize } = scope!.view;
+			const sx = canvas.clientWidth > 0 ? viewSize.width / canvas.clientWidth : 1;
+			const sy = canvas.clientHeight > 0 ? viewSize.height / canvas.clientHeight : 1;
+			const point = scope!.view.viewToProject(new paper.Point(e.offsetX * sx, e.offsetY * sy));
 			return ringAtPoint(shownRings, point);
 		}
 		function onPointerMove(e: PointerEvent) {

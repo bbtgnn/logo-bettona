@@ -94,8 +94,11 @@ function clientPointOf(ringId: string | null): { x: number; y: number } {
 		const clear = (other: paper.PathItem) =>
 			!other.hitTest(candidate, { fill: true, curves: true, tolerance: 8 });
 		if (item.contains(candidate) && above.every(clear)) {
-			const p = item.project.view.projectToView(candidate);
-			return { x: rect.left + p.x, y: rect.top + p.y };
+			const view = item.project.view;
+			const p = view.projectToView(candidate);
+			// The page may show the canvas at another size than its drawing.
+			const scale = rect.width / view.viewSize.width;
+			return { x: rect.left + p.x * scale, y: rect.top + p.y * scale };
 		}
 	}
 	throw new Error(`ring ${ringId} is not visible anywhere on the line to its left edge`);
@@ -161,6 +164,16 @@ describe('preview-presenter selection', () => {
 		pointer('click', 'b');
 		expect(selection.selectedId).toBe('b');
 		expect(isRingExpanded(1)).toBe(true);
+	});
+
+	it('picks the right ring when the page shows the canvas smaller than its drawing', () => {
+		mount('mark');
+		canvas!.style.maxWidth = '300px';
+		canvas!.style.maxHeight = '300px';
+		pointer('click', 'b');
+		expect(selection.selectedId).toBe('b');
+		pointer('click', 'a');
+		expect(selection.selectedId).toBe('a');
 	});
 
 	it('a click outside the rings deselects', () => {

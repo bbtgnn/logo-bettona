@@ -74,9 +74,18 @@
 		open = isRingExpanded(index);
 	});
 
-	// A ring picked on the canvas opens here: bring its card into view.
+	// A ring picked on the canvas opens here: bring its card into view. The card's content
+	// takes its height some time after it opens, so wait for it, or only the header shows.
 	function revealWhenSelected(el: HTMLElement) {
-		if (selected && open) el.scrollIntoView({ block: 'nearest' });
+		if (!selected || !open) return;
+		const observer = new ResizeObserver(() => {
+			const content = el.querySelector('[data-slot="collapsible-content"]');
+			if (!content || content.getBoundingClientRect().height === 0) return;
+			el.scrollIntoView({ block: 'nearest' });
+			observer.disconnect();
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
 	}
 </script>
 

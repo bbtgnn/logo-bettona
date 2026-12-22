@@ -13,7 +13,7 @@ import { switchLocale } from '$lib/state/locale.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary } from '$lib/state/path-library';
 import { closeStep } from '$lib/state/fixtures/curve-project';
-import { hoverRing, selectRing, selection } from '$lib/state/selection.svelte';
+import { hoverRing, openRingFromCanvas, selectRing, selection } from '$lib/state/selection.svelte';
 
 const PATH: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 0] };
 const ARRIVAL: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 5] };
@@ -302,6 +302,26 @@ describe('RingEditor', () => {
 			expect(selection.hoveredId).toBe('r');
 			await userEvent.unhover(row);
 			expect(selection.hoveredId).toBeNull();
+		});
+
+		it('brings a card opened from the canvas into view once it has its full height', async () => {
+			composition.rings = [plainRing('r')];
+			setRingExpanded(0, false);
+			const heights: number[] = [];
+			const original = Element.prototype.scrollIntoView;
+			Element.prototype.scrollIntoView = function (this: Element) {
+				heights.push(this.getBoundingClientRect().height);
+			};
+			try {
+				render(RingEditor, { ring: composition.rings[0], index: 0 });
+				openRingFromCanvas('r');
+				await expect.element(page.getByTestId('ring-name-0')).toBeVisible();
+				await expect.poll(() => heights.length).toBeGreaterThan(0);
+				const full = page.getByTestId('ring-row-0').element().getBoundingClientRect().height;
+				expect(heights.at(-1)).toBe(full);
+			} finally {
+				Element.prototype.scrollIntoView = original;
+			}
 		});
 	});
 });
