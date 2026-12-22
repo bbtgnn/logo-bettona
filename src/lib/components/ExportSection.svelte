@@ -4,13 +4,8 @@
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
-	import {
-		getCompositionBackgroundColor,
-		setPaletteBackground,
-		colorMode,
-		canvasFormat,
-		getEffectiveCanvasProportion
-	} from '$lib/state/composition';
+	import { canvasFormat, getEffectiveCanvasProportion } from '$lib/state/composition';
+	import { background, setBackgroundColor } from '$lib/state/background.svelte';
 	import { printFormatPixelSize } from '$lib/geometry/print-format';
 	import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 
@@ -60,9 +55,8 @@
 					type="color"
 					aria-label={m.composition_background_color()}
 					class="h-7 w-10 rounded border bg-background disabled:opacity-50"
-					value={getCompositionBackgroundColor()}
-					disabled={colorMode.mode !== 'monochrome'}
-					oninput={(e) => setPaletteBackground((e.target as HTMLInputElement).value)}
+					value={background.color}
+					oninput={(e) => setBackgroundColor((e.target as HTMLInputElement).value)}
 				/>
 			</label>
 

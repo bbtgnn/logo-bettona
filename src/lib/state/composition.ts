@@ -71,14 +71,6 @@ export function getEffectiveCanvasProportion(): { width: number; height: number 
 	return { width: w, height: h };
 }
 
-/** Writes the active mono palette's background (replaces the array for reactivity). */
-export function setPaletteBackground(color: string) {
-	const i = colorMode.palette;
-	composition.monochromePalettes = composition.monochromePalettes.map((p, idx) =>
-		idx === i ? { ...p, background: color } : p
-	);
-}
-
 function clamp01(value: number): number {
 	return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
 }
@@ -381,11 +373,6 @@ export function setRingCopiesOverride(index: number, value: number | null) {
 
 export function setAspectRatio(ratio: AspectRatio) {
 	composition.aspectRatio = ratio;
-}
-
-export function getCompositionBackgroundColor(): string {
-	const mono = composition.monochromePalettes[colorMode.palette];
-	return mono?.background ?? '#ffffff';
 }
 
 export function setRingExpanded(index: number, expanded: boolean) {

@@ -4,7 +4,8 @@ import { render } from 'vitest-browser-svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { previewPresenter } from './preview-presenter.svelte';
 import ExportSection from './ExportSection.svelte';
-import { colorMode, getCompositionBackgroundColor, setPaletteBackground } from '$lib/state/composition';
+import { colorMode } from '$lib/state/composition';
+import { background, setBackgroundColor } from '$lib/state/background.svelte';
 
 describe('ExportSection', () => {
 	let originalColorMode: (typeof colorMode)['mode'];
@@ -12,14 +13,14 @@ describe('ExportSection', () => {
 
 	beforeEach(async () => {
 		originalColorMode = colorMode.mode;
-		originalBackgroundColor = getCompositionBackgroundColor();
+		originalBackgroundColor = background.color;
 		switchLocale('en');
 		await page.viewport(1280, 800);
 	});
 
 	afterEach(() => {
 		colorMode.mode = originalColorMode;
-		setPaletteBackground(originalBackgroundColor);
+		setBackgroundColor(originalBackgroundColor);
 	});
 
 	it('renders SVG/PNG buttons, the include-background toggle and resolution', async () => {
@@ -47,7 +48,9 @@ describe('ExportSection', () => {
 			render(ExportSection);
 			await userEvent.selectOptions(page.getByLabelText('Resolution'), '2');
 			await userEvent.click(page.getByRole('button', { name: 'Export PNG' }));
-			expect(spy).toHaveBeenCalledWith(expect.objectContaining({ includeBackground: true, scale: 2 }));
+			expect(spy).toHaveBeenCalledWith(
+				expect.objectContaining({ includeBackground: true, scale: 2 })
+			);
 		} finally {
 			spy.mockRestore();
 		}
@@ -74,12 +77,9 @@ describe('ExportSection', () => {
 		}
 	});
 
-	it('the background-color picker writes the composition palette background', async () => {
-		const { setPaletteBackground, getCompositionBackgroundColor, colorMode } = await import(
-			'$lib/state/composition'
-		);
-		colorMode.mode = 'monochrome';
-		setPaletteBackground('#ffffff');
+	it('the background-color picker writes the composition background', async () => {
+		colorMode.mode = 'palette';
+		setBackgroundColor('#ffffff');
 
 		render(ExportSection);
 		const picker = page.getByLabelText('Background color');
@@ -88,6 +88,6 @@ describe('ExportSection', () => {
 		(picker.element() as HTMLInputElement).value = '#123456';
 		(picker.element() as HTMLInputElement).dispatchEvent(new Event('input', { bubbles: true }));
 
-		expect(getCompositionBackgroundColor()).toBe('#123456');
+		expect(background.color).toBe('#123456');
 	});
 });

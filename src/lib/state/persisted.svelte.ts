@@ -52,6 +52,11 @@ export type PersistedOptions<T extends object> = {
 	 * a real change here writes the pending rewrites it refers to, backup or not.
 	 */
 	savedAfter?: object[];
+	/**
+	 * When nothing is stored, write `initial` on load instead of waiting for a change: for
+	 * an initial value derived from other saved data, which must not follow that data later.
+	 */
+	saveInitial?: boolean;
 };
 
 type Store = {
@@ -146,7 +151,8 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 		migrations,
 		crossTab = true,
 		undoable = true,
-		savedAfter = []
+		savedAfter = [],
+		saveInitial = false
 	} = options;
 	const serialize = options.serialize ?? ((state: T) => state);
 	const fresh = () => structuredClone(initial);
@@ -179,7 +185,8 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 	}
 
 	const state = $state(loaded);
-	let lastSaved = JSON.stringify(serialize(loaded));
+	// With saveInitial and nothing stored, no value counts as saved: the write effect saves it.
+	let lastSaved = saveInitial && decoded.kind === 'empty' ? '' : JSON.stringify(serialize(loaded));
 
 	// Writes the stores this one refers to; true only when all of them are saved.
 	// Every one is tried, whatever the others do.

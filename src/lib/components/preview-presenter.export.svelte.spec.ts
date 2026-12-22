@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { createPreviewPresenter, type PreviewView } from './preview-presenter.svelte';
-import { composition, setAspectRatio } from '$lib/state/composition';
+import { colorMode, composition, setAspectRatio } from '$lib/state/composition';
+import { background, setBackgroundColor } from '$lib/state/background.svelte';
 import { setLayerEnabled } from '$lib/state/animation';
 import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
@@ -65,6 +66,21 @@ async function dataUrlSize(dataUrl: string): Promise<{ w: number; h: number }> {
 		img.src = dataUrl;
 	});
 	return { w: img.naturalWidth, h: img.naturalHeight };
+}
+
+async function pixelAt(dataUrl: string, x: number, y: number): Promise<number[]> {
+	const img = new Image();
+	await new Promise((res, rej) => {
+		img.onload = res;
+		img.onerror = rej;
+		img.src = dataUrl;
+	});
+	const c = document.createElement('canvas');
+	c.width = img.naturalWidth;
+	c.height = img.naturalHeight;
+	const ctx = c.getContext('2d')!;
+	ctx.drawImage(img, 0, 0);
+	return Array.from(ctx.getImageData(x, y, 1, 1).data);
 }
 
 describe('preview-presenter export', () => {
@@ -225,5 +241,53 @@ describe('preview-presenter export', () => {
 			expect(text).toContain('preview-background');
 		});
 		cleanup();
+	});
+	describe('the background', () => {
+		let mode: typeof colorMode.mode;
+		let color: string;
+		beforeEach(() => {
+			mode = colorMode.mode;
+			color = background.color;
+			colorMode.mode = 'palette';
+			setBackgroundColor('#3366cc');
+		});
+		afterEach(() => {
+			colorMode.mode = mode;
+			setBackgroundColor(color);
+		});
+
+		it('flat SVG paints background.color, also in Tavolozza', async () => {
+			const { presenter, cleanup } = mountPresenter();
+			try {
+				await withCapturedDownloads(async (_caught, blobs) => {
+					presenter.exportSvg({ includeBackground: true });
+					const text = await blobs[blobs.length - 1].text();
+					const rect = new DOMParser()
+						.parseFromString(text, 'image/svg+xml')
+						.getElementById('preview-background');
+					expect(rect?.getAttribute('fill')).toBe('#3366cc');
+				});
+			} finally {
+				cleanup();
+			}
+		});
+
+		it('kaleidoscope PNG is background.color where nothing is drawn', async () => {
+			// No rings: the whole tile is empty, so the centre (inside the circular mask) shows
+			// only the background.
+			composition.rings = [];
+			setKaleidoscopeEnabled(true);
+			const { presenter, cleanup } = mountPresenter();
+			try {
+				await withCapturedDownloads(async (caught) => {
+					presenter.exportPng({ includeBackground: true, scale: 1 });
+					expect(await pixelAt(caught[0].href, 300, 300)).toEqual([51, 102, 204, 255]);
+					presenter.exportPng({ includeBackground: false, scale: 1 });
+					expect((await pixelAt(caught[1].href, 300, 300))[3]).toBe(0);
+				});
+			} finally {
+				cleanup();
+			}
+		});
 	});
 });
