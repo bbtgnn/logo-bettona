@@ -100,12 +100,12 @@ test('Rings shows the plain mark while the kaleidoscope is on', async ({ page })
 test('a PNG has the size written above the button', async ({ page }) => {
 	await seed(page);
 	await page.getByTestId('nav-composition').click();
-	await expect(page.getByText('600 × 600 px')).toBeVisible();
+	await expect(page.getByTestId('export-summary')).toHaveText('PNG 1080 × 1080 px · SVG');
 	const download = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export PNG' }).click();
 	const png = await readFile(await (await download).path());
 	// Width and height, from the PNG header.
-	expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([600, 600]);
+	expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1080]);
 });
 
 test('a recording cannot be interrupted by changing section', async ({ page }) => {
