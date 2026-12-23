@@ -24,6 +24,20 @@ describe('setSvgSize', () => {
 
 	it('adds width and height when the root has none', () => {
 		const out = setSvgSize('<svg viewBox="0 0 10 20"></svg>', { width: '1', height: '2' });
-		expect(out).toBe('<svg viewBox="0 0 10 20" width="1" height="2"></svg>');
+		expect(out).toBe(
+			'<svg viewBox="0 0 10 20" width="1" height="2" preserveAspectRatio="none"></svg>'
+		);
+	});
+
+	it('stretches the drawing to the exact size, so a background reaches every edge', () => {
+		// 424 × 600 is A4 rounded to whole pixels; "meet" would leave thin unpainted strips.
+		const out = setSvgSize('<svg width="424" height="600"></svg>', {
+			width: '210mm',
+			height: '297mm'
+		});
+		expect(out).toContain('preserveAspectRatio="none"');
+		expect(
+			setSvgSize(out, { width: '1', height: '2' }).match(/preserveAspectRatio=/g)
+		).toHaveLength(1);
 	});
 });

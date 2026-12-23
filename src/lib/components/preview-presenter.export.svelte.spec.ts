@@ -242,6 +242,8 @@ describe('preview-presenter export', () => {
 				?.split(/[\s,]+/)
 				.slice(2)
 		).toEqual(['424', '600']);
+		// The rounded drawing fills the sheet edge to edge.
+		expect(root.getAttribute('preserveAspectRatio')).toBe('none');
 	});
 
 	it('flat SVG of a screen format is sized in px', async () => {
