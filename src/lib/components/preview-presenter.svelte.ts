@@ -1,5 +1,6 @@
 import paper from 'paper';
-import { getEffectiveCanvasProportion } from '$lib/state/composition';
+import { telaPixelSize, telaProportion, telaSvgSize } from '$lib/state/tela.svelte';
+import { setSvgSize } from '$lib/geometry/svg-size';
 import { background as compositionBackground } from '$lib/state/background.svelte';
 import { animationState, getExportAudioStream } from '$lib/state/animation';
 import { drawableComposition } from '$lib/state/curve-links';
@@ -80,7 +81,7 @@ export function createPreviewPresenter() {
 	let exportProgress = $state(0);
 
 	function baseCanvasSize() {
-		const p = getEffectiveCanvasProportion();
+		const p = telaProportion();
 		return proportionToCanvasSize(p.width, p.height, CANVAS_LONG_SIDE);
 	}
 
@@ -148,13 +149,13 @@ export function createPreviewPresenter() {
 		renderTile('layout');
 		tileScope!.activate();
 		const tileSvg = tileScope!.project.exportSVG({ asString: true }) as string;
-		const frame = canvasEl
-			? { width: canvasEl.width, height: canvasEl.height }
-			: { width: TILE_PX, height: TILE_PX };
+		// The tela at screen size, whatever the visible canvas shows now.
+		const frame = baseCanvasSize();
 		const params = kaleidoParams({
 			drawBackground: includeBackground ? kaleidoscope.drawBackground : false
 		});
-		downloadSvg(generateKaleidoscopeSVG(tileSvg, params, frame), 'kaleidoscope.svg');
+		const svg = generateKaleidoscopeSVG(tileSvg, params, frame);
+		downloadSvg(setSvgSize(svg, telaSvgSize()), 'kaleidoscope.svg');
 	}
 
 	// Records the live canvas to a WebM video for the configured duration/fps, taps the
@@ -206,18 +207,13 @@ export function createPreviewPresenter() {
 		if (includeBackground) paintBackground(off);
 		const svgData = off.project.exportSVG({ asString: true }) as string;
 		off.project.clear();
-		downloadSvg(svgData, 'composition.svg');
+		downloadSvg(setSvgSize(svgData, telaSvgSize()), 'composition.svg');
 	}
 
-	function exportPng(opts: {
-		includeBackground: boolean;
-		scale?: number;
-		size?: { width: number; height: number };
-	}) {
+	// The PNG has the exact size of the tela (screen pixels, or the sheet at its DPI).
+	function exportPng(opts: { includeBackground: boolean }) {
 		const { includeBackground } = opts;
-		const p = getEffectiveCanvasProportion();
-		const { width, height } =
-			opts.size ?? proportionToCanvasSize(p.width, p.height, CANVAS_LONG_SIDE * (opts.scale ?? 1));
+		const { width, height } = telaPixelSize();
 		// Padding scales with the output so framing is consistent across resolutions.
 		const scale = Math.max(width, height) / CANVAS_LONG_SIDE;
 		const off = document.createElement('canvas');

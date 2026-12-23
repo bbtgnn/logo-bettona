@@ -1,5 +1,4 @@
 import type {
-	AspectRatio,
 	ColorMode,
 	ColorModeState,
 	FullPalette,
@@ -8,8 +7,6 @@ import type {
 	WaveState,
 	ZoneDrive
 } from '$lib/types';
-import type { PrintFormatId, Orientation } from '$lib/geometry/print-format';
-import { orientedDimensionsMm } from '$lib/geometry/print-format';
 import {
 	isHexColor,
 	nextSchemeColor,
@@ -22,13 +19,7 @@ import { composition } from './composition-persistence.svelte';
 import { freeName } from './free-name';
 import { newRingId } from './ring-id';
 import { createPersisted } from './persisted.svelte';
-import {
-	normalizeCanvasFormat,
-	normalizeColorMode,
-	normalizeUiState,
-	type CanvasFormatState,
-	type CompositionUiState
-} from './stored-shapes';
+import { normalizeColorMode, normalizeUiState, type CompositionUiState } from './stored-shapes';
 
 // Version 2: the Manual mode is gone (its colours are ring exceptions, see
 // composition-persistence); a save in it opens in monochrome, after a backup.
@@ -38,38 +29,6 @@ export const colorMode = createPersisted<ColorModeState>({
 	initial: { mode: 'monochrome', palette: 0 },
 	normalize: normalizeColorMode
 });
-
-export const canvasFormat = createPersisted<CanvasFormatState>({
-	key: 'canvas-format',
-	version: 1,
-	initial: { printFormat: null, orientation: 'portrait' },
-	normalize: normalizeCanvasFormat
-});
-
-export function setPrintFormat(id: PrintFormatId | null) {
-	canvasFormat.printFormat = id;
-}
-
-export function setPrintOrientation(orientation: Orientation) {
-	canvasFormat.orientation = orientation;
-}
-
-/**
- * The width:height proportion the canvas is rendered at. A print format overrides
- * the screen aspect ratio with the oriented paper dimensions (in mm, used purely as
- * a proportion); otherwise the aspect-ratio preset is parsed.
- */
-export function getEffectiveCanvasProportion(): { width: number; height: number } {
-	if (canvasFormat.printFormat) {
-		const { widthMm, heightMm } = orientedDimensionsMm(
-			canvasFormat.printFormat,
-			canvasFormat.orientation
-		);
-		return { width: widthMm, height: heightMm };
-	}
-	const [w, h] = composition.aspectRatio.split(':').map(Number);
-	return { width: w, height: h };
-}
 
 function clamp01(value: number): number {
 	return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -369,10 +328,6 @@ export function setRingCopiesOverride(index: number, value: number | null) {
 	composition.rings = composition.rings.map((ring, i) =>
 		i === index ? { ...ring, copiesOverride: next } : ring
 	);
-}
-
-export function setAspectRatio(ratio: AspectRatio) {
-	composition.aspectRatio = ratio;
 }
 
 export function setRingExpanded(index: number, expanded: boolean) {

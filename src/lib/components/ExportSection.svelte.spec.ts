@@ -6,6 +6,13 @@ import { previewPresenter } from './preview-presenter.svelte';
 import ExportSection from './ExportSection.svelte';
 import { colorMode } from '$lib/state/composition';
 import { background, setBackgroundColor, setIncludeBackground } from '$lib/state/background.svelte';
+import {
+	setDestination,
+	setDpi,
+	setOrientation,
+	setPrintFormat,
+	setScreenFormat
+} from '$lib/state/tela.svelte';
 
 describe('ExportSection', () => {
 	let originalColorMode: (typeof colorMode)['mode'];
@@ -25,13 +32,15 @@ describe('ExportSection', () => {
 		colorMode.mode = originalColorMode;
 		setBackgroundColor(originalBackgroundColor);
 		setIncludeBackground(originalInclude);
+		setDestination('screen');
+		setScreenFormat('post-square');
 	});
 
-	it('renders SVG/PNG buttons and resolution, without the background controls', async () => {
+	it('renders SVG/PNG buttons, without resolution or background controls', async () => {
 		render(ExportSection);
 		await expect.element(page.getByRole('button', { name: 'Export SVG' })).toBeInTheDocument();
 		await expect.element(page.getByRole('button', { name: 'Export PNG' })).toBeInTheDocument();
-		await expect.element(page.getByLabelText('Resolution')).toBeInTheDocument();
+		expect(page.getByLabelText('Resolution').query()).toBeNull();
 		expect(page.getByLabelText('Include background').query()).toBeNull();
 		expect(page.getByLabelText('Background color').query()).toBeNull();
 	});
@@ -45,7 +54,7 @@ describe('ExportSection', () => {
 			await userEvent.click(page.getByRole('button', { name: 'Export SVG' }));
 			expect(svg).toHaveBeenCalledWith({ includeBackground: false });
 			await userEvent.click(page.getByRole('button', { name: 'Export PNG' }));
-			expect(png).toHaveBeenCalledWith(expect.objectContaining({ includeBackground: false }));
+			expect(png).toHaveBeenCalledWith({ includeBackground: false });
 		} finally {
 			svg.mockRestore();
 			png.mockRestore();
@@ -63,38 +72,20 @@ describe('ExportSection', () => {
 		}
 	});
 
-	it('Export PNG passes the selected scale', async () => {
-		const spy = vi.spyOn(previewPresenter, 'exportPng').mockImplementation(() => {});
-		try {
-			render(ExportSection);
-			await userEvent.selectOptions(page.getByLabelText('Resolution'), '2');
-			await userEvent.click(page.getByRole('button', { name: 'Export PNG' }));
-			expect(spy).toHaveBeenCalledWith(
-				expect.objectContaining({ includeBackground: true, scale: 2 })
-			);
-		} finally {
-			spy.mockRestore();
-		}
+	it('sums up a screen tela in px', async () => {
+		setScreenFormat('post-portrait');
+		render(ExportSection);
+		await expect.element(page.getByText('PNG 1080 × 1350 px · SVG')).toBeInTheDocument();
 	});
 
-	it('under a print format, shows DPI + computed pixels and exports at paper size', async () => {
-		const { setPrintFormat, setPrintOrientation } = await import('$lib/state/composition');
-		const spy = vi.spyOn(previewPresenter, 'exportPng').mockImplementation(() => {});
+	it('sums up a print tela with the SVG in mm', async () => {
+		setDestination('print');
 		setPrintFormat('a4');
-		setPrintOrientation('portrait');
-		try {
-			render(ExportSection);
-			// DPI presets replace the scale multiplier.
-			await userEvent.selectOptions(page.getByLabelText('Resolution'), '300');
-			await expect.element(page.getByText('2480 × 3508 px')).toBeInTheDocument();
-
-			await userEvent.click(page.getByRole('button', { name: 'Export PNG' }));
-			expect(spy).toHaveBeenCalledWith(
-				expect.objectContaining({ size: { width: 2480, height: 3508 } })
-			);
-		} finally {
-			spy.mockRestore();
-			setPrintFormat(null);
-		}
+		setOrientation('portrait');
+		setDpi(300);
+		render(ExportSection);
+		await expect
+			.element(page.getByText('PNG 2480 × 3508 px · SVG 210 × 297 mm'))
+			.toBeInTheDocument();
 	});
 });

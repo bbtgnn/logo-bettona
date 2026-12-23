@@ -1,7 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { createPreviewPresenter, type PreviewView } from './preview-presenter.svelte';
-import { colorMode, composition, setAspectRatio } from '$lib/state/composition';
+import { colorMode, composition } from '$lib/state/composition';
+import {
+	setDestination,
+	setDpi,
+	setFreeRatio,
+	setOrientation,
+	setPrintFormat,
+	setScreenFormat
+} from '$lib/state/tela.svelte';
 import { background, setBackgroundColor } from '$lib/state/background.svelte';
 import { setLayerEnabled } from '$lib/state/animation';
 import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
@@ -85,7 +93,7 @@ async function pixelAt(dataUrl: string, x: number, y: number): Promise<number[]>
 
 describe('preview-presenter export', () => {
 	beforeEach(() => {
-		setAspectRatio('1:1');
+		setScreenFormat('post-square');
 		pathLibrary.entries = withBuiltinCurves([
 			{ id: 'curve', name: 'Forma', createdAt: 1, path: SHAPE }
 		]);
@@ -104,7 +112,8 @@ describe('preview-presenter export', () => {
 		setKaleidoscopeEnabled(false);
 		setLayerEnabled('audioBars', false);
 		setLayerEnabled('audioZones', false);
-		setAspectRatio('1:1');
+		setDestination('screen');
+		setScreenFormat('post-square');
 	});
 
 	// What the two audio effects leave on a ring when playback is paused halfway.
@@ -119,7 +128,7 @@ describe('preview-presenter export', () => {
 		let svg = '';
 		try {
 			await withCapturedDownloads(async (caught, blobs) => {
-				presenter.exportPng({ includeBackground: true, scale: 1 });
+				presenter.exportPng({ includeBackground: true });
 				presenter.exportSvg({ includeBackground: true });
 				png = caught[0].href;
 				svg = await blobs[0].text();
@@ -168,53 +177,110 @@ describe('preview-presenter export', () => {
 	it('exports a PNG named composition.png in flat mode', async () => {
 		const { presenter, cleanup } = mountPresenter();
 		await withCapturedDownloads(async (caught) => {
-			presenter.exportPng({ includeBackground: true, scale: 1 });
+			presenter.exportPng({ includeBackground: true });
 			expect(caught.some((c) => c.name === 'composition.png')).toBe(true);
 		});
 		cleanup();
 	});
 
-	it('PNG resolution scale changes the exported pixel dimensions', async () => {
-		const { presenter, cleanup } = mountPresenter();
-		await withCapturedDownloads(async (caught) => {
-			presenter.exportPng({ includeBackground: true, scale: 2 });
-			const png = caught.find((c) => c.name === 'composition.png')!;
-			const { w, h } = await dataUrlSize(png.href);
-			expect(Math.max(w, h)).toBe(1200); // 600 long side × 2
-		});
-		cleanup();
-	});
-
-	it('exportPng honors an explicit size', async () => {
+	async function pngSize(): Promise<{ w: number; h: number }> {
 		const { presenter, cleanup } = mountPresenter();
 		try {
+			let size = { w: 0, h: 0 };
 			await withCapturedDownloads(async (caught) => {
-				presenter.exportPng({ includeBackground: true, size: { width: 800, height: 1000 } });
-				const png = caught.find((c) => c.name === 'composition.png');
-				expect(png).toBeDefined();
-				const { w, h } = await dataUrlSize(png!.href);
-				expect(w).toBe(800);
-				expect(h).toBe(1000);
+				presenter.exportPng({ includeBackground: true });
+				size = await dataUrlSize(caught[0].href);
 			});
+			return size;
 		} finally {
 			cleanup();
 		}
+	}
+
+	async function svgRoot(): Promise<Element> {
+		const { presenter, cleanup } = mountPresenter();
+		try {
+			let text = '';
+			await withCapturedDownloads(async (_caught, blobs) => {
+				presenter.exportSvg({ includeBackground: true });
+				text = await blobs[blobs.length - 1].text();
+			});
+			return new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+		} finally {
+			cleanup();
+		}
+	}
+
+	it('PNG has the exact size of a screen format', async () => {
+		setScreenFormat('post-portrait');
+		expect(await pngSize()).toEqual({ w: 1080, h: 1350 });
+	});
+
+	it('PNG in free proportions has a 1920 px long side', async () => {
+		setFreeRatio('3:4');
+		expect(await pngSize()).toEqual({ w: 1440, h: 1920 });
+	});
+
+	it('PNG of a print format is its size at the DPI', async () => {
+		setDestination('print');
+		setPrintFormat('a4');
+		setOrientation('portrait');
+		setDpi(300);
+		expect(await pngSize()).toEqual({ w: 2480, h: 3508 });
+	});
+
+	it('flat SVG of a print format is sized in mm', async () => {
+		setDestination('print');
+		setPrintFormat('a4');
+		setOrientation('portrait');
+		const root = await svgRoot();
+		expect(root.getAttribute('width')).toBe('210mm');
+		expect(root.getAttribute('height')).toBe('297mm');
+		expect(
+			root
+				.getAttribute('viewBox')
+				?.split(/[\s,]+/)
+				.slice(2)
+		).toEqual(['424', '600']);
+		// The rounded drawing fills the sheet edge to edge.
+		expect(root.getAttribute('preserveAspectRatio')).toBe('none');
+	});
+
+	it('flat SVG of a screen format is sized in px', async () => {
+		setScreenFormat('post-portrait');
+		const root = await svgRoot();
+		expect(root.getAttribute('width')).toBe('1080');
+		expect(root.getAttribute('height')).toBe('1350');
+		expect(
+			root
+				.getAttribute('viewBox')
+				?.split(/[\s,]+/)
+				.slice(2)
+		).toEqual(['480', '600']);
+	});
+
+	it('kaleidoscope PNG and SVG take the tela size', async () => {
+		setScreenFormat('story');
+		setKaleidoscopeEnabled(true);
+		expect(await pngSize()).toEqual({ w: 1080, h: 1920 });
+		const root = await svgRoot();
+		expect(root.getAttribute('width')).toBe('1080');
+		expect(root.getAttribute('height')).toBe('1920');
 	});
 
 	it('PNG has the stated size on a hi-DPI screen too', async () => {
 		const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')!;
 		Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+		setScreenFormat('post-portrait');
 		const { presenter, cleanup } = mountPresenter();
 		try {
 			await withCapturedDownloads(async (caught) => {
-				presenter.exportPng({ includeBackground: true, scale: 1 });
-				presenter.exportPng({ includeBackground: true, size: { width: 800, height: 1000 } });
+				presenter.exportPng({ includeBackground: true });
 				setKaleidoscopeEnabled(true);
-				presenter.exportPng({ includeBackground: true, scale: 1 });
+				presenter.exportPng({ includeBackground: true });
 				expect(await Promise.all(caught.map((c) => dataUrlSize(c.href)))).toEqual([
-					{ w: 600, h: 600 },
-					{ w: 800, h: 1000 },
-					{ w: 600, h: 600 }
+					{ w: 1080, h: 1350 },
+					{ w: 1080, h: 1350 }
 				]);
 			});
 		} finally {
@@ -280,10 +346,10 @@ describe('preview-presenter export', () => {
 			const { presenter, cleanup } = mountPresenter();
 			try {
 				await withCapturedDownloads(async (caught) => {
-					presenter.exportPng({ includeBackground: true, scale: 1 });
-					expect(await pixelAt(caught[0].href, 300, 300)).toEqual([51, 102, 204, 255]);
-					presenter.exportPng({ includeBackground: false, scale: 1 });
-					expect((await pixelAt(caught[1].href, 300, 300))[3]).toBe(0);
+					presenter.exportPng({ includeBackground: true });
+					expect(await pixelAt(caught[0].href, 540, 540)).toEqual([51, 102, 204, 255]);
+					presenter.exportPng({ includeBackground: false });
+					expect((await pixelAt(caught[1].href, 540, 540))[3]).toBe(0);
 				});
 			} finally {
 				cleanup();

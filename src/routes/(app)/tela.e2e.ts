@@ -1,0 +1,119 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+const BLACK = '#000000';
+const WHITE = '#ffffff';
+
+/** The four rings of the June mark, saved with a given old aspect ratio. */
+const composition = (aspectRatio: string) => ({
+	$version: 4,
+	data: {
+		baseRadius: 5,
+		ringIncrement: 2,
+		copies: 8,
+		ringHeight: 0.12,
+		aspectRatio,
+		monochromePalettes: [{ primary: BLACK, secondary: WHITE, background: WHITE }],
+		fullPalettes: [{ colors: ['#aa0000', '#00bb00'] }],
+		rings: [1, 3, 5, 7].map((curve, i) => ({
+			id: `r${i}`,
+			curveId: `builtin-${curve}`,
+			arrivalCurveId: null,
+			morphT: 0,
+			color: i % 2 ? BLACK : WHITE
+		}))
+	}
+});
+
+/** Opens Composizione, in Italian, on a save made before the tela had a destination. */
+async function open(page: Page, aspectRatio: string, canvasFormat?: unknown) {
+	await page.goto('/composition');
+	await expect(page.getByTestId('nav-composition')).toBeVisible();
+	await page.evaluate(
+		([c, f]) => {
+			localStorage.clear();
+			localStorage.setItem('PARAGLIDE_LOCALE', 'it');
+			localStorage.setItem('composition', c);
+			if (f !== null) localStorage.setItem('canvas-format', f);
+		},
+		[
+			JSON.stringify(composition(aspectRatio)),
+			canvasFormat === undefined ? null : JSON.stringify(canvasFormat)
+		] as const
+	);
+	await page.reload();
+	await expect(page.getByTestId('tela-destination-screen')).toBeVisible();
+}
+
+const storedJson = (page: Page, key: string) =>
+	page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key);
+const pressed = (page: Page, id: string) =>
+	expect(page.getByTestId(id)).toHaveAttribute('aria-pressed', 'true');
+const selectedText = (page: Page, id: string) =>
+	page.locator(`#${id}`).evaluate((el) => {
+		const s = el as HTMLSelectElement;
+		return s.options[s.selectedIndex]?.textContent?.trim();
+	});
+
+/** Clicks an export button and returns the downloaded file. */
+async function download(page: Page, name: string): Promise<Buffer> {
+	const event = page.waitForEvent('download');
+	await page.getByRole('button', { name }).click();
+	return readFile(await (await event).path());
+}
+
+/** A PNG's size from its IHDR chunk. */
+function pngSize(bytes: Buffer): { width: number; height: number } {
+	return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+test('an old print format opens in Stampa, converted with a backup', async ({ page }) => {
+	const old = { $version: 1, data: { printFormat: 'a4', orientation: 'landscape' } };
+	await open(page, '1:1', old);
+	await pressed(page, 'tela-destination-print');
+	expect(await selectedText(page, 'tela-print-format')).toBe('A4');
+	await pressed(page, 'tela-orientation-landscape');
+	await expect(page.getByText('→ 3508 × 2480 px')).toBeVisible();
+	expect((await storedJson(page, 'canvas-format')).$version).toBe(2);
+	expect(await storedJson(page, 'bettona-backup:canvas-format:v1')).toEqual(old);
+});
+
+test('an old 4:5 canvas opens as the portrait post and exports 1080×1350', async ({ page }) => {
+	await open(page, '4:5');
+	await pressed(page, 'tela-destination-screen');
+	expect(await selectedText(page, 'tela-screen-format')).toBe('1080×1350 · Post verticale');
+	await expect(page.getByTestId('export-summary')).toHaveText('PNG 1080 × 1350 px · SVG');
+	expect(pngSize(await download(page, 'Esporta PNG'))).toEqual({ width: 1080, height: 1350 });
+});
+
+test('Stampa A4 at 300 DPI exports a 2480×3508 PNG and a 210×297 mm SVG', async ({ page }) => {
+	await open(page, '1:1');
+	await page.getByTestId('tela-destination-print').click();
+	await page.locator('#tela-print-format').selectOption('a4');
+	await page.locator('#tela-dpi').selectOption('300');
+	await expect(page.getByText('SVG in mm: 210 × 297 (pronto per la stampa)')).toBeVisible();
+	expect(pngSize(await download(page, 'Esporta PNG'))).toEqual({ width: 2480, height: 3508 });
+	const svg = (await download(page, 'Esporta SVG')).toString('utf8');
+	const root = svg.match(/<svg\b[^>]*>/)![0];
+	expect(root).toContain('width="210mm"');
+	expect(root).toContain('height="297mm"');
+});
+
+test('the tela survives a reload and a change is undone with Cmd/Ctrl+Z', async ({ page }) => {
+	await open(page, '1:1');
+	await page.getByTestId('tela-destination-print').click();
+	await page.locator('#tela-print-format').selectOption('a3');
+	await page.getByTestId('tela-orientation-landscape').click();
+	await page.locator('#tela-dpi').selectOption('150');
+	await page.reload();
+	await pressed(page, 'tela-destination-print');
+	expect(await selectedText(page, 'tela-print-format')).toBe('A3');
+	await pressed(page, 'tela-orientation-landscape');
+	expect(await selectedText(page, 'tela-dpi')).toBe('150 DPI');
+
+	await page.getByTestId('tela-destination-screen').click();
+	await pressed(page, 'tela-destination-screen');
+	await page.locator('body').click();
+	await page.keyboard.press('ControlOrMeta+z');
+	await pressed(page, 'tela-destination-print');
+});

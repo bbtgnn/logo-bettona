@@ -2,12 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import paper from 'paper';
 import type { RenderResult } from '$lib/geometry/render-pipeline';
-import {
-	composition,
-	isRingExpanded,
-	setAspectRatio,
-	setRingExpanded
-} from '$lib/state/composition';
+import { composition, isRingExpanded, setRingExpanded } from '$lib/state/composition';
+import { setFreeRatio } from '$lib/state/tela.svelte';
 import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary } from '$lib/state/path-library';
@@ -116,7 +112,7 @@ function pointer(type: string, ringId: string | null, pointerType = 'mouse') {
 describe('preview-presenter selection', () => {
 	beforeEach(() => {
 		results = [];
-		setAspectRatio('1:1');
+		setFreeRatio('1:1');
 		setKaleidoscopeEnabled(false);
 		pathLibrary.entries = withBuiltinCurves([
 			{ id: 'curve', name: 'Forma', createdAt: 1, path: SHAPE }
