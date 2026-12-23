@@ -11,11 +11,11 @@ describe('Composition page', () => {
 		await page.viewport(1280, 800);
 	});
 
-	it('renders the Canvas panel with the aspect-ratio control', async () => {
+	it('renders the Canvas panel with its destination', async () => {
 		render(CompositionPage);
 
 		await expect.element(page.getByText('Canvas', { exact: true })).toBeInTheDocument();
-		await expect.element(page.getByLabelText('Aspect ratio')).toBeInTheDocument();
+		await expect.element(page.getByRole('group', { name: 'Destination' })).toBeInTheDocument();
 	});
 
 	it('renders the layout switch and gates the kaleidoscope panel on mode', async () => {
@@ -29,20 +29,18 @@ describe('Composition page', () => {
 		await expect.element(page.getByLabelText('Sectors', { exact: true })).toBeInTheDocument();
 	});
 
-	it('disables the aspect select when a print format is chosen and shows orientation', async () => {
-		const { setPrintFormat } = await import('$lib/state/composition');
-		setPrintFormat(null);
+	it('the Tela switches to the print controls', async () => {
+		const { setDestination } = await import('$lib/state/tela.svelte');
+		setDestination('screen');
 		render(CompositionPage);
 
-		const aspect = page.getByLabelText('Aspect ratio');
-		await expect.element(aspect).toBeInTheDocument();
-		expect((aspect.element() as HTMLSelectElement).disabled).toBe(false);
+		await expect.element(page.getByLabelText('Format')).toBeInTheDocument();
+		expect(page.getByLabelText('Resolution').query()).toBeNull();
+		await userEvent.click(page.getByRole('button', { name: 'Print' }));
+		await expect.element(page.getByLabelText('Resolution')).toBeInTheDocument();
+		await expect.element(page.getByTestId('tela-orientation-portrait')).toBeInTheDocument();
 
-		await userEvent.selectOptions(page.getByLabelText('Print format'), 'a4');
-		expect((aspect.element() as HTMLSelectElement).disabled).toBe(true);
-		await expect.element(page.getByLabelText('Orientation')).toBeInTheDocument();
-
-		setPrintFormat(null);
+		setDestination('screen');
 	});
 	it('shows Background between the layout and Export', async () => {
 		setKaleidoscopeEnabled(false);

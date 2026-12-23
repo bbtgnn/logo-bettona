@@ -1,18 +1,53 @@
 <script lang="ts">
+	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
-	import {
-		composition,
-		setAspectRatio,
-		canvasFormat,
-		setPrintFormat,
-		setPrintOrientation
-	} from '$lib/state/composition';
+	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
+	import { CaretDown, CaretRight } from 'phosphor-svelte';
 	import { ASPECT_RATIOS } from '$lib/geometry/aspect-ratio';
-	import { PRINT_FORMATS, type PrintFormatId, type Orientation } from '$lib/geometry/print-format';
+	import { PRINT_FORMATS, type Orientation, type PrintFormatId } from '$lib/geometry/print-format';
+	import { SCREEN_FORMATS, type ScreenFormatId } from '$lib/geometry/screen-format';
+	import {
+		DPI_PRESETS,
+		setDestination,
+		setDpi,
+		setFreeRatio,
+		setOrientation,
+		setPrintFormat,
+		setScreenFormat,
+		tela,
+		telaMmLabel,
+		telaPixelSize,
+		type Destination,
+		type Dpi
+	} from '$lib/state/tela.svelte';
 	import type { AspectRatio } from '$lib/types';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
+
+	const FORMAT_NAMES: Record<ScreenFormatId, () => string> = {
+		'post-portrait': m.tela_format_post_portrait,
+		'post-square': m.tela_format_post_square,
+		story: m.tela_format_story,
+		landscape: m.tela_format_landscape
+	};
+
+	const DESTINATIONS: { id: Destination; label: () => string }[] = [
+		{ id: 'screen', label: m.tela_destination_screen },
+		{ id: 'print', label: m.tela_destination_print }
+	];
+
+	const ORIENTATIONS: { id: Orientation; label: () => string }[] = [
+		{ id: 'portrait', label: m.composition_orientation_portrait },
+		{ id: 'landscape', label: m.composition_orientation_landscape }
+	];
+
+	// Open at mount when the tela already is in free proportions; then the person decides.
+	let freeOpen = $state(tela.screenFormat === 'free');
+
+	const png = $derived(telaPixelSize());
+	const mm = $derived(telaMmLabel());
+	const locked = $derived(exportStatus.rendering);
 </script>
 
 <SidebarCollapsible>
@@ -23,54 +58,127 @@
 	{#snippet content()}
 		<div class="flex flex-col gap-3">
 			<div class="flex flex-col gap-1">
-				<Label for="canvas-ratio" class="text-xs">{m.editor_aspect_ratio()}</Label>
-				<select
-					id="canvas-ratio"
-					class="h-9 w-full rounded-md border border-input bg-background py-1 text-xs disabled:opacity-50"
-					value={composition.aspectRatio}
-					disabled={exportStatus.rendering || canvasFormat.printFormat !== null}
-					onchange={(e) => setAspectRatio((e.target as HTMLSelectElement).value as AspectRatio)}
-				>
-					{#each ASPECT_RATIOS as ratio (ratio)}
-						<option value={ratio}>{ratio}</option>
+				<span class="text-xs">{m.tela_destination()}</span>
+				<div class="flex gap-1" role="group" aria-label={m.tela_destination()}>
+					{#each DESTINATIONS as d (d.id)}
+						<Button
+							variant={tela.destination === d.id ? 'default' : 'outline'}
+							size="sm"
+							class="flex-1"
+							aria-pressed={tela.destination === d.id}
+							data-testid="tela-destination-{d.id}"
+							disabled={locked}
+							onclick={() => setDestination(d.id)}
+						>
+							{d.label()}
+						</Button>
 					{/each}
-				</select>
+				</div>
 			</div>
 
-			<div class="flex flex-col gap-1">
-				<Label for="canvas-print-format" class="text-xs">{m.composition_print_format()}</Label>
-				<select
-					id="canvas-print-format"
-					class="h-9 w-full rounded-md border border-input bg-background py-1 text-xs disabled:opacity-50"
-					value={canvasFormat.printFormat ?? ''}
-					disabled={exportStatus.rendering}
-					onchange={(e) => {
-						const v = (e.target as HTMLSelectElement).value;
-						setPrintFormat(v === '' ? null : (v as PrintFormatId));
-					}}
-				>
-					<option value="">{m.composition_print_format_digital()}</option>
-					{#each PRINT_FORMATS as format (format.id)}
-						<option value={format.id}>{format.label}</option>
-					{/each}
-				</select>
-			</div>
-
-			{#if canvasFormat.printFormat !== null}
+			{#if tela.destination === 'screen'}
 				<div class="flex flex-col gap-1">
-					<Label for="canvas-orientation" class="text-xs">{m.composition_orientation()}</Label>
+					<Label for="tela-screen-format" class="text-xs">{m.tela_format()}</Label>
 					<select
-						id="canvas-orientation"
+						id="tela-screen-format"
 						class="h-9 w-full rounded-md border border-input bg-background py-1 text-xs disabled:opacity-50"
-						value={canvasFormat.orientation}
-						disabled={exportStatus.rendering}
+						value={tela.screenFormat}
+						disabled={locked}
 						onchange={(e) =>
-							setPrintOrientation((e.target as HTMLSelectElement).value as Orientation)}
+							setScreenFormat((e.target as HTMLSelectElement).value as ScreenFormatId)}
 					>
-						<option value="portrait">{m.composition_orientation_portrait()}</option>
-						<option value="landscape">{m.composition_orientation_landscape()}</option>
+						{#each SCREEN_FORMATS as f (f.id)}
+							<option value={f.id}>{f.width}×{f.height} · {FORMAT_NAMES[f.id]()}</option>
+						{/each}
+						{#if tela.screenFormat === 'free'}
+							<option value="free" disabled>{m.tela_free()} · {tela.freeRatio}</option>
+						{/if}
 					</select>
 				</div>
+
+				<Collapsible.Collapsible bind:open={freeOpen}>
+					<Collapsible.CollapsibleTrigger
+						class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+						data-testid="tela-free-toggle"
+						disabled={locked}
+					>
+						{#if freeOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
+						{m.tela_free()}
+					</Collapsible.CollapsibleTrigger>
+					<Collapsible.CollapsibleContent class="flex flex-col gap-1 pt-1.5">
+						<Label for="tela-free-ratio" class="text-xs">{m.tela_free_ratio()}</Label>
+						<select
+							id="tela-free-ratio"
+							class="h-9 w-full rounded-md border border-input bg-background py-1 text-xs disabled:opacity-50"
+							value={tela.screenFormat === 'free' ? tela.freeRatio : ''}
+							disabled={locked}
+							onchange={(e) => setFreeRatio((e.target as HTMLSelectElement).value as AspectRatio)}
+						>
+							{#if tela.screenFormat !== 'free'}
+								<option value="" disabled>—</option>
+							{/if}
+							{#each ASPECT_RATIOS as ratio (ratio)}
+								<option value={ratio}>{ratio}</option>
+							{/each}
+						</select>
+					</Collapsible.CollapsibleContent>
+				</Collapsible.Collapsible>
+
+				<p class="text-[10px] text-muted-foreground">{m.tela_png_size(png)}</p>
+			{:else}
+				<div class="flex flex-col gap-1">
+					<Label for="tela-print-format" class="text-xs">{m.tela_format()}</Label>
+					<select
+						id="tela-print-format"
+						class="h-9 w-full rounded-md border border-input bg-background py-1 text-xs disabled:opacity-50"
+						value={tela.printFormat}
+						disabled={locked}
+						onchange={(e) => setPrintFormat((e.target as HTMLSelectElement).value as PrintFormatId)}
+					>
+						{#each PRINT_FORMATS as f (f.id)}
+							<option value={f.id}>{f.label}</option>
+						{/each}
+					</select>
+				</div>
+
+				<div class="flex flex-col gap-1">
+					<span class="text-xs">{m.composition_orientation()}</span>
+					<div class="flex gap-1" role="group" aria-label={m.composition_orientation()}>
+						{#each ORIENTATIONS as o (o.id)}
+							<Button
+								variant={tela.orientation === o.id ? 'default' : 'outline'}
+								size="sm"
+								class="flex-1"
+								aria-pressed={tela.orientation === o.id}
+								data-testid="tela-orientation-{o.id}"
+								disabled={locked}
+								onclick={() => setOrientation(o.id)}
+							>
+								{o.label()}
+							</Button>
+						{/each}
+					</div>
+				</div>
+
+				<div class="flex flex-col gap-1">
+					<Label for="tela-dpi" class="text-xs">{m.tela_resolution()}</Label>
+					<div class="flex items-center gap-2">
+						<select
+							id="tela-dpi"
+							class="h-9 rounded-md border border-input bg-background py-1 text-xs disabled:opacity-50"
+							value={tela.dpi}
+							disabled={locked}
+							onchange={(e) => setDpi(Number((e.target as HTMLSelectElement).value) as Dpi)}
+						>
+							{#each DPI_PRESETS as dpi (dpi)}
+								<option value={dpi}>{dpi} DPI</option>
+							{/each}
+						</select>
+						<span class="text-xs text-muted-foreground">{m.tela_print_px(png)}</span>
+					</div>
+				</div>
+
+				<p class="text-[10px] text-muted-foreground">{m.tela_svg_mm(mm)}</p>
 			{/if}
 		</div>
 	{/snippet}

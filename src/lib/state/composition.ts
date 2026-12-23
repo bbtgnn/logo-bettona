@@ -1,5 +1,4 @@
 import type {
-	AspectRatio,
 	ColorMode,
 	ColorModeState,
 	FullPalette,
@@ -8,15 +7,6 @@ import type {
 	WaveState,
 	ZoneDrive
 } from '$lib/types';
-import type { PrintFormatId, Orientation } from '$lib/geometry/print-format';
-import {
-	setDestination,
-	setFreeRatio,
-	setOrientation,
-	setPrintFormat as setTelaPrintFormat,
-	tela,
-	telaProportion
-} from './tela.svelte';
 import {
 	isHexColor,
 	nextSchemeColor,
@@ -39,34 +29,6 @@ export const colorMode = createPersisted<ColorModeState>({
 	initial: { mode: 'monochrome', palette: 0 },
 	normalize: normalizeColorMode
 });
-
-// Temporary adapters over the tela (C2 Task 3 removes them with the old Tela section):
-// the old canvas format store shared its saved key with the tela, so it is gone.
-export const canvasFormat = {
-	get printFormat(): PrintFormatId | null {
-		return tela.destination === 'print' ? tela.printFormat : null;
-	},
-	get orientation(): Orientation {
-		return tela.orientation;
-	}
-};
-
-export function setPrintFormat(id: PrintFormatId | null) {
-	if (id === null) {
-		setDestination('screen');
-		return;
-	}
-	setTelaPrintFormat(id);
-	setDestination('print');
-}
-
-export function setPrintOrientation(orientation: Orientation) {
-	setOrientation(orientation);
-}
-
-export function getEffectiveCanvasProportion(): { width: number; height: number } {
-	return telaProportion();
-}
 
 function clamp01(value: number): number {
 	return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -366,10 +328,6 @@ export function setRingCopiesOverride(index: number, value: number | null) {
 	composition.rings = composition.rings.map((ring, i) =>
 		i === index ? { ...ring, copiesOverride: next } : ring
 	);
-}
-
-export function setAspectRatio(ratio: AspectRatio) {
-	setFreeRatio(ratio);
 }
 
 export function setRingExpanded(index: number, expanded: boolean) {
