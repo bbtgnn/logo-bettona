@@ -16,6 +16,7 @@ import {
 import { composition } from './composition-persistence.svelte';
 import { createPersisted } from './persisted.svelte';
 import { isRecord } from './persisted-codec';
+import { currentLocale } from './locale.svelte';
 
 /**
  * The Tela: where the composition is going. Schermo e social sizes it in pixels (a
@@ -176,4 +177,15 @@ export function setOrientation(orientation: Orientation): void {
 
 export function setDpi(dpi: Dpi): void {
 	if (DPI_PRESETS.includes(dpi)) tela.dpi = dpi;
+}
+
+/** A length in mm as the current language writes it: 215,9 in Italian, 215.9 in English. */
+export function formatMm(mm: number): string {
+	return new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(mm);
+}
+
+/** The oriented sheet in mm, written for the current language. */
+export function telaMmLabel(): { width: string; height: string } {
+	const { widthMm, heightMm } = orientedDimensionsMm(tela.printFormat, tela.orientation);
+	return { width: formatMm(widthMm), height: formatMm(heightMm) };
 }

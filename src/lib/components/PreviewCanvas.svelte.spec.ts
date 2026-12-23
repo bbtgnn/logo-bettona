@@ -4,7 +4,8 @@ import { flushSync } from 'svelte';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { RenderInput } from '$lib/geometry/render-pipeline';
-import { composition, colorMode, setAspectRatio } from '$lib/state/composition';
+import { composition, colorMode } from '$lib/state/composition';
+import { setFreeRatio } from '$lib/state/tela.svelte';
 import { background, setBackgroundColor } from '$lib/state/background.svelte';
 import { animationState, setAnimationDurationSec } from '$lib/state/animation';
 import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
@@ -193,7 +194,7 @@ describe('PreviewCanvas.svelte', () => {
 
 	it('keeps the canvas CSS box in the aspect ratio under kaleidoscope mode (no stretch)', async () => {
 		setKaleidoscopeEnabled(true);
-		setAspectRatio('16:9');
+		setFreeRatio('16:9');
 		try {
 			render(PreviewCanvas);
 			await vi.waitFor(() => {
@@ -207,7 +208,7 @@ describe('PreviewCanvas.svelte', () => {
 			});
 		} finally {
 			setKaleidoscopeEnabled(false);
-			setAspectRatio('1:1');
+			setFreeRatio('1:1');
 		}
 	});
 });

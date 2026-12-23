@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { RenderInput } from '$lib/geometry/render-pipeline';
-import { composition, setAspectRatio } from '$lib/state/composition';
+import { composition } from '$lib/state/composition';
+import { setFreeRatio } from '$lib/state/tela.svelte';
 import { setLayerEnabled } from '$lib/state/animation';
 import { setKaleidoscopeEnabled, setLiveTile } from '$lib/state/kaleidoscope.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
@@ -73,7 +74,7 @@ describe('preview-presenter views', () => {
 
 	beforeEach(() => {
 		inputs = [];
-		setAspectRatio('1:1');
+		setFreeRatio('1:1');
 		pathLibrary.entries = withBuiltinCurves([
 			{ id: 'curve', name: 'Forma', createdAt: 1, path: SHAPE }
 		]);
@@ -185,14 +186,14 @@ describe('preview-presenter views', () => {
 	});
 
 	it('the flat drawing takes the canvas box back from the kaleidoscope', () => {
-		setAspectRatio('16:9');
+		setFreeRatio('16:9');
 		setKaleidoscopeEnabled(true);
 		mounted = mountWithView('layout');
 		const box = () => [mounted!.canvas.style.width, mounted!.canvas.style.height];
 		expect(box()).toEqual(['600px', '338px']);
 
 		mounted.setView('mark');
-		setAspectRatio('1:1');
+		setFreeRatio('1:1');
 		flushSync();
 		expect(box()).toEqual(['600px', '600px']);
 	});

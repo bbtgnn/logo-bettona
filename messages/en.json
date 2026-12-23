@@ -284,5 +284,7 @@
 	"mark_reset": "Back to the mark's value",
 	"colors_scheme": "Scheme",
 	"colors_reapply": "Reapply scheme",
-	"colors_reset": "Back to the scheme's color"
+	"colors_reset": "Back to the scheme's color",
+	"composition_export_summary_screen": "PNG {width} × {height} px · SVG",
+	"composition_export_summary_print": "PNG {width} × {height} px · SVG {mmWidth} × {mmHeight} mm"
 }

@@ -284,5 +284,7 @@
 	"mark_reset": "Torna al valore del Marchio",
 	"colors_scheme": "Schema",
 	"colors_reapply": "Riapplica schema",
-	"colors_reset": "Torna al colore dello schema"
+	"colors_reset": "Torna al colore dello schema",
+	"composition_export_summary_screen": "PNG {width} × {height} px · SVG",
+	"composition_export_summary_print": "PNG {width} × {height} px · SVG {mmWidth} × {mmHeight} mm"
 }
