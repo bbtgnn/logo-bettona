@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	normalizeCanvasFormat,
-	normalizeColorMode,
-	normalizePathLibrary,
-	normalizeUiState
-} from './stored-shapes';
+import { normalizeColorMode, normalizePathLibrary, normalizeUiState } from './stored-shapes';
 
 const path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
 const other = { cmds: ['M', 'L'], crds: [0, 0, 20, 20] };
@@ -25,16 +20,6 @@ describe('stored shapes', () => {
 		expect(normalizeColorMode({ mode: 'manual', palette: 1 })).toEqual({
 			mode: 'monochrome',
 			palette: 1
-		});
-	});
-	it('repairs the canvas format', () => {
-		expect(normalizeCanvasFormat({ printFormat: 'a4', orientation: 'landscape' })).toEqual({
-			printFormat: 'a4',
-			orientation: 'landscape'
-		});
-		expect(normalizeCanvasFormat({ printFormat: 'a0', orientation: 'up' })).toEqual({
-			printFormat: null,
-			orientation: 'portrait'
 		});
 	});
 	it('keeps only boolean expanded flags', () => {

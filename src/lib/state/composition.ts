@@ -9,7 +9,14 @@ import type {
 	ZoneDrive
 } from '$lib/types';
 import type { PrintFormatId, Orientation } from '$lib/geometry/print-format';
-import { orientedDimensionsMm } from '$lib/geometry/print-format';
+import {
+	setDestination,
+	setFreeRatio,
+	setOrientation,
+	setPrintFormat as setTelaPrintFormat,
+	tela,
+	telaProportion
+} from './tela.svelte';
 import {
 	isHexColor,
 	nextSchemeColor,
@@ -22,13 +29,7 @@ import { composition } from './composition-persistence.svelte';
 import { freeName } from './free-name';
 import { newRingId } from './ring-id';
 import { createPersisted } from './persisted.svelte';
-import {
-	normalizeCanvasFormat,
-	normalizeColorMode,
-	normalizeUiState,
-	type CanvasFormatState,
-	type CompositionUiState
-} from './stored-shapes';
+import { normalizeColorMode, normalizeUiState, type CompositionUiState } from './stored-shapes';
 
 // Version 2: the Manual mode is gone (its colours are ring exceptions, see
 // composition-persistence); a save in it opens in monochrome, after a backup.
@@ -39,36 +40,32 @@ export const colorMode = createPersisted<ColorModeState>({
 	normalize: normalizeColorMode
 });
 
-export const canvasFormat = createPersisted<CanvasFormatState>({
-	key: 'canvas-format',
-	version: 1,
-	initial: { printFormat: null, orientation: 'portrait' },
-	normalize: normalizeCanvasFormat
-});
+// Temporary adapters over the tela (C2 Task 3 removes them with the old Tela section):
+// the old canvas format store shared its saved key with the tela, so it is gone.
+export const canvasFormat = {
+	get printFormat(): PrintFormatId | null {
+		return tela.destination === 'print' ? tela.printFormat : null;
+	},
+	get orientation(): Orientation {
+		return tela.orientation;
+	}
+};
 
 export function setPrintFormat(id: PrintFormatId | null) {
-	canvasFormat.printFormat = id;
+	if (id === null) {
+		setDestination('screen');
+		return;
+	}
+	setTelaPrintFormat(id);
+	setDestination('print');
 }
 
 export function setPrintOrientation(orientation: Orientation) {
-	canvasFormat.orientation = orientation;
+	setOrientation(orientation);
 }
 
-/**
- * The width:height proportion the canvas is rendered at. A print format overrides
- * the screen aspect ratio with the oriented paper dimensions (in mm, used purely as
- * a proportion); otherwise the aspect-ratio preset is parsed.
- */
 export function getEffectiveCanvasProportion(): { width: number; height: number } {
-	if (canvasFormat.printFormat) {
-		const { widthMm, heightMm } = orientedDimensionsMm(
-			canvasFormat.printFormat,
-			canvasFormat.orientation
-		);
-		return { width: widthMm, height: heightMm };
-	}
-	const [w, h] = composition.aspectRatio.split(':').map(Number);
-	return { width: w, height: h };
+	return telaProportion();
 }
 
 function clamp01(value: number): number {
@@ -372,7 +369,7 @@ export function setRingCopiesOverride(index: number, value: number | null) {
 }
 
 export function setAspectRatio(ratio: AspectRatio) {
-	composition.aspectRatio = ratio;
+	setFreeRatio(ratio);
 }
 
 export function setRingExpanded(index: number, expanded: boolean) {

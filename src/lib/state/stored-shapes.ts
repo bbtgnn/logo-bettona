@@ -6,7 +6,6 @@ import type {
 	PathLibrary,
 	PathLibraryEntry
 } from '$lib/types';
-import { PRINT_FORMATS, type Orientation, type PrintFormatId } from '$lib/geometry/print-format';
 import { isRecord } from './persisted-codec';
 
 // The old 'manual' mode is gone: it reads as monochrome (its colours became exceptions).
@@ -21,15 +20,6 @@ export function normalizeColorMode(data: unknown): ColorModeState {
 			? source.palette
 			: 0;
 	return { mode, palette };
-}
-
-export type CanvasFormatState = { printFormat: PrintFormatId | null; orientation: Orientation };
-
-export function normalizeCanvasFormat(data: unknown): CanvasFormatState {
-	const source = isRecord(data) ? data : {};
-	const printFormat = PRINT_FORMATS.find((f) => f.id === source.printFormat)?.id ?? null;
-	const orientation: Orientation = source.orientation === 'landscape' ? 'landscape' : 'portrait';
-	return { printFormat, orientation };
 }
 
 export type CompositionUiState = { expandedRings: Record<number, boolean> };
