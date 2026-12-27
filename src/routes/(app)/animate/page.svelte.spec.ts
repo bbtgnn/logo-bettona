@@ -23,9 +23,9 @@ describe('Animate page', () => {
 		expect(groups.element().compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 	});
 
-	it('shows the kaleidoscope audio section but no static sliders', async () => {
+	it('shows no static kaleidoscope sliders', async () => {
 		render(AnimatePage);
-		await expect.element(page.getByTestId('layer-toggle-kaleidoscope')).toBeInTheDocument();
+		await expect.element(page.getByTestId('layer-toggle-audioBars')).toBeInTheDocument();
 		expect(page.getByLabelText('Animate Global rotation').query()).toBeNull();
 		expect(page.getByLabelText('Sectors', { exact: true }).query()).toBeNull();
 	});

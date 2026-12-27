@@ -4,7 +4,7 @@ import {
 	kaleidoscope,
 	setSectors,
 	setRepeat,
-	setLiveTile,
+	setFollowAudio,
 	DEFAULT_KALEIDOSCOPE,
 	normalizeKaleidoscope
 } from './kaleidoscope.svelte';
@@ -13,7 +13,7 @@ describe('kaleidoscope state', () => {
 	beforeEach(() => {
 		setSectors(6);
 		setRepeat(2);
-		setLiveTile(false);
+		setFollowAudio(true);
 	});
 
 	it('clamps sectors to even 4..24', () => {
@@ -28,11 +28,11 @@ describe('kaleidoscope state', () => {
 		expect(kaleidoscope.repeat).toBe(10);
 	});
 
-	it('toggles the live tile flag', () => {
-		setLiveTile(true);
-		expect(kaleidoscope.liveTile).toBe(true);
-		setLiveTile(false);
-		expect(kaleidoscope.liveTile).toBe(false);
+	it('follows the audio, or not', () => {
+		setFollowAudio(false);
+		expect(kaleidoscope.followAudio).toBe(false);
+		setFollowAudio(true);
+		expect(kaleidoscope.followAudio).toBe(true);
 	});
 
 	it('always paints its own background (drawBackground constant true)', () => {
@@ -52,7 +52,7 @@ describe('kaleidoscope persistence', () => {
 				tileSize: 0.3,
 				tileRotation: 45,
 				circularMask: 'no',
-				liveTile: true,
+				followAudio: false,
 				drawBackground: false
 			})
 		).toEqual({
@@ -62,8 +62,13 @@ describe('kaleidoscope persistence', () => {
 			repeat: 10,
 			tileSize: 0.3,
 			tileRotation: 45,
-			liveTile: true
+			followAudio: false
 		});
+	});
+	it('an old save follows the audio: its live tile switch changed nothing', () => {
+		const old = normalizeKaleidoscope({ sectors: 12, liveTile: false });
+		expect(old.followAudio).toBe(true);
+		expect(old).not.toHaveProperty('liveTile');
 	});
 	it('returns the defaults for non-object data', () => {
 		expect(normalizeKaleidoscope(null)).toEqual(DEFAULT_KALEIDOSCOPE);

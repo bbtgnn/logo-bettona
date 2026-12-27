@@ -24,7 +24,9 @@ import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
 import { createArrivalCurve } from './curve-links';
 import { restoreCitedCurves } from './curve-recovery.svelte';
 import { keyframes } from './keyframes.svelte';
+import { kaleidoscope } from './kaleidoscope.svelte';
 import { KALEIDO_PARAMS } from './kaleidoscope-params';
+import { layout } from './layout.svelte';
 import { createPersisted, flushPersistedWrites, holdWritesWhile } from './persisted.svelte';
 import { ringLabel } from './ring-label';
 import { suspendHistoryWhile, withoutHistory } from './history.svelte';
@@ -163,6 +165,11 @@ function songIsSource(): boolean {
 
 function audioEffectOn(): boolean {
 	return DRIVER_LAYERS.some((l) => animationState.layers[l]);
+}
+
+/** An audio effect is on and shows: the kaleidoscope may leave the audio out. */
+export function audioShows(): boolean {
+	return audioEffectOn() && (layout.mode !== 'kaleidoscope' || kaleidoscope.followAudio);
 }
 
 // The one Play: the song plays while the timeline plays. Playback starts and ends in many
