@@ -7,8 +7,15 @@ import {
 	legacyLayout,
 	normalizeLayout,
 	setLayoutMode,
+	setPatternArrangement,
+	setPatternMarkRotation,
+	setPatternOffsetX,
+	setPatternOffsetY,
+	setPatternRotation,
+	setPatternRowShift,
 	setPatternSize,
 	setPatternSpacing,
+	setPatternSpacingY,
 	setSingleOffsetY,
 	setSingleSize,
 	type LayoutMode,
@@ -18,6 +25,7 @@ import { kaleidoscope } from './kaleidoscope.svelte';
 import { setScreenFormat, tela, type TelaState } from './tela.svelte';
 import { history } from './history.svelte';
 import { closeStep } from './fixtures/curve-project';
+import { DEFAULT_PATTERN, type Arrangement } from '$lib/geometry/pattern';
 
 let counter = 0;
 const freshKey = () => `test-layout-${++counter}`;
@@ -27,7 +35,6 @@ const plain = (l: LayoutState): LayoutState => ({
 	single: { ...l.single },
 	pattern: { ...l.pattern }
 });
-const START = { size: 0.25, spacing: 0.1 };
 
 describe('layout store', () => {
 	let saved: LayoutState;
@@ -88,12 +95,32 @@ describe('layout store', () => {
 			normalizeLayout({
 				mode: 'mosaic',
 				single: { size: 'x', offsetX: 3 },
-				pattern: { size: 9, spacing: 'x' }
+				pattern: {
+					arrangement: 'zigzag',
+					size: 9,
+					spacing: 'x',
+					spacingY: 'x',
+					rowShift: 4,
+					markRotation: -15,
+					rotation: 400,
+					offsetX: 3,
+					offsetY: null
+				}
 			})
 		).toEqual({
 			mode: 'single',
 			single: { size: 1, offsetX: 0.5, offsetY: 0 },
-			pattern: { size: 2, spacing: 0.1 }
+			pattern: {
+				arrangement: 'grid',
+				size: 2,
+				spacing: 0.1,
+				spacingY: null,
+				rowShift: 1,
+				markRotation: 345,
+				rotation: 40,
+				offsetX: 0.5,
+				offsetY: 0
+			}
 		});
 	});
 
@@ -101,7 +128,17 @@ describe('layout store', () => {
 		const saved = {
 			mode: 'pattern',
 			single: { size: 0.5, offsetX: 0, offsetY: 0 },
-			pattern: { size: 0.4, spacing: 0 }
+			pattern: {
+				arrangement: 'bricks',
+				size: 0.4,
+				spacing: 0,
+				spacingY: 0.3,
+				rowShift: 0.25,
+				markRotation: 45,
+				rotation: 360,
+				offsetX: -0.5,
+				offsetY: 0.2
+			}
 		};
 		expect(normalizeLayout(saved)).toEqual(saved);
 	});
@@ -113,17 +150,37 @@ describe('layout store', () => {
 		localStorage.setItem(key, raw);
 		const store = createLayoutStore(key);
 		flushSync();
-		const expected = { mode: 'kaleidoscope', single, pattern: START };
+		const expected = { mode: 'kaleidoscope', single, pattern: DEFAULT_PATTERN };
 		expect(plain(store)).toEqual(expected);
-		expect(stored(key)).toEqual({ $version: 2, data: expected });
+		expect(stored(key)).toEqual({ $version: 3, data: expected });
 		expect(localStorage.getItem(`bettona-backup:${key}:v1`)).toBe(raw);
+	});
+
+	it('keeps a C4 save, adds the arrangement and backs it up', () => {
+		const key = freshKey();
+		const single = { size: 0.5, offsetX: 0, offsetY: 0 };
+		const raw = JSON.stringify({
+			$version: 2,
+			data: { mode: 'pattern', single, pattern: { size: 0.4, spacing: 0 } }
+		});
+		localStorage.setItem(key, raw);
+		const store = createLayoutStore(key);
+		flushSync();
+		const expected = {
+			mode: 'pattern',
+			single,
+			pattern: { ...DEFAULT_PATTERN, size: 0.4, spacing: 0 }
+		};
+		expect(plain(store)).toEqual(expected);
+		expect(stored(key)).toEqual({ $version: 3, data: expected });
+		expect(localStorage.getItem(`bettona-backup:${key}:v2`)).toBe(raw);
 	});
 
 	it('converts with the legacy size and no offset', () => {
 		expect(legacyLayout(true, { width: 1, height: 1 })).toEqual({
 			mode: 'kaleidoscope',
 			single: { size: 536 / 600, offsetX: 0, offsetY: 0 },
-			pattern: START
+			pattern: DEFAULT_PATTERN
 		});
 	});
 
@@ -141,6 +198,38 @@ describe('layout store', () => {
 		setLayoutMode('single');
 		setLayoutMode('foo' as LayoutMode);
 		expect(layout.mode).toBe('single');
+	});
+
+	it('the pattern setters keep each value within its limits', () => {
+		setPatternArrangement('hexagons');
+		setPatternArrangement('zigzag' as Arrangement);
+		setPatternSpacingY(9);
+		setPatternRowShift(1.5);
+		setPatternMarkRotation(-15);
+		setPatternRotation(400);
+		setPatternOffsetX(0.8);
+		setPatternOffsetY(-0.8);
+		expect(layout.pattern).toMatchObject({
+			arrangement: 'hexagons',
+			spacingY: 2,
+			rowShift: 1,
+			markRotation: 345,
+			rotation: 40,
+			offsetX: 0.5,
+			offsetY: -0.5
+		});
+		setPatternSpacingY(null);
+		expect(layout.pattern.spacingY).toBeNull();
+	});
+
+	it('an arrangement change is one undo step', () => {
+		setPatternArrangement('grid');
+		closeStep();
+		setPatternArrangement('bricks');
+		closeStep();
+		history.undo();
+		flushSync();
+		expect(layout.pattern.arrangement).toBe('grid');
 	});
 
 	it('a mode change is one undo step', () => {

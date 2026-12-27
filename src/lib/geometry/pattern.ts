@@ -1,5 +1,6 @@
 /** How the rows of the pattern sit on each other: Griglia, Mattoni, Esagoni. */
 export type Arrangement = 'grid' | 'bricks' | 'hexagons';
+export const ARRANGEMENTS: Arrangement[] = ['grid', 'bricks', 'hexagons'];
 
 /**
  * The Pattern layout: the same mark repeated over the tela. The step is the distance between
