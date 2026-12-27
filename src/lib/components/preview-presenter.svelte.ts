@@ -14,7 +14,7 @@ import { ringAtPoint } from '$lib/geometry/ring-hit';
 import { highlightedRingId, hoverRing, openRingFromCanvas } from '$lib/state/selection.svelte';
 import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
-import { layout, singlePlacement } from '$lib/state/layout.svelte';
+import { layout, layoutPlacement } from '$lib/state/layout.svelte';
 import { renderKaleidoscopeToCanvas, generateKaleidoscopeSVG } from '$lib/geometry/kaleidoscope';
 import { composeTileWithBackground } from '$lib/geometry/kaleidoscope-tile';
 import { exportCanvasAnimation, isAnimationExportSupported } from '$lib/export/canvas-export';
@@ -42,7 +42,7 @@ export type PreviewView = 'mark' | 'layout' | 'animation';
 function poseFor(view: PreviewView): Partial<RenderInput> {
 	if (view === 'mark') return { ignoreWave: true, ignoreZoneDrive: true };
 	// Composizione and Animazione lay the mark out; Anelli shows it fitted, without layout.
-	const placement = singlePlacement();
+	const placement = layoutPlacement();
 	if (view === 'layout') return { ignoreWave: true, ignoreZoneDrive: true, placement };
 	const { audioBars, audioZones } = animationState.layers;
 	return {

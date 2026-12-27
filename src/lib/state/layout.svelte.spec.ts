@@ -3,9 +3,12 @@ import { flushSync } from 'svelte';
 import {
 	createLayoutStore,
 	layout,
+	layoutPlacement,
 	legacyLayout,
 	normalizeLayout,
 	setLayoutMode,
+	setPatternSize,
+	setPatternSpacing,
 	setSingleOffsetY,
 	setSingleSize,
 	type LayoutMode,
@@ -19,7 +22,12 @@ import { closeStep } from './fixtures/curve-project';
 let counter = 0;
 const freshKey = () => `test-layout-${++counter}`;
 const stored = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null');
-const plain = (l: LayoutState): LayoutState => ({ mode: l.mode, single: { ...l.single } });
+const plain = (l: LayoutState): LayoutState => ({
+	mode: l.mode,
+	single: { ...l.single },
+	pattern: { ...l.pattern }
+});
+const START = { size: 0.25, spacing: 0.1 };
 
 describe('layout store', () => {
 	let saved: LayoutState;
@@ -35,6 +43,7 @@ describe('layout store', () => {
 	afterEach(() => {
 		layout.mode = saved.mode;
 		Object.assign(layout.single, saved.single);
+		Object.assign(layout.pattern, saved.pattern);
 		Object.assign(tela, savedTela);
 		kaleidoscope.enabled = enabled;
 		flushSync();
@@ -75,16 +84,46 @@ describe('layout store', () => {
 	});
 
 	it('normalizes each field on its own', () => {
-		expect(normalizeLayout({ mode: 'pattern', single: { size: 'x', offsetX: 3 } })).toEqual({
+		expect(
+			normalizeLayout({
+				mode: 'mosaic',
+				single: { size: 'x', offsetX: 3 },
+				pattern: { size: 9, spacing: 'x' }
+			})
+		).toEqual({
 			mode: 'single',
-			single: { size: 1, offsetX: 0.5, offsetY: 0 }
+			single: { size: 1, offsetX: 0.5, offsetY: 0 },
+			pattern: { size: 2, spacing: 0.1 }
 		});
+	});
+
+	it('keeps a saved pattern', () => {
+		const saved = {
+			mode: 'pattern',
+			single: { size: 0.5, offsetX: 0, offsetY: 0 },
+			pattern: { size: 0.4, spacing: 0 }
+		};
+		expect(normalizeLayout(saved)).toEqual(saved);
+	});
+
+	it('keeps a C3 save, adds the pattern and backs it up', () => {
+		const key = freshKey();
+		const single = { size: 0.5, offsetX: 0.1, offsetY: 0 };
+		const raw = JSON.stringify({ $version: 1, data: { mode: 'kaleidoscope', single } });
+		localStorage.setItem(key, raw);
+		const store = createLayoutStore(key);
+		flushSync();
+		const expected = { mode: 'kaleidoscope', single, pattern: START };
+		expect(plain(store)).toEqual(expected);
+		expect(stored(key)).toEqual({ $version: 2, data: expected });
+		expect(localStorage.getItem(`bettona-backup:${key}:v1`)).toBe(raw);
 	});
 
 	it('converts with the legacy size and no offset', () => {
 		expect(legacyLayout(true, { width: 1, height: 1 })).toEqual({
 			mode: 'kaleidoscope',
-			single: { size: 536 / 600, offsetX: 0, offsetY: 0 }
+			single: { size: 536 / 600, offsetX: 0, offsetY: 0 },
+			pattern: START
 		});
 	});
 
@@ -93,6 +132,12 @@ describe('layout store', () => {
 		expect(layout.single.size).toBe(2);
 		setSingleOffsetY(-1);
 		expect(layout.single.offsetY).toBe(-0.5);
+		setPatternSize(0.05);
+		expect(layout.pattern.size).toBe(0.1);
+		setPatternSpacing(-1);
+		expect(layout.pattern.spacing).toBe(0);
+		setPatternSpacing(9);
+		expect(layout.pattern.spacing).toBe(2);
 		setLayoutMode('single');
 		setLayoutMode('foo' as LayoutMode);
 		expect(layout.mode).toBe('single');
@@ -106,5 +151,24 @@ describe('layout store', () => {
 		history.undo();
 		flushSync();
 		expect(layout.mode).toBe('single');
+	});
+
+	it('the pattern has its own size and no offset', () => {
+		Object.assign(layout.single, { size: 0.8, offsetX: 0.2, offsetY: 0.1 });
+		layout.pattern.size = 0.3;
+		setLayoutMode('pattern');
+		expect(layoutPlacement()).toEqual({ size: 0.3, offsetX: 0, offsetY: 0 });
+		setLayoutMode('single');
+		expect(layoutPlacement()).toEqual({ size: 0.8, offsetX: 0.2, offsetY: 0.1 });
+	});
+
+	it('a pattern change is one undo step', () => {
+		setPatternSpacing(0.1);
+		closeStep();
+		setPatternSpacing(0.5);
+		closeStep();
+		history.undo();
+		flushSync();
+		expect(layout.pattern.spacing).toBe(0.1);
 	});
 });
