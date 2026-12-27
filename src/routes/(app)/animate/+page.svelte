@@ -7,9 +7,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import AudioSourceSection from '$lib/components/AudioSourceSection.svelte';
 	import SimpleSection from '$lib/components/SimpleSection.svelte';
-	import DataSeriesSection from '$lib/components/DataSeriesSection.svelte';
-	import AudioBarsSection from '$lib/components/AudioBarsSection.svelte';
-	import AudioZonesSection from '$lib/components/AudioZonesSection.svelte';
+	import EffectsSection from '$lib/components/EffectsSection.svelte';
 	import KaleidoscopeAudioSection from '$lib/components/KaleidoscopeAudioSection.svelte';
 
 	// On navigation rather than on unmount: a language switch remounts this page without
@@ -30,7 +28,5 @@
 
 <AudioSourceSection />
 <SimpleSection />
-<DataSeriesSection />
-<AudioBarsSection />
-<AudioZonesSection />
+<EffectsSection />
 <KaleidoscopeAudioSection />
