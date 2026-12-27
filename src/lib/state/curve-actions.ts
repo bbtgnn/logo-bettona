@@ -2,7 +2,6 @@ import { m } from '$lib/paraglide/messages';
 import type { Path, PathLibraryEntry } from '$lib/types';
 import { addRingWithCurve, composition } from './composition';
 import {
-	addRingCurve,
 	curveUses,
 	deleteCurve,
 	editCurve,
@@ -57,15 +56,6 @@ export function applyCurveToRing(
 	curveId: string
 ): RingCurveError | null {
 	return linkWithNotice(slot, () => setRingCurve(index, slot, curveId));
-}
-
-/** Adds a curve to the library and makes a ring use it. */
-export function importCurveToRing(
-	index: number,
-	slot: CurveSlot,
-	curve: { name: string; path: Path }
-): RingCurveError | null {
-	return linkWithNotice(slot, () => addRingCurve(index, slot, curve));
 }
 
 /** Without an action: the edit is still going on, and undoing it is the history's job. */

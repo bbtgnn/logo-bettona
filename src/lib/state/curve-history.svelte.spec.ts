@@ -6,10 +6,9 @@ import {
 	applyCurveToRing,
 	deleteCurveWithUndo,
 	editLibraryCurve,
-	editRingCurveWithNotice,
-	importCurveToRing
+	editRingCurveWithNotice
 } from './curve-actions';
-import { detachRingCurve, findCurve } from './curve-links';
+import { addRingCurve, detachRingCurve, findCurve } from './curve-links';
 import {
 	LINE,
 	PETAL,
@@ -77,7 +76,7 @@ function operation(random: () => number): [name: string, run: () => unknown] {
 	const mine = pick(pathLibrary.entries.filter((e) => !e.builtin)) ?? any;
 	const operations: Record<string, () => unknown> = {
 		'apply a curve': () => applyCurveToRing(index, slot, any.id),
-		'import a curve': () => importCurveToRing(index, slot, { name: 'petalo', path: shape }),
+		'add a curve': () => addRingCurve(index, slot, { name: 'petalo', path: shape }),
 		'edit from a ring': () => editRingCurveWithNotice(index, slot, shape),
 		'edit in the library': () => editLibraryCurve(mine.id, shape),
 		'delete a curve': () => deleteCurveWithUndo(mine),

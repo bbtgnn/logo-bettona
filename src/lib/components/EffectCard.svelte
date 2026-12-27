@@ -50,6 +50,7 @@
 	{#if advanced}
 		<PanelDisclosure
 			label={m.common_advanced()}
+			of={title}
 			testid="effect-advanced-{layer}"
 			bind:open={advancedOpen}
 		>

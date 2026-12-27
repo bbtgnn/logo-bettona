@@ -39,11 +39,15 @@ describe('EffectsSection', () => {
 			await userEvent.click(page.getByTestId(`effect-advanced-${effect}`));
 		const petals = page.getByRole('button', { name: 'Petals', exact: true });
 		for (const item of petals.elements()) await userEvent.click(item);
-		await expect.element(page.getByRole('button', { name: 'Remove arrival shape' })).toBeVisible();
+		await expect
+			.element(page.getByRole('button', { name: 'Remove arrival shape · Petals' }))
+			.toBeVisible();
 
 		removeRing(0);
 		await expect.element(page.getByTestId('morph-row-0')).toHaveTextContent('Crown');
 		expect(page.getByText('Petals').query()).toBeNull();
-		expect(page.getByRole('button', { name: 'Crown', exact: true }).elements()).toHaveLength(3);
+		// The items of the two audio effects; the one of the morph has no button of its own name.
+		expect(page.getByRole('button', { name: 'Crown', exact: true }).elements()).toHaveLength(2);
+		await expect.element(page.getByTestId('ring-morph-config-0')).toHaveTextContent('Crown');
 	});
 });

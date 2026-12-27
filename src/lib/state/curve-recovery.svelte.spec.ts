@@ -9,8 +9,8 @@ import {
 	togglePlay
 } from './animation';
 import { composition } from './composition';
-import { applyCurveToRing, editRingCurveWithNotice, importCurveToRing } from './curve-actions';
-import { drawableComposition, findCurve } from './curve-links';
+import { applyCurveToRing, editRingCurveWithNotice } from './curve-actions';
+import { addRingCurve, drawableComposition, findCurve } from './curve-links';
 import { LINE, PETAL, WIDE, closeStep, curve, project, ring } from './fixtures/curve-project';
 import { history } from './history.svelte';
 import { addCurve, pathLibrary } from './path-library';
@@ -147,7 +147,7 @@ describe('when playback ends', () => {
 		closeStep();
 		const others = $state.snapshot(pathLibrary);
 		play();
-		expect(importCurveToRing(0, 'arrival', { name: 'petalo', path: LINE })).toBeNull();
+		expect(addRingCurve(0, 'arrival', { name: 'petalo', path: LINE }).ok).toBe(true);
 		flushSync();
 		const id = composition.rings[0].arrivalCurveId!;
 		others.entries = others.entries.map((e) => (e.id === 'u1' ? { ...e, name: 'Foglie' } : e));
@@ -191,7 +191,7 @@ describe('when playback ends', () => {
 		history.undo();
 		flushSync();
 		play();
-		importCurveToRing(0, 'arrival', { name: 'petalo', path: LINE });
+		addRingCurve(0, 'arrival', { name: 'petalo', path: LINE });
 		flushSync();
 		otherTabRemoves(composition.rings[0].arrivalCurveId!);
 		pauseAnimation();

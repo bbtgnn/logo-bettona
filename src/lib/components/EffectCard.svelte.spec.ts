@@ -34,7 +34,7 @@ describe('EffectCard', () => {
 		});
 		await expect.element(page.getByText('base part')).toBeVisible();
 		await expect.element(page.getByText('advanced part')).not.toBeVisible();
-		await userEvent.click(page.getByTestId('effect-advanced-audioBars'));
+		await userEvent.click(page.getByRole('button', { name: 'Advanced · Audio wave', exact: true }));
 		await expect.element(page.getByText('advanced part')).toBeVisible();
 	});
 

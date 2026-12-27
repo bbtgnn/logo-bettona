@@ -9,7 +9,6 @@ import {
 	deleteCurveWithUndo,
 	editLibraryCurve,
 	editRingCurveWithNotice,
-	importCurveToRing,
 	useCurveInNewRing
 } from './curve-actions';
 import { drawableRing, findCurve } from './curve-links';
@@ -73,14 +72,12 @@ describe('applying a curve', () => {
 		expect(toasts.items).toEqual([]);
 	});
 
-	it('choosing or importing an arrival shape leaves the animation playing', () => {
+	it('choosing an arrival shape leaves the animation playing', () => {
 		project([ring('a', 'u1', 'u2')], library(), ['a']);
 		togglePlay();
 		flushSync();
 		expect(applyCurveToRing(0, 'arrival', 'u1')).toBeNull();
 		expect(composition.rings[0].arrivalCurveId).toBe('u1');
-		expect(importCurveToRing(0, 'arrival', { name: 'petalo', path: LINE })).toBeNull();
-		expect(findCurve(composition.rings[0].arrivalCurveId)?.name).toBe('petalo');
 		expect(applyCurveToRing(0, 'arrival', 'u3')).toBe('commands-mismatch');
 		expect(animationState.isPlaying).toBe(true);
 		expect(toasts.items).toEqual([]);
@@ -103,22 +100,8 @@ describe('applying a curve', () => {
 		project([ring('a', 'u1', 'u2')], library());
 		expect(applyCurveToRing(0, 'arrival', 'u3')).toBe('commands-mismatch');
 		expect(applyCurveToRing(4, 'shape', 'u3')).toBe('ring-not-found');
-		const tooLong = { name: 'Altra', path: THREE_POINTS };
-		expect(importCurveToRing(0, 'arrival', tooLong)).toBe('commands-mismatch');
 		expect(toasts.items).toEqual([]);
 		expect(history.canUndo).toBe(false);
-	});
-
-	it('importing a curve that breaks the morph is undone whole from the notice', () => {
-		project([ring('a', 'u1', 'u2')], library(), ['a']);
-		expect(importCurveToRing(0, 'shape', { name: 'petalo', path: THREE_POINTS })).toBeNull();
-		expect(findCurve(composition.rings[0].curveId)?.name).toBe('petalo');
-		expect(messages()).toEqual([
-			'Forma di arrivo tolta: aveva un altro numero di punti (Anello 1)'
-		]);
-		toasts.items[0].action!.run();
-		expect(composition.rings[0]).toMatchObject({ curveId: 'u1', arrivalCurveId: 'u2' });
-		expect(userCurves()).toEqual(['Petali', 'Larga', 'Tre punti']);
 	});
 });
 

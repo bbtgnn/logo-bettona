@@ -9,6 +9,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import type { PathLibraryEntry } from '$lib/types';
 	import PathThumbnail from './PathThumbnail.svelte';
+	import { returnFocus } from './return-focus';
 	import RingMorphPreview from './RingMorphPreview.svelte';
 
 	/**
@@ -24,7 +25,7 @@
 		open?: boolean;
 		ringId: string | null;
 		onapply: (curveId: string) => void;
-		/** Make the arrival shape from the starting one instead of choosing it. */
+		/** Make the arrival shape from the starting one instead of choosing it. Called once closed. */
 		oncreate: () => void;
 	} = $props();
 
@@ -52,9 +53,24 @@
 		open = false;
 	}
 
+	let creating = false;
 	function create() {
-		oncreate();
+		creating = true;
 		open = false;
+	}
+
+	let opener: Element | null = null;
+	$effect.pre(() => {
+		if (open) opener = document.activeElement;
+	});
+
+	// While the sheet is open it holds the focus: what `oncreate` opens could not take it.
+	function handleClosed(e: Event) {
+		e.preventDefault();
+		if (creating) {
+			creating = false;
+			oncreate();
+		} else returnFocus(opener, ringId);
 	}
 </script>
 
@@ -86,7 +102,7 @@
 {/snippet}
 
 <Sheet.Root bind:open>
-	<Sheet.Content side="right" class="w-[420px] sm:w-[480px]">
+	<Sheet.Content side="right" class="w-[420px] sm:w-[480px]" onCloseAutoFocus={handleClosed}>
 		{#if ring}
 			<Sheet.Header>
 				<Sheet.Title>{m.arrival_title({ ring: ringLabel(ring, index) })}</Sheet.Title>

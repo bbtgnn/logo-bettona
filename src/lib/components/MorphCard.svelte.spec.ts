@@ -1,5 +1,5 @@
 import { page, userEvent } from 'vitest/browser';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { flushSync } from 'svelte';
 import MorphCard from './MorphCard.svelte';
@@ -11,9 +11,11 @@ import {
 	stopAnimation
 } from '$lib/state/animation';
 import { composition, reorderRings } from '$lib/state/composition';
-import { drawableRing } from '$lib/state/curve-links';
+import { withBuiltinCurves } from '$lib/state/builtin-curves';
+import { drawableRing, editRingCurve, findCurve } from '$lib/state/curve-links';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
+import { pathLibrary } from '$lib/state/path-library';
 import type { Ring } from '$lib/types';
 
 const ring = (id: string, arrival: string | null, name?: string): Ring => ({
@@ -34,12 +36,20 @@ const reset = () => {
 	flushSync();
 };
 const row = (i: number) => page.getByTestId(`morph-row-${i}`);
+const sheet = page.getByRole('dialog');
+const option = (id: string) => page.getByTestId(`arrival-option-${id}`);
+function open() {
+	const onedit = vi.fn();
+	render(MorphCard, { onedit });
+	return { onedit };
+}
 const blend = (name: string) => page.getByRole('slider', { name: `${name} · Blend`, exact: true });
 
 describe('MorphCard', () => {
 	beforeEach(() => {
 		switchLocale('en');
 		reset();
+		pathLibrary.entries = withBuiltinCurves([]);
 		composition.rings = [ring('a', 'builtin-1', 'Petals'), ring('b', null)];
 	});
 	afterEach(reset);
@@ -55,12 +65,32 @@ describe('MorphCard', () => {
 		expect(row(1).getByRole('slider').query()).toBeNull();
 	});
 
-	it('keeps the shape of each morphing ring under Advanced', async () => {
-		render(MorphCard);
-		await expect.element(page.getByTestId('ring-morph-config-0')).not.toBeVisible();
-		await userEvent.click(page.getByTestId('effect-advanced-morph'));
-		await expect.element(page.getByTestId('ring-morph-config-0')).toBeVisible();
+	it('lists each arrival shape under Advanced, with what can be done to it', async () => {
+		const { onedit } = open();
+		const item = page.getByTestId('ring-morph-config-0');
+		await expect.element(item).not.toBeVisible();
+		await userEvent.click(page.getByRole('button', { name: 'Advanced · Morph', exact: true }));
+		await expect.element(item).toBeVisible();
+		await expect.element(item).toHaveTextContent('Petals');
+		await expect.element(item).toHaveTextContent('Curve 2');
 		expect(page.getByTestId('ring-morph-config-1').query()).toBeNull();
+		expect(item.getByTestId('curve-editor').query()).toBeNull();
+		expect(item.element().querySelector('input')).toBeNull();
+		await expect.element(item.getByRole('button', { name: 'Detach' })).toBeVisible();
+
+		await userEvent.click(item.getByRole('button', { name: 'Edit · Petals' }));
+		expect(onedit.mock.calls).toEqual([['a']]);
+		await userEvent.click(item.getByRole('button', { name: 'Change · Petals' }));
+		await expect.element(sheet).toHaveTextContent('Arrival shape for “Petals”');
+		await expect.element(option('builtin-1')).toHaveTextContent('in use');
+		await userEvent.click(option('builtin-5'));
+		await userEvent.click(page.getByTestId('arrival-apply'));
+		expect(composition.rings[0].arrivalCurveId).toBe('builtin-5');
+		await expect.poll(() => sheet.query()).toBeNull();
+
+		await userEvent.click(item.getByRole('button', { name: 'Remove arrival shape · Petals' }));
+		expect(composition.rings[0].arrivalCurveId).toBeNull();
+		await expect.element(row(0).getByRole('button', { name: '+ Arrival shape' })).toBeVisible();
 	});
 
 	it('without arrival shapes has no Advanced, and without rings says what to do', async () => {
@@ -81,21 +111,66 @@ describe('MorphCard', () => {
 		expect(row(0).getByRole('button').query()).toBeNull();
 	});
 
-	it('"+ Arrival shape" makes one and opens its editor at once', async () => {
-		render(MorphCard);
+	it('"+ Arrival shape" asks for the shape, and the chosen one starts the morph', async () => {
+		const { onedit } = open();
+		await userEvent.click(
+			page.getByRole('button', { name: '+ Arrival shape · Ring 2', exact: true })
+		);
+		await expect.element(sheet).toHaveTextContent('Arrival shape for “Ring 2”');
+		expect(composition.rings[1].arrivalCurveId).toBeNull();
+		await userEvent.click(option('builtin-5'));
+		await userEvent.click(page.getByTestId('arrival-apply'));
+		expect(composition.rings[1].arrivalCurveId).toBe('builtin-5');
+		await expect.element(blend('Ring 2')).toBeVisible();
+		expect(row(1).element().querySelectorAll('[data-testid^="morph-shape-"] svg')).toHaveLength(2);
+		expect(keyframes.tracks['ring.b.morphT'].keyframes).toHaveLength(2);
+		expect(onedit).not.toHaveBeenCalled();
+		// Its button is gone: the focus is on the row.
+		await expect.poll(() => document.activeElement).toBe(row(1).element());
+	});
+
+	it('made from the starting shape it opens the editor, and says it does not move yet', async () => {
+		const { onedit } = open();
+		expect(page.getByTestId('morph-same-0').query()).toBeNull();
 		await userEvent.click(page.getByTestId('morph-create-1'));
+		await userEvent.click(page.getByTestId('arrival-create'));
+		await expect.poll(() => onedit.mock.calls).toEqual([['b']]);
 		const made = drawableRing(composition.rings[1]);
 		expect(made.secondaryTemplatePath).toEqual(made.templatePath);
 		expect(composition.rings[1].arrivalCurveId).not.toBe('builtin-0');
+
+		const same = page.getByTestId('morph-same-1');
+		await expect.element(same).toHaveTextContent('Same as the starting shape');
+		await userEvent.click(same.getByRole('button', { name: 'Edit · Ring 2' }));
+		expect(onedit.mock.calls).toEqual([['b'], ['b']]);
+		editRingCurve(1, 'arrival', findCurve('builtin-3')!.path);
+		await expect.element(same).not.toBeInTheDocument();
+	});
+
+	it('the sheet stays on its ring when the rings are reordered', async () => {
+		open();
+		await userEvent.click(page.getByTestId('morph-create-1'));
+		await expect.element(sheet).toHaveTextContent('Ring 2');
+		reorderRings(0, 1);
+		await expect.element(sheet).toHaveTextContent('Arrival shape for “Ring 1”');
+		await userEvent.click(option('builtin-5'));
+		await userEvent.click(page.getByTestId('arrival-apply'));
+		expect(composition.rings.map((r) => [r.id, r.arrivalCurveId])).toEqual([
+			['b', 'builtin-5'],
+			['a', 'builtin-1']
+		]);
+	});
+
+	it('Cancel gives the focus back to the button that opened the sheet', async () => {
+		open();
+		await userEvent.click(page.getByTestId('morph-create-1'));
+		await expect.element(sheet).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.poll(() => sheet.query()).toBeNull();
 		await expect
-			.element(
-				page
-					.getByTestId('ring-morph-config-1')
-					.getByRole('button', { name: 'Remove arrival shape' })
-			)
-			.toBeVisible();
-		// The other ring's one stays closed.
-		expect(page.getByRole('button', { name: 'Remove arrival shape' }).elements()).toHaveLength(1);
+			.poll(() => document.activeElement)
+			.toBe(page.getByTestId('morph-create-1').element());
+		expect(composition.rings[1].arrivalCurveId).toBeNull();
 	});
 
 	it('Blend writes a keyframe at the playhead while its stopwatch is on', async () => {
@@ -140,6 +215,7 @@ describe('MorphCard', () => {
 
 		setLayerEnabled('audioBars', true);
 		await expect.element(notice).toHaveTextContent('On hold while an audio effect is on.');
+		await expect.element(page.getByRole('status')).toHaveTextContent('On hold');
 		await userEvent.click(page.getByTestId('morph-combine'));
 		expect(animationState.combineMorph).toBe(true);
 		expect(notice.query()).toBeNull();

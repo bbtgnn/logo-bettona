@@ -101,9 +101,10 @@ describe('ArrivalPickerSheet', () => {
 		const { onapply, oncreate } = open();
 		await expect.element(page.getByText(/^No compatible curve\./)).toBeVisible();
 		await userEvent.click(page.getByRole('button', { name: '+ Create from starting shape' }));
-		expect(oncreate).toHaveBeenCalledOnce();
+		await expect.poll(() => oncreate.mock.calls.length).toBe(1);
+		// Once closed: what it opens next can take the focus.
+		expect(sheet.query()).toBeNull();
 		expect(onapply).not.toHaveBeenCalled();
-		await expect.poll(() => sheet.query()).toBeNull();
 	});
 
 	it('forgets the choice when it closes', async () => {
