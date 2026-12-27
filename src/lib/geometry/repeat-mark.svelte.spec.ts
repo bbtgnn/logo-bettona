@@ -49,6 +49,25 @@ describe('repeatMark', () => {
 		expect(count(/<(path|rect)\b/g)).toBe(2);
 	});
 
+	it('turns every copy in its place', () => {
+		drawMark();
+		repeatMark(
+			scope,
+			[
+				{ x: -150, y: 0 },
+				{ x: 0, y: 150 }
+			],
+			90
+		);
+		const boxes = scope.project.activeLayer.children.map(({ bounds: b }) =>
+			[b.center.x, b.center.y, b.width, b.height].map(Math.round)
+		);
+		expect(boxes).toEqual([
+			[150, 300, 40, 100],
+			[300, 450, 40, 100]
+		]);
+	});
+
 	it('leaves the drawing on screen to the caller, so a frame is not drawn twice', () => {
 		drawMark();
 		const update = vi.spyOn(scope.view, 'update');

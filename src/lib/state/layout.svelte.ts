@@ -1,5 +1,5 @@
 import { clampOffset, clampSize, legacyMarkSize, type Placement } from '$lib/geometry/placement';
-import { clampSpacing, type PatternParams } from '$lib/geometry/pattern';
+import { clampSpacing, DEFAULT_PATTERN, type PatternParams } from '$lib/geometry/pattern';
 import { kaleidoscope } from './kaleidoscope.svelte';
 import { telaProportion } from './tela.svelte';
 import { createPersisted } from './persisted.svelte';
@@ -15,7 +15,6 @@ export type LayoutState = { mode: LayoutMode; single: Placement; pattern: Patter
 
 const MODES: LayoutMode[] = ['single', 'pattern', 'kaleidoscope'];
 const DEFAULT_SINGLE: Placement = { size: 1, offsetX: 0, offsetY: 0 };
-const DEFAULT_PATTERN: PatternParams = { size: 0.25, spacing: 0.1 };
 
 const numberOr = (value: unknown, fallback: number): number =>
 	typeof value === 'number' ? value : fallback;
@@ -33,6 +32,7 @@ export function normalizeLayout(data: unknown): LayoutState {
 			offsetY: clampOffset(numberOr(s.offsetY, DEFAULT_SINGLE.offsetY))
 		},
 		pattern: {
+			...DEFAULT_PATTERN,
 			size: clampSize(numberOr(p.size, DEFAULT_PATTERN.size)),
 			spacing: clampSpacing(numberOr(p.spacing, DEFAULT_PATTERN.spacing))
 		}
