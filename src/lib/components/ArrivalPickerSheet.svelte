@@ -64,13 +64,17 @@
 		if (open) opener = document.activeElement;
 	});
 
-	// While the sheet is open it holds the focus: what `oncreate` opens could not take it.
-	function handleClosed(e: Event) {
+	function handleCloseFocus(e: Event) {
 		e.preventDefault();
-		if (creating) {
-			creating = false;
-			oncreate();
-		} else returnFocus(opener, ringId);
+		if (!creating) returnFocus(opener, ringId);
+	}
+
+	// Until it has faded out the sheet holds the focus and the pointer: what `oncreate` opens
+	// could not be used.
+	function handleOpenChangeComplete(isOpen: boolean) {
+		if (isOpen || !creating) return;
+		creating = false;
+		oncreate();
 	}
 </script>
 
@@ -101,8 +105,8 @@
 	</label>
 {/snippet}
 
-<Sheet.Root bind:open>
-	<Sheet.Content side="right" class="w-[420px] sm:w-[480px]" onCloseAutoFocus={handleClosed}>
+<Sheet.Root bind:open onOpenChangeComplete={handleOpenChangeComplete}>
+	<Sheet.Content side="right" class="w-[420px] sm:w-[480px]" onCloseAutoFocus={handleCloseFocus}>
 		{#if ring}
 			<Sheet.Header>
 				<Sheet.Title>{m.arrival_title({ ring: ringLabel(ring, index) })}</Sheet.Title>

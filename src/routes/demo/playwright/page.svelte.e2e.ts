@@ -40,6 +40,9 @@ test('creates and removes ring morph target controls', async ({ page }) => {
 
 	const row = page.getByTestId('morph-row-0');
 	await row.getByRole('button', { name: '+ Arrival shape' }).click();
+	await page.getByRole('button', { name: '+ Create from starting shape' }).click();
+	await page.getByTestId('curve-editor-panel-done').click();
+	await page.getByTestId('effect-advanced-morph').click();
 	const item = page.getByTestId('ring-morph-config-0');
 	await expect(item.getByRole('button', { name: 'Remove arrival shape' })).toBeVisible();
 

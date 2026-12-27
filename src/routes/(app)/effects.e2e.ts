@@ -179,6 +179,9 @@ test('an arrival shape made with the morph off: undo takes back everything', asy
 	await open(page, 'ring', { 'bettona-animation': { durationSec: 3, layers: { morph: false } } });
 	const item = page.getByTestId('ring-morph-config-0');
 	await page.getByTestId('morph-create-0').click();
+	await page.getByTestId('arrival-create').click();
+	await page.getByTestId('curve-editor-panel-done').click();
+	await page.getByTestId('effect-advanced-morph').click();
 	await expect(item.getByRole('button', { name: 'Rimuovi forma di arrivo' })).toBeVisible();
 	await expect(toggle(page, 'morph')).toBeChecked();
 	await expect(page.getByTestId('timeline-panel').getByTitle('Petali · Morph')).toBeVisible();
