@@ -2,6 +2,7 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
 	import SinglePanel from './SinglePanel.svelte';
+	import PatternPanel from './PatternPanel.svelte';
 	import KaleidoscopePanel from './KaleidoscopePanel.svelte';
 	import { layout, setLayoutMode, type LayoutMode } from '$lib/state/layout.svelte';
 	import { exportStatus } from '$lib/state/export-status.svelte';
@@ -9,6 +10,7 @@
 
 	const MODES: { mode: LayoutMode; label: () => string }[] = [
 		{ mode: 'single', label: m.composition_layout_single },
+		{ mode: 'pattern', label: m.composition_layout_pattern },
 		{ mode: 'kaleidoscope', label: m.composition_layout_kaleidoscope }
 	];
 
@@ -28,6 +30,7 @@
 				{#each MODES as { mode, label } (mode)}
 					<Button
 						variant={layout.mode === mode ? 'default' : 'outline'}
+						size="sm"
 						class="flex-1"
 						aria-pressed={layout.mode === mode}
 						data-testid="layout-{mode}"
@@ -42,6 +45,8 @@
 
 		{#if layout.mode === 'kaleidoscope'}
 			<KaleidoscopePanel />
+		{:else if layout.mode === 'pattern'}
+			<PatternPanel />
 		{:else}
 			<SinglePanel />
 		{/if}
