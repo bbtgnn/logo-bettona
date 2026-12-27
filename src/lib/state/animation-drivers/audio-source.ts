@@ -89,7 +89,7 @@ export function reduceToZones(
 		if (loBin >= hiBin) return 0;
 		let sum = 0;
 		for (let i = loBin; i < hiBin; i++) sum += freq[i];
-		return clamp01(((sum / (hiBin - loBin)) / 255) * inputGain);
+		return clamp01((sum / (hiBin - loBin) / 255) * inputGain);
 	}
 
 	return {
@@ -101,13 +101,48 @@ export function reduceToZones(
 
 export type AudioSourceMode = 'mic' | 'file' | 'off';
 
+/** Why the microphone could not be opened: refused, not there, or not starting. */
+export type MicProblem = 'denied' | 'missing' | 'failed';
+
+function errorName(error: unknown): string {
+	return error instanceof Error || error instanceof DOMException ? error.name : '';
+}
+
+export function micProblem(error: unknown): MicProblem {
+	switch (errorName(error)) {
+		case 'NotAllowedError':
+		case 'SecurityError':
+			return 'denied';
+		case 'NotFoundError':
+		case 'OverconstrainedError':
+			return 'missing';
+		default:
+			return 'failed';
+	}
+}
+
 export type AudioSource = {
-	setMode(mode: AudioSourceMode): Promise<void>;
+	/**
+	 * Connects a source. True when applied, false when a later call replaced it (a
+	 * permission can be answered after the person chose something else). A microphone that
+	 * cannot be opened throws, and the source in use stays connected.
+	 */
+	setMode(mode: AudioSourceMode): Promise<boolean>;
+	/** Decodes, then swaps the song: if it throws, the song in use is untouched. */
 	loadFile(file: File): Promise<void>;
 	clearFile(): void;
+	/** Plays the song, if there is one, inside its region. */
 	play(): Promise<void>;
 	pause(): void;
+	/** Pauses and goes back to the region's start. The source stays connected. */
 	stop(): void;
+	/**
+	 * For every frame of playback: at the region's end the song begins again (repeat on)
+	 * or pauses and counts as ended.
+	 */
+	keepInRegion(): void;
+	/** The song reached the end of its region, and was not moved or started since. */
+	hasEnded(): boolean;
 	readBars(): number[];
 	/**
 	 * Raw input level 0..1 (peak amplitude of the time-domain waveform). Independent
@@ -137,7 +172,12 @@ export type AudioSource = {
 type CreateAudioSourceDeps = {
 	getRingCount: () => number;
 	getConfig: () => AudioBarsConfig;
+	/** The microphone went away by itself: unplugged, or its permission removed. */
+	onMicEnded?: () => void;
 };
+
+/** The shortest region, in seconds: an empty one would end as soon as it starts. */
+const MIN_REGION_SEC = 0.1;
 
 /**
  * Owns one AudioContext + one AnalyserNode and feeds the same `readBars(): number[]`
@@ -153,18 +193,23 @@ export function createAudioSource(deps: CreateAudioSourceDeps): AudioSource {
 	let timeBuffer: Uint8Array<ArrayBuffer> | null = null;
 
 	let mode: AudioSourceMode = 'off';
+	// The last source and the last song asked for: slower answers to older requests are dropped.
+	let modeRequest = 0;
+	let loadRequest = 0;
 	let micStream: MediaStream | null = null;
 	let micNode: MediaStreamAudioSourceNode | null = null;
 
 	let audioEl: HTMLAudioElement | null = null;
+	// The element's one node, for its whole life: the browser refuses to make a second one.
 	let fileNode: MediaElementAudioSourceNode | null = null;
 	let objectUrl: string | null = null;
+	// Between play and pause, also when the song has ended meanwhile.
+	let wantsPlay = false;
+	let ended = false;
 
 	let peaks: WaveformPeak[] = [];
 	let fileDuration = 0;
 	let fileName: string | null = null;
-	// Retained so future tasks can re-bucket at different resolutions (e.g., canvas resize).
-	let decodedBuffer: AudioBuffer | null = null;
 	let region = { start: 0, end: 0 };
 	let loopRegion = false;
 
@@ -182,74 +227,108 @@ export function createAudioSource(deps: CreateAudioSourceDeps): AudioSource {
 	}
 
 	function detachSources(): void {
-		if (micNode) {
-			micNode.disconnect();
-			micNode = null;
+		micNode?.disconnect();
+		micNode = null;
+		for (const track of micStream?.getTracks() ?? []) {
+			track.onended = null;
+			track.stop();
 		}
-		if (micStream) {
-			for (const track of micStream.getTracks()) track.stop();
-			micStream = null;
-		}
-		if (fileNode) {
-			fileNode.disconnect();
-			fileNode = null;
-		}
+		micStream = null;
+		if (mode === 'file') fileNode?.disconnect();
 		// Tear down the analyser→destination link too. File mode connects it for
 		// audibility; without this, a later mic source would be routed to the
 		// speakers (feedback). The analyser still analyses its input with no output.
 		analyser?.disconnect();
+		mode = 'off';
 	}
 
-	async function setMode(next: AudioSourceMode): Promise<void> {
+	async function openMic(ctx: AudioContext, request: number): Promise<boolean> {
+		const mediaDevices = globalThis.navigator?.mediaDevices;
+		if (!mediaDevices?.getUserMedia) throw new Error('getUserMedia is not available');
+
+		let stream: MediaStream;
+		try {
+			stream = await mediaDevices.getUserMedia({ audio: true });
+		} catch (e) {
+			if (request !== modeRequest) return false;
+			throw e;
+		}
+		const close = () => stream.getTracks().forEach((track) => track.stop());
+		if (request !== modeRequest) {
+			close();
+			return false;
+		}
+
+		let node: MediaStreamAudioSourceNode;
+		try {
+			node = ctx.createMediaStreamSource(stream);
+		} catch (e) {
+			close();
+			throw e;
+		}
+
+		detachSources();
+		micStream = stream;
+		micNode = node;
+		micNode.connect(analyser as AnalyserNode); // NOT connected to destination
+		for (const track of stream.getTracks()) {
+			track.onended = () => {
+				detachSources();
+				deps.onMicEnded?.();
+			};
+		}
+		mode = 'mic';
+		return true;
+	}
+
+	async function setMode(next: AudioSourceMode): Promise<boolean> {
+		const request = ++modeRequest;
+		if (next === mode) return true; // in use already: only an open request is dropped
 		if (next === 'off') {
 			detachSources();
-			mode = 'off';
-			return;
+			return true;
 		}
 
 		const ctx = ensureContext();
-		await ctx.resume();
-		detachSources();
+		// Not awaited: before the first click on the page it does not settle. `play` waits.
+		void ctx.resume();
+		if (next === 'mic') return openMic(ctx, request);
 
-		if (next === 'mic') {
-			const mediaDevices = globalThis.navigator?.mediaDevices;
-			if (!mediaDevices?.getUserMedia) throw new Error('getUserMedia is not available');
-			micStream = await mediaDevices.getUserMedia({ audio: true });
-			micNode = ctx.createMediaStreamSource(micStream);
-			micNode.connect(analyser as AnalyserNode); // NOT connected to destination
-		} else {
-			// file
-			if (!audioEl) audioEl = new Audio();
-			if (!fileNode) fileNode = ctx.createMediaElementSource(audioEl);
-			fileNode.connect(analyser as AnalyserNode);
-			(analyser as AnalyserNode).connect(ctx.destination); // audible while tuning
-		}
-		mode = next;
+		detachSources();
+		if (!audioEl) audioEl = new Audio();
+		if (!fileNode) fileNode = ctx.createMediaElementSource(audioEl);
+		fileNode.connect(analyser as AnalyserNode);
+		(analyser as AnalyserNode).connect(ctx.destination); // audible while tuning
+		mode = 'file';
+		return true;
 	}
 
 	async function loadFile(file: File): Promise<void> {
-		fileName = file.name;
+		const request = ++loadRequest;
+		const ctx = ensureContext();
+		const decoded = await ctx.decodeAudioData(await file.arrayBuffer());
+		if (request !== loadRequest) return;
+
 		if (!audioEl) audioEl = new Audio();
-		if (objectUrl) URL.revokeObjectURL(objectUrl);
+		const previousUrl = objectUrl;
 		objectUrl = URL.createObjectURL(file);
 		audioEl.src = objectUrl;
+		if (previousUrl) URL.revokeObjectURL(previousUrl);
 
-		const ctx = ensureContext();
-		const arrayBuffer = await file.arrayBuffer();
-		try {
-			decodedBuffer = await ctx.decodeAudioData(arrayBuffer);
-			peaks = calculatePeaks(decodedBuffer, PEAK_BUCKETS);
-			fileDuration = decodedBuffer.duration;
-		} catch (e) {
-			decodedBuffer = null;
-			peaks = [];
-			fileDuration = 0;
-			fileName = null;
-			throw e;
-		}
+		peaks = calculatePeaks(decoded, PEAK_BUCKETS);
+		fileDuration = decoded.duration;
+		fileName = file.name;
+		region = { start: 0, end: fileDuration };
+		loopRegion = false;
+		ended = false;
+		// A new `src` pauses the element.
+		if (wantsPlay) play().catch(console.error);
 	}
 
 	function clearFile(): void {
+		loadRequest += 1;
+		wantsPlay = false;
+		ended = false;
 		if (objectUrl) {
 			URL.revokeObjectURL(objectUrl);
 			objectUrl = null;
@@ -261,7 +340,6 @@ export function createAudioSource(deps: CreateAudioSourceDeps): AudioSource {
 		peaks = [];
 		fileDuration = 0;
 		fileName = null;
-		decodedBuffer = null;
 		region = { start: 0, end: 0 };
 		loopRegion = false;
 	}
@@ -283,19 +361,27 @@ export function createAudioSource(deps: CreateAudioSourceDeps): AudioSource {
 	}
 
 	function seek(t: number): void {
-		if (!audioEl) return;
-		const max = fileDuration > 0 ? fileDuration : (audioEl.duration || 0);
-		audioEl.currentTime = Math.max(0, Math.min(t, max));
+		if (!audioEl || fileName === null) return;
+		audioEl.currentTime = Math.max(region.start, Math.min(t, region.end));
+		if (!ended) return;
+		ended = false;
+		// Still in playback: moved back from its end, the song goes on.
+		if (wantsPlay) play().catch(console.error);
 	}
 
 	function setRegion(start: number, end: number): void {
-		const max = fileDuration;
-		const clampedStart = Math.max(0, Math.min(start, max));
-		const clampedEnd = Math.max(0, Math.min(end, max));
-		region = {
-			start: Math.min(clampedStart, clampedEnd),
-			end: Math.max(clampedStart, clampedEnd)
-		};
+		const clamp = (t: number) => Math.max(0, Math.min(t, fileDuration));
+		const from = clamp(Math.min(start, end));
+		const to = Math.max(clamp(Math.max(start, end)), clamp(from + MIN_REGION_SEC));
+		const restingUntil = region.start + 0.001; // the element rounds its time
+		region = { start: Math.min(from, Math.max(0, to - MIN_REGION_SEC)), end: to };
+
+		// Play begins at the region's start: a song resting there moves with it, and one left
+		// before it is brought in.
+		if (!audioEl) return;
+		if (audioEl.currentTime <= restingUntil || audioEl.currentTime < region.start) {
+			audioEl.currentTime = region.start;
+		}
 	}
 
 	function getRegion(): { start: number; end: number } {
@@ -311,29 +397,53 @@ export function createAudioSource(deps: CreateAudioSourceDeps): AudioSource {
 	}
 
 	async function play(): Promise<void> {
+		if (!audioEl || fileName === null) return;
+		wantsPlay = true;
+		const { currentTime } = audioEl;
+		if (ended || currentTime < region.start || currentTime >= region.end) {
+			audioEl.currentTime = region.start;
+		}
+		ended = false;
 		if (audioContext) await audioContext.resume();
-		if (audioEl) await audioEl.play();
+		if (!wantsPlay) return; // paused, or removed, while the context was starting
+		try {
+			await audioEl.play();
+		} catch (e) {
+			// Interrupted by a pause or by a new song, or the browser wants a click first.
+			if (!['AbortError', 'NotAllowedError'].includes(errorName(e))) throw e;
+		}
 	}
 
 	function pause(): void {
+		wantsPlay = false;
 		audioEl?.pause();
 	}
 
 	function stop(): void {
-		detachSources();
-		audioEl?.pause();
-		mode = 'off';
+		pause();
+		ended = false;
+		if (audioEl) audioEl.currentTime = region.start;
+	}
+
+	function keepInRegion(): void {
+		if (!audioEl || !wantsPlay) return;
+		if (!ended && !audioEl.ended && audioEl.currentTime < region.end) return;
+		if (loopRegion) {
+			ended = false;
+			audioEl.currentTime = region.start;
+			if (audioEl.paused) play().catch(console.error);
+		} else if (!ended) {
+			ended = true;
+			audioEl.pause();
+		}
+	}
+
+	function hasEnded(): boolean {
+		return ended;
 	}
 
 	function readBars(): number[] {
 		if (mode === 'off' || !analyser || !buffer || !audioContext) return [];
-
-		// Region loop: if loop is on and playback has passed regionEnd, jump back.
-		if (loopRegion && audioEl && region.end > region.start) {
-			if (audioEl.currentTime >= region.end || audioEl.currentTime < region.start) {
-				audioEl.currentTime = region.start;
-			}
-		}
 
 		const cfg = deps.getConfig();
 		analyser.smoothingTimeConstant = cfg.smoothing;
@@ -388,6 +498,8 @@ export function createAudioSource(deps: CreateAudioSourceDeps): AudioSource {
 		play,
 		pause,
 		stop,
+		keepInRegion,
+		hasEnded,
 		readBars,
 		readLevel,
 		readZones,

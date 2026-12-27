@@ -23,22 +23,22 @@ describe('AudioLayerSection', () => {
 			layerKey: 'audioBars',
 			title: 'Audio Bars',
 			params: [],
-			inputHint: 'hint',
 			perRing
 		});
 		await userEvent.click(page.getByTestId('layer-toggle-audioBars'));
 		expect(animationState.layers.audioBars).toBe(true);
 	});
 
-	it('renders the audio-source select and the per-ring snippet', async () => {
+	it('holds the effect only: the audio source has its own block', async () => {
 		render(AudioLayerSection, {
 			layerKey: 'audioBars',
 			title: 'Audio Bars',
 			params: [],
-			inputHint: 'hint',
 			perRing
 		});
-		expect(page.getByLabelText('Audio source').query()).not.toBeNull();
 		await expect.element(page.getByText('per-ring marker')).toBeInTheDocument();
+		expect(document.querySelector('select')).toBeNull();
+		expect(document.querySelector('#audio-file-input')).toBeNull();
+		expect(page.getByRole('meter').query()).toBeNull();
 	});
 });

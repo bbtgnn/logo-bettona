@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAudioSource, reduceToBands, reduceToZones } from './audio-source';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAudioSource, micProblem, reduceToBands, reduceToZones } from './audio-source';
 
 describe('reduceToBands', () => {
 	it('returns an empty array for a non-positive ring count', () => {
@@ -191,13 +191,16 @@ describe('loadFile — waveform decoding', () => {
 
 	function stubFileMode() {
 		vi.stubGlobal('AudioContext', MockAudioContext);
-		vi.stubGlobal('Audio', class {
-			src = '';
-			currentTime = 0;
-			duration = 10;
-			play = vi.fn();
-			pause = vi.fn();
-		});
+		vi.stubGlobal(
+			'Audio',
+			class {
+				src = '';
+				currentTime = 0;
+				duration = 10;
+				play = vi.fn();
+				pause = vi.fn();
+			}
+		);
 		vi.stubGlobal('URL', {
 			createObjectURL: vi.fn(() => 'blob:fake'),
 			revokeObjectURL: vi.fn()
@@ -230,17 +233,27 @@ describe('loadFile — waveform decoding', () => {
 	});
 
 	it('throws on decodeAudioData failure and clears waveform state', async () => {
-		vi.stubGlobal('AudioContext', class extends MockAudioContext {
-			override decodeAudioData = vi.fn(async () => Promise.reject(new Error('decode error')));
-		});
-		vi.stubGlobal('Audio', class { src = ''; play = vi.fn(); pause = vi.fn(); });
+		vi.stubGlobal(
+			'AudioContext',
+			class extends MockAudioContext {
+				override decodeAudioData = vi.fn(async () => Promise.reject(new Error('decode error')));
+			}
+		);
+		vi.stubGlobal(
+			'Audio',
+			class {
+				src = '';
+				play = vi.fn();
+				pause = vi.fn();
+			}
+		);
 		vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() });
 
 		const source = createAudioSource({ getRingCount: () => 4, getConfig: () => config });
 		await source.setMode('file');
-		await expect(
-			source.loadFile(new File([new Uint8Array(100)], 'bad.mp3'))
-		).rejects.toThrow('decode error');
+		await expect(source.loadFile(new File([new Uint8Array(100)], 'bad.mp3'))).rejects.toThrow(
+			'decode error'
+		);
 
 		expect(source.getPeaks()).toEqual([]);
 		expect(source.getDuration()).toBe(0);
@@ -268,7 +281,14 @@ describe('setRegion edge cases', () => {
 
 	it('setRegion swaps start and end when start > end', async () => {
 		vi.stubGlobal('AudioContext', MockAudioContext);
-		vi.stubGlobal('Audio', class { src = ''; play = vi.fn(); pause = vi.fn(); });
+		vi.stubGlobal(
+			'Audio',
+			class {
+				src = '';
+				play = vi.fn();
+				pause = vi.fn();
+			}
+		);
 		vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() });
 
 		const source = createAudioSource({ getRingCount: () => 4, getConfig: () => config });
@@ -297,14 +317,21 @@ describe('seek and getCurrentTime', () => {
 	it('seek clamps to [0, duration] and writes audioEl.currentTime', async () => {
 		let ct = 0;
 		vi.stubGlobal('AudioContext', MockAudioContext);
-		vi.stubGlobal('Audio', class {
-			src = '';
-			get currentTime() { return ct; }
-			set currentTime(v: number) { ct = v; }
-			duration = 10;
-			play = vi.fn();
-			pause = vi.fn();
-		});
+		vi.stubGlobal(
+			'Audio',
+			class {
+				src = '';
+				get currentTime() {
+					return ct;
+				}
+				set currentTime(v: number) {
+					ct = v;
+				}
+				duration = 10;
+				play = vi.fn();
+				pause = vi.fn();
+			}
+		);
 		vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() });
 
 		const source = createAudioSource({ getRingCount: () => 4, getConfig: () => config });
@@ -345,7 +372,14 @@ describe('region and loop', () => {
 
 	it('setRegion clamps to [0, duration]', async () => {
 		vi.stubGlobal('AudioContext', MockAudioContext);
-		vi.stubGlobal('Audio', class { src = ''; play = vi.fn(); pause = vi.fn(); });
+		vi.stubGlobal(
+			'Audio',
+			class {
+				src = '';
+				play = vi.fn();
+				pause = vi.fn();
+			}
+		);
 		vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() });
 
 		const source = createAudioSource({ getRingCount: () => 4, getConfig: () => config });
@@ -357,51 +391,6 @@ describe('region and loop', () => {
 
 		source.setRegion(-5, 999); // both clamped
 		expect(source.getRegion()).toEqual({ start: 0, end: 5.0 });
-	});
-
-	it('readBars resets currentTime to regionStart when past regionEnd with loop on', async () => {
-		let ct = 3.5;
-		vi.stubGlobal('AudioContext', MockAudioContext);
-		vi.stubGlobal('Audio', class {
-			src = '';
-			get currentTime() { return ct; }
-			set currentTime(v: number) { ct = v; }
-			play = vi.fn();
-			pause = vi.fn();
-		});
-		vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() });
-
-		const source = createAudioSource({ getRingCount: () => 4, getConfig: () => config });
-		await source.setMode('file');
-		await source.loadFile(new File([new Uint8Array(100)], 't.mp3'));
-
-		source.setRegion(1.0, 3.0);
-		source.setLoopRegion(true);
-		// ct = 3.5 >= regionEnd = 3.0 → should reset to regionStart = 1.0
-		source.readBars();
-		expect(ct).toBe(1.0);
-	});
-
-	it('readBars does NOT reset currentTime when loop is off', async () => {
-		let ct = 3.5;
-		vi.stubGlobal('AudioContext', MockAudioContext);
-		vi.stubGlobal('Audio', class {
-			src = '';
-			get currentTime() { return ct; }
-			set currentTime(v: number) { ct = v; }
-			play = vi.fn();
-			pause = vi.fn();
-		});
-		vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() });
-
-		const source = createAudioSource({ getRingCount: () => 4, getConfig: () => config });
-		await source.setMode('file');
-		await source.loadFile(new File([new Uint8Array(100)], 't.mp3'));
-
-		source.setRegion(1.0, 3.0);
-		source.setLoopRegion(false);
-		source.readBars();
-		expect(ct).toBe(3.5); // unchanged
 	});
 });
 
@@ -440,5 +429,434 @@ describe('reduceToZones', () => {
 		const zones = reduceToZones(freq, 48000, 2048, 1);
 		expect(zones.bass).toBeGreaterThan(0);
 		expect(zones.treble).toBe(0);
+	});
+});
+
+class MockAudio {
+	src = '';
+	currentTime = 0;
+	paused = true;
+	ended = false;
+	play = vi.fn(async () => {
+		this.paused = false;
+		this.ended = false;
+	});
+	pause = vi.fn(() => {
+		this.paused = true;
+	});
+}
+
+function mockTrack() {
+	return { stop: vi.fn(), onended: null as (() => void) | null };
+}
+
+describe('one source that survives Stop, a refusal and a broken file', () => {
+	let ctx: MockAudioContext;
+	let el: MockAudio;
+	let fileNode: MockSourceNode;
+	let track: ReturnType<typeof mockTrack>;
+	let stream: MediaStream;
+	let seconds: number;
+	const getUserMedia = vi.fn<() => Promise<MediaStream>>();
+	const onMicEnded = vi.fn();
+
+	const streamOf = (t: ReturnType<typeof mockTrack>) =>
+		({ getTracks: () => [t] }) as unknown as MediaStream;
+	const song = (name = 'brano.mp3') => new File([new Uint8Array(100)], name);
+	const make = () =>
+		createAudioSource({ getRingCount: () => 4, getConfig: () => config, onMicEnded });
+
+	async function withSong(duration: number) {
+		seconds = duration;
+		const source = make();
+		await source.loadFile(song());
+		return source;
+	}
+
+	beforeEach(() => {
+		ctx = new MockAudioContext();
+		el = new MockAudio();
+		fileNode = new MockSourceNode();
+		track = mockTrack();
+		stream = streamOf(track);
+		seconds = 5;
+		ctx.createMediaElementSource = vi.fn(() => fileNode);
+		ctx.decodeAudioData = vi.fn(
+			async () =>
+				({
+					duration: seconds,
+					getChannelData: () => new Float32Array(2400)
+				}) as unknown as AudioBuffer
+		);
+		getUserMedia.mockReset().mockImplementation(async () => stream);
+		onMicEnded.mockReset();
+		// A constructor that returns an object makes `new` yield that object.
+		vi.stubGlobal('AudioContext', function () {
+			return ctx;
+		});
+		vi.stubGlobal('Audio', function () {
+			return el;
+		});
+		vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+		let made = 0;
+		vi.stubGlobal('URL', {
+			createObjectURL: vi.fn(() => `blob:${++made}`),
+			revokeObjectURL: vi.fn()
+		});
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('File → Demo → File keeps the same element node', async () => {
+		const source = await withSong(5);
+		await source.setMode('file');
+		await source.setMode('off');
+		await source.setMode('file');
+		expect(ctx.createMediaElementSource).toHaveBeenCalledOnce();
+		expect(fileNode.connect).toHaveBeenCalledTimes(2);
+	});
+
+	it('Stop keeps the microphone open', async () => {
+		const source = make();
+		await source.setMode('mic');
+		source.stop();
+		expect(track.stop).not.toHaveBeenCalled();
+		expect(source.readBars()).toHaveLength(4);
+	});
+
+	it('Stop keeps the song connected and audible', async () => {
+		const source = await withSong(5);
+		await source.setMode('file');
+		source.stop();
+		expect(fileNode.disconnect).not.toHaveBeenCalled();
+		expect(ctx.analyser.disconnect).not.toHaveBeenCalledWith(ctx.destination);
+		expect(source.readBars()).toHaveLength(4);
+	});
+
+	it('a refused microphone leaves the source in use connected', async () => {
+		const source = await withSong(5);
+		await source.setMode('file');
+		ctx.analyser.disconnect.mockClear();
+		getUserMedia.mockRejectedValueOnce(new DOMException('no', 'NotAllowedError'));
+		await expect(source.setMode('mic')).rejects.toThrow();
+		expect(fileNode.disconnect).not.toHaveBeenCalled();
+		expect(ctx.analyser.disconnect).not.toHaveBeenCalled();
+		expect(source.readBars()).toHaveLength(4);
+	});
+
+	it('a microphone the audio graph rejects is closed, and the source in use stays', async () => {
+		const source = await withSong(5);
+		await source.setMode('file');
+		ctx.createMediaStreamSource.mockImplementationOnce(() => {
+			throw new DOMException('sample rate', 'NotSupportedError');
+		});
+		await expect(source.setMode('mic')).rejects.toThrow();
+		expect(track.stop).toHaveBeenCalledOnce();
+		expect(fileNode.disconnect).not.toHaveBeenCalled();
+	});
+
+	it('a late permission does not replace a later choice', async () => {
+		const answer = Promise.withResolvers<MediaStream>();
+		getUserMedia.mockReturnValueOnce(answer.promise);
+		const source = make();
+		const mic = source.setMode('mic');
+		await source.setMode('off');
+		answer.resolve(stream);
+		expect(await mic).toBe(false);
+		expect(track.stop).toHaveBeenCalledOnce();
+		expect(source.readBars()).toEqual([]);
+	});
+
+	it('choosing the source in use again drops the open request, and reconnects nothing', async () => {
+		const source = await withSong(5);
+		await source.setMode('file');
+		const answer = Promise.withResolvers<MediaStream>();
+		getUserMedia.mockReturnValueOnce(answer.promise);
+		const mic = source.setMode('mic');
+		expect(await source.setMode('file')).toBe(true);
+		answer.resolve(stream);
+		expect(await mic).toBe(false);
+		expect(track.stop).toHaveBeenCalledOnce();
+		expect(fileNode.disconnect).not.toHaveBeenCalled();
+
+		track.stop.mockClear();
+		await source.setMode('mic');
+		getUserMedia.mockClear();
+		expect(await source.setMode('mic')).toBe(true);
+		expect(getUserMedia).not.toHaveBeenCalled();
+		expect(track.stop).not.toHaveBeenCalled();
+	});
+
+	it('a late refusal does not disturb a later choice', async () => {
+		const answer = Promise.withResolvers<MediaStream>();
+		getUserMedia.mockReturnValueOnce(answer.promise);
+		const source = make();
+		const mic = source.setMode('mic');
+		expect(await source.setMode('off')).toBe(true);
+		answer.reject(new DOMException('no', 'NotAllowedError'));
+		expect(await mic).toBe(false);
+	});
+
+	it('choosing a source does not wait for a context that needs a click', async () => {
+		ctx.resume = vi.fn(() => new Promise<void>(() => {}));
+		const source = make();
+		expect(await source.setMode('mic')).toBe(true);
+		expect(await source.setMode('file')).toBe(true);
+	});
+
+	it('says when the microphone goes away', async () => {
+		const source = make();
+		await source.setMode('mic');
+		track.onended?.();
+		expect(onMicEnded).toHaveBeenCalledOnce();
+		expect(source.readBars()).toEqual([]);
+	});
+
+	it('closing the microphone ourselves is not going away', async () => {
+		const source = make();
+		await source.setMode('mic');
+		await source.setMode('off');
+		expect(track.stop).toHaveBeenCalledOnce();
+		track.onended?.();
+		expect(onMicEnded).not.toHaveBeenCalled();
+	});
+
+	it('a file that does not decode leaves the song in use', async () => {
+		const source = await withSong(5);
+		source.setRegion(1, 3);
+		const peaks = source.getPeaks();
+		ctx.decodeAudioData.mockRejectedValueOnce(new Error('decode error'));
+		await expect(source.loadFile(song('rotto.mp3'))).rejects.toThrow('decode error');
+		expect(source.getFileName()).toBe('brano.mp3');
+		expect(source.getDuration()).toBe(5);
+		expect(source.getPeaks()).toBe(peaks);
+		expect(source.getRegion()).toEqual({ start: 1, end: 3 });
+		expect(el.src).toBe('blob:1');
+		expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+	});
+
+	it('a slow file does not replace one chosen after it, nor come back after Remove', async () => {
+		const source = await withSong(5);
+		const slow = Promise.withResolvers<AudioBuffer>();
+		ctx.decodeAudioData.mockReturnValueOnce(slow.promise);
+		const first = source.loadFile(song('lento.mp3'));
+		await source.loadFile(song('rapido.mp3'));
+		slow.resolve({ duration: 9, getChannelData: () => new Float32Array(10) } as never);
+		await first;
+		expect(source.getFileName()).toBe('rapido.mp3');
+		expect(source.getDuration()).toBe(5);
+
+		const late = Promise.withResolvers<AudioBuffer>();
+		ctx.decodeAudioData.mockReturnValueOnce(late.promise);
+		const removed = source.loadFile(song('tardi.mp3'));
+		source.clearFile();
+		late.resolve({ duration: 9, getChannelData: () => new Float32Array(10) } as never);
+		await removed;
+		expect(source.getFileName()).toBeNull();
+		expect(source.getDuration()).toBe(0);
+	});
+
+	it('a new song has its whole length as region', async () => {
+		const source = await withSong(5);
+		expect(source.getRegion()).toEqual({ start: 0, end: 5 });
+		expect(source.isLoopRegion()).toBe(false);
+
+		source.setRegion(1, 3);
+		source.setLoopRegion(true);
+		seconds = 8;
+		await source.loadFile(song('altro.mp3'));
+		expect(source.getRegion()).toEqual({ start: 0, end: 8 });
+		expect(source.isLoopRegion()).toBe(false);
+	});
+
+	it('a song that was playing goes on with the new one', async () => {
+		const source = await withSong(5);
+		await source.play();
+		el.play.mockClear();
+		await source.loadFile(song('altro.mp3'));
+		await vi.waitFor(() => expect(el.play).toHaveBeenCalledOnce());
+
+		source.pause();
+		el.play.mockClear();
+		await source.loadFile(song('terzo.mp3'));
+		await Promise.resolve();
+		expect(el.play).not.toHaveBeenCalled();
+	});
+
+	it('play without a song does nothing', async () => {
+		const source = make();
+		await source.setMode('file');
+		await source.play();
+		expect(el.play).not.toHaveBeenCalled();
+	});
+
+	it('plays only the region', async () => {
+		const source = await withSong(5);
+		source.setRegion(1, 3);
+		el.currentTime = 0;
+		await source.play();
+		expect(el.currentTime).toBe(1);
+
+		el.currentTime = 2.9;
+		source.keepInRegion();
+		expect(el.paused).toBe(false);
+
+		el.currentTime = 3;
+		source.keepInRegion();
+		expect(el.paused).toBe(true);
+		expect(source.hasEnded()).toBe(true);
+
+		await source.play();
+		expect(el.currentTime).toBe(1);
+		expect(el.paused).toBe(false);
+		expect(source.hasEnded()).toBe(false);
+
+		source.setLoopRegion(true);
+		el.currentTime = 3;
+		source.keepInRegion();
+		expect(el.currentTime).toBe(1);
+		expect(el.paused).toBe(false);
+		expect(source.hasEnded()).toBe(false);
+
+		source.seek(4);
+		expect(el.currentTime).toBe(3);
+		source.seek(0);
+		expect(el.currentTime).toBe(1);
+
+		el.currentTime = 2;
+		source.stop();
+		expect(el.paused).toBe(true);
+		expect(el.currentTime).toBe(1);
+	});
+
+	it('Pausa, then Play, goes on from the same point', async () => {
+		const source = await withSong(5);
+		await source.play();
+		el.currentTime = 2;
+		source.pause();
+		await source.play();
+		expect(el.currentTime).toBe(2);
+	});
+
+	it('a song at its own end counts as the end of the region', async () => {
+		const source = await withSong(5);
+		await source.play();
+		el.currentTime = 4.99;
+		el.ended = true;
+		el.paused = true;
+		source.keepInRegion();
+		expect(source.hasEnded()).toBe(true);
+
+		await source.play();
+		source.setLoopRegion(true);
+		el.currentTime = 4.99;
+		el.ended = true;
+		el.paused = true;
+		source.keepInRegion();
+		expect(el.currentTime).toBe(0);
+		await vi.waitFor(() => expect(el.paused).toBe(false));
+	});
+
+	it('a paused song is not started by the region', async () => {
+		const source = await withSong(5);
+		await source.play();
+		source.setLoopRegion(true);
+		source.pause();
+		el.currentTime = 5;
+		el.play.mockClear();
+		source.keepInRegion();
+		expect(el.currentTime).toBe(5);
+		expect(el.play).not.toHaveBeenCalled();
+	});
+
+	it('stop, seek and a new song forget the end', async () => {
+		const source = await withSong(5);
+		const end = async () => {
+			await source.play();
+			el.currentTime = 5;
+			source.keepInRegion();
+			expect(source.hasEnded()).toBe(true);
+		};
+		await end();
+		source.stop();
+		expect(source.hasEnded()).toBe(false);
+		await end();
+		source.seek(2);
+		expect(source.hasEnded()).toBe(false);
+		await end();
+		await source.loadFile(song('altro.mp3'));
+		expect(source.hasEnded()).toBe(false);
+	});
+
+	it('moving back a song that ended during playback plays it again', async () => {
+		const source = await withSong(5);
+		await source.play();
+		el.currentTime = 5;
+		source.keepInRegion();
+		source.seek(2);
+		await vi.waitFor(() => expect(el.paused).toBe(false));
+		expect(el.currentTime).toBe(2);
+	});
+
+	it('the playhead follows the region: resting at its start, or left before it', async () => {
+		const source = await withSong(5);
+		source.setRegion(1, 3);
+		expect(el.currentTime).toBe(1);
+		source.setRegion(0.5, 3);
+		expect(el.currentTime).toBe(0.5);
+		el.currentTime = 2;
+		source.setRegion(1, 3);
+		expect(el.currentTime).toBe(2);
+		source.setRegion(2.5, 3);
+		expect(el.currentTime).toBe(2.5);
+	});
+
+	it('a region is never empty', async () => {
+		const source = await withSong(5);
+		source.setRegion(2, 2);
+		expect(source.getRegion()).toEqual({ start: 2, end: 2.1 });
+		source.setRegion(5, 5);
+		expect(source.getRegion()).toEqual({ start: 4.9, end: 5 });
+	});
+
+	it('an interrupted play is not an error', async () => {
+		const source = await withSong(5);
+		el.play.mockRejectedValueOnce(new DOMException('pause', 'AbortError'));
+		await expect(source.play()).resolves.toBeUndefined();
+		// The browser asks for a click first.
+		el.play.mockRejectedValueOnce(new DOMException('click', 'NotAllowedError'));
+		await expect(source.play()).resolves.toBeUndefined();
+		el.play.mockRejectedValueOnce(new DOMException('format', 'NotSupportedError'));
+		await expect(source.play()).rejects.toThrow('format');
+	});
+
+	it('Pausa right after Play leaves the song silent', async () => {
+		const source = await withSong(5);
+		const resumed = Promise.withResolvers<void>();
+		ctx.resume = vi.fn(() => resumed.promise);
+		const playing = source.play();
+		source.pause();
+		resumed.resolve();
+		await playing;
+		expect(el.play).not.toHaveBeenCalled();
+	});
+});
+
+describe('micProblem', () => {
+	it.each([
+		['NotAllowedError', 'denied'],
+		['SecurityError', 'denied'],
+		['NotFoundError', 'missing'],
+		['OverconstrainedError', 'missing'],
+		['NotReadableError', 'failed']
+	])('%s → %s', (name, problem) => {
+		expect(micProblem(new DOMException('x', name))).toBe(problem);
+	});
+
+	it('anything else is a microphone that does not start', () => {
+		expect(micProblem(new Error('x'))).toBe('failed');
+		expect(micProblem(undefined)).toBe('failed');
 	});
 });

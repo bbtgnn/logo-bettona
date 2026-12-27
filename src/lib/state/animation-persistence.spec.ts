@@ -15,7 +15,8 @@ describe('animation persistence', () => {
 			durationSec: 8,
 			fps: 25,
 			loop: true,
-			alternate: true
+			alternate: true,
+			audioFileName: 'brano.mp3'
 		};
 		expect(normalizeAnimationState(serializeAnimationState(s))).toEqual(s);
 	});
@@ -30,10 +31,29 @@ describe('animation persistence', () => {
 		for (const k of ['isPlaying', 'isPaused', 'progress', 'elapsedMs'])
 			expect(saved).not.toHaveProperty(k);
 	});
-	it('restores microphone and file sources as demo', () => {
-		expect(normalizeAnimationState({ audioSource: 'mic' }).audioSource).toBe('demo');
-		expect(normalizeAnimationState({ audioSource: 'file' }).audioSource).toBe('demo');
-		expect(normalizeAnimationState({ audioSource: 'off' }).audioSource).toBe('off');
+	it.each(['mic', 'file'])('brings %s back as chosen, but not ready', (audioSource) => {
+		expect(normalizeAnimationState({ audioSource })).toMatchObject({
+			audioSource,
+			audioReady: false
+		});
+	});
+	it.each(['off', 'x', undefined])('brings %s back as Demo, ready', (audioSource) => {
+		expect(normalizeAnimationState({ audioSource })).toMatchObject({
+			audioSource: 'demo',
+			audioReady: true
+		});
+	});
+	it('saves the name of the song, and not whether the source is ready', () => {
+		const saved = serializeAnimationState({
+			...structuredClone(D),
+			audioSource: 'file',
+			audioFileName: 'brano.mp3'
+		});
+		expect(saved.audioFileName).toBe('brano.mp3');
+		expect(saved).not.toHaveProperty('audioReady');
+		expect(normalizeAnimationState(saved).audioFileName).toBe('brano.mp3');
+		expect(normalizeAnimationState({ audioFileName: 3 }).audioFileName).toBeNull();
+		expect(normalizeAnimationState({}).audioFileName).toBeNull();
 	});
 	it('resets playback state even when it was stored', () => {
 		const s = normalizeAnimationState({
@@ -64,8 +84,9 @@ describe('animation persistence', () => {
 		expect(normalizeAnimationState('x')).toEqual(D);
 	});
 	it('leaves the audio source out of the undo projection', () => {
-		const projected = historyAnimationState({ ...structuredClone(D), audioSource: 'off' });
-		expect(projected).not.toHaveProperty('audioSource');
+		const projected = historyAnimationState({ ...structuredClone(D), audioSource: 'file' });
+		for (const k of ['audioSource', 'audioFileName', 'audioReady'])
+			expect(projected).not.toHaveProperty(k);
 		expect(projected.durationSec).toBe(D.durationSec);
 	});
 });

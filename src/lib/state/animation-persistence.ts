@@ -6,8 +6,8 @@ import { isRecord } from './persisted-codec';
 /**
  * What of the animation state is saved between visits (and what of it undo covers), and
  * how saved data is turned back into a valid state. Playback (isPlaying, isPaused,
- * progress, elapsedMs) is never saved, and a microphone or file source comes back as
- * Demo: the permission and the file cannot be restored.
+ * progress, elapsedMs) is never saved. A microphone or file source comes back as chosen
+ * but not ready: the permission and the song cannot be restored, only the song's name.
  */
 
 export const ALLOWED_FPS = [25, 30, 50, 60] as const;
@@ -40,6 +40,8 @@ export const DEFAULT_ANIMATION_STATE: AnimationState = {
 	audioBars: DEFAULT_AUDIO_BARS_CONFIG,
 	audioZones: DEFAULT_AUDIO_ZONES_CONFIG,
 	audioSource: 'demo',
+	audioFileName: null,
+	audioReady: true,
 	dataSeries: DEFAULT_DATA_SERIES_CONFIG,
 	durationSec: 3,
 	fps: 30,
@@ -54,6 +56,7 @@ export type PersistedAnimationState = Pick<
 	| 'audioBars'
 	| 'audioZones'
 	| 'audioSource'
+	| 'audioFileName'
 	| 'dataSeries'
 	| 'durationSec'
 	| 'fps'
@@ -83,6 +86,7 @@ export function serializeAnimationState(state: AnimationState): PersistedAnimati
 		audioBars: state.audioBars,
 		audioZones: state.audioZones,
 		audioSource: state.audioSource,
+		audioFileName: state.audioFileName,
 		dataSeries: state.dataSeries,
 		durationSec: state.durationSec,
 		fps: state.fps,
@@ -92,12 +96,12 @@ export function serializeAnimationState(state: AnimationState): PersistedAnimati
 }
 
 /**
- * What undo records and puts back: the saved fields except the audio source, which
- * stays out of undo (a microphone permission or a loaded file cannot be put back).
+ * What undo records and puts back: the saved fields except the audio source and its song,
+ * which stay out of undo (a microphone permission or a loaded file cannot be put back).
  */
 export function historyAnimationState(
 	state: AnimationState
-): Omit<PersistedAnimationState, 'audioSource'> {
+): Omit<PersistedAnimationState, 'audioSource' | 'audioFileName'> {
 	return {
 		layers: state.layers,
 		audioBars: state.audioBars,
@@ -151,8 +155,7 @@ function normalizeDataSeries(value: unknown): DataSeriesConfig {
 }
 
 function normalizeAudioSource(value: unknown): AnimationState['audioSource'] {
-	// Microphone permission and loaded files do not survive a reload: back to Demo.
-	return value === 'off' ? 'off' : 'demo';
+	return value === 'mic' || value === 'file' ? value : 'demo';
 }
 
 /** Saved data → a valid animation state, always stopped at the start of the timeline. */
@@ -160,6 +163,7 @@ export function normalizeAnimationState(data: unknown): AnimationState {
 	const d = isRecord(data) ? data : {};
 	const layers = isRecord(d.layers) ? d.layers : {};
 	const L = DEFAULT_ANIMATION_STATE.layers;
+	const audioSource = normalizeAudioSource(d.audioSource);
 	return {
 		layers: {
 			audioBars: booleanOr(layers.audioBars, L.audioBars),
@@ -172,7 +176,9 @@ export function normalizeAnimationState(data: unknown): AnimationState {
 		progress: 0,
 		audioBars: normalizeAudioBars(d.audioBars),
 		audioZones: normalizeAudioZones(d.audioZones),
-		audioSource: normalizeAudioSource(d.audioSource),
+		audioSource,
+		audioFileName: typeof d.audioFileName === 'string' ? d.audioFileName : null,
+		audioReady: audioSource === 'demo',
 		dataSeries: normalizeDataSeries(d.dataSeries),
 		durationSec: typeof d.durationSec === 'number' ? sanitizeDurationSec(d.durationSec) : 3,
 		fps: typeof d.fps === 'number' ? sanitizeFps(d.fps) : 30,

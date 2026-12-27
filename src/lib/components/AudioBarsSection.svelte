@@ -15,12 +15,7 @@
 	});
 </script>
 
-<AudioLayerSection
-	layerKey="audioBars"
-	title={m.animate_layer_audio_bars()}
-	params={barsParams}
-	inputHint={m.animate_input_hint_bars()}
->
+<AudioLayerSection layerKey="audioBars" title={m.animate_layer_audio_bars()} params={barsParams}>
 	{#snippet perRing()}
 		<div class="flex flex-col gap-1">
 			<p class="text-[11px] font-medium text-muted-foreground">{m.animate_wave_per_ring()}</p>

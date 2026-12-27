@@ -4,6 +4,7 @@ import {
 	timeFromX,
 	yFromValue,
 	valueFromY,
+	formatMinutes,
 	formatSeconds,
 	snapProgressToFps,
 	formatTimecode,
@@ -49,6 +50,17 @@ describe('formatSeconds', () => {
 	});
 	it('rounds to one decimal', () => {
 		expect(formatSeconds(1.234)).toBe('1.2s');
+	});
+});
+
+describe('formatMinutes', () => {
+	it.each([
+		[0, '0:00'],
+		[9.9, '0:09'],
+		[60, '1:00'],
+		[151, '2:31']
+	])('%s s → %s', (seconds, text) => {
+		expect(formatMinutes(seconds)).toBe(text);
 	});
 });
 
