@@ -1,136 +1,196 @@
 import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { switchLocale } from '$lib/state/locale.svelte';
 
 const animApi = vi.hoisted(() => ({
-	animationState: { isPlaying: false, audioSource: 'file' as const },
-	togglePlay: vi.fn(),
+	loadAudioFile: vi.fn<(file: File) => Promise<void>>(async () => {}),
+	clearAudioFile: vi.fn(),
 	audioSource: {
-		loadFile: vi.fn(async () => {}),
-		clearFile: vi.fn(),
-		play: vi.fn(async () => {}),
-		pause: vi.fn(),
 		getPeaks: vi.fn(() => [] as { min: number; max: number }[]),
 		getDuration: vi.fn(() => 0),
-		getFileName: vi.fn(() => null as string | null),
 		getCurrentTime: vi.fn(() => 0),
 		seek: vi.fn(),
 		setRegion: vi.fn(),
 		getRegion: vi.fn(() => ({ start: 0, end: 0 })),
 		setLoopRegion: vi.fn(),
-		isLoopRegion: vi.fn(() => false),
-		readLevel: vi.fn(() => 0)
+		isLoopRegion: vi.fn(() => false)
 	}
 }));
 
-vi.mock('$lib/state/animation', () => animApi);
+// The state is the real one: the panel follows it. What touches the audio is replaced.
+vi.mock('$lib/state/animation', async (original) => ({
+	...(await original<typeof import('$lib/state/animation')>()),
+	...animApi
+}));
 
+import { animationState } from '$lib/state/animation';
 import AudioFilePanel from './AudioFilePanel.svelte';
+
+const advanced = page.getByTestId('audio-advanced-toggle');
+const canvas = () => document.querySelector('canvas');
+
+function songLoaded(name = 'brano.mp3', seconds = 151, region = { start: 0, end: seconds }) {
+	animApi.audioSource.getDuration.mockReturnValue(seconds);
+	animApi.audioSource.getRegion.mockReturnValue(region);
+	Object.assign(animationState, { audioFileName: name, audioReady: true });
+}
+
+async function choose(file: File) {
+	await userEvent.upload(page.elementLocator(document.querySelector('#audio-file-input')!), file);
+}
 
 describe('AudioFilePanel', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		animApi.animationState.isPlaying = false;
-		animApi.audioSource.getFileName.mockReturnValue(null);
+		switchLocale('en');
+		Object.assign(animationState, {
+			audioSource: 'file',
+			audioReady: false,
+			audioFileName: null
+		});
+		animApi.loadAudioFile.mockReset().mockResolvedValue();
 		animApi.audioSource.getDuration.mockReturnValue(0);
 		animApi.audioSource.getPeaks.mockReturnValue([]);
+		animApi.audioSource.getRegion.mockReturnValue({ start: 0, end: 0 });
 	});
 
 	it('shows drop zone with "browse" affordance when no file loaded', async () => {
 		render(AudioFilePanel);
 		await expect.element(page.getByText(/drop audio file|browse/i)).toBeInTheDocument();
+		expect(page.getByText(/again: after a reload/).query()).toBeNull();
 	});
 
-	it('file input calls loadFile when a file is selected', async () => {
+	it('loads the chosen file and then shows it, without a remount', async () => {
+		animApi.loadAudioFile.mockImplementation(async (file) => songLoaded(file.name));
 		render(AudioFilePanel);
-		const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
-		expect(fileInput).toBeTruthy();
-		const fakeFile = new File([''], 'bettona.mp3', { type: 'audio/mpeg' });
-		Object.defineProperty(fileInput, 'files', { value: [fakeFile], configurable: true });
-		fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-		await vi.waitFor(() => expect(animApi.audioSource.loadFile).toHaveBeenCalledWith(fakeFile));
+		await choose(new File(['x'], 'bettona.mp3', { type: 'audio/mpeg' }));
+		expect(animApi.loadAudioFile.mock.calls[0][0].name).toBe('bettona.mp3');
+		await expect.element(page.getByTestId('audio-song')).toHaveTextContent('bettona.mp3 · 2:31');
 	});
 
-	it('shows filename and duration once file is loaded', async () => {
-		animApi.audioSource.getFileName.mockReturnValue('bettona.mp3');
-		animApi.audioSource.getDuration.mockReturnValue(12.4);
+	it('after a reload asks for the same song', async () => {
+		animationState.audioFileName = 'brano.mp3';
 		render(AudioFilePanel);
-		await expect.element(page.getByText('bettona.mp3')).toBeInTheDocument();
-		await expect.element(page.getByText(/12\.4\s*s/)).toBeInTheDocument();
+		const ask = page.getByText(/Choose “brano\.mp3” again/);
+		await expect.element(ask).toBeInTheDocument();
+		const zone = page.getByText(/drop audio file/i).element();
+		expect(ask.element().compareDocumentPosition(zone)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 	});
 
-	it('reveals loaded state after loadFile resolves (no remount)', async () => {
-		// getFileName starts null; loadFile flips it to a name, mimicking the real
-		// closure-backed source. The loaded UI must appear without re-rendering.
-		animApi.audioSource.loadFile.mockImplementation(async () => {
-			animApi.audioSource.getFileName.mockReturnValue('bettona.mp3');
-			animApi.audioSource.getDuration.mockReturnValue(7.7);
-		});
+	it('shows name and length of the song, and that Play is in the timeline', async () => {
+		songLoaded();
 		render(AudioFilePanel);
-		const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
-		const fakeFile = new File([''], 'bettona.mp3', { type: 'audio/mpeg' });
-		Object.defineProperty(fileInput, 'files', { value: [fakeFile], configurable: true });
-		fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-		await expect.element(page.getByText('bettona.mp3')).toBeInTheDocument();
+		await expect.element(page.getByTestId('audio-song')).toHaveTextContent('brano.mp3 · 2:31');
+		await expect.element(page.getByRole('button', { name: 'Replace' })).toBeInTheDocument();
+		await expect
+			.element(page.getByText('Press Play in the timeline to hear it.'))
+			.toBeInTheDocument();
+		expect(page.getByRole('button', { name: /^(play|pause)$/i }).query()).toBeNull();
 	});
 
-	it('Play calls audioSource.play() and togglePlay when not already playing', async () => {
-		animApi.audioSource.getFileName.mockReturnValue('bettona.mp3');
-		animApi.audioSource.getDuration.mockReturnValue(5.0);
+	it('Remove forgets the song', async () => {
+		songLoaded();
 		render(AudioFilePanel);
-		await userEvent.click(page.getByRole('button', { name: /^play$/i }));
-		expect(animApi.audioSource.play).toHaveBeenCalledOnce();
-		expect(animApi.togglePlay).toHaveBeenCalledOnce();
+		await userEvent.click(page.getByRole('button', { name: 'Remove' }));
+		expect(animApi.clearAudioFile).toHaveBeenCalledOnce();
 	});
 
-	it('Pause calls audioSource.pause() and togglePlay when already playing', async () => {
-		animApi.animationState.isPlaying = true;
-		animApi.audioSource.getFileName.mockReturnValue('bettona.mp3');
-		animApi.audioSource.getDuration.mockReturnValue(5.0);
+	it('a failed Replace says so and keeps the song', async () => {
+		songLoaded();
+		animApi.loadAudioFile.mockRejectedValueOnce(new Error('decode'));
 		render(AudioFilePanel);
-		await userEvent.click(page.getByRole('button', { name: /pause/i }));
-		expect(animApi.audioSource.pause).toHaveBeenCalledOnce();
-		expect(animApi.togglePlay).toHaveBeenCalledOnce();
+		await choose(new File(['x'], 'rotto.mp3'));
+		await expect.element(page.getByRole('alert')).toHaveTextContent(/Could not decode audio/);
+		await expect.element(page.getByTestId('audio-song')).toHaveTextContent('brano.mp3 · 2:31');
+		await choose(new File(['y'], 'buono.mp3'));
+		await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
 	});
 
-	it('loop toggle calls setLoopRegion with toggled value', async () => {
-		animApi.audioSource.getFileName.mockReturnValue('bettona.mp3');
-		animApi.audioSource.getDuration.mockReturnValue(5.0);
+	it('the error of a file replaced by a later choice is not shown', async () => {
+		const slow = Promise.withResolvers<void>();
+		animApi.loadAudioFile.mockReturnValueOnce(slow.promise);
 		render(AudioFilePanel);
-		const checkbox = page.getByRole('checkbox', { name: /loop/i });
-		await userEvent.click(checkbox);
+		await choose(new File(['x'], 'rotto.mp3'));
+		await choose(new File(['y'], 'buono.mp3'));
+		slow.reject(new Error('decode'));
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(page.getByRole('alert').query()).toBeNull();
+	});
+
+	it('empties the input after each choice, so the same file can be chosen again', async () => {
+		render(AudioFilePanel);
+		await choose(new File(['x'], 'brano.mp3'));
+		await vi.waitFor(() => expect(animApi.loadAudioFile).toHaveBeenCalledOnce());
+		expect(document.querySelector<HTMLInputElement>('#audio-file-input')!.value).toBe('');
+	});
+
+	it('Advanced holds waveform and region, closed while the song is whole', async () => {
+		songLoaded('brano.mp3', 5);
+		render(AudioFilePanel);
+		await expect.element(advanced).toHaveTextContent('Advanced');
+		await expect.element(page.getByTestId('audio-region-start')).not.toBeVisible();
+		expect(canvas()?.checkVisibility()).toBe(false);
+		await userEvent.click(advanced);
+		await expect.element(page.getByTestId('audio-region-start')).toBeVisible();
+		expect(canvas()?.checkVisibility()).toBe(true);
+	});
+
+	it('Advanced is open when only a part of the song is heard', async () => {
+		songLoaded('brano.mp3', 5, { start: 1, end: 3 });
+		render(AudioFilePanel);
+		await expect.element(page.getByTestId('audio-region-start')).toHaveValue(1);
+		await expect.element(page.getByTestId('audio-region-length')).toHaveValue(2);
+		await expect.element(page.getByTestId('audio-region-start')).toBeVisible();
+	});
+
+	it('Start moves the region, Length changes its end', async () => {
+		songLoaded('brano.mp3', 5, { start: 0, end: 2 });
+		render(AudioFilePanel);
+		const start = page.getByLabelText('Start (s)');
+		await userEvent.fill(start, '1');
+		await userEvent.keyboard('{Enter}');
+		expect(animApi.audioSource.setRegion).toHaveBeenLastCalledWith(1, 3);
+
+		animApi.audioSource.getRegion.mockReturnValue({ start: 1, end: 3 });
+		await userEvent.fill(page.getByLabelText('Length (s)'), '3.5');
+		await userEvent.keyboard('{Enter}');
+		expect(animApi.audioSource.setRegion).toHaveBeenLastCalledWith(1, 4.5);
+	});
+
+	it('an empty region field goes back to its value', async () => {
+		songLoaded('brano.mp3', 5, { start: 1, end: 3 });
+		render(AudioFilePanel);
+		const start = page.getByTestId('audio-region-start');
+		await userEvent.fill(start, '');
+		await userEvent.keyboard('{Tab}');
+		expect(animApi.audioSource.setRegion).not.toHaveBeenCalled();
+		await expect.element(start).toHaveValue(1);
+	});
+
+	it('Repeat plays the region again and again', async () => {
+		songLoaded('brano.mp3', 5, { start: 1, end: 3 });
+		render(AudioFilePanel);
+		await userEvent.click(page.getByRole('checkbox', { name: 'Repeat' }));
 		expect(animApi.audioSource.setLoopRegion).toHaveBeenCalledWith(true);
-	});
-
-	it('Remove calls clearFile', async () => {
-		animApi.audioSource.getFileName.mockReturnValue('bettona.mp3');
-		animApi.audioSource.getDuration.mockReturnValue(5.0);
-		render(AudioFilePanel);
-		await userEvent.click(page.getByRole('button', { name: /remove/i }));
-		expect(animApi.audioSource.clearFile).toHaveBeenCalledOnce();
 	});
 
 	// ── canvas pointer interaction ─────────────────────────────────────────────
 	function pd(node: Element, clientX: number, pointerId: number) {
-		node.dispatchEvent(
-			new PointerEvent('pointerdown', { bubbles: true, pointerId, clientX })
-		);
+		node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId, clientX }));
 	}
 	function pm(node: Element, clientX: number, pointerId: number) {
-		node.dispatchEvent(
-			new PointerEvent('pointermove', { bubbles: true, pointerId, clientX })
-		);
+		node.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId, clientX }));
 	}
 
 	async function renderLoadedCanvas(region: { start: number; end: number }) {
-		animApi.audioSource.getFileName.mockReturnValue('bettona.mp3');
-		animApi.audioSource.getDuration.mockReturnValue(10);
-		animApi.audioSource.getRegion.mockReturnValue(region);
+		songLoaded('bettona.mp3', 10, region);
 		render(AudioFilePanel);
-		const canvas = document.querySelector('canvas') as HTMLCanvasElement;
-		expect(canvas).toBeTruthy();
-		await vi.waitFor(() => expect(canvas.getBoundingClientRect().width).toBeGreaterThan(0));
-		return canvas;
+		if (region.end === 10) await userEvent.click(advanced); // whole song: Advanced is closed
+		await vi.waitFor(() => expect(canvas()).not.toBeNull());
+		const node = document.querySelector('canvas') as HTMLCanvasElement;
+		await vi.waitFor(() => expect(node.getBoundingClientRect().width).toBeGreaterThan(0));
+		return node;
 	}
 
 	it('seek: middle click (not near a handle) seeks', async () => {

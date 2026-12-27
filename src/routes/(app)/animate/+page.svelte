@@ -5,6 +5,7 @@
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { showToast } from '$lib/state/toasts.svelte';
 	import { m } from '$lib/paraglide/messages';
+	import AudioSourceSection from '$lib/components/AudioSourceSection.svelte';
 	import SimpleSection from '$lib/components/SimpleSection.svelte';
 	import DataSeriesSection from '$lib/components/DataSeriesSection.svelte';
 	import AudioBarsSection from '$lib/components/AudioBarsSection.svelte';
@@ -27,6 +28,7 @@
 	});
 </script>
 
+<AudioSourceSection />
 <SimpleSection />
 <DataSeriesSection />
 <AudioBarsSection />

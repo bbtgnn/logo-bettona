@@ -1,52 +1,44 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
-	import { Label } from '$lib/shadcn/ui/label/index.js';
-	import { animationState, audioSource, togglePlay } from '$lib/state/animation';
+	import { animationState, audioSource, clearAudioFile, loadAudioFile } from '$lib/state/animation';
 	import { m } from '$lib/paraglide/messages';
 	import { draggable } from '$lib/actions/draggable';
+	import { formatMinutes } from '$lib/animation/timeline-geometry';
+	import PanelDisclosure from './PanelDisclosure.svelte';
 
-	// ── canvas ref and rAF state ─────────────────────────────────────────────
+	// Shown only while File is the source: ready means that a song is loaded.
+	const hasSong = $derived(animationState.audioReady);
+
+	// audioSource is a plain closure, its getters are not reactive: what the panel shows of
+	// it is copied here, once per frame.
 	let canvasEl: HTMLCanvasElement | undefined = $state();
-	let currentTime = $state(0);
-	let regionStart = $state(0);
-	let durationDisplay = $state('0.0');
-	let durationFocused = $state(false);
-	let isLooping = $state(false);
+	let duration = $state(audioSource.getDuration());
+	let region = $state.raw(audioSource.getRegion());
+	let isLooping = $state(audioSource.isLoopRegion());
 
-	// ── file load UX state ───────────────────────────────────────────────────
+	// Closed until asked, unless it holds the reason why only a part of the song is heard.
+	let advancedOpen = $state(isPartial(audioSource.getRegion(), audioSource.getDuration()));
+
 	let fileInputEl: HTMLInputElement | undefined = $state();
 	let isLoading = $state(false);
 	let isDragOver = $state(false);
-	let loadError = $state<string | null>(null);
+	let loadFailed = $state(false);
+	let latestLoad = 0;
 
-	// ── derived ──────────────────────────────────────────────────────────────
-	// audioSource is a plain closure object (getFileName() reads a non-reactive
-	// `let`), so a $derived over it never recomputes after loadFile. Mirror the
-	// name into local $state and flip it on load/clear so the UI actually reacts.
-	// Seeded from the source so a remount with a file already loaded shows it.
-	let loadedName = $state<string | null>(audioSource.getFileName());
-	let loadedDuration = $state(audioSource.getDuration());
-	const hasFile = $derived(loadedName !== null);
-	const isPlaying = $derived(animationState.isPlaying);
-	const inputLevelPercent = $derived(
-		Math.round(Math.max(0, Math.min(1, audioSource.readLevel())) * 100)
-	);
+	function isPartial(part: { start: number; end: number }, whole: number): boolean {
+		return part.start > 0 || part.end < whole;
+	}
 
-	// ── rAF loop: poll currentTime, region, level ────────────────────────────
 	$effect(() => {
-		let raf: number;
-		function loop() {
-			currentTime = audioSource.getCurrentTime();
+		if (!hasSong) return;
+		let raf = requestAnimationFrame(function loop() {
+			duration = audioSource.getDuration();
 			isLooping = audioSource.isLoopRegion();
-			const r = audioSource.getRegion();
-			if (!durationFocused) {
-				regionStart = r.start;
-				durationDisplay = (r.end - r.start).toFixed(1);
-			}
+			const next = audioSource.getRegion();
+			if (next.start !== region.start || next.end !== region.end) region = next;
 			drawCanvas();
 			raf = requestAnimationFrame(loop);
-		}
-		raf = requestAnimationFrame(loop);
+		});
 		return () => cancelAnimationFrame(raf);
 	});
 
@@ -71,10 +63,8 @@
 		ctx.clearRect(0, 0, width, height);
 
 		const peaks = audioSource.getPeaks();
-		const duration = audioSource.getDuration();
 		if (peaks.length === 0 || duration === 0) return;
 
-		const region = audioSource.getRegion();
 		const rs = (region.start / duration) * width;
 		const re = (region.end / duration) * width;
 
@@ -94,7 +84,7 @@
 		}
 
 		// playhead
-		const px = (currentTime / duration) * width;
+		const px = (audioSource.getCurrentTime() / duration) * width;
 		ctx.strokeStyle = '#f43f5e';
 		ctx.lineWidth = 1.5;
 		ctx.beginPath();
@@ -155,39 +145,49 @@
 		dragMode = null;
 	}
 
-	// ── transport ────────────────────────────────────────────────────────────
-	async function handlePlay() {
-		await audioSource.play();
-		if (!animationState.isPlaying) togglePlay();
+	// ── region fields ────────────────────────────────────────────────────────
+	const seconds = (value: number) => Math.round(value * 10) / 10;
+
+	function commitField(e: Event, apply: (value: number) => void, shown: () => number) {
+		const field = e.currentTarget as HTMLInputElement;
+		if (Number.isFinite(field.valueAsNumber)) apply(field.valueAsNumber);
+		// The region has its own limits: show what it became.
+		region = audioSource.getRegion();
+		field.value = String(seconds(shown()));
 	}
 
-	function handlePause() {
-		audioSource.pause();
-		if (animationState.isPlaying) togglePlay();
+	/** The whole piece moves, as long as the song has room for it. */
+	function moveRegion(start: number) {
+		const { start: from, end } = audioSource.getRegion();
+		audioSource.setRegion(start, start + (end - from));
 	}
 
-	// ── loop toggle ──────────────────────────────────────────────────────────
-	function handleLoopChange(e: Event) {
-		audioSource.setLoopRegion((e.target as HTMLInputElement).checked);
+	function setRegionLength(length: number) {
+		const { start } = audioSource.getRegion();
+		audioSource.setRegion(start, start + Math.max(0, length));
 	}
 
 	// ── file load ────────────────────────────────────────────────────────────
 	async function handleFileSelected(file: File) {
+		const load = ++latestLoad;
 		isLoading = true;
-		loadError = null;
+		loadFailed = false;
+		let failed = false;
 		try {
-			await audioSource.loadFile(file);
-			loadedName = audioSource.getFileName();
-			loadedDuration = audioSource.getDuration();
+			await loadAudioFile(file);
 		} catch {
-			loadError = m.animate_audio_decode_error();
-		} finally {
-			isLoading = false;
+			failed = true;
 		}
+		if (load !== latestLoad) return; // another file was chosen meanwhile
+		isLoading = false;
+		loadFailed = failed;
 	}
 
 	function handleFileInputChange(e: Event) {
-		const file = (e.target as HTMLInputElement).files?.[0];
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		// Emptied, or choosing the same file again would not count as a change.
+		input.value = '';
 		if (file) handleFileSelected(file);
 	}
 
@@ -199,17 +199,18 @@
 	}
 
 	function handleRemove() {
-		audioSource.clearFile();
-		loadedName = null;
-		loadedDuration = 0;
-		if (animationState.isPlaying) togglePlay();
+		loadFailed = false;
+		clearAudioFile();
 	}
 </script>
 
-<!-- File source area -->
 <div class="flex flex-col gap-2">
-	<!-- Drop zone -->
-	{#if !hasFile}
+	{#if !hasSong}
+		{#if animationState.audioFileName}
+			<p class="text-xs text-muted-foreground">
+				{m.animate_audio_choose_again({ name: animationState.audioFileName })}
+			</p>
+		{/if}
 		<label
 			for="audio-file-input"
 			class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded border-2 border-dashed px-3 py-4 text-xs transition-colors {isDragOver
@@ -222,97 +223,90 @@
 			ondragleave={() => (isDragOver = false)}
 			ondrop={handleDrop}
 		>
-			{#if isLoading}
-				<span class="text-muted-foreground">{m.animate_audio_loading()}</span>
-			{:else}
-				<span class="text-muted-foreground">{m.animate_audio_drop()}</span>
-			{/if}
+			<span class="text-muted-foreground">
+				{isLoading ? m.animate_audio_loading() : m.animate_audio_drop()}
+			</span>
 		</label>
-		{#if loadError}
-			<p class="text-[11px] text-destructive">{loadError}</p>
-		{/if}
 	{:else}
-		<!-- Loaded state -->
 		<div class="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5">
-			<div class="min-w-0 flex-1">
-				<p class="truncate text-xs font-medium">{loadedName}</p>
-				<p class="text-[10px] text-muted-foreground">{loadedDuration.toFixed(1)} s</p>
-			</div>
+			<p class="flex min-w-0 flex-1 text-xs" data-testid="audio-song">
+				<span class="truncate font-medium" title={animationState.audioFileName}
+					>{animationState.audioFileName}</span
+				>
+				<span class="shrink-0 whitespace-pre text-muted-foreground tabular-nums">
+					{` · ${formatMinutes(duration)}`}
+				</span>
+			</p>
 			<div class="flex shrink-0 gap-1">
-				<Button variant="ghost" class="h-6 px-2 text-[11px]" onclick={() => fileInputEl?.click()}>
-					{m.animate_audio_replace()}
+				<Button
+					variant="ghost"
+					class="h-6 px-2 text-[11px]"
+					disabled={isLoading}
+					onclick={() => fileInputEl?.click()}
+				>
+					{isLoading ? m.animate_audio_loading() : m.animate_audio_replace()}
 				</Button>
 				<Button variant="ghost" class="h-6 px-2 text-[11px]" onclick={handleRemove}>
 					{m.common_remove()}
 				</Button>
 			</div>
 		</div>
+	{/if}
 
-		<!-- Waveform canvas -->
-		<canvas
-			bind:this={canvasEl}
-			class="h-16 w-full cursor-crosshair rounded border border-border bg-muted/30"
-			use:draggable={{ onStart: onDragStart, onMove: onDragMove, onEnd: onDragEnd }}
-		></canvas>
+	{#if loadFailed}
+		<p class="text-xs text-destructive" role="alert">{m.animate_audio_decode_error()}</p>
+	{/if}
 
-		<!-- Transport + region controls -->
-		<div class="flex items-center gap-2">
-			{#if isPlaying}
-				<Button class="h-7 text-xs" onclick={handlePause}>{m.common_pause()}</Button>
-			{:else}
-				<Button class="h-7 text-xs" onclick={handlePlay}>{m.common_play()}</Button>
-			{/if}
+	{#if hasSong}
+		<p class="text-[11px] text-muted-foreground">{m.animate_audio_play_hint()}</p>
 
-			<label class="flex items-center gap-1 text-xs">
-				<input
-					type="checkbox"
-					checked={isLooping}
-					onchange={handleLoopChange}
-					aria-label={m.animate_audio_loop_region()}
-				/>
-				{m.animate_audio_loop()}
-			</label>
-
-			<div class="ml-auto flex items-center gap-1">
-				<Label for="region-duration" class="text-xs whitespace-nowrap"
-					>{m.animate_audio_region()}</Label
-				>
-				<input
-					id="region-duration"
-					type="number"
-					min="0.1"
-					step="0.1"
-					class="h-7 w-20 rounded-md border border-input bg-background px-2 text-xs"
-					value={durationDisplay}
-					onfocus={() => (durationFocused = true)}
-					onblur={(e) => {
-						durationFocused = false;
-						const len = parseFloat((e.target as HTMLInputElement).value);
-						if (Number.isFinite(len) && len >= 0.1) {
-							audioSource.setRegion(regionStart, regionStart + len);
-						}
-					}}
-					oninput={(e) => {
-						const len = parseFloat((e.target as HTMLInputElement).value);
-						if (Number.isFinite(len) && len >= 0.1) {
-							audioSource.setRegion(regionStart, regionStart + len);
-						}
-					}}
-				/>
-			</div>
-		</div>
-
-		<!-- Input level -->
-		<div
-			class="h-1.5 rounded bg-muted"
-			role="meter"
-			aria-label={m.animate_input_level_aria()}
-			aria-valuemin={0}
-			aria-valuemax={100}
-			aria-valuenow={inputLevelPercent}
+		<PanelDisclosure
+			label={m.common_advanced()}
+			testid="audio-advanced-toggle"
+			bind:open={advancedOpen}
 		>
-			<div class="h-full rounded bg-green-500" style:width="{inputLevelPercent}%"></div>
-		</div>
+			<canvas
+				bind:this={canvasEl}
+				class="h-16 w-full cursor-crosshair rounded border border-border bg-muted/30"
+				use:draggable={{ onStart: onDragStart, onMove: onDragMove, onEnd: onDragEnd }}
+			></canvas>
+
+			<div class="flex items-end gap-2">
+				<label class="flex min-w-0 flex-1 flex-col gap-1 text-xs">
+					{m.animate_audio_region_start()}
+					<input
+						type="number"
+						min="0"
+						step="0.1"
+						class="h-7 w-full rounded-md border border-input bg-background px-2 text-xs"
+						data-testid="audio-region-start"
+						value={seconds(region.start)}
+						onchange={(e) => commitField(e, moveRegion, () => region.start)}
+					/>
+				</label>
+				<label class="flex min-w-0 flex-1 flex-col gap-1 text-xs">
+					{m.animate_audio_region_length()}
+					<input
+						type="number"
+						min="0.1"
+						step="0.1"
+						class="h-7 w-full rounded-md border border-input bg-background px-2 text-xs"
+						data-testid="audio-region-length"
+						value={seconds(region.end - region.start)}
+						onchange={(e) => commitField(e, setRegionLength, () => region.end - region.start)}
+					/>
+				</label>
+				<label class="flex h-7 shrink-0 items-center gap-1 text-xs">
+					<input
+						type="checkbox"
+						data-testid="audio-region-repeat"
+						checked={isLooping}
+						onchange={(e) => audioSource.setLoopRegion(e.currentTarget.checked)}
+					/>
+					{m.animate_audio_loop()}
+				</label>
+			</div>
+		</PanelDisclosure>
 	{/if}
 
 	<input

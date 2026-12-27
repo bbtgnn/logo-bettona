@@ -91,7 +91,7 @@
 	/>
 
 	<PanelDisclosure
-		label={m.layout_advanced()}
+		label={m.common_advanced()}
 		testid="pattern-advanced-toggle"
 		bind:open={advancedOpen}
 	>

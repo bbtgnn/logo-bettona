@@ -28,7 +28,7 @@
 		<AnimatableSlider {param} animatable={false} />
 	{/each}
 
-	<PanelDisclosure label={m.layout_advanced()} testid="kaleido-advanced-toggle">
+	<PanelDisclosure label={m.common_advanced()} testid="kaleido-advanced-toggle">
 		{#each ADVANCED as param (param.id)}
 			<AnimatableSlider {param} animatable={false} />
 		{/each}

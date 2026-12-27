@@ -16,6 +16,7 @@
 		xFromTime,
 		timeFromX,
 		snapProgressToFps,
+		formatMinutes,
 		formatTimecode,
 		parseTimecode
 	} from '$lib/animation/timeline-geometry';
@@ -48,13 +49,6 @@
 	}
 	function zoomOut() {
 		zoom = Math.max(ZOOM_MIN, zoom / 1.5);
-	}
-
-	function formatElapsed(ms: number): string {
-		const totalSec = Math.floor(ms / 1000);
-		const min = Math.floor(totalSec / 60);
-		const s = totalSec % 60;
-		return `${min}:${String(s).padStart(2, '0')}`;
 	}
 
 	// Spacebar toggles play, except while typing in a field. Window-level so the
@@ -191,7 +185,7 @@
 						class="text-xs text-muted-foreground tabular-nums"
 						aria-label={m.timeline_elapsed_aria()}
 					>
-						{formatElapsed(animationState.elapsedMs)}
+						{formatMinutes(animationState.elapsedMs / 1000)}
 					</span>
 				{:else}
 					<span class="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">

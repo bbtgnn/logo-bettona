@@ -12,7 +12,6 @@
 	layerKey="audioZones"
 	title={m.animate_layer_audio_zones()}
 	params={zonesParams}
-	inputHint={m.animate_input_hint_zones()}
 	paramsLabel={m.animate_intensity_per_band()}
 >
 	{#snippet perRing()}

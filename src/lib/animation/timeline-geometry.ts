@@ -37,6 +37,12 @@ export function formatSeconds(sec: number): string {
 	return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + 's';
 }
 
+/** Whole minutes and seconds: 151 → `2:31`. */
+export function formatMinutes(seconds: number): string {
+	const total = Math.floor(seconds);
+	return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
 /** Normalizes an fps to a positive integer; falls back to 30 for bad input. */
 function safeFps(fps: number): number {
 	return Number.isFinite(fps) && fps > 0 ? Math.round(fps) : 30;
