@@ -148,6 +148,7 @@ let animatedIndices: number[] = [];
 let frameRequestId: number | null = null;
 let lastTickNowMs: number | null = null;
 let logicalElapsedMs = 0;
+let wasOpenEnded = false;
 
 const runtime = createAnimationRuntime({
 	applyRingT: (index, t) => setRingMorphT(index, t)
@@ -252,14 +253,15 @@ function haveSameIndices(left: number[], right: number[]): boolean {
 	return left.length === right.length && left.every((index, offset) => index === right[offset]);
 }
 
-// Back to the pose at the start of the timeline. A blend without keyframes is not
-// playback's: it stays as the person set it.
+// Every blend back to where its keyframes begin: a trimmed track has no value before that.
+// A blend without keyframes is not playback's: it stays as the person set it.
 function resetMorphT() {
-	for (const index of animatedIndices) {
-		const ring = composition.rings[index];
-		const start = ring && keyframes.sampleParam(`ring.${ring.id}.morphT`, 0);
-		if (typeof start === 'number') setRingMorphT(index, start);
-	}
+	composition.rings.forEach((ring, index) => {
+		if (ring.arrivalCurveId == null) return;
+		const id = `ring.${ring.id}.morphT`;
+		const start = keyframes.sampleParam(id, keyframes.tracks[id]?.inPoint ?? 0);
+		if (start !== null) setRingMorphT(index, start);
+	});
 }
 
 function cleanupCurrentAnimation() {
@@ -290,8 +292,8 @@ function stopInternal(resetProgress = true) {
 	animationState.isPaused = false;
 }
 
-// Refresh the morph-ring bookkeeping (animatedIndices/lastRingCount) so a later
-// stop zeroes the rings that were actually morphing.
+// Refresh the morph-ring bookkeeping (animatedIndices/lastRingCount) that
+// handleCompositionChanged compares against.
 function hasMorphTargets(): boolean {
 	animatedIndices = getMorphRingIndices();
 	lastRingCount = composition.rings.length;
@@ -451,7 +453,7 @@ function getProgressFromElapsed(elapsedMs: number): number {
 }
 
 function hasCompleted(elapsedMs: number): boolean {
-	if (audioEffectOn()) return false;
+	if (audioShows()) return false;
 	if (animationState.loop) return false;
 	const durationMs = Math.max(0.1, animationState.durationSec) * 1000;
 	const cycles = Math.max(0, elapsedMs / durationMs);
@@ -469,6 +471,11 @@ function tick(nowMs: number) {
 		logicalElapsedMs += Math.max(0, nowMs - lastTickNowMs);
 	}
 	lastTickNowMs = nowMs;
+	// While the audio shows, the clock runs on past the end. When it no longer does, the
+	// timeline starts over instead of ending there at once.
+	const openEnded = audioShows();
+	if (wasOpenEnded && !openEnded && hasCompleted(logicalElapsedMs)) logicalElapsedMs = 0;
+	wasOpenEnded = openEnded;
 	animationState.elapsedMs = logicalElapsedMs;
 	const progress = getProgressFromElapsed(logicalElapsedMs);
 
@@ -480,8 +487,8 @@ function tick(nowMs: number) {
 
 	if (songIsSource()) {
 		audioSource.keepInRegion();
-		// With an audio effect on, the song decides when playback ends.
-		if (audioSource.hasEnded() && audioEffectOn()) {
+		// While the audio shows, the song decides when playback ends.
+		if (audioSource.hasEnded() && openEnded) {
 			stopAnimation();
 			return;
 		}
@@ -502,7 +509,6 @@ function tick(nowMs: number) {
 
 function startNewAnimation() {
 	lastRingCount = composition.rings.length;
-	// Sync the morph-ring bookkeeping so a stop still zeroes the right rings.
 	hasMorphTargets();
 	// Play is always activatable: the timeline always runs the clock, regardless of
 	// whether any layer drives or any keyframe track is armed.

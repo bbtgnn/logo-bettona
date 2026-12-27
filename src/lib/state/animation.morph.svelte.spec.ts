@@ -5,6 +5,7 @@ import {
 	createRingMorph,
 	morphStatus,
 	scrubTo,
+	setAnimationDurationSec,
 	setCombineMorph,
 	setLayerEnabled,
 	stopAnimation,
@@ -79,6 +80,74 @@ describe('Stop', () => {
 		expect(composition.rings[0].morphT).toBeGreaterThan(0.3);
 		stopAnimation();
 		expect(composition.rings.map((r) => r.morphT)).toEqual([0.3, 0.6]);
+	});
+
+	it('takes a trimmed blend back to where its track begins', () => {
+		composition.rings = [newRing('builtin-0')];
+		createRingMorph(0);
+		const track = `ring.${composition.rings[0].id}.morphT`;
+		keyframes.setTrackInPoint(track, 0.2);
+		const atIn = keyframes.sampleParam(track, 0.2)!;
+		togglePlay();
+		scrubTo(0.7);
+		expect(composition.rings[0].morphT).toBeGreaterThan(atIn + 0.1);
+		stopAnimation();
+		expect(composition.rings[0].morphT).toBeCloseTo(atIn, 6);
+	});
+
+	it('takes back a blend moved by scrubbing, and one made while playing', () => {
+		composition.rings = [newRing('builtin-0'), newRing('builtin-0')];
+		createRingMorph(0);
+		scrubTo(0.5);
+		stopAnimation();
+		expect(composition.rings[0].morphT).toBe(0);
+
+		togglePlay();
+		createRingMorph(1);
+		scrubTo(0.5);
+		expect(composition.rings[1].morphT).toBeGreaterThan(0);
+		stopAnimation();
+		expect(composition.rings.map((r) => r.morphT)).toEqual([0, 0]);
+	});
+});
+
+describe('the end of the timeline', () => {
+	const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+	beforeEach(() => setAnimationDurationSec(0.4));
+	afterEach(() => setAnimationDurationSec(3));
+
+	it('starts over, then comes, when the last audio effect goes off past it', async () => {
+		setLayerEnabled('audioBars', true);
+		togglePlay();
+		await wait(600);
+		expect(animationState.progress).toBe(1);
+		setLayerEnabled('audioBars', false);
+		await wait(100);
+		expect(animationState.isPlaying).toBe(true);
+		expect(animationState.progress).toBeLessThan(0.7);
+		await wait(500);
+		expect(animationState.isPlaying).toBe(false);
+	});
+
+	it('starts over also when the effect went off in pause', async () => {
+		setLayerEnabled('audioBars', true);
+		togglePlay();
+		await wait(600);
+		togglePlay();
+		setLayerEnabled('audioBars', false);
+		togglePlay();
+		await wait(100);
+		expect(animationState.isPlaying).toBe(true);
+		expect(animationState.progress).toBeLessThan(0.7);
+	});
+
+	it('comes as usual while the kaleidoscope leaves the audio out', async () => {
+		setLayerEnabled('audioBars', true);
+		setLayoutMode('kaleidoscope');
+		setFollowAudio(false);
+		togglePlay();
+		await wait(600);
+		expect(animationState.isPlaying).toBe(false);
 	});
 });
 

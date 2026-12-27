@@ -60,6 +60,12 @@ const expectMoves = async (page: Page) => {
 	const before = await picture(page);
 	await expect.poll(() => picture(page)).not.toBe(before);
 };
+const expectStill = async (page: Page) => {
+	await page.waitForTimeout(150); // the frame being drawn when something changed
+	const before = await picture(page);
+	await page.waitForTimeout(400);
+	expect(await picture(page)).toBe(before);
+};
 const play = (page: Page) => page.getByTestId('timeline-play');
 const toggle = (page: Page, layer: string) => page.getByTestId(`layer-toggle-${layer}`);
 
@@ -109,23 +115,34 @@ test('an audio effect holds the morph back, until they are combined', async ({ p
 	await expect.poll(() => picture(page)).toBe(morphed);
 });
 
-test('effects can be switched and combined while playing', async ({ page }) => {
-	await open(page, 'bettona', {
-		'bettona-animation': { durationSec: 6, layers: { audioBars: true } }
-	});
-	const blend = page.getByRole('slider', { name: 'Anello 1 · Miscela', exact: true });
+test('the morph is combined while playing, at once', async ({ page }) => {
+	// A wave without intensity: only the morph can change the picture.
+	const flat = {
+		durationSec: 20,
+		layers: { audioBars: true },
+		audioBars: { waveAmplitudeGain: 0 }
+	};
+	await open(page, 'bettona', { 'bettona-animation': flat });
 	await play(page).click();
-	await expectMoves(page);
+	await expectStill(page);
 	await page.getByRole('button', { name: 'Combina comunque' }).click();
-	const value = Number(await blend.inputValue());
-	await expect.poll(async () => Number(await blend.inputValue())).toBeGreaterThan(value);
-	await expectMoves(page);
-
-	await toggle(page, 'audioZones').check();
-	await expectMoves(page);
-	await toggle(page, 'audioZones').uncheck();
 	await expectMoves(page);
 	await toggle(page, 'morph').uncheck();
+	await expectStill(page);
+	await expect(play(page)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('effects are switched while playing, also past the end of the timeline', async ({ page }) => {
+	// A ring that does not morph: only the effect can change the picture.
+	await open(page, 'ring', {
+		'bettona-animation': { durationSec: 2, layers: { audioBars: true } }
+	});
+	await play(page).click();
+	await expectMoves(page);
+	await page.waitForTimeout(2200);
+	await toggle(page, 'audioBars').uncheck();
+	await expectStill(page);
+	await toggle(page, 'audioZones').check();
 	await expectMoves(page);
 	await expect(play(page)).toHaveAttribute('aria-pressed', 'true');
 });
@@ -145,10 +162,7 @@ test('the kaleidoscope follows the audio unless told not to, also in an old save
 	await expectMoves(page);
 
 	await follow.uncheck();
-	await page.waitForTimeout(200);
-	const still = await picture(page);
-	await page.waitForTimeout(500);
-	expect(await picture(page)).toBe(still);
+	await expectStill(page);
 	await expect(play(page)).toHaveAttribute('aria-pressed', 'true');
 
 	await follow.check();

@@ -4,7 +4,8 @@ import { render } from 'vitest-browser-svelte';
 import TimelinePanel from './TimelinePanel.svelte';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { setLayoutMode } from '$lib/state/layout.svelte';
-import { animationState, stopAnimation } from '$lib/state/animation';
+import { setFollowAudio } from '$lib/state/kaleidoscope.svelte';
+import { animationState, setLayerEnabled, stopAnimation } from '$lib/state/animation';
 import { switchLocale } from '$lib/state/locale.svelte';
 
 describe('TimelinePanel', () => {
@@ -261,5 +262,21 @@ describe('TimelinePanel', () => {
 		animationState.durationSec = 65.52;
 		render(TimelinePanel);
 		await expect.element(page.getByText('1:05:13')).toBeInTheDocument();
+	});
+
+	it('has no fixed end while the audio shows, and has one while the kaleidoscope leaves it out', async () => {
+		setLayerEnabled('audioBars', true);
+		setLayoutMode('kaleidoscope');
+		try {
+			render(TimelinePanel);
+			await expect.element(page.getByTestId('timeline-play')).toBeInTheDocument();
+			expect(page.getByTestId('timeline-duration').query()).toBeNull();
+			setFollowAudio(false);
+			await expect.element(page.getByTestId('timeline-duration')).toBeInTheDocument();
+		} finally {
+			setFollowAudio(true);
+			setLayoutMode('single');
+			setLayerEnabled('audioBars', false);
+		}
 	});
 });

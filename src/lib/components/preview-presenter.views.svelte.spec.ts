@@ -143,8 +143,19 @@ describe('preview-presenter views', () => {
 		const input = inputs.at(-1)!;
 		expect(input.ignoreMorph).toBe(true);
 		expect(input.restFit).toEqual({ fraction: 0.45 });
-		expect(input.ignoreWave ?? false).toBe(false);
 		expect(input.ignoreZoneDrive ?? false).toBe(false);
+	});
+
+	it('draws only the effects that are on: in pause one switched off leaves its last pose', () => {
+		setLayerEnabled('audioZones', true);
+		mounted = mountWithView('animation');
+		expect(inputs.at(-1)!.ignoreWave).toBe(true);
+		setLayerEnabled('audioBars', true);
+		flushSync();
+		expect(inputs.at(-1)!.ignoreWave).toBe(false);
+		setLayerEnabled('audioZones', false);
+		flushSync();
+		expect(inputs.at(-1)!).toMatchObject({ ignoreWave: false, ignoreZoneDrive: true });
 	});
 
 	it('combined, the morph and the audio are drawn together', () => {

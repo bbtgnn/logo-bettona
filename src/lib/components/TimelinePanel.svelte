@@ -4,6 +4,7 @@
 	import { keyframes } from '$lib/state/keyframes.svelte';
 	import {
 		animationState,
+		audioShows,
 		refreshPreview,
 		togglePlay,
 		stopAnimation,
@@ -33,9 +34,9 @@
 
 	const FPS_OPTIONS = [25, 30, 50, 60];
 
-	// An active audio layer runs off a live clock with no fixed duration → show elapsed
+	// While the audio shows, a live clock runs with no fixed duration → show elapsed
 	// instead of a duration field. Play itself is always available (the clock always runs).
-	const isAudioMode = $derived(animationState.layers.audioBars || animationState.layers.audioZones);
+	const isAudioMode = $derived(audioShows());
 
 	// Horizontal zoom of the tracks stage. The stage width is zoom×100% inside a scroll
 	// container, so the ruler, keyframes and playhead all scale (they measure their own
