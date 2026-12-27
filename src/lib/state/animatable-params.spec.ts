@@ -9,6 +9,7 @@ import type { AudioBarsConfig } from './animation-drivers/types';
 import type { Ring, WaveConfig } from '$lib/types';
 
 const barsLabels = {
+	effect: 'Wave',
 	inputGain: 'Gain',
 	waveCrests: 'Crests',
 	waveAmplitudeGain: 'Amplitude',
@@ -45,6 +46,22 @@ describe('buildAudioBarsParams', () => {
 		]);
 	});
 
+	it('says which effect a param belongs to, in the current language', () => {
+		const labels = { ...barsLabels };
+		const amplitude = buildAudioBarsParams({
+			getConfig: makeBarsConfig,
+			setConfig: () => {},
+			labels
+		}).find((p) => p.id === 'audioBars.waveAmplitudeGain')!;
+		expect(amplitude).toMatchObject({
+			label: 'Wave · Amplitude',
+			ownerName: 'Wave',
+			paramName: 'Amplitude'
+		});
+		labels.effect = 'Onda';
+		expect(amplitude.label).toBe('Onda · Amplitude');
+	});
+
 	it('get reads live config; set routes through setConfig', () => {
 		let cfg = makeBarsConfig();
 		const params = buildAudioBarsParams({
@@ -65,13 +82,18 @@ describe('buildAudioZonesParams', () => {
 		const params = buildAudioZonesParams({
 			getIntensity: () => intensity,
 			setIntensity: (patch) => (intensity = { ...intensity, ...patch }),
-			labels: { bass: 'Bass', mid: 'Mid', treble: 'Treble' }
+			labels: { effect: 'Zones', bass: 'Bass', mid: 'Mid', treble: 'Treble' }
 		});
 		expect(params.map((p) => p.id)).toEqual([
 			'audioZones.bass',
 			'audioZones.mid',
 			'audioZones.treble'
 		]);
+		expect(params[0]).toMatchObject({
+			label: 'Zones · Bass',
+			ownerName: 'Zones',
+			paramName: 'Bass'
+		});
 		params.find((p) => p.id === 'audioZones.mid')!.set(0.9);
 		expect(intensity.mid).toBe(0.9);
 	});
@@ -192,7 +214,11 @@ describe('per-ring param ids carry the ring id, not the index', () => {
 
 	it('id is stable when the ring moves to a new index', () => {
 		const moved = [ring({ id: 'pad' }), ring({ id: 'r-abc', arrivalCurveId: 'builtin-1' })];
-		const params = buildRingMorphParams(moved, { setMorphT: () => {}, ringLabel: () => 'x', labels: { morph: 'Morph' } });
+		const params = buildRingMorphParams(moved, {
+			setMorphT: () => {},
+			ringLabel: () => 'x',
+			labels: { morph: 'Morph' }
+		});
 		expect(params.map((p) => p.id)).toEqual(['ring.r-abc.morphT']);
 	});
 });

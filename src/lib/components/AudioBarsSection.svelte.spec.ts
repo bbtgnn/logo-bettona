@@ -26,7 +26,7 @@ describe('AudioBarsSection', () => {
 		keyframes.ensureTrack('audioBars.waveCrests');
 		keyframes.setTrackEnabled('audioBars.waveCrests', false);
 		render(AudioBarsSection);
-		await userEvent.click(page.getByLabelText('Animate Wave crests'));
+		await userEvent.click(page.getByLabelText('Animate Audio wave · Crests'));
 		expect(keyframes.tracks['audioBars.waveCrests'].enabled).toBe(true);
 	});
 });

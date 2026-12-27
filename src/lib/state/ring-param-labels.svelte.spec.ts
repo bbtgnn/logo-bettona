@@ -27,10 +27,18 @@ describe('per-ring parameter labels', () => {
 
 	it('carry the ring name and the translated parameter name', () => {
 		expect(labelOf('ring.a.morphT')).toBe('Petali · Morph');
-		expect(labelOf('ring.a.wave.crests')).toBe('Petali · Creste onda');
-		expect(labelOf('ring.a.wave.amplitudeGain')).toBe('Petali · Guadagno ampiezza');
-		expect(labelOf('ring.a.wave.phaseSpeed')).toBe('Petali · Velocità fase');
+		expect(labelOf('ring.a.wave.crests')).toBe('Petali · Creste');
+		expect(labelOf('ring.a.wave.amplitudeGain')).toBe('Petali · Intensità');
+		expect(labelOf('ring.a.wave.phaseSpeed')).toBe('Petali · Velocità');
 		expect(labelOf('ring.b.morphT')).toBe('Anello 2 · Morph');
+	});
+
+	it('of an audio effect start with its name', () => {
+		expect(labelOf('audioBars.waveAmplitudeGain')).toBe('Onda audio · Intensità');
+		expect(labelOf('audioBars.inputGain')).toBe('Onda audio · Ingresso');
+		expect(labelOf('audioZones.bass')).toBe('Zone audio · Bassi · punta');
+		switchLocale('en');
+		expect(labelOf('audioBars.waveAmplitudeGain')).toBe('Audio wave · Intensity');
 	});
 
 	it('follow a rename and a reorder: names move with the ring, positions renumber', () => {

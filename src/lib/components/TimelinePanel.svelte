@@ -323,7 +323,7 @@
 							<TimelineTrack
 								paramId={p.id}
 								label={p.label}
-								ringName={p.ringName}
+								ownerName={p.ownerName}
 								paramName={p.paramName}
 								selectedId={selection?.paramId === p.id ? selection.keyframeId : null}
 								onselect={(id) => selectKeyframe(p.id, id)}

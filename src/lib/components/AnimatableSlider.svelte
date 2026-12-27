@@ -41,7 +41,9 @@
 		<!-- Plain span (NOT a <label for>) so the input's accessible name is the aria-label
 		     EXACTLY (param.label), with no value text appended. Keeps exact-match label
 		     queries unambiguous against the "Anima {label}" stopwatch button. -->
-		<span class="text-xs">{param.label} ({param.get()})</span>
+		<span class="text-xs">
+			{param.paramName ?? param.label} ({Number(param.get().toFixed(2))})
+		</span>
 	</div>
 	<input
 		id="k-{param.id}"

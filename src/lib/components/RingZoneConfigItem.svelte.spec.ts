@@ -29,7 +29,7 @@ describe('RingZoneConfigItem', () => {
 	it('enabling the override writes a zoneConfig from the default', async () => {
 		render(RingZoneConfigItem, { ring: composition.rings[0], index: 0, globalDefault: DEFAULT });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
-		await userEvent.click(page.getByLabelText('Customize zones for this ring'));
+		await userEvent.click(page.getByLabelText('Exception: intensities for this ring only'));
 		expect(composition.rings[0].zoneConfig).not.toBeNull();
 	});
 

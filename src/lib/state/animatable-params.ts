@@ -8,8 +8,8 @@ import { resolveWaveConfig } from '$lib/geometry/wave';
 export type AnimatableParam = {
 	id: string;
 	label: string;
-	/** For a per-ring param: the two halves of `label`, shown apart where space is short. */
-	ringName?: string;
+	/** The two halves of `label`, shown apart where space is short: the ring or effect, and the param. */
+	ownerName?: string;
 	paramName?: string;
 	min: number;
 	max: number;
@@ -19,6 +19,7 @@ export type AnimatableParam = {
 };
 
 export type AudioBarsParamLabels = {
+	effect: string;
 	inputGain: string;
 	waveCrests: string;
 	waveAmplitudeGain: string;
@@ -27,10 +28,31 @@ export type AudioBarsParamLabels = {
 };
 
 export type AudioZonesParamLabels = {
+	effect: string;
 	bass: string;
 	mid: string;
 	treble: string;
 };
+
+// Labels are read lazily, so they follow the current language.
+function effectParam(
+	effect: () => string,
+	name: () => string,
+	rest: Omit<AnimatableParam, 'label' | 'ownerName' | 'paramName'>
+): AnimatableParam {
+	return {
+		get label() {
+			return `${effect()} · ${name()}`;
+		},
+		get ownerName() {
+			return effect();
+		},
+		get paramName() {
+			return name();
+		},
+		...rest
+	};
+}
 
 export function buildAudioBarsParams(deps: {
 	getConfig: () => AudioBarsConfig;
@@ -38,62 +60,30 @@ export function buildAudioBarsParams(deps: {
 	labels: AudioBarsParamLabels;
 }): AnimatableParam[] {
 	const { getConfig, setConfig, labels } = deps;
+	const field = (
+		key: Exclude<keyof AudioBarsParamLabels, 'effect'>,
+		min: number,
+		max: number,
+		step: number
+	) =>
+		effectParam(
+			() => labels.effect,
+			() => labels[key],
+			{
+				id: `audioBars.${key}`,
+				min,
+				max,
+				step,
+				get: () => getConfig()[key],
+				set: (v) => setConfig({ [key]: v })
+			}
+		);
 	return [
-		{
-			id: 'audioBars.inputGain',
-			get label() {
-				return labels.inputGain;
-			},
-			min: 0.5,
-			max: 4,
-			step: 0.1,
-			get: () => getConfig().inputGain,
-			set: (v) => setConfig({ inputGain: v })
-		},
-		{
-			id: 'audioBars.waveCrests',
-			get label() {
-				return labels.waveCrests;
-			},
-			min: 1,
-			max: 8,
-			step: 1,
-			get: () => getConfig().waveCrests,
-			set: (v) => setConfig({ waveCrests: v })
-		},
-		{
-			id: 'audioBars.waveAmplitudeGain',
-			get label() {
-				return labels.waveAmplitudeGain;
-			},
-			min: 0,
-			max: 1,
-			step: 0.01,
-			get: () => getConfig().waveAmplitudeGain,
-			set: (v) => setConfig({ waveAmplitudeGain: v })
-		},
-		{
-			id: 'audioBars.wavePhaseSpeed',
-			get label() {
-				return labels.wavePhaseSpeed;
-			},
-			min: 0,
-			max: 6,
-			step: 0.1,
-			get: () => getConfig().wavePhaseSpeed,
-			set: (v) => setConfig({ wavePhaseSpeed: v })
-		},
-		{
-			id: 'audioBars.smoothing',
-			get label() {
-				return labels.smoothing;
-			},
-			min: 0,
-			max: 0.95,
-			step: 0.05,
-			get: () => getConfig().smoothing,
-			set: (v) => setConfig({ smoothing: v })
-		}
+		field('inputGain', 0.5, 4, 0.1),
+		field('waveCrests', 1, 8, 1),
+		field('waveAmplitudeGain', 0, 1, 0.01),
+		field('wavePhaseSpeed', 0, 6, 0.1),
+		field('smoothing', 0, 0.95, 0.05)
 	];
 }
 
@@ -103,22 +93,20 @@ export function buildAudioZonesParams(deps: {
 	labels: AudioZonesParamLabels;
 }): AnimatableParam[] {
 	const { getIntensity, setIntensity, labels } = deps;
-	const band = (key: keyof ZoneIntensity, label: () => string): AnimatableParam => ({
-		id: `audioZones.${key}`,
-		get label() {
-			return label();
-		},
-		min: 0,
-		max: 1,
-		step: 0.01,
-		get: () => getIntensity()[key],
-		set: (v) => setIntensity({ [key]: v })
-	});
-	return [
-		band('bass', () => labels.bass),
-		band('mid', () => labels.mid),
-		band('treble', () => labels.treble)
-	];
+	const band = (key: keyof ZoneIntensity) =>
+		effectParam(
+			() => labels.effect,
+			() => labels[key],
+			{
+				id: `audioZones.${key}`,
+				min: 0,
+				max: 1,
+				step: 0.01,
+				get: () => getIntensity()[key],
+				set: (v) => setIntensity({ [key]: v })
+			}
+		);
+	return [band('bass'), band('mid'), band('treble')];
 }
 
 // Per-ring wave overrides are DYNAMIC: a ring only contributes params while its
@@ -145,7 +133,7 @@ export function buildRingWaveParams(
 			{
 				id: `ring.${ring.id}.wave.crests`,
 				label: `${label} · ${deps.labels.crests}`,
-				ringName: label,
+				ownerName: label,
 				paramName: deps.labels.crests,
 				min: 1,
 				max: 8,
@@ -156,7 +144,7 @@ export function buildRingWaveParams(
 			{
 				id: `ring.${ring.id}.wave.amplitudeGain`,
 				label: `${label} · ${deps.labels.amplitude}`,
-				ringName: label,
+				ownerName: label,
 				paramName: deps.labels.amplitude,
 				min: 0,
 				max: 1,
@@ -167,7 +155,7 @@ export function buildRingWaveParams(
 			{
 				id: `ring.${ring.id}.wave.phaseSpeed`,
 				label: `${label} · ${deps.labels.phase}`,
-				ringName: label,
+				ownerName: label,
 				paramName: deps.labels.phase,
 				min: 0,
 				max: 6,
@@ -195,11 +183,11 @@ export function buildRingMorphParams(
 	const params: AnimatableParam[] = [];
 	rings.forEach((ring, index) => {
 		if (ring.arrivalCurveId == null) return;
-		const ringName = deps.ringLabel(ring, index);
+		const ownerName = deps.ringLabel(ring, index);
 		params.push({
 			id: `ring.${ring.id}.morphT`,
-			label: `${ringName} · ${deps.labels.morph}`,
-			ringName,
+			label: `${ownerName} · ${deps.labels.morph}`,
+			ownerName,
 			paramName: deps.labels.morph,
 			min: 0,
 			max: 1,

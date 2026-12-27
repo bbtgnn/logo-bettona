@@ -36,7 +36,7 @@ describe('AudioZonesSection', () => {
 		keyframes.ensureTrack('audioZones.bass');
 		keyframes.setTrackEnabled('audioZones.bass', false);
 		render(AudioZonesSection);
-		await userEvent.click(page.getByLabelText('Animate Bass · tip'));
+		await userEvent.click(page.getByLabelText('Animate Audio zones · Bass · tip'));
 		expect(keyframes.tracks['audioZones.bass'].enabled).toBe(true);
 	});
 

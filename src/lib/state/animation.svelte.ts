@@ -301,6 +301,9 @@ const AUDIO_BARS_PARAMS = buildAudioBarsParams({
 	getConfig: () => animationState.audioBars,
 	setConfig: setAudioBarsConfig,
 	labels: {
+		get effect() {
+			return m.animate_layer_audio_bars();
+		},
 		get inputGain() {
 			return m.animate_input_gain();
 		},
@@ -323,6 +326,9 @@ const AUDIO_ZONES_PARAMS = buildAudioZonesParams({
 	getIntensity: () => animationState.audioZones.defaultIntensity,
 	setIntensity: setAudioZonesDefaultIntensity,
 	labels: {
+		get effect() {
+			return m.animate_layer_audio_zones();
+		},
 		get bass() {
 			return m.animate_zone_bass();
 		},

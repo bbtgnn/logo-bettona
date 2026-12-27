@@ -34,7 +34,7 @@
 				{#if badge}
 					<span
 						class="ml-1 shrink-0 rounded bg-muted px-1 py-0.5 text-[10px] font-normal text-muted-foreground"
-						>{m.animate_custom()}</span
+						>{m.mark_exception()}</span
 					>
 				{/if}
 			</Collapsible.CollapsibleTrigger>
