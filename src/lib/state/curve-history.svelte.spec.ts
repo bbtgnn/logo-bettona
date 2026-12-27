@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
-import { createRingMorph, removeRing, removeRingMorph } from './animation';
+import { applyRingArrival, createRingMorph, removeRing, removeRingMorph } from './animation';
 import { addRingWithCurve, composition, duplicateRing, reorderRings } from './composition';
 import {
 	applyCurveToRing,
@@ -87,6 +87,7 @@ function operation(random: () => number): [name: string, run: () => unknown] {
 		'duplicate a ring': () => duplicateRing(index),
 		'create a morph': () =>
 			composition.rings[index].arrivalCurveId === null && createRingMorph(index),
+		'choose an arrival shape': () => applyRingArrival(index, any.id),
 		'remove a morph': () => removeRingMorph(index),
 		// One ring always stays: without rings most operations would have nothing to do.
 		'remove a ring': () => composition.rings.length > 1 && removeRing(index),
@@ -141,6 +142,6 @@ describe('a random session', () => {
 			expect(history.canRedo, at('all redone')).toBe(false);
 		}
 		// Every kind of operation really took part.
-		expect(new Set(effective).size).toBe(13);
+		expect(new Set(effective).size).toBe(14);
 	});
 });

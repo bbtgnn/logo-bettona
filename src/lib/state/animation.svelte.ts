@@ -21,7 +21,7 @@ import type {
 	DataSeriesConfig
 } from './animation-drivers/types';
 import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
-import { createArrivalCurve } from './curve-links';
+import { createArrivalCurve, setRingCurve, type RingCurveError } from './curve-links';
 import { restoreCitedCurves } from './curve-recovery.svelte';
 import { keyframes } from './keyframes.svelte';
 import { kaleidoscope } from './kaleidoscope.svelte';
@@ -666,21 +666,43 @@ export function stopAnimation(resetProgress = true) {
 }
 
 /**
- * Give a ring an arrival shape and seed its default animation: an armed morphT track
- * easing from 0 to 1 across the timeline (bezier ease-out/ease-in via addKeyframe's
+ * Seeds the default animation of a ring that just got its arrival shape: an armed morphT
+ * track easing from 0 to 1 across the timeline (bezier ease-out/ease-in via addKeyframe's
  * default handles). This is the "a morph IS keyframes" policy — composition.ts stays
- * pure geometry; the keyframe seeding lives here. A ring without a starting shape gets
- * neither.
+ * pure geometry; the keyframe seeding lives here.
  */
-export function createRingMorph(index: number): void {
-	if (!createArrivalCurve(index)) return;
-	setLayerEnabled('morph', true); // an arrival shape that does not show would look like an error
+function startMorph(index: number): void {
 	const id = `ring.${composition.rings[index].id}.morphT`;
 	// The keyframes make the track inside this undo step; `ensureTrack` would make it
 	// outside the history, and undoing the morph would leave it behind, empty.
 	keyframes.addKeyframe(id, { time: 0, value: 0, interp: 'bezier' });
 	keyframes.addKeyframe(id, { time: 1, value: 1, interp: 'bezier' });
 	keyframes.setTrackEnabled(id, true);
+}
+
+/** Gives a ring an arrival shape equal to its starting one, to be edited; none without a starting one. */
+export function createRingMorph(index: number): void {
+	if (!createArrivalCurve(index)) return;
+	startMorph(index);
+	showMorph();
+}
+
+/**
+ * Makes a library curve the ring's arrival shape. The first one starts the morph; another
+ * one keeps the keyframes there are. Returns why the curve was refused, or null.
+ */
+export function applyRingArrival(index: number, curveId: string): RingCurveError | null {
+	const isFirst = composition.rings[index]?.arrivalCurveId == null;
+	const result = setRingCurve(index, 'arrival', curveId);
+	if (!result.ok) return result.reason;
+	if (isFirst) startMorph(index);
+	showMorph();
+	return null;
+}
+
+/** An arrival shape that does not show would look like an error. */
+function showMorph(): void {
+	setLayerEnabled('morph', true);
 	refreshPreview();
 }
 

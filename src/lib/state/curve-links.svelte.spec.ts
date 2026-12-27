@@ -5,6 +5,8 @@ import { BUILTIN_CURVES } from './builtin-curves';
 import { composition } from './composition';
 import {
 	addRingCurve,
+	arrivalChoices,
+	arrivalEqualsStart,
 	createArrivalCurve,
 	curveUses,
 	deleteCurve,
@@ -439,5 +441,59 @@ describe('undo', () => {
 		expect(pathLibrary.entries.some((e) => !e.builtin)).toBe(false);
 		expect(keyframes.tracks[track('a')]?.keyframes ?? []).toEqual([]);
 		expect(history.canUndo).toBe(false);
+	});
+});
+
+describe('choosing an arrival shape', () => {
+	const ids = (entries: { id: string }[]) => entries.map((e) => e.id);
+
+	it('offers the curves that fit the starting shape, without that shape itself', () => {
+		project(
+			[ring('a', 'builtin-0')],
+			[curve('fits', 'Tre punti', THREE_POINTS), curve('short', 'Due punti', LINE)]
+		);
+		const { compatible, incompatible } = arrivalChoices(0);
+		const otherBase = ids(BUILTIN_CURVES).filter((id) => id !== 'builtin-0');
+		expect(ids(compatible).toSorted()).toEqual([...otherBase, 'fits'].toSorted());
+		expect(ids(compatible)).toEqual(
+			ids(pathLibrary.entries).filter((id) => ids(compatible).includes(id))
+		);
+		expect(ids(incompatible)).toEqual(['short']);
+	});
+
+	it('offers nothing for a shape alone of its kind, a ring without a shape or no ring', () => {
+		project([ring('a', 'short'), ring('b', null)], [curve('short', 'Due punti', LINE)]);
+		expect(arrivalChoices(0).compatible).toEqual([]);
+		expect(ids(arrivalChoices(0).incompatible)).toEqual(ids(BUILTIN_CURVES));
+		const none = { compatible: [], incompatible: [] };
+		expect(arrivalChoices(1)).toEqual(none);
+		expect(arrivalChoices(7)).toEqual(none);
+	});
+
+	it('knows an arrival shape that is still equal to the starting one', () => {
+		project([ring('a', 'u1')], [curve('u1', 'Petali', PETAL)]);
+		expect(arrivalEqualsStart(0)).toBe(false);
+		createRingMorph(0);
+		expect(arrivalEqualsStart(0)).toBe(true);
+		editRingCurve(0, 'arrival', WIDE);
+		expect(arrivalEqualsStart(0)).toBe(false);
+		expect(arrivalEqualsStart(7)).toBe(false);
+	});
+
+	it.each<[string, () => unknown]>([
+		['detaching one', () => detachRingCurve(0, 'arrival')],
+		['editing it from a ring', () => editRingCurve(0, 'arrival', LINE)],
+		['deleting it', () => deleteCurve('u2')]
+	])('two rings sharing an arrival curve both keep their morph after %s', (_, run) => {
+		project(
+			[ring('a', 'u1', 'u2'), ring('b', 'u1', 'u2')],
+			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE)],
+			['a', 'b']
+		);
+		run();
+		for (const index of [0, 1]) {
+			expect(arrival(index)).not.toBeNull();
+			expect(keyframes.tracks[track(composition.rings[index].id)].keyframes).toHaveLength(1);
+		}
 	});
 });

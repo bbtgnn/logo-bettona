@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
 import {
 	animationState,
+	applyRingArrival,
 	createRingMorph,
 	morphStatus,
 	scrubTo,
@@ -12,6 +13,7 @@ import {
 	togglePlay
 } from './animation.svelte';
 import { composition, newRing, setRingMorphT } from './composition';
+import { LINE, closeStep, curve, project, ring, track } from './fixtures/curve-project';
 import { history, withoutHistory } from './history.svelte';
 import { setFollowAudio } from './kaleidoscope.svelte';
 import { keyframes } from './keyframes.svelte';
@@ -180,5 +182,53 @@ describe('undo', () => {
 		expect(animationState.layers.morph).toBe(false);
 		expect(composition.rings[0].arrivalCurveId).toBeNull();
 		expect(keyframes.tracks[track]).toBeUndefined();
+	});
+});
+
+describe('applyRingArrival', () => {
+	const values = (id: string) =>
+		keyframes.tracks[track(id)]?.keyframes.map((k) => [k.time, k.value]);
+
+	it('starts the morph of a ring without one, in one undo step', () => {
+		project([ring('a', 'builtin-0')]);
+		withoutHistory(() => setLayerEnabled('morph', false));
+		expect(applyRingArrival(0, 'builtin-1')).toBeNull();
+		closeStep();
+		expect(composition.rings[0].arrivalCurveId).toBe('builtin-1');
+		expect(animationState.layers.morph).toBe(true);
+		expect(values('a')).toEqual([
+			[0, 0],
+			[1, 1]
+		]);
+		expect(keyframes.tracks[track('a')].enabled).toBe(true);
+
+		history.undo();
+		flushSync();
+		expect(composition.rings[0].arrivalCurveId).toBeNull();
+		expect(animationState.layers.morph).toBe(false);
+		expect(keyframes.tracks[track('a')]).toBeUndefined();
+		expect(history.canUndo).toBe(false);
+	});
+
+	it('changes the arrival shape and keeps the keyframes the ring has', () => {
+		project([ring('a', 'builtin-0', 'builtin-1')], [], ['a']);
+		withoutHistory(() => keyframes.addKeyframe(track('a'), { time: 0.4, value: 0.9 }));
+		withoutHistory(() => keyframes.addKeyframe(track('a'), { time: 0.7, value: 0.2 }));
+		const before = values('a');
+		expect(applyRingArrival(0, 'builtin-5')).toBeNull();
+		expect(composition.rings[0].arrivalCurveId).toBe('builtin-5');
+		expect(before).toHaveLength(3);
+		expect(values('a')).toEqual(before);
+	});
+
+	it('a curve that does not fit changes nothing', () => {
+		project([ring('a', 'builtin-0')], [curve('short', 'Due punti', LINE)]);
+		withoutHistory(() => setLayerEnabled('morph', false));
+		expect(applyRingArrival(0, 'short')).toBe('commands-mismatch');
+		closeStep();
+		expect(composition.rings[0].arrivalCurveId).toBeNull();
+		expect(animationState.layers.morph).toBe(false);
+		expect(keyframes.tracks[track('a')]).toBeUndefined();
+		expect(history.canUndo).toBe(false);
 	});
 });
