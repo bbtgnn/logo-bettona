@@ -11,23 +11,23 @@ export async function pixelsOf(source: HTMLCanvasElement | string): Promise<Imag
 	return ctx.getImageData(0, 0, c.width, c.height);
 }
 
-// The browser smooths the edges of equal shapes a little differently from place to place (up
-// to 30 of 255 measured). A shape a quarter of a pixel off would exceed this.
-const EDGE_TOLERANCE = 64;
-
-/** True when the picture equals itself moved by `step` pixels, across and down. */
+/**
+ * True when the picture equals itself moved by `step` pixels, across and down. The browser
+ * smooths the edges of equal shapes a little differently from place to place, so a few edge
+ * pixels may differ: at most 1 in 1000 (measured: 1 in 37 000 for an exact grid, 1 in 33 for
+ * one half a pixel off).
+ */
 export function repeatsEvery({ width, height, data }: ImageData, step: number): boolean {
-	const same = (a: number, b: number) => {
-		for (let c = 0; c < 4; c++) {
-			if (Math.abs(data[a + c] - data[b + c]) > EDGE_TOLERANCE) return false;
-		}
-		return true;
+	const differ = (a: number, b: number) => {
+		for (let c = 0; c < 4; c++) if (Math.abs(data[a + c] - data[b + c]) > 64) return true;
+		return false;
 	};
+	let different = 0;
 	for (let y = 0; y < height - step; y++) {
 		for (let x = 0; x < width - step; x++) {
 			const here = (y * width + x) * 4;
-			if (!same(here, here + step * 4) || !same(here, here + step * width * 4)) return false;
+			if (differ(here, here + step * 4) || differ(here, here + step * width * 4)) different++;
 		}
 	}
-	return true;
+	return different <= ((width - step) * (height - step)) / 1000;
 }
