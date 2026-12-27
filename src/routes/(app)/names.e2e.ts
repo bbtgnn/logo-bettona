@@ -44,6 +44,9 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 	await page.getByTestId('nav-animate').click();
 	await expect(page.getByTestId('morph-row-0')).toContainText('Petali');
 	await page.getByTestId('morph-create-0').click();
+	await expect(page.getByRole('dialog', { name: 'Forma di arrivo per «Petali»' })).toBeVisible();
+	await page.getByTestId('arrival-create').click();
+	await page.getByTestId('curve-editor-panel-done').click();
 	await expect(page.getByRole('slider', { name: 'Petali · Miscela', exact: true })).toBeVisible();
 	const timeline = page.getByTestId('timeline-panel');
 	await expect(timeline.getByTitle('Petali · Morph')).toBeVisible();

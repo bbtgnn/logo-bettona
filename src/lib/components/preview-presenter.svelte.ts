@@ -8,6 +8,7 @@ import {
 	getExportAudioStream,
 	morphStatus
 } from '$lib/state/animation';
+import { composition } from '$lib/state/composition';
 import { drawableComposition } from '$lib/state/curve-links';
 import {
 	createRenderPipeline,
@@ -19,7 +20,12 @@ import { clipToView } from '$lib/geometry/clip-to-view';
 import { patternOffsets, patternTurn } from '$lib/geometry/pattern';
 import { repeatMark } from '$lib/geometry/repeat-mark';
 import { ringAtPoint } from '$lib/geometry/ring-hit';
-import { highlightedRingId, hoverRing, openRingFromCanvas } from '$lib/state/selection.svelte';
+import {
+	highlightedRingId,
+	hoverRing,
+	openRingFromCanvas,
+	selection
+} from '$lib/state/selection.svelte';
 import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
 import { layout, layoutPlacement } from '$lib/state/layout.svelte';
@@ -67,6 +73,34 @@ function poseFor(view: PreviewView): Partial<RenderInput> {
 		// audioZones reserves edge headroom by holding a stable rest-derived scale instead
 		// of re-fitting the deformed pose; the pipeline owns that two-pass.
 		restFit: audioZones ? { fraction: REST_FRACTION } : undefined
+	};
+}
+
+/** The ring to show at its arrival shape: the one in the points editor, while nothing plays. */
+function ringAtArrival(view: PreviewView): string | null {
+	if (view !== 'animation' || animationState.isPlaying || exportStatus.rendering) return null;
+	const ring = composition.rings.find((r) => r.id === selection.editedArrivalId);
+	return ring?.arrivalCurveId != null ? ring.id : null;
+}
+
+/** What to draw in a view and how: the rings as they are, but the one whose arrival is edited. */
+function sceneFor(view: PreviewView): Pick<RenderInput, 'composition'> & Partial<RenderInput> {
+	const scene = drawableComposition();
+	const pose = poseFor(view);
+	const editedId = ringAtArrival(view);
+	if (editedId === null) return { composition: scene, ...pose };
+	// The renderer draws the morph of every ring or of none: where the view leaves it out, the
+	// other rings stay at their starting shape by hand.
+	const rings = scene.rings.map((ring) => {
+		if (ring.id === editedId) return { ...ring, morphT: 1 };
+		return pose.ignoreMorph ? { ...ring, morphT: 0 } : ring;
+	});
+	return {
+		...pose,
+		composition: { ...scene, rings },
+		ignoreMorph: false,
+		ignoreWave: true,
+		ignoreZoneDrive: true
 	};
 }
 
@@ -118,10 +152,9 @@ export function createPreviewPresenter() {
 		ensureTileScope();
 		const viewport = { width: TILE_PX, height: TILE_PX, padding: 32 };
 		pipeline!.render({
-			composition: drawableComposition(),
 			scope: tileScope!,
 			viewport,
-			...poseFor(view),
+			...sceneFor(view),
 			// The tile is the kaleidoscope's source: the mark fills it, the Singolo placement does not apply.
 			placement: undefined
 		});
@@ -209,10 +242,9 @@ export function createPreviewPresenter() {
 		view: PreviewView
 	): RenderResult {
 		const result = pipeline!.render({
-			composition: drawableComposition(),
 			scope: target,
 			viewport,
-			...poseFor(view)
+			...sceneFor(view)
 		});
 		if (view !== 'mark' && layout.mode === 'pattern') {
 			repeatMark(target, patternOffsets(viewport, layout.pattern), patternTurn(layout.pattern));

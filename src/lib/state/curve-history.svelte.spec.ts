@@ -1,15 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
-import { createRingMorph, removeRing, removeRingMorph } from './animation';
+import { applyRingArrival, createRingMorph, removeRing, removeRingMorph } from './animation';
 import { addRingWithCurve, composition, duplicateRing, reorderRings } from './composition';
 import {
 	applyCurveToRing,
 	deleteCurveWithUndo,
 	editLibraryCurve,
-	editRingCurveWithNotice,
-	importCurveToRing
+	editRingCurveWithNotice
 } from './curve-actions';
-import { detachRingCurve, findCurve } from './curve-links';
+import { addRingCurve, detachRingCurve, findCurve } from './curve-links';
 import {
 	LINE,
 	PETAL,
@@ -77,7 +76,7 @@ function operation(random: () => number): [name: string, run: () => unknown] {
 	const mine = pick(pathLibrary.entries.filter((e) => !e.builtin)) ?? any;
 	const operations: Record<string, () => unknown> = {
 		'apply a curve': () => applyCurveToRing(index, slot, any.id),
-		'import a curve': () => importCurveToRing(index, slot, { name: 'petalo', path: shape }),
+		'add a curve': () => addRingCurve(index, slot, { name: 'petalo', path: shape }),
 		'edit from a ring': () => editRingCurveWithNotice(index, slot, shape),
 		'edit in the library': () => editLibraryCurve(mine.id, shape),
 		'delete a curve': () => deleteCurveWithUndo(mine),
@@ -85,8 +84,8 @@ function operation(random: () => number): [name: string, run: () => unknown] {
 		'rename a curve': () => renameEntry(mine.id, `Curva di ${Math.floor(random() * 1000)}`),
 		'add a ring': () => addRingWithCurve(any.id),
 		'duplicate a ring': () => duplicateRing(index),
-		'create a morph': () =>
-			composition.rings[index].arrivalCurveId === null && createRingMorph(index),
+		'create a morph': () => createRingMorph(index),
+		'choose an arrival shape': () => applyRingArrival(index, any.id),
 		'remove a morph': () => removeRingMorph(index),
 		// One ring always stays: without rings most operations would have nothing to do.
 		'remove a ring': () => composition.rings.length > 1 && removeRing(index),
@@ -141,6 +140,6 @@ describe('a random session', () => {
 			expect(history.canRedo, at('all redone')).toBe(false);
 		}
 		// Every kind of operation really took part.
-		expect(new Set(effective).size).toBe(13);
+		expect(new Set(effective).size).toBe(14);
 	});
 });

@@ -2,24 +2,21 @@
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { CaretDown, CaretRight } from 'phosphor-svelte';
 	import { m } from '$lib/paraglide/messages';
-	import { untrack, type Snippet } from 'svelte';
+	import type { Snippet } from 'svelte';
 
 	let {
 		title,
 		badge = false,
 		testid,
-		startOpen = false,
 		content
 	}: {
 		title: string;
 		badge?: boolean;
 		testid?: string;
-		/** Open when it appears; then it is opened and closed by hand. */
-		startOpen?: boolean;
 		content: Snippet;
 	} = $props();
 
-	let open = $state(untrack(() => startOpen));
+	let open = $state(false);
 </script>
 
 <div class="rounded border bg-background" data-testid={testid}>

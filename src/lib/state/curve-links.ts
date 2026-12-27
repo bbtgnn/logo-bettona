@@ -11,6 +11,7 @@ import {
 	removeEntry,
 	updateEntryPath
 } from './path-library';
+import { sameData } from './persisted-codec';
 import { resolveRing } from './ring-curves';
 import { ringLabel } from './ring-label';
 
@@ -72,6 +73,29 @@ export function arrivalWouldDrop(index: number, curveId: string): boolean {
 	const arrival = findCurve(ring.arrivalCurveId);
 	if (!curve || !arrival) return false;
 	return !validatePathCompatibility(curve.path, arrival.path).ok;
+}
+
+/**
+ * The curves the ring's morph could arrive at and those it could not, in library order. The
+ * starting curve is in neither: the morph would stand still, and an edit would change both ends.
+ */
+export function arrivalChoices(index: number): {
+	compatible: PathLibraryEntry[];
+	incompatible: PathLibraryEntry[];
+} {
+	const start = findCurve(composition.rings[index]?.curveId ?? null);
+	if (!start) return { compatible: [], incompatible: [] };
+	const others = pathLibrary.entries.filter((e) => e.id !== start.id);
+	const fits = (e: PathLibraryEntry) => validatePathCompatibility(start.path, e.path).ok;
+	return { compatible: others.filter(fits), incompatible: others.filter((e) => !fits(e)) };
+}
+
+/** Whether the ring's morph stands still because its two shapes are the same, as when just created. */
+export function arrivalEqualsStart(index: number): boolean {
+	const ring = composition.rings[index];
+	const start = findCurve(ring?.curveId ?? null);
+	const arrival = findCurve(ring?.arrivalCurveId ?? null);
+	return start !== null && arrival !== null && sameData(start.path, arrival.path);
 }
 
 function done(

@@ -6,8 +6,12 @@
 	import { showToast } from '$lib/state/toasts.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import AudioSourceSection from '$lib/components/AudioSourceSection.svelte';
+	import CurveEditorPanel from '$lib/components/CurveEditorPanel.svelte';
 	import EffectsSection from '$lib/components/EffectsSection.svelte';
 	import KaleidoscopeAudioSection from '$lib/components/KaleidoscopeAudioSection.svelte';
+
+	/** The ring whose arrival shape is open in the editor panel. */
+	let editingRingId = $state<string | null>(null);
 
 	// On navigation rather than on unmount: a language switch remounts this page without
 	// leaving it, and must not stop playback.
@@ -26,5 +30,9 @@
 </script>
 
 <AudioSourceSection />
-<EffectsSection />
+<EffectsSection onedit={(ringId) => (editingRingId = ringId)} />
 <KaleidoscopeAudioSection />
+
+{#if editingRingId}
+	<CurveEditorPanel ringId={editingRingId} slot="arrival" onclose={() => (editingRingId = null)} />
+{/if}

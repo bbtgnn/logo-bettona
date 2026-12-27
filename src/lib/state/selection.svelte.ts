@@ -1,12 +1,19 @@
 import { composition, setRingExpanded } from './composition';
 
 /**
- * The ring picked in the Anelli list or on the canvas, and the one under the pointer.
+ * The ring picked in the Anelli list or on the canvas, the one under the pointer, and the
+ * one whose arrival shape is being edited.
  * Plain state: it is not saved and never becomes an undo step.
  */
-export const selection = $state<{ selectedId: string | null; hoveredId: string | null }>({
+export const selection = $state<{
+	selectedId: string | null;
+	hoveredId: string | null;
+	/** The ring whose arrival shape is in the points editor: the still canvas shows it there. */
+	editedArrivalId: string | null;
+}>({
 	selectedId: null,
-	hoveredId: null
+	hoveredId: null,
+	editedArrivalId: null
 });
 
 export function selectRing(id: string | null): void {
@@ -15,6 +22,10 @@ export function selectRing(id: string | null): void {
 
 export function hoverRing(id: string | null): void {
 	if (selection.hoveredId !== id) selection.hoveredId = id;
+}
+
+export function showArrivalOf(id: string | null): void {
+	if (selection.editedArrivalId !== id) selection.editedArrivalId = id;
 }
 
 /** The ring to show in evidence: the hovered one, else the selected one; a ring that is gone counts as none. */

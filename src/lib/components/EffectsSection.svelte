@@ -5,6 +5,9 @@
 	import EffectCard from './EffectCard.svelte';
 	import MorphCard from './MorphCard.svelte';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
+
+	/** `onedit` opens the points editor of a ring's arrival shape (by ring id). */
+	let { onedit }: { onedit?: (ringId: string) => void } = $props();
 </script>
 
 <SidebarCollapsible>
@@ -13,7 +16,7 @@
 	{/snippet}
 
 	{#snippet content()}
-		<MorphCard />
+		<MorphCard {onedit} />
 		<AudioBarsCard />
 		<AudioZonesCard />
 		<EffectCard
