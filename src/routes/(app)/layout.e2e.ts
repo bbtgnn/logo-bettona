@@ -91,6 +91,47 @@ function svgMark(page: Page, text: string) {
 	}, text);
 }
 
+/**
+ * Whether a picture equals itself moved by `step` pixels, across and down. As in
+ * lib/components/fixtures/pixels.ts, 1 pixel in 1000 may differ: the browser smooths the
+ * edges of equal shapes a little differently from place to place.
+ */
+function repeatsEvery(page: Page, dataUrl: string, step: number) {
+	return page.evaluate(
+		async ([src, by]) => {
+			const img = new Image();
+			img.src = src;
+			await img.decode();
+			const c = document.createElement('canvas');
+			c.width = img.naturalWidth;
+			c.height = img.naturalHeight;
+			const ctx = c.getContext('2d')!;
+			// Nearly transparent pixels have unreliable colours: compare them on white.
+			ctx.fillStyle = '#ffffff';
+			ctx.fillRect(0, 0, c.width, c.height);
+			ctx.drawImage(img, 0, 0);
+			const { width, height, data } = ctx.getImageData(0, 0, c.width, c.height);
+			const differ = (a: number, b: number) =>
+				[0, 1, 2].some((k) => Math.abs(data[a + k] - data[b + k]) > 64);
+			let different = 0;
+			for (let y = 0; y < height - by; y++) {
+				for (let x = 0; x < width - by; x++) {
+					const here = (y * width + x) * 4;
+					if (differ(here, here + by * 4) || differ(here, here + by * width * 4)) different++;
+				}
+			}
+			return different <= ((width - by) * (height - by)) / 1000;
+		},
+		[dataUrl, step] as const
+	);
+}
+
+const picture = (page: Page) =>
+	page
+		.getByTestId('app-canvas')
+		.locator('canvas')
+		.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+
 async function typeIn(page: Page, testid: string, value: string) {
 	const input = page.getByTestId(testid);
 	await input.fill(value);
@@ -144,4 +185,66 @@ test('size and offset survive a reload and are undone with Cmd/Ctrl+Z', async ({
 	await expect(page.getByTestId('single-offset-x-input')).toHaveValue('20');
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(page.getByTestId('single-size-input')).toHaveValue('60');
+});
+
+test('a C3 save opens unchanged, and Pattern exports a regular grid', async ({ page }) => {
+	await open(page, {
+		'composition-background': { $version: 1, data: { include: false, color: WHITE } },
+		'bettona-layout': {
+			$version: 1,
+			data: { mode: 'single', single: { size: 0.5, offsetX: 0, offsetY: 0 } }
+		}
+	});
+	await expect(page.getByTestId('single-size-input')).toHaveValue('50');
+	await page.getByTestId('layout-pattern').click();
+	await expect(page.getByTestId('pattern-size-input')).toHaveValue('25');
+	await expect(page.getByTestId('pattern-spacing-input')).toHaveValue('10');
+
+	const png = await download(page, 'Esporta PNG');
+	expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1080]);
+	const url = `data:image/png;base64,${png.toString('base64')}`;
+	// 25 % of 1080 px plus 10 % of that.
+	expect(await repeatsEvery(page, url, 297)).toBe(true);
+	expect(await repeatsEvery(page, url, 200)).toBe(false);
+
+	const svg = (await download(page, 'Esporta SVG')).toString('utf8');
+	expect(svg.match(/<use\b/g)).toHaveLength(25);
+});
+
+test('the pattern survives a reload and is undone with Cmd/Ctrl+Z', async ({ page }) => {
+	await open(page);
+	await page.getByTestId('layout-pattern').click();
+	await typeIn(page, 'pattern-size-input', '40');
+	await typeIn(page, 'pattern-spacing-input', '0');
+	await page.reload();
+	await expect(page.getByTestId('layout-pattern')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('pattern-size-input')).toHaveValue('40');
+	await expect(page.getByTestId('pattern-spacing-input')).toHaveValue('0');
+
+	await typeIn(page, 'pattern-spacing-input', '20');
+	await page.locator('body').click();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(page.getByTestId('pattern-spacing-input')).toHaveValue('0');
+});
+
+test('Play moves every mark of the pattern together; Anelli shows one mark', async ({ page }) => {
+	await page.goto('/paths');
+	// The Bettona mark comes with its morph already animated.
+	await page.getByTestId('empty-mark-bettona').click();
+	await page.getByTestId('nav-composition').click();
+	await page.getByTestId('layout-pattern').click();
+	await page.getByTestId('nav-animate').click();
+	const still = await picture(page);
+	expect(await repeatsEvery(page, still, 165)).toBe(true);
+
+	await page.getByTestId('timeline-play').click();
+	await expect.poll(() => picture(page)).not.toBe(still);
+	const moving = await picture(page);
+	expect(await repeatsEvery(page, moving, 165)).toBe(true);
+	expect(await repeatsEvery(page, moving, 100)).toBe(false);
+
+	await page.getByTestId('nav-editor').click();
+	await expect(page).toHaveURL(/editor/);
+	// The canvas changes a moment after the address: the pages cross-fade.
+	await expect.poll(async () => repeatsEvery(page, await picture(page), 165)).toBe(false);
 });
