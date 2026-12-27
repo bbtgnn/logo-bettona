@@ -10,6 +10,8 @@ import {
 	type RenderResult
 } from '$lib/geometry/render-pipeline';
 import { highlightRing } from '$lib/geometry/mark-highlight';
+import { patternOffsets } from '$lib/geometry/pattern';
+import { repeatMark } from '$lib/geometry/repeat-mark';
 import { ringAtPoint } from '$lib/geometry/ring-hit';
 import { highlightedRingId, hoverRing, openRingFromCanvas } from '$lib/state/selection.svelte';
 import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
@@ -66,9 +68,9 @@ function paintBackground(scope: paper.PaperScope) {
 /**
  * Owns the visible preview canvas: the paper.js composition render, the offscreen
  * kaleidoscope tile, the rAF kaleidoscope loop, and SVG export. The canvas has exactly
- * one writer at a time — the composition $effect yields while kaleidoscope mode runs its
- * own loop — and that arbitration, the tile-snapshot lifecycle, and the rAF lifecycle all
- * live here instead of being spread across the component's effects.
+ * one writer at a time — the composition $effect (Singolo and Pattern) yields while
+ * kaleidoscope mode runs its own loop — and that arbitration, the tile-snapshot lifecycle,
+ * and the rAF lifecycle all live here instead of being spread across the component's effects.
  *
  * `attach` is a Svelte attachment for the <canvas>, given a getter for the view to show. It
  * wires the reactive effects and returns the teardown. `exportSvg` and `exportPng` always
@@ -187,15 +189,26 @@ export function createPreviewPresenter() {
 		}
 	}
 
-	/** The flat Composizione view, drawn off screen so the visible canvas never flickers. */
-	function renderStill(target: paper.PaperScope, viewport: RenderInput['viewport']) {
-		return pipeline!.render({
+	/** Draws a flat view: the mark, repeated in a grid when the layout is Pattern. */
+	function drawFlat(
+		target: paper.PaperScope,
+		viewport: RenderInput['viewport'],
+		view: PreviewView
+	): RenderResult {
+		const result = pipeline!.render({
 			composition: drawableComposition(),
 			scope: target,
 			viewport,
-			...poseFor('layout')
+			...poseFor(view)
 		});
+		if (view !== 'mark' && layout.mode === 'pattern') {
+			repeatMark(target, patternOffsets(viewport, layout.pattern));
+		}
+		return result;
 	}
+
+	/** Name of an exported file of a flat layout, without its extension. */
+	const flatName = () => (layout.mode === 'pattern' ? 'pattern' : 'composition');
 
 	function exportSvg(opts?: { includeBackground?: boolean }) {
 		const includeBackground = opts?.includeBackground ?? true;
@@ -209,20 +222,19 @@ export function createPreviewPresenter() {
 		const { width, height } = baseCanvasSize();
 		const off = new paper.PaperScope();
 		off.setup(document.createElement('canvas'));
-		const { renderedCount } = renderStill(off, { width, height, padding: 32 });
+		// Off screen, so the visible canvas never flickers.
+		const { renderedCount } = drawFlat(off, { width, height }, 'layout');
 		if (renderedCount === 0) return;
 		if (includeBackground) paintBackground(off);
 		const svgData = off.project.exportSVG({ asString: true }) as string;
 		off.project.clear();
-		downloadSvg(setSvgSize(svgData, telaSvgSize()), 'composition.svg');
+		downloadSvg(setSvgSize(svgData, telaSvgSize()), `${flatName()}.svg`);
 	}
 
 	// The PNG has the exact size of the tela (screen pixels, or the sheet at its DPI).
 	function exportPng(opts: { includeBackground: boolean }) {
 		const { includeBackground } = opts;
 		const { width, height } = telaPixelSize();
-		// Padding scales with the output so framing is consistent across resolutions.
-		const scale = Math.max(width, height) / CANVAS_LONG_SIDE;
 		const off = document.createElement('canvas');
 		off.width = width;
 		off.height = height;
@@ -247,10 +259,10 @@ export function createPreviewPresenter() {
 		// would come out at 1200 px on a Retina screen.
 		off.setAttribute('hidpi', 'off');
 		tempScope.setup(off);
-		renderStill(tempScope, { width, height, padding: 32 * scale });
+		drawFlat(tempScope, { width, height }, 'layout');
 		if (includeBackground) paintBackground(tempScope);
 		tempScope.view.update();
-		downloadDataUrl(off.toDataURL('image/png'), 'composition.png');
+		downloadDataUrl(off.toDataURL('image/png'), `${flatName()}.png`);
 		tempScope.project.clear();
 	}
 
@@ -308,12 +320,7 @@ export function createPreviewPresenter() {
 			// Same for the CSS box, which paper only updates on a hi-DPI screen.
 			canvas.style.width = `${width}px`;
 			canvas.style.height = `${height}px`;
-			const { ringItems } = pipeline!.render({
-				composition: drawableComposition(),
-				scope: scope!,
-				viewport: { width, height, padding: 32 },
-				...poseFor(getView())
-			});
+			const { ringItems } = drawFlat(scope!, { width, height, padding: 32 }, getView());
 			shownRings = ringItems;
 			// Anelli shows the selected (or hovered) ring in evidence; the others fade.
 			// Exports draw their own scope, so the highlight never reaches them.

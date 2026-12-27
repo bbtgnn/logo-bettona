@@ -6,10 +6,12 @@ import { setFreeRatio } from '$lib/state/tela.svelte';
 import { setLayerEnabled } from '$lib/state/animation';
 import { setLiveTile } from '$lib/state/kaleidoscope.svelte';
 import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
+import { background } from '$lib/state/background.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { editCurve } from '$lib/state/curve-links';
 import { pathLibrary } from '$lib/state/path-library';
 import type { Path } from '$lib/types';
+import { pixelsOf, repeatsEvery } from './fixtures/pixels';
 
 const SHAPE: Path = {
 	cmds: ['M', 'L', 'L', 'L', 'Z'],
@@ -202,6 +204,82 @@ describe('preview-presenter views', () => {
 		mounted.setView('mark');
 		await frames(3);
 		expect(mounted.canvas.toDataURL()).toBe(plain);
+	});
+
+	describe('Pattern', () => {
+		let saved = { ...layout.pattern };
+		beforeEach(() => {
+			saved = { ...layout.pattern };
+			// A mark every 165 px on the 600 px canvas.
+			Object.assign(layout.pattern, { size: 0.25, spacing: 0.1 });
+		});
+		afterEach(() => {
+			Object.assign(layout.pattern, saved);
+		});
+		const canvasRepeats = async (step = 165) => {
+			const { canvas } = mounted!;
+			return repeatsEvery(await pixelsOf(canvas), (step * canvas.width) / 600);
+		};
+
+		it('the layout and animation views repeat the mark, the mark view does not', async () => {
+			mounted = mountWithView('mark');
+			const plain = mounted.canvas.toDataURL();
+			setLayoutMode('pattern');
+			flushSync();
+			expect(mounted.canvas.toDataURL()).toBe(plain);
+			expect(await canvasRepeats()).toBe(false);
+			for (const view of ['layout', 'animation'] as const) {
+				mounted.setView(view);
+				expect(await canvasRepeats()).toBe(true);
+				expect(await canvasRepeats(100)).toBe(false);
+			}
+			mounted.setView('mark');
+			expect(mounted.canvas.toDataURL()).toBe(plain);
+		});
+
+		it('every mark follows the morph', async () => {
+			pathLibrary.entries = [
+				...pathLibrary.entries,
+				{ id: 'arrival', name: 'Arrivo', createdAt: 2, path: EDITED }
+			];
+			composition.rings[0].arrivalCurveId = 'arrival';
+			setLayoutMode('pattern');
+			mounted = mountWithView('animation');
+			const start = mounted.canvas.toDataURL();
+			composition.rings[0].morphT = 1;
+			flushSync();
+			expect(mounted.canvas.toDataURL()).not.toBe(start);
+			expect(await canvasRepeats()).toBe(true);
+			expect(await canvasRepeats(100)).toBe(false);
+		});
+
+		it('an empty mark shows only the background', async () => {
+			composition.rings = [];
+			setLayoutMode('pattern');
+			mounted = mountWithView('layout');
+			const { data } = await pixelsOf(mounted.canvas);
+			const colours = new Set<string>();
+			for (let i = 0; i < data.length; i += 4) colours.add(data.slice(i, i + 4).join());
+			const hex = background.color.slice(1);
+			const rgb = [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16));
+			expect([...colours]).toEqual([[...rgb, 255].join()]);
+		});
+
+		it('takes the canvas back from the kaleidoscope', async () => {
+			setFreeRatio('16:9');
+			setLayoutMode('pattern');
+			mounted = mountWithView('layout');
+			const before = mounted.canvas.toDataURL();
+			setLayoutMode('kaleidoscope');
+			flushSync();
+			await frames(3);
+			expect(mounted.canvas.toDataURL()).not.toBe(before);
+			setLayoutMode('pattern');
+			flushSync();
+			await frames(3);
+			expect(mounted.canvas.toDataURL()).toBe(before);
+			expect(mounted.canvas.style.height).toBe('338px');
+		});
 	});
 
 	it('the flat drawing takes the canvas box back from the kaleidoscope', () => {

@@ -17,6 +17,7 @@ import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
 import { hoverRing, selectRing } from '$lib/state/selection.svelte';
 import type { Path } from '$lib/types';
+import { pixelsOf, repeatsEvery } from './fixtures/pixels';
 
 const SHAPE: Path = {
 	cmds: ['M', 'L', 'L', 'L', 'Z'],
@@ -109,11 +110,15 @@ describe('preview-presenter export', () => {
 		];
 	});
 	let savedSingle = { ...layout.single };
+	let savedPattern = { ...layout.pattern };
 	beforeEach(() => {
 		savedSingle = { ...layout.single };
+		savedPattern = { ...layout.pattern };
+		Object.assign(layout.pattern, { size: 0.25, spacing: 0.1 });
 	});
 	afterEach(() => {
 		Object.assign(layout.single, savedSingle);
+		Object.assign(layout.pattern, savedPattern);
 		setLayoutMode('single');
 		setLayerEnabled('audioBars', false);
 		setLayerEnabled('audioZones', false);
@@ -144,25 +149,25 @@ describe('preview-presenter export', () => {
 		return { png, svg };
 	}
 
-	it.each([
-		['flat', false],
-		['kaleidoscope', true]
-	] as const)('%s PNG and SVG are identical with audio effects on', async (_name, kaleido) => {
-		// A curve with a point in the middle: the wave fades out at the edges.
-		updateEntryPath('curve', {
-			cmds: ['M', 'C', 'L', 'Z'],
-			crds: [0, 0, 30, 0, 60, 20, 100, 50, 0, 50]
-		});
-		setLayoutMode(kaleido ? 'kaleidoscope' : 'single');
-		const atRest = await exportBoth('layout');
+	it.each([['single'], ['pattern'], ['kaleidoscope']] as const)(
+		'%s PNG and SVG are identical with audio effects on',
+		async (mode) => {
+			// A curve with a point in the middle: the wave fades out at the edges.
+			updateEntryPath('curve', {
+				cmds: ['M', 'C', 'L', 'Z'],
+				crds: [0, 0, 30, 0, 60, 20, 100, 50, 0, 50]
+			});
+			setLayoutMode(mode);
+			const atRest = await exportBoth('layout');
 
-		setLayerEnabled('audioBars', true);
-		setLayerEnabled('audioZones', true);
-		composition.rings = composition.rings.map((ring) => ({ ...ring, ...leftovers }));
-		expect(await exportBoth('layout')).toEqual(atRest);
-		// Whatever is on screen, a static export is the Composition view.
-		expect(await exportBoth('animation')).toEqual(atRest);
-	});
+			setLayerEnabled('audioBars', true);
+			setLayerEnabled('audioZones', true);
+			composition.rings = composition.rings.map((ring) => ({ ...ring, ...leftovers }));
+			expect(await exportBoth('layout')).toEqual(atRest);
+			// Whatever is on screen, a static export is the Composition view.
+			expect(await exportBoth('animation')).toEqual(atRest);
+		}
+	);
 
 	it('exports no highlight: PNG and SVG match the unselected mark', async () => {
 		composition.rings = [
@@ -397,6 +402,60 @@ describe('preview-presenter export', () => {
 		expect(Math.abs(png.side - 648)).toBeLessThanOrEqual(2);
 		expect(Math.abs(png.cx - 540)).toBeLessThanOrEqual(2);
 		expect(Math.abs(png.cy - 960)).toBeLessThanOrEqual(2);
+	});
+
+	/** The PNG and the SVG exported without background, with their file names. */
+	async function exportPattern() {
+		setLayoutMode('pattern');
+		const { presenter, cleanup } = mountPresenter();
+		try {
+			let png = '';
+			let svg = '';
+			let names: string[] = [];
+			await withCapturedDownloads(async (caught, blobs) => {
+				presenter.exportPng({ includeBackground: false });
+				presenter.exportSvg({ includeBackground: false });
+				png = caught[0].href;
+				svg = (await blobs[0]?.text()) ?? '';
+				names = caught.map((c) => c.name);
+			});
+			return { png, svg, names };
+		} finally {
+			cleanup();
+		}
+	}
+
+	it('the pattern PNG is a regular grid up to the edges', async () => {
+		const { png, names } = await exportPattern();
+		expect(names[0]).toBe('pattern.png');
+		// 25 % of 1080 px plus 10 % of that: a mark every 297 px.
+		const pixels = await pixelsOf(png);
+		expect(repeatsEvery(pixels, 297)).toBe(true);
+		expect(repeatsEvery(pixels, 200)).toBe(false);
+		const { width, height, data } = pixels;
+		expect({ width, height }).toEqual({ width: 1080, height: 1080 });
+		const drawn = (x: number, y: number) => data[(y * width + x) * 4 + 3] > 0;
+		const all = Array.from({ length: 1080 }, (_, i) => i);
+		expect([
+			all.some((i) => drawn(i, 0)),
+			all.some((i) => drawn(i, 1079)),
+			all.some((i) => drawn(0, i)),
+			all.some((i) => drawn(1079, i))
+		]).toEqual([true, true, true, true]);
+	});
+
+	it('the pattern SVG holds the mark once and uses it 25 times', async () => {
+		const { svg, names } = await exportPattern();
+		expect(names[1]).toBe('pattern.svg');
+		expect(svg.match(/<symbol\b/g)).toHaveLength(1);
+		expect(svg.match(/<use\b/g)).toHaveLength(25);
+		expect(svg.match(/<svg\b[^>]*>/)![0]).toContain('width="1080"');
+	});
+
+	it('an empty mark exports no pattern SVG', async () => {
+		composition.rings = [];
+		const { names } = await exportPattern();
+		expect(names).toEqual(['pattern.png']);
 	});
 
 	it('flat SVG with background off omits the preview-background rect', async () => {
