@@ -3,6 +3,7 @@
 	import AudioBarsCard from './AudioBarsCard.svelte';
 	import AudioZonesCard from './AudioZonesCard.svelte';
 	import EffectCard from './EffectCard.svelte';
+	import MorphCard from './MorphCard.svelte';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
 </script>
 
@@ -12,6 +13,7 @@
 	{/snippet}
 
 	{#snippet content()}
+		<MorphCard />
 		<AudioBarsCard />
 		<AudioZonesCard />
 		<EffectCard

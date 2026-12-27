@@ -6,7 +6,6 @@
 	import { showToast } from '$lib/state/toasts.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import AudioSourceSection from '$lib/components/AudioSourceSection.svelte';
-	import SimpleSection from '$lib/components/SimpleSection.svelte';
 	import EffectsSection from '$lib/components/EffectsSection.svelte';
 	import KaleidoscopeAudioSection from '$lib/components/KaleidoscopeAudioSection.svelte';
 
@@ -27,6 +26,5 @@
 </script>
 
 <AudioSourceSection />
-<SimpleSection />
 <EffectsSection />
 <KaleidoscopeAudioSection />

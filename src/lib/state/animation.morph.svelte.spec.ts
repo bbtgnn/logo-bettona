@@ -4,11 +4,13 @@ import {
 	animationState,
 	createRingMorph,
 	morphStatus,
+	scrubTo,
 	setCombineMorph,
 	setLayerEnabled,
-	stopAnimation
+	stopAnimation,
+	togglePlay
 } from './animation.svelte';
-import { composition, newRing } from './composition';
+import { composition, newRing, setRingMorphT } from './composition';
 import { history, withoutHistory } from './history.svelte';
 import { setFollowAudio } from './kaleidoscope.svelte';
 import { keyframes } from './keyframes.svelte';
@@ -60,6 +62,23 @@ describe('morphStatus', () => {
 		setLayoutMode(c.layout ?? 'single');
 		setFollowAudio(c.follow ?? true);
 		expect(morphStatus()).toBe(status);
+	});
+});
+
+describe('Stop', () => {
+	it('takes the blend back to its first keyframe, and leaves a blend without keyframes', () => {
+		composition.rings = [newRing('builtin-0'), newRing('builtin-0')];
+		createRingMorph(0);
+		createRingMorph(1);
+		const [animated, fixed] = composition.rings.map((r) => `ring.${r.id}.morphT`);
+		keyframes.upsertKeyframeAtTime(animated, 0, 0.3);
+		keyframes.setTrackEnabled(fixed, false);
+		setRingMorphT(1, 0.6);
+		togglePlay();
+		scrubTo(0.5);
+		expect(composition.rings[0].morphT).toBeGreaterThan(0.3);
+		stopAnimation();
+		expect(composition.rings.map((r) => r.morphT)).toEqual([0.3, 0.6]);
 	});
 });
 

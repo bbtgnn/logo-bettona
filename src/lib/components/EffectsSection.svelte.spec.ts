@@ -12,6 +12,7 @@ describe('EffectsSection', () => {
 		await expect.element(page.getByRole('button', { name: 'Effects' })).toBeInTheDocument();
 		const cards = [...document.querySelectorAll('[data-testid^="effect-card-"]')];
 		expect(cards.map((card) => card.getAttribute('data-testid'))).toEqual([
+			'effect-card-morph',
 			'effect-card-audioBars',
 			'effect-card-audioZones',
 			'effect-card-dataSeries'

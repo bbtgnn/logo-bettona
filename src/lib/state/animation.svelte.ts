@@ -252,9 +252,13 @@ function haveSameIndices(left: number[], right: number[]): boolean {
 	return left.length === right.length && left.every((index, offset) => index === right[offset]);
 }
 
-function applyMorphT(t: number) {
+// Back to the pose at the start of the timeline. A blend without keyframes is not
+// playback's: it stays as the person set it.
+function resetMorphT() {
 	for (const index of animatedIndices) {
-		setRingMorphT(index, t);
+		const ring = composition.rings[index];
+		const start = ring && keyframes.sampleParam(`ring.${ring.id}.morphT`, 0);
+		if (typeof start === 'number') setRingMorphT(index, start);
 	}
 }
 
@@ -276,7 +280,7 @@ function stopInternal(resetProgress = true) {
 	cleanupCurrentAnimation();
 	for (const l of DRIVER_LAYERS) runtime.setActive(l, false);
 	if (resetProgress) {
-		applyMorphT(0);
+		resetMorphT();
 		animationState.progress = 0;
 	}
 	lastTickNowMs = null;
@@ -348,6 +352,17 @@ export function getAudioBarsParams(): AnimatableParam[] {
 }
 export function getAudioZonesParams(): AnimatableParam[] {
 	return AUDIO_ZONES_PARAMS;
+}
+
+/** The morph blend of a ring, for its slider; null while it has no arrival shape. */
+export function getRingMorphParam(index: number): AnimatableParam | null {
+	const id = `ring.${composition.rings[index]?.id}.morphT`;
+	const params = buildRingMorphParams(composition.rings, {
+		setMorphT: setRingMorphT,
+		ringLabel,
+		labels: { morph: m.animate_morph_blend() }
+	});
+	return params.find((p) => p.id === id) ?? null;
 }
 
 /**
