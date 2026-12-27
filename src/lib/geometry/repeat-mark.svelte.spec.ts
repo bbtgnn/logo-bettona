@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import paper from 'paper';
 import { repeatMark } from './repeat-mark';
 
@@ -47,6 +47,14 @@ describe('repeatMark', () => {
 		expect(count(/<symbol\b/g)).toBe(1);
 		expect(count(/<use\b/g)).toBe(3);
 		expect(count(/<(path|rect)\b/g)).toBe(2);
+	});
+
+	it('leaves the drawing on screen to the caller, so a frame is not drawn twice', () => {
+		drawMark();
+		const update = vi.spyOn(scope.view, 'update');
+		repeatMark(scope, [{ x: 0, y: 0 }]);
+		expect(scope.project.activeLayer.children).toHaveLength(1);
+		expect(update).not.toHaveBeenCalled();
 	});
 
 	it('does nothing on an empty drawing', () => {
