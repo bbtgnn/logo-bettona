@@ -22,7 +22,7 @@ describe('Composition page', () => {
 		setLayoutMode('single');
 		render(CompositionPage);
 
-		await expect.element(page.getByRole('button', { name: 'Poster' })).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Single' })).toBeInTheDocument();
 		expect(page.getByLabelText('Sectors', { exact: true }).query()).toBeNull();
 
 		await userEvent.click(page.getByRole('button', { name: 'Kaleidoscope' }));
@@ -49,7 +49,7 @@ describe('Composition page', () => {
 		const order = ['Canvas', 'Background', 'Export'].map((name) =>
 			page.getByText(name, { exact: true }).element()
 		);
-		const layout = page.getByRole('button', { name: 'Poster' }).element();
+		const layout = page.getByRole('button', { name: 'Single' }).element();
 		const follows = (a: Element, b: Element) =>
 			Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 		expect(follows(order[0], layout)).toBe(true);
