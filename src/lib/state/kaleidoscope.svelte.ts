@@ -6,6 +6,10 @@ import { isRecord } from './persisted-codec';
 // the composition background at render time (see preview-presenter `kaleidoParams`), not
 // stored here. It stays on KaleidoscopeParams because the render layer still needs it.
 export type KaleidoscopeState = Omit<KaleidoscopeParams, 'backgroundColor'> & {
+	/**
+	 * Old field: the layout mode before it was its own setting (layout.svelte.ts). Only the
+	 * layout conversion reads it; nothing writes it. Removed in Z1.
+	 */
 	enabled: boolean;
 	liveTile: boolean;
 };
