@@ -134,7 +134,7 @@ test('size and offset survive a reload and are undone with Cmd/Ctrl+Z', async ({
 	await typeIn(page, 'single-offset-x-input', '20');
 	await page.reload();
 	await expect(page.getByTestId('single-size-input')).toHaveValue('60');
-	await page.getByTestId('single-offset-toggle').click();
+	// A moved mark opens the offset part by itself.
 	await expect(page.getByTestId('single-offset-x-input')).toHaveValue('20');
 
 	await typeIn(page, 'single-size-input', '70');

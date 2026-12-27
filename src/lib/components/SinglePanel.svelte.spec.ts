@@ -29,6 +29,8 @@ describe('SinglePanel', () => {
 	});
 
 	it('keeps the offset closed until asked', async () => {
+		layout.single.offsetX = 0;
+		layout.single.offsetY = 0;
 		render(SinglePanel);
 		await expect.element(page.getByTestId('single-offset-x-input')).not.toBeVisible();
 		await userEvent.click(page.getByTestId('single-offset-toggle'));
@@ -37,6 +39,13 @@ describe('SinglePanel', () => {
 		await userEvent.keyboard('{Enter}');
 		expect(layout.single.offsetX).toBe(-0.2);
 		await expect.element(page.getByTestId('single-offset-y-input')).toBeInTheDocument();
+	});
+
+	it('opens the offset part when the mark is moved', async () => {
+		layout.single.offsetY = 0.2;
+		render(SinglePanel);
+		await expect.element(page.getByTestId('single-offset-y-input')).toBeVisible();
+		await expect.element(page.getByTestId('single-offset-y-input')).toHaveValue(20);
 	});
 
 	it('labels follow the language', async () => {

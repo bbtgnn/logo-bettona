@@ -14,7 +14,8 @@
 	// Shares are shown and typed in percent.
 	const percent = (share: number) => Math.round(share * 100);
 
-	let offsetOpen = $state(false);
+	// Open at mount when the mark is moved, so the offset that moves it is in sight.
+	let offsetOpen = $state(layout.single.offsetX !== 0 || layout.single.offsetY !== 0);
 </script>
 
 <div class="flex flex-col gap-3">
