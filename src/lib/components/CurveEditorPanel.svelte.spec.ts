@@ -7,7 +7,9 @@ import { composition } from '$lib/state/composition';
 import { findCurve } from '$lib/state/curve-links';
 import { curve, project, ring } from '$lib/state/fixtures/curve-project';
 import { switchLocale } from '$lib/state/locale.svelte';
+import { removeRingMorph } from '$lib/state/animation';
 import { pathLibrary } from '$lib/state/path-library';
+import { selection } from '$lib/state/selection.svelte';
 import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 import { m } from '$lib/paraglide/messages';
 
@@ -123,6 +125,76 @@ describe('CurveEditorPanel', () => {
 		await expect.element(panel()).toBeInTheDocument();
 		composition.rings = [];
 		await expect.element(panel()).not.toBeInTheDocument();
+	});
+
+	describe('on the arrival shape', () => {
+		function openArrival(curveId: string, arrivalId: string) {
+			project(
+				[{ ...ring('one', curveId, arrivalId), name: 'Petals' }],
+				[curve('a', 'A', TRIANGLE), curve('c', 'C', OTHER_TRIANGLE)]
+			);
+			const onclose = vi.fn();
+			return { onclose, ...render(CurveEditorPanel, { ringId: 'one', slot: 'arrival', onclose }) };
+		}
+
+		it('reshapes that curve and leaves the starting one alone', async () => {
+			openArrival('c', 'a');
+			await expect.element(panel()).toHaveTextContent('Edit “A”');
+			await expect.element(panel()).toHaveTextContent(m.curve_panel_arrival());
+			await dragTop();
+			expect(findCurve('a')!.path).not.toEqual(TRIANGLE);
+			expect(findCurve('c')!.path).toEqual(OTHER_TRIANGLE);
+			expect(composition.rings[0]).toMatchObject({ curveId: 'c', arrivalCurveId: 'a' });
+		});
+
+		it('copies a base curve at the first edit, for the arrival shape only', async () => {
+			project([ring('one', 'builtin-0', 'builtin-0')]);
+			pathLibrary.entries = pathLibrary.entries.map((e) =>
+				e.id === 'builtin-0' ? { ...e, path: TRIANGLE } : e
+			);
+			render(CurveEditorPanel, { ringId: 'one', slot: 'arrival', onclose: vi.fn() });
+			await dragTop();
+			expect(composition.rings[0].curveId).toBe('builtin-0');
+			expect(composition.rings[0].arrivalCurveId).not.toBe('builtin-0');
+			expect(findCurve('builtin-0')!.path).toEqual(TRIANGLE);
+		});
+
+		it('says when the same curve is the starting shape too', async () => {
+			openArrival('a', 'a');
+			await expect.element(panel()).toHaveTextContent(m.curve_panel_both());
+		});
+
+		it('names the ring for the canvas while it is open', async () => {
+			const { unmount } = openArrival('c', 'a');
+			await expect.element(panel()).toBeInTheDocument();
+			expect(selection.editedArrivalId).toBe('one');
+			await unmount();
+			expect(selection.editedArrivalId).toBeNull();
+		});
+
+		it('closes once when the arrival shape goes away', async () => {
+			const { onclose } = openArrival('c', 'a');
+			await expect.element(panel()).toBeInTheDocument();
+			removeRingMorph(0);
+			await expect.element(panel()).not.toBeInTheDocument();
+			expect(onclose).toHaveBeenCalledOnce();
+		});
+
+		it.each(['done', 'gone'])(
+			'gives the focus to the row of the ring when its opener is gone (%s)',
+			async (how) => {
+				const row = document.createElement('div');
+				row.tabIndex = -1;
+				row.dataset.ringRow = 'one';
+				document.body.append(row);
+				openArrival('c', 'a');
+				await expect.element(panel()).toBeInTheDocument();
+				if (how === 'done') await page.getByTestId('curve-editor-panel-done').click();
+				else removeRingMorph(0);
+				await expect.poll(() => document.activeElement).toBe(row);
+				row.remove();
+			}
+		);
 	});
 
 	it('follows its ring when an earlier ring goes away', async () => {

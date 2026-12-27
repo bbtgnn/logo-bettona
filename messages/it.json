@@ -305,6 +305,8 @@
 	"arrival_incompatible_hint": "Il morph richiede lo stesso numero di punti della forma di partenza.",
 	"arrival_none": "Nessuna curva compatibile. Crea la forma di arrivo da quella di partenza.",
 	"arrival_create": "+ Crea da forma di partenza",
+	"curve_panel_arrival": "Da fermo la tela mostra questa forma di arrivo. Premi Riproduci per vedere il morph.",
+	"curve_panel_both": "È anche la forma di partenza di questo anello: le modifiche valgono per entrambe.",
 	"curve_panel_done": "Fatto",
 	"mark_title": "Marchio",
 	"mark_ring_height": "Altezza",

@@ -305,6 +305,8 @@
 	"arrival_incompatible_hint": "The morph needs as many points as the starting shape has.",
 	"arrival_none": "No compatible curve. Create the arrival shape from the starting one.",
 	"arrival_create": "+ Create from starting shape",
+	"curve_panel_arrival": "While stopped, the canvas shows this arrival shape. Press Play to see the morph.",
+	"curve_panel_both": "It is this ring's starting shape too: edits apply to both.",
 	"curve_panel_done": "Done",
 	"mark_title": "Mark",
 	"mark_ring_height": "Height",

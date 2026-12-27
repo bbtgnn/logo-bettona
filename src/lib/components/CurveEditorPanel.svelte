@@ -1,28 +1,45 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { X } from 'phosphor-svelte';
+	import { untrack } from 'svelte';
 	import CurveEditor from './CurveEditor.svelte';
+	import { returnFocus } from './return-focus';
 	import { ringPathErrorText } from './ring-path-error';
 	import { composition } from '$lib/state/composition';
 	import { editRingCurveWithNotice } from '$lib/state/curve-actions';
-	import { curveUses, findCurve, type RingCurveError } from '$lib/state/curve-links';
+	import {
+		curveUses,
+		findCurve,
+		type CurveSlot,
+		type RingCurveError
+	} from '$lib/state/curve-links';
 	import { curveName } from '$lib/state/curve-name';
 	import { updateEntryGridOptions } from '$lib/state/path-library';
 	import { ringNames } from '$lib/state/ring-label';
+	import { showArrivalOf } from '$lib/state/selection.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { DEFAULT_GRID_OPTIONS, type GridOptions, type Path } from '$lib/types';
 
 	/**
-	 * The points editor of a ring's starting shape, in a panel over the sidebar: the mark in
-	 * the middle stays in view and follows the drag. The panel fills the sidebar's container
+	 * The points editor of a ring's starting or arrival shape, in a panel over the sidebar: the
+	 * mark in the middle stays in view and follows the drag. The panel fills the sidebar's container
 	 * (positioned, not fixed to the window), so it slides away and back with the sidebar. The ring is followed by id, so rings
 	 * moving or going away never swap its panel.
 	 */
-	let { ringId, onclose }: { ringId: string; onclose: () => void } = $props();
+	let {
+		ringId,
+		slot = 'shape',
+		onclose
+	}: { ringId: string; slot?: CurveSlot; onclose: () => void } = $props();
 
 	const index = $derived(composition.rings.findIndex((r) => r.id === ringId));
 	const ring = $derived(composition.rings[index]);
-	const curve = $derived(findCurve(ring?.curveId ?? null));
+	const curve = $derived(
+		findCurve((slot === 'shape' ? ring?.curveId : ring?.arrivalCurveId) ?? null)
+	);
+	// Deleted or undone away: the ring, or the arrival shape in the editor.
+	const gone = $derived(!ring || (slot === 'arrival' && !curve));
+	const inBothShapes = $derived(slot === 'arrival' && ring?.curveId === ring?.arrivalCurveId);
 	const otherRings = $derived(
 		curve
 			? ringNames(
@@ -58,19 +75,29 @@
 
 	function edit(path: Path) {
 		const fromBase = curve?.builtin === true;
-		error = editRingCurveWithNotice(index, 'shape', path);
-		const now = findCurve(ring?.curveId ?? null);
-		if (fromBase && now && !now.builtin) updateEntryGridOptions(now.id, baseGrid);
+		error = editRingCurveWithNotice(index, slot, path);
+		if (fromBase && curve && !curve.builtin) updateEntryGridOptions(curve.id, baseGrid);
 	}
 
 	const id = $props.id();
 	// The button that opened the panel gets the focus back when it closes.
-	const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+	const opener = document.activeElement;
 
 	function close() {
-		if (opener?.isConnected) opener.focus();
+		returnFocus(opener, ringId);
 		onclose();
 	}
+
+	$effect(() => {
+		if (gone) untrack(close);
+	});
+
+	// While stopped the canvas shows the arrival shape, or the drag would change nothing in sight.
+	$effect(() => {
+		if (slot !== 'arrival') return;
+		showArrivalOf(ringId);
+		return () => showArrivalOf(null);
+	});
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') close();
@@ -79,8 +106,8 @@
 
 <svelte:window {onkeydown} />
 
-<!-- A ring deleted or undone away takes its panel with it. -->
-{#if ring}
+<!-- What is gone takes its panel with it. -->
+{#if !gone}
 	<aside
 		class="absolute inset-0 z-40 flex flex-col gap-3 overflow-y-auto bg-background p-4"
 		aria-labelledby="{id}-title"
@@ -116,6 +143,9 @@
 				{m.curve_panel_shared({ rings: otherRings })}
 			</p>
 		{/if}
+		{#if inBothShapes}
+			<p class="rounded border bg-muted/40 p-2 text-xs">{m.curve_panel_both()}</p>
+		{/if}
 
 		<CurveEditor
 			templatePath={curve?.path ?? null}
@@ -124,6 +154,10 @@
 			ongridoptionschange={setGridOptions}
 			size={360}
 		/>
+
+		{#if slot === 'arrival'}
+			<p class="text-xs text-muted-foreground">{m.curve_panel_arrival()}</p>
+		{/if}
 
 		{#if error}
 			<p class="text-xs text-destructive">{ringPathErrorText(error)}</p>

@@ -3,7 +3,15 @@ import { flushSync } from 'svelte';
 import type { RenderInput } from '$lib/geometry/render-pipeline';
 import { composition } from '$lib/state/composition';
 import { setFreeRatio } from '$lib/state/tela.svelte';
-import { setCombineMorph, setLayerEnabled } from '$lib/state/animation';
+import {
+	animationState,
+	setCombineMorph,
+	setLayerEnabled,
+	stopAnimation,
+	togglePlay
+} from '$lib/state/animation';
+import { exportStatus } from '$lib/state/export-status.svelte';
+import { showArrivalOf } from '$lib/state/selection.svelte';
 import { setFollowAudio } from '$lib/state/kaleidoscope.svelte';
 import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
 import { background } from '$lib/state/background.svelte';
@@ -180,6 +188,93 @@ describe('preview-presenter views', () => {
 			expect(inputs.at(-1)!.ignoreMorph ?? false).toBe(false);
 		}
 	);
+
+	describe('with the arrival shape of a ring in the editor', () => {
+		const blends = () => inputs.at(-1)!.composition.rings.map((r) => r.morphT);
+		beforeEach(() => {
+			pathLibrary.entries = withBuiltinCurves([
+				{ id: 'curve', name: 'Forma', createdAt: 1, path: SHAPE },
+				{ id: 'arrival', name: 'Arrivo', createdAt: 1, path: EDITED }
+			]);
+			const [first] = composition.rings;
+			composition.rings = [
+				{ ...first, arrivalCurveId: 'arrival' },
+				{ ...first, id: 'other', arrivalCurveId: 'arrival', morphT: 0.3 }
+			];
+		});
+		afterEach(() => {
+			showArrivalOf(null);
+			exportStatus.rendering = false;
+			stopAnimation();
+		});
+
+		it('the stopped animation shows it, and leaves the other rings as they are', () => {
+			mounted = mountWithView('animation');
+			expect(blends()).toEqual([0, 0.3]);
+			showArrivalOf('test-ring');
+			flushSync();
+			expect(blends()).toEqual([1, 0.3]);
+			expect(composition.rings.map((r) => r.morphT)).toEqual([0, 0.3]);
+			showArrivalOf(null);
+			flushSync();
+			expect(blends()).toEqual([0, 0.3]);
+		});
+
+		it('shows it with the morph held back or off too, without moving the other rings', () => {
+			setLayerEnabled('audioBars', true);
+			setLayerEnabled('audioZones', true);
+			mounted = mountWithView('animation');
+			showArrivalOf('test-ring');
+			flushSync();
+			expect(blends()).toEqual([1, 0]);
+			expect(inputs.at(-1)!).toMatchObject({
+				ignoreMorph: false,
+				ignoreWave: true,
+				ignoreZoneDrive: true,
+				restFit: { fraction: 0.45 } // the size does not jump
+			});
+			setLayerEnabled('audioBars', false);
+			setLayerEnabled('audioZones', false);
+			setLayerEnabled('morph', false);
+			flushSync();
+			expect(blends()).toEqual([1, 0]);
+		});
+
+		it('playback, a recording and the other views do not', () => {
+			showArrivalOf('test-ring');
+			mounted = mountWithView('mark');
+			expect(blends()).toEqual([0, 0.3]);
+			mounted.setView('layout');
+			expect(blends()).toEqual([0, 0.3]);
+			mounted.setView('animation');
+			expect(blends()).toEqual([1, 0.3]);
+			exportStatus.rendering = true;
+			flushSync();
+			expect(blends()).toEqual([0, 0.3]);
+			exportStatus.rendering = false;
+			togglePlay();
+			flushSync();
+			expect(animationState.isPlaying).toBe(true);
+			expect(blends()[0]).toBeLessThan(1);
+		});
+
+		it('the kaleidoscope shows it too', async () => {
+			setLayoutMode('kaleidoscope');
+			mounted = mountWithView('animation');
+			showArrivalOf('test-ring');
+			flushSync();
+			await frames(2);
+			expect(blends()).toEqual([1, 0.3]);
+		});
+
+		it('a ring that lost its arrival shape is drawn as usual', () => {
+			composition.rings = [{ ...composition.rings[0], arrivalCurveId: null }];
+			mounted = mountWithView('animation');
+			showArrivalOf('test-ring');
+			flushSync();
+			expect(blends()).toEqual([0]);
+		});
+	});
 
 	it('the kaleidoscope tile follows the view too', async () => {
 		setLayerEnabled('audioZones', true);
