@@ -4,7 +4,8 @@ import type { RenderInput } from '$lib/geometry/render-pipeline';
 import { composition } from '$lib/state/composition';
 import { setFreeRatio } from '$lib/state/tela.svelte';
 import { setLayerEnabled } from '$lib/state/animation';
-import { setKaleidoscopeEnabled, setLiveTile } from '$lib/state/kaleidoscope.svelte';
+import { setLiveTile } from '$lib/state/kaleidoscope.svelte';
+import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { editCurve } from '$lib/state/curve-links';
 import { pathLibrary } from '$lib/state/path-library';
@@ -95,7 +96,7 @@ describe('preview-presenter views', () => {
 		mounted = undefined;
 		setLayerEnabled('audioBars', false);
 		setLayerEnabled('audioZones', false);
-		setKaleidoscopeEnabled(false);
+		setLayoutMode('single');
 	});
 
 	it.each(['mark', 'layout'] as const)(
@@ -112,6 +113,24 @@ describe('preview-presenter views', () => {
 		}
 	);
 
+	it('only the layout and animation views place the mark', () => {
+		const saved = { ...layout.single };
+		setSingleSize(0.5);
+		setSingleOffsetX(0.3);
+		try {
+			mounted = mountWithView('mark');
+			expect(inputs.at(-1)!.placement).toBeUndefined();
+			mounted.setView('layout');
+			flushSync();
+			expect(inputs.at(-1)!.placement).toEqual({ size: 0.5, offsetX: 0.3, offsetY: 0 });
+			mounted.setView('animation');
+			flushSync();
+			expect(inputs.at(-1)!.placement).toEqual({ size: 0.5, offsetX: 0.3, offsetY: 0 });
+		} finally {
+			Object.assign(layout.single, saved);
+		}
+	});
+
 	it("the animation view keeps today's audio rendering", () => {
 		setLayerEnabled('audioZones', true);
 		mounted = mountWithView('animation');
@@ -124,7 +143,7 @@ describe('preview-presenter views', () => {
 
 	it('the kaleidoscope tile follows the view too', async () => {
 		setLayerEnabled('audioZones', true);
-		setKaleidoscopeEnabled(true);
+		setLayoutMode('kaleidoscope');
 		mounted = mountWithView('animation');
 		await frames(2);
 		expect(inputs.at(-1)!.restFit).toEqual({ fraction: 0.45 });
@@ -149,7 +168,7 @@ describe('preview-presenter views', () => {
 
 	it('editing a curve redraws the still kaleidoscope tile', async () => {
 		setLiveTile(false);
-		setKaleidoscopeEnabled(true);
+		setLayoutMode('kaleidoscope');
 		mounted = mountWithView('layout');
 		await frames(3);
 		const before = mounted.canvas.toDataURL();
@@ -171,7 +190,7 @@ describe('preview-presenter views', () => {
 		await frames(2);
 		const plain = mounted.canvas.toDataURL();
 
-		setKaleidoscopeEnabled(true);
+		setLayoutMode('kaleidoscope');
 		flushSync();
 		await frames(3);
 		expect(mounted.canvas.toDataURL()).toBe(plain);
@@ -187,7 +206,7 @@ describe('preview-presenter views', () => {
 
 	it('the flat drawing takes the canvas box back from the kaleidoscope', () => {
 		setFreeRatio('16:9');
-		setKaleidoscopeEnabled(true);
+		setLayoutMode('kaleidoscope');
 		mounted = mountWithView('layout');
 		const box = () => [mounted!.canvas.style.width, mounted!.canvas.style.height];
 		expect(box()).toEqual(['600px', '338px']);

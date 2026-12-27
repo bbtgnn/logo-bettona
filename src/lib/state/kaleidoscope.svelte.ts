@@ -70,9 +70,6 @@ export const kaleidoscope = createPersisted<KaleidoscopeState>({
 	normalize: normalizeKaleidoscope
 });
 
-export function setKaleidoscopeEnabled(v: boolean) {
-	kaleidoscope.enabled = v;
-}
 export function setSectors(n: number) {
 	kaleidoscope.sectors = clampSectors(n);
 }

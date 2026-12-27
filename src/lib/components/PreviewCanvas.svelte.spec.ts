@@ -8,7 +8,7 @@ import { composition, colorMode } from '$lib/state/composition';
 import { setFreeRatio } from '$lib/state/tela.svelte';
 import { background, setBackgroundColor } from '$lib/state/background.svelte';
 import { animationState, setAnimationDurationSec } from '$lib/state/animation';
-import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
+import { setLayoutMode } from '$lib/state/layout.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary } from '$lib/state/path-library';
@@ -193,7 +193,7 @@ describe('PreviewCanvas.svelte', () => {
 	});
 
 	it('keeps the canvas CSS box in the aspect ratio under kaleidoscope mode (no stretch)', async () => {
-		setKaleidoscopeEnabled(true);
+		setLayoutMode('kaleidoscope');
 		setFreeRatio('16:9');
 		try {
 			render(PreviewCanvas);
@@ -207,7 +207,7 @@ describe('PreviewCanvas.svelte', () => {
 				expect(w / h).toBeCloseTo(16 / 9, 1);
 			});
 		} finally {
-			setKaleidoscopeEnabled(false);
+			setLayoutMode('single');
 			setFreeRatio('1:1');
 		}
 	});

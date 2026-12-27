@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
-	import { kaleidoscope, setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
+	import { layout, setLayoutMode } from '$lib/state/layout.svelte';
 	import { m } from '$lib/paraglide/messages';
 </script>
 
@@ -8,25 +8,25 @@
 	<span class="text-xs font-medium">{m.composition_layout()}</span>
 	<div class="flex gap-1" role="group" aria-label={m.composition_layout()}>
 		<Button
-			variant={kaleidoscope.enabled ? 'outline' : 'default'}
+			variant={layout.mode === 'kaleidoscope' ? 'outline' : 'default'}
 			class="flex-1"
-			aria-pressed={!kaleidoscope.enabled}
+			aria-pressed={layout.mode !== 'kaleidoscope'}
 			data-testid="layout-poster"
-			onclick={() => setKaleidoscopeEnabled(false)}
+			onclick={() => setLayoutMode('single')}
 		>
 			{m.composition_layout_poster()}
 		</Button>
 		<Button
-			variant={kaleidoscope.enabled ? 'default' : 'outline'}
+			variant={layout.mode === 'kaleidoscope' ? 'default' : 'outline'}
 			class="flex-1"
-			aria-pressed={kaleidoscope.enabled}
+			aria-pressed={layout.mode === 'kaleidoscope'}
 			data-testid="layout-kaleidoscope"
-			onclick={() => setKaleidoscopeEnabled(true)}
+			onclick={() => setLayoutMode('kaleidoscope')}
 		>
 			{m.composition_layout_kaleidoscope()}
 		</Button>
 	</div>
-	{#if !kaleidoscope.enabled}
+	{#if layout.mode !== 'kaleidoscope'}
 		<p class="text-[10px] text-muted-foreground">{m.composition_poster_hint()}</p>
 	{/if}
 </div>

@@ -4,7 +4,7 @@
 	import KaleidoscopePanel from '$lib/components/KaleidoscopePanel.svelte';
 	import BackgroundSection from '$lib/components/BackgroundSection.svelte';
 	import ExportSection from '$lib/components/ExportSection.svelte';
-	import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
+	import { layout } from '$lib/state/layout.svelte';
 	import { m } from '$lib/paraglide/messages';
 </script>
 
@@ -14,7 +14,7 @@
 
 <LayoutModeSwitch />
 
-{#if kaleidoscope.enabled}
+{#if layout.mode === 'kaleidoscope'}
 	<KaleidoscopePanel />
 {/if}
 

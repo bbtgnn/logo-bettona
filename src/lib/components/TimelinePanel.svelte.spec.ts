@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import TimelinePanel from './TimelinePanel.svelte';
 import { keyframes } from '$lib/state/keyframes.svelte';
-import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
+import { setLayoutMode } from '$lib/state/layout.svelte';
 import { animationState, stopAnimation } from '$lib/state/animation';
 import { switchLocale } from '$lib/state/locale.svelte';
 
@@ -19,7 +19,7 @@ describe('TimelinePanel', () => {
 	});
 
 	it('renders the panel even when kaleidoscope mode is off (Animate owns the timeline now)', async () => {
-		kaleidoscope.enabled = false;
+		setLayoutMode('single');
 		render(TimelinePanel);
 		await expect.element(page.getByTestId('timeline-panel')).toBeInTheDocument();
 	});
@@ -206,9 +206,15 @@ describe('TimelinePanel', () => {
 		const targetX = rect.left + rect.width * 0.5;
 		// Grab the handle, drag to mid-ruler, release. The handle scrubs against the same
 		// lane column the ruler measures, so mid-ruler == progress 0.5.
-		handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: rect.left, pointerId: 1 }));
-		handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: targetX, pointerId: 1 }));
-		handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: targetX, pointerId: 1 }));
+		handle.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true, clientX: rect.left, pointerId: 1 })
+		);
+		handle.dispatchEvent(
+			new PointerEvent('pointermove', { bubbles: true, clientX: targetX, pointerId: 1 })
+		);
+		handle.dispatchEvent(
+			new PointerEvent('pointerup', { bubbles: true, clientX: targetX, pointerId: 1 })
+		);
 		expect(animationState.progress).toBeCloseTo(0.5, 1);
 	});
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import paper from 'paper';
 import type { DrawableComposition, Path } from '$lib/types';
 import { createRenderPipeline, RenderPipelineError, computeRestScale } from './render-pipeline';
+import { legacyMarkSize } from './placement';
 
 let scope: paper.PaperScope;
 
@@ -363,6 +364,66 @@ describe('createRenderPipeline().render', () => {
 		const available = 600 - 32 * 2;
 		expect(bounds.width).toBeLessThanOrEqual(available + epsilon);
 		expect(bounds.height).toBeLessThanOrEqual(available + epsilon);
+	});
+
+	function layerBounds(): paper.Rectangle {
+		const children = scope.project.activeLayer.children;
+		let bounds = children[0].bounds.clone();
+		for (let i = 1; i < children.length; i++) bounds = bounds.unite(children[i].bounds);
+		return bounds;
+	}
+
+	it('a placement sizes the mark to a share of the short side, centred', () => {
+		createRenderPipeline().render({
+			composition,
+			scope,
+			viewport: { width: 600, height: 600 },
+			placement: { size: 0.5, offsetX: 0, offsetY: 0 }
+		});
+		const b = layerBounds();
+		expect(Math.max(b.width, b.height)).toBeCloseTo(300, 0);
+		expect(b.center.x).toBeCloseTo(300, 0);
+		expect(b.center.y).toBeCloseTo(300, 0);
+	});
+
+	it('a placement moves the centre by a share of the width and height', () => {
+		createRenderPipeline().render({
+			composition,
+			scope,
+			viewport: { width: 1080, height: 1920 },
+			placement: { size: 0.5, offsetX: 0.1, offsetY: -0.25 }
+		});
+		const b = layerBounds();
+		expect(Math.max(b.width, b.height)).toBeCloseTo(540, 0);
+		expect(b.center.x).toBeCloseTo(648, 0);
+		expect(b.center.y).toBeCloseTo(480, 0);
+	});
+
+	it('the legacy size gives the same framing as the old padding fit', () => {
+		const pipeline = createRenderPipeline();
+		pipeline.render({ composition, scope, viewport: { width: 480, height: 600, padding: 32 } });
+		const before = layerBounds();
+		pipeline.render({
+			composition,
+			scope,
+			viewport: { width: 480, height: 600 },
+			placement: { size: legacyMarkSize({ width: 4, height: 5 }), offsetX: 0, offsetY: 0 }
+		});
+		const after = layerBounds();
+		expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(0.5);
+		expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(0.5);
+		expect(Math.abs(after.center.x - before.center.x)).toBeLessThanOrEqual(0.5);
+		expect(Math.abs(after.center.y - before.center.y)).toBeLessThanOrEqual(0.5);
+	});
+
+	it('computeRestScale takes the placement side as the available side', () => {
+		expect(
+			computeRestScale(100, { width: 600, height: 600 }, 0.5, { size: 0.5, offsetX: 0, offsetY: 0 })
+		).toBeCloseTo(1.5, 10);
+		expect(computeRestScale(100, { width: 600, height: 600, padding: 32 }, 0.5)).toBeCloseTo(
+			2.68,
+			10
+		);
 	});
 
 	it('applies wave deformation to ring geometry when ring.wave is set', () => {

@@ -14,6 +14,7 @@ import { ringAtPoint } from '$lib/geometry/ring-hit';
 import { highlightedRingId, hoverRing, openRingFromCanvas } from '$lib/state/selection.svelte';
 import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
+import { layout, singlePlacement } from '$lib/state/layout.svelte';
 import { renderKaleidoscopeToCanvas, generateKaleidoscopeSVG } from '$lib/geometry/kaleidoscope';
 import { composeTileWithBackground } from '$lib/geometry/kaleidoscope-tile';
 import { exportCanvasAnimation, isAnimationExportSupported } from '$lib/export/canvas-export';
@@ -39,9 +40,13 @@ export type PreviewView = 'mark' | 'layout' | 'animation';
  * out what the audio effects wrote on the rings, without clearing it.
  */
 function poseFor(view: PreviewView): Partial<RenderInput> {
-	if (view !== 'animation') return { ignoreWave: true, ignoreZoneDrive: true };
+	if (view === 'mark') return { ignoreWave: true, ignoreZoneDrive: true };
+	// Composizione and Animazione lay the mark out; Anelli shows it fitted, without layout.
+	const placement = singlePlacement();
+	if (view === 'layout') return { ignoreWave: true, ignoreZoneDrive: true, placement };
 	const { audioBars, audioZones } = animationState.layers;
 	return {
+		placement,
 		// An active audio layer rides the primary petal; bypass morph in the render only.
 		ignoreMorph: audioBars || audioZones,
 		// audioZones reserves edge headroom by holding a stable rest-derived scale instead
@@ -101,7 +106,9 @@ export function createPreviewPresenter() {
 			composition: drawableComposition(),
 			scope: tileScope!,
 			viewport,
-			...poseFor(view)
+			...poseFor(view),
+			// The tile is the kaleidoscope's source: the mark fills it, the Singolo placement does not apply.
+			placement: undefined
 		});
 		// The tile stays transparent; the kaleidoscope paints the background itself.
 		return composeTileWithBackground(tileCanvas!, null);
@@ -193,7 +200,7 @@ export function createPreviewPresenter() {
 	function exportSvg(opts?: { includeBackground?: boolean }) {
 		const includeBackground = opts?.includeBackground ?? true;
 
-		if (kaleidoscope.enabled) {
+		if (layout.mode === 'kaleidoscope') {
 			exportKaleidoscopeSvg(includeBackground);
 			return;
 		}
@@ -220,7 +227,7 @@ export function createPreviewPresenter() {
 		off.width = width;
 		off.height = height;
 
-		if (kaleidoscope.enabled) {
+		if (layout.mode === 'kaleidoscope') {
 			const ctx = off.getContext('2d');
 			if (!ctx) return;
 			const tile = renderTile('layout');
@@ -252,7 +259,7 @@ export function createPreviewPresenter() {
 		scope = new paper.PaperScope();
 		scope.setup(canvas);
 		pipeline = createRenderPipeline();
-		const showsKaleidoscope = () => kaleidoscope.enabled && getView() !== 'mark';
+		const showsKaleidoscope = () => layout.mode === 'kaleidoscope' && getView() !== 'mark';
 		// The rings on screen, for picking one under the pointer.
 		let shownRings: RenderResult['ringItems'] = [];
 

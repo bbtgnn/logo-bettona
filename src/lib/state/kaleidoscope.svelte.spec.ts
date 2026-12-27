@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import {
 	kaleidoscope,
-	setKaleidoscopeEnabled,
 	setSectors,
 	setRepeat,
 	setLiveTile,
@@ -12,15 +11,9 @@ import {
 
 describe('kaleidoscope state', () => {
 	beforeEach(() => {
-		setKaleidoscopeEnabled(false);
 		setSectors(6);
 		setRepeat(2);
 		setLiveTile(false);
-	});
-
-	it('toggles enabled', () => {
-		setKaleidoscopeEnabled(true);
-		expect(kaleidoscope.enabled).toBe(true);
 	});
 
 	it('clamps sectors to even 4..24', () => {

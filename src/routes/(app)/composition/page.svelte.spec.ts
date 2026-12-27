@@ -3,7 +3,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import CompositionPage from './+page.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
-import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
+import { setLayoutMode } from '$lib/state/layout.svelte';
 
 describe('Composition page', () => {
 	beforeEach(async () => {
@@ -19,7 +19,7 @@ describe('Composition page', () => {
 	});
 
 	it('renders the layout switch and gates the kaleidoscope panel on mode', async () => {
-		setKaleidoscopeEnabled(false);
+		setLayoutMode('single');
 		render(CompositionPage);
 
 		await expect.element(page.getByRole('button', { name: 'Poster' })).toBeInTheDocument();
@@ -43,7 +43,7 @@ describe('Composition page', () => {
 		setDestination('screen');
 	});
 	it('shows Background between the layout and Export', async () => {
-		setKaleidoscopeEnabled(false);
+		setLayoutMode('single');
 		render(CompositionPage);
 		await expect.element(page.getByText('Background', { exact: true })).toBeInTheDocument();
 		const order = ['Canvas', 'Background', 'Export'].map((name) =>
