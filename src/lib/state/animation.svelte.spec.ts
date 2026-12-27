@@ -96,15 +96,6 @@ describe('animation controller', () => {
 		expect(animation.animationState.layers.kaleidoscope).toBe(true);
 	});
 
-	it('turning off the last audio layer stops the audio source', async () => {
-		const animation = await import('./animation');
-		const stopSpy = vi.spyOn(animation.audioSource, 'stop');
-		animation.setLayerEnabled('audioBars', true);
-		stopSpy.mockClear();
-		animation.setLayerEnabled('audioBars', false); // last audio layer off
-		expect(stopSpy).toHaveBeenCalled();
-	});
-
 	it('pauses when togglePlay is invoked while playing', async () => {
 		const animation = await import('./animation');
 		animation.togglePlay();
@@ -526,10 +517,9 @@ describe('leaveAnimation', () => {
 	beforeEach(() => vi.resetModules());
 	afterEach(() => vi.unstubAllGlobals());
 
-	it('pauses the timeline where it is and silences the file', async () => {
+	it('pauses the timeline where it is', async () => {
 		installRafMock();
 		const animation = await import('./animation.svelte');
-		const pauseSpy = vi.spyOn(animation.audioSource, 'pause');
 		animation.togglePlay();
 		animation.animationState.progress = 0.4;
 
@@ -538,17 +528,14 @@ describe('leaveAnimation', () => {
 		expect(animation.animationState.isPlaying).toBe(false);
 		expect(animation.animationState.isPaused).toBe(true);
 		expect(animation.animationState.progress).toBe(0.4);
-		expect(pauseSpy).toHaveBeenCalledOnce();
 	});
 
-	it('silences the file even when the timeline is stopped, without marking it paused', async () => {
+	it('does not mark a stopped timeline as paused', async () => {
 		installRafMock();
 		const animation = await import('./animation.svelte');
-		const pauseSpy = vi.spyOn(animation.audioSource, 'pause');
 
 		animation.leaveAnimation();
 
 		expect(animation.animationState.isPaused).toBe(false);
-		expect(pauseSpy).toHaveBeenCalledOnce();
 	});
 });

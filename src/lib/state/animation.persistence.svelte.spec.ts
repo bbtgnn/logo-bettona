@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { flushSync } from 'svelte';
 import {
 	animationState,
-	audioSource,
 	createRingMorph,
 	pauseAnimation,
 	scrubTo,
@@ -138,23 +137,10 @@ describe('animation undo history', () => {
 	it('keeps the audio source out of undo', async () => {
 		flushSync();
 		history.commit();
-		await setAudioSource('off');
+		await setAudioSource('file');
 		flushSync();
 		history.commit();
 		history.undo();
-		expect(animationState.audioSource).toBe('off');
-	});
-
-	it('stops the audio source when undo turns off the last audio layer', () => {
-		flushSync();
-		history.commit();
-		setLayerEnabled('audioBars', true);
-		flushSync();
-		history.commit();
-		const stop = vi.spyOn(audioSource, 'stop');
-		history.undo();
-		flushSync();
-		expect(animationState.layers.audioBars).toBe(false);
-		expect(stop).toHaveBeenCalled();
+		expect(animationState.audioSource).toBe('file');
 	});
 });

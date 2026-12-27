@@ -78,9 +78,7 @@
 						class="h-9 w-full rounded-md border border-input bg-background py-1 text-xs"
 						value={animationState.audioSource}
 						onchange={(e) =>
-							setAudioSource(
-								(e.target as HTMLSelectElement).value as 'demo' | 'mic' | 'file' | 'off'
-							)}
+							setAudioSource((e.target as HTMLSelectElement).value as 'demo' | 'mic' | 'file')}
 					>
 						<option value="demo">{m.animate_source_demo()}</option>
 						<option value="mic">{m.animate_source_microphone()}</option>

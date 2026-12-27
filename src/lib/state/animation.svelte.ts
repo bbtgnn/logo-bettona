@@ -13,7 +13,7 @@ import { createAudioZonesDriver } from './animation-drivers/audio-zones-driver';
 import { createDataSeriesDriver } from './animation-drivers/data-series-driver';
 import { createAnimationRuntime } from './animation-drivers/runtime';
 import { createFallbackBars } from './animation-drivers/fallback-bars';
-import { createAudioSource } from './animation-drivers/audio-source';
+import { createAudioSource, micProblem, type MicProblem } from './animation-drivers/audio-source';
 import { demoZones } from './animation-drivers/demo-zones';
 import type {
 	AnimationDriverType,
@@ -50,7 +50,7 @@ export type AnimationLayers = Record<AnimationLayer, boolean>;
 
 // What each layer IS — the single source for the three behaviours that used to be
 // scattered string special-cases across setLayerEnabled / syncActiveDrivers / applyKeyframes:
-//  - 'driver' → registers + activates a runtime driver (and today is audio-source backed)
+//  - 'driver' → registers + activates a runtime driver (today: the effects that follow the audio)
 //  - 'gate'   → not a driver; its flag gates whether its `<layer>.*` keyframe params apply
 //  - 'inert'  → placeholder, never runs (dataSeries — the UI shows it as unavailable)
 export type LayerKind = 'driver' | 'gate' | 'inert';
@@ -63,9 +63,8 @@ const LAYER_KIND: Record<AnimationLayer, LayerKind> = {
 };
 
 const ALL_LAYERS = Object.keys(LAYER_KIND) as AnimationLayer[];
-// Driver layers are the only ones the runtime activates; today every driver is
-// audio-source backed, so "no driver layer left → stop the audio source". The cast
-// is sound: a 'driver'-kind layer is by construction a runtime AnimationDriverType.
+// Driver layers are the only ones the runtime activates. The cast is sound: a
+// 'driver'-kind layer is by construction a runtime AnimationDriverType.
 const DRIVER_LAYERS = ALL_LAYERS.filter((l) => LAYER_KIND[l] === 'driver') as AnimationDriverType[];
 const GATE_LAYERS = ALL_LAYERS.filter((l) => LAYER_KIND[l] === 'gate');
 
@@ -82,7 +81,11 @@ export type AnimationState = {
 	progress: number;
 	audioBars: AudioBarsConfig;
 	audioZones: AudioZonesConfig;
-	audioSource: 'demo' | 'mic' | 'file' | 'off';
+	audioSource: 'demo' | 'mic' | 'file';
+	/** The song's name, saved: after a reload the page asks for that file again. */
+	audioFileName: string | null;
+	/** The source works: the microphone is open, or a song is loaded. Always for Demo. */
+	audioReady: boolean;
 	dataSeries: DataSeriesConfig;
 	durationSec: number;
 	fps: number;
@@ -150,19 +153,27 @@ const fallbackBars = createFallbackBars({
 
 const audioSource = createAudioSource({
 	getRingCount: () => composition.rings.length,
-	getConfig: () => animationState.audioBars
+	getConfig: () => animationState.audioBars,
+	onMicEnded: () => (animationState.audioReady = false)
 });
 
-// Turning off the last driver layer tears down the live audio source (see
-// setLayerEnabled). Undo and redo restore `layers` with Object.assign, bypassing that
-// setter, so the same rule also runs from state. It re-runs only when the derived flag
-// changes, not on every write to `layers`: another layer's toggle must not stop a
-// source the user just opened.
+function songIsSource(): boolean {
+	return animationState.audioSource === 'file' && animationState.audioReady;
+}
+
+function audioEffectOn(): boolean {
+	return DRIVER_LAYERS.some((l) => animationState.layers[l]);
+}
+
+// The one Play: the song plays while the timeline plays. Playback starts and ends in many
+// ways (buttons, space bar, end of the timeline, notices, another section): all of them go
+// through `isPlaying`, so none can leave the music on.
 if (typeof window !== 'undefined') {
 	$effect.root(() => {
-		const driverLayerOn = $derived(DRIVER_LAYERS.some((l) => animationState.layers[l]));
+		const songPlays = $derived(animationState.isPlaying && songIsSource());
 		$effect(() => {
-			if (!driverLayerOn) untrack(() => audioSource.stop());
+			if (songPlays) audioSource.play().catch(console.error);
+			else audioSource.pause();
 		});
 	});
 }
@@ -173,17 +184,8 @@ runtime.registerDriver(
 		getConfig: () => animationState.audioBars,
 		getRingCount: () => composition.rings.length,
 		getRing: (index) => composition.rings[index],
-		readBars: () => {
-			switch (animationState.audioSource) {
-				case 'demo':
-					return fallbackBars.readBars();
-				case 'mic':
-				case 'file':
-					return audioSource.readBars();
-				default:
-					return []; // 'off' → logo at rest
-			}
-		},
+		readBars: () =>
+			animationState.audioSource === 'demo' ? fallbackBars.readBars() : audioSource.readBars(),
 		applyRingWave: (index, wave) => setRingWave(index, wave)
 	})
 );
@@ -194,17 +196,10 @@ runtime.registerDriver(
 		getDefaultIntensity: () => animationState.audioZones.defaultIntensity,
 		getRingCount: () => composition.rings.length,
 		getRing: (index) => composition.rings[index],
-		readZones: () => {
-			switch (animationState.audioSource) {
-				case 'demo':
-					return demoZones(performance.now());
-				case 'mic':
-				case 'file':
-					return audioSource.readZones();
-				default:
-					return { bass: 0, mid: 0, treble: 0 };
-			}
-		},
+		readZones: () =>
+			animationState.audioSource === 'demo'
+				? demoZones(performance.now())
+				: audioSource.readZones(),
 		applyRingZoneDrive: (index, drive) => setRingZoneDrive(index, drive)
 	})
 );
@@ -408,7 +403,7 @@ function getProgressFromElapsed(elapsedMs: number): number {
 }
 
 function hasCompleted(elapsedMs: number): boolean {
-	if (DRIVER_LAYERS.some((l) => animationState.layers[l])) return false;
+	if (audioEffectOn()) return false;
 	if (animationState.loop) return false;
 	const durationMs = Math.max(0.1, animationState.durationSec) * 1000;
 	const cycles = Math.max(0, elapsedMs / durationMs);
@@ -435,7 +430,17 @@ function tick(nowMs: number) {
 	// Keyframes ride the same clock regardless of which layers drive.
 	applyKeyframes(progress);
 
+	if (songIsSource()) {
+		audioSource.keepInRegion();
+		// With an audio effect on, the song decides when playback ends.
+		if (audioSource.hasEnded() && audioEffectOn()) {
+			stopAnimation();
+			return;
+		}
+	}
+
 	if (hasCompleted(logicalElapsedMs)) {
+		audioSource.stop();
 		animationState.isPlaying = false;
 		animationState.isPaused = false;
 		lastTickNowMs = null;
@@ -503,13 +508,6 @@ export function setLayerEnabled(layer: AnimationLayer, on: boolean): void {
 
 	animationState.layers = { ...animationState.layers, [layer]: on };
 
-	// Turning off the last active driver layer tears down the live audio source,
-	// preserving the old single-mode teardown behaviour.
-	if (isDriverLayer(layer) && !on) {
-		const anyDriverLeft = DRIVER_LAYERS.some((l) => animationState.layers[l]);
-		if (!anyDriverLeft) audioSource.stop();
-	}
-
 	// Only driver layers touch the runtime; gate (kaleidoscope) and inert
 	// (dataSeries) layers don't. The shared clock keeps running across toggles.
 	if (isDriverLayer(layer) && animationState.isPlaying) {
@@ -532,19 +530,44 @@ export function setAudioZonesDefaultIntensity(next: Partial<ZoneIntensity>): voi
 	};
 }
 
-export async function setAudioSource(mode: AnimationState['audioSource']): Promise<void> {
-	animationState.audioSource = mode;
+/**
+ * Chooses the audio source. The state changes only once the source works: a microphone that
+ * cannot be opened gives back the reason, and the source in use stays. File is accepted
+ * without a song too, not ready until one is loaded.
+ */
+export async function setAudioSource(
+	source: AnimationState['audioSource']
+): Promise<MicProblem | null> {
 	try {
-		if (mode === 'mic' || mode === 'file') {
-			await audioSource.setMode(mode);
-		} else {
-			void audioSource.setMode('off');
-		}
-	} catch {
-		// Permission denied / unsupported: fall back to the demo source so the logo keeps moving.
-		animationState.audioSource = 'demo';
-		void audioSource.setMode('off');
+		// False: something else was chosen while the browser was asking for the permission.
+		if (!(await audioSource.setMode(source === 'demo' ? 'off' : source))) return null;
+	} catch (e) {
+		if (source === 'mic') return micProblem(e);
+		// No Web Audio here: loading the song says so.
 	}
+	animationState.audioSource = source;
+	animationState.audioReady = source !== 'file' || audioSource.getFileName() !== null;
+	return null;
+}
+
+/** Loads a song. One that does not decode throws, and changes nothing. */
+export async function loadAudioFile(file: File): Promise<void> {
+	await audioSource.loadFile(file);
+	const name = audioSource.getFileName();
+	if (name === null) return; // removed, or replaced by another choice, while decoding
+	animationState.audioFileName = name;
+	// Also connects it: after a reload File is chosen, but nothing is connected yet.
+	if (animationState.audioSource === 'file' && !animationState.audioReady) {
+		await setAudioSource('file');
+	}
+}
+
+/** Forgets the song and its name, and pauses the timeline. */
+export function clearAudioFile(): void {
+	audioSource.clearFile();
+	animationState.audioFileName = null;
+	if (animationState.audioSource === 'file') animationState.audioReady = false;
+	pauseAnimation();
 }
 
 export { audioSource };
@@ -558,13 +581,9 @@ export function pauseAnimation(): void {
 	animationState.isPaused = true;
 }
 
-/**
- * Leaving the Animate section: nothing moves or sounds elsewhere. The file is silenced
- * even when the timeline is already still, because its own Play can outlive it.
- */
+/** Leaving the Animate section: nothing moves or sounds elsewhere. */
 export function leaveAnimation(): void {
 	pauseAnimation();
-	audioSource.pause();
 }
 
 export function togglePlay() {
@@ -628,14 +647,12 @@ export function removeRing(index: number): void {
 }
 
 /**
- * Audio stream for a video export, tapped from the live source. Only real sources
- * (mic/file) yield a stream; demo/off return null (no real audio to record).
+ * Audio stream for a video export, tapped from the live source. Null for Demo, and for a
+ * source that is not ready: no real audio to record.
  */
 export function getExportAudioStream(): { stream: MediaStream; dispose: () => void } | null {
-	if (animationState.audioSource === 'mic' || animationState.audioSource === 'file') {
-		return audioSource.createRecordingStream();
-	}
-	return null;
+	if (animationState.audioSource === 'demo' || !animationState.audioReady) return null;
+	return audioSource.createRecordingStream();
 }
 
 export function handleCompositionChanged() {
@@ -649,7 +666,7 @@ export function handleCompositionChanged() {
 
 	// Active driver layers own their per-ring frame output semantics:
 	// topology updates should be absorbed without forcing a playback reset.
-	if (DRIVER_LAYERS.some((l) => animationState.layers[l])) {
+	if (audioEffectOn()) {
 		lastRingCount = composition.rings.length;
 		animatedIndices = currentIndices;
 		return;
