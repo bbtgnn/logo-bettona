@@ -42,9 +42,9 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 
 	// Animate: the morph card and, once there is a morph, its timeline track.
 	await page.getByTestId('nav-animate').click();
-	const card = page.getByTestId('ring-morph-config-0');
-	await card.getByRole('button', { name: 'Petali', exact: true }).click();
-	await card.getByRole('button', { name: 'Crea forma morph' }).click();
+	await expect(page.getByTestId('morph-row-0')).toContainText('Petali');
+	await page.getByTestId('morph-create-0').click();
+	await expect(page.getByRole('slider', { name: 'Petali · Miscela', exact: true })).toBeVisible();
 	const timeline = page.getByTestId('timeline-panel');
 	await expect(timeline.getByTitle('Petali · Morph')).toBeVisible();
 	const keyframes = timeline
