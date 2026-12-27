@@ -10,7 +10,8 @@ describe('animation persistence', () => {
 	it('round-trips the saved fields', () => {
 		const s = {
 			...structuredClone(D),
-			layers: { ...D.layers, audioBars: true },
+			layers: { ...D.layers, audioBars: true, morph: false },
+			combineMorph: true,
 			audioBars: { ...D.audioBars, waveCrests: 5 },
 			durationSec: 8,
 			fps: 25,
@@ -79,6 +80,15 @@ describe('animation persistence', () => {
 		});
 		expect(s.audioBars).toEqual({ ...D.audioBars, waveCrests: 4 });
 		expect(s.audioZones.defaultIntensity).toEqual({ bass: 0.9, mid: 0.5, treble: 0.5 });
+	});
+	it('a save from before the morph switch has the morph on, held back by the audio', () => {
+		const s = normalizeAnimationState({ layers: { audioBars: true } });
+		expect(s.layers).toMatchObject({ audioBars: true, morph: true });
+		expect(s.combineMorph).toBe(false);
+	});
+	it('undo covers "combine"', () => {
+		const s = { ...structuredClone(D), combineMorph: true };
+		expect(historyAnimationState(s).combineMorph).toBe(true);
 	});
 	it('returns the defaults for non-object data', () => {
 		expect(normalizeAnimationState('x')).toEqual(D);

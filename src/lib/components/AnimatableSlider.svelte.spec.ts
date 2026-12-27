@@ -62,4 +62,15 @@ describe('AnimatableSlider', () => {
 		expect(kaleidoscope.scale).toBe(2);
 		expect(keyframes.tracks[param.id].keyframes).toHaveLength(0);
 	});
+
+	it('shows the short name and value, and keeps the full name for screen readers', async () => {
+		kaleidoscope.scale = 0.123456;
+		render(AnimatableSlider, {
+			param: { ...param, label: 'Audio wave · Intensity', paramName: 'Intensity' }
+		});
+		await expect.element(page.getByText('Intensity (0.12)', { exact: true })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('slider', { name: 'Audio wave · Intensity', exact: true }))
+			.toBeInTheDocument();
+	});
 });

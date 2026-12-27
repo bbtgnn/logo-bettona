@@ -24,7 +24,9 @@ import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
 import { createArrivalCurve } from './curve-links';
 import { restoreCitedCurves } from './curve-recovery.svelte';
 import { keyframes } from './keyframes.svelte';
+import { kaleidoscope } from './kaleidoscope.svelte';
 import { KALEIDO_PARAMS } from './kaleidoscope-params';
+import { layout } from './layout.svelte';
 import { createPersisted, flushPersistedWrites, holdWritesWhile } from './persisted.svelte';
 import { ringLabel } from './ring-label';
 import { suspendHistoryWhile, withoutHistory } from './history.svelte';
@@ -45,17 +47,19 @@ import {
 } from './animatable-params';
 import { m } from '$lib/paraglide/messages';
 
-export type AnimationLayer = 'audioBars' | 'audioZones' | 'dataSeries' | 'kaleidoscope';
+export type AnimationLayer = 'morph' | 'audioBars' | 'audioZones' | 'dataSeries' | 'kaleidoscope';
 export type AnimationLayers = Record<AnimationLayer, boolean>;
 
 // What each layer IS — the single source for the three behaviours that used to be
 // scattered string special-cases across setLayerEnabled / syncActiveDrivers / applyKeyframes:
 //  - 'driver' → registers + activates a runtime driver (today: the effects that follow the audio)
+//  - 'drawn'  → not a driver; its flag only decides what is drawn (see morphStatus)
 //  - 'gate'   → not a driver; its flag gates whether its `<layer>.*` keyframe params apply
 //  - 'inert'  → placeholder, never runs (dataSeries — the UI shows it as unavailable)
-export type LayerKind = 'driver' | 'gate' | 'inert';
+export type LayerKind = 'driver' | 'drawn' | 'gate' | 'inert';
 
 const LAYER_KIND: Record<AnimationLayer, LayerKind> = {
+	morph: 'drawn',
 	audioBars: 'driver',
 	audioZones: 'driver',
 	kaleidoscope: 'gate',
@@ -76,6 +80,8 @@ function isDriverLayer(layer: AnimationLayer): layer is AnimationDriverType {
 
 export type AnimationState = {
 	layers: AnimationLayers;
+	/** The morph is drawn also while an audio effect is on, instead of being held back. */
+	combineMorph: boolean;
 	isPlaying: boolean;
 	isPaused: boolean;
 	progress: number;
@@ -142,6 +148,7 @@ let animatedIndices: number[] = [];
 let frameRequestId: number | null = null;
 let lastTickNowMs: number | null = null;
 let logicalElapsedMs = 0;
+let wasOpenEnded = false;
 
 const runtime = createAnimationRuntime({
 	applyRingT: (index, t) => setRingMorphT(index, t)
@@ -163,6 +170,27 @@ function songIsSource(): boolean {
 
 function audioEffectOn(): boolean {
 	return DRIVER_LAYERS.some((l) => animationState.layers[l]);
+}
+
+/** An audio effect is on and shows: the kaleidoscope may leave the audio out. */
+export function audioShows(): boolean {
+	return audioEffectOn() && (layout.mode !== 'kaleidoscope' || kaleidoscope.followAudio);
+}
+
+export type MorphStatus = 'off' | 'suspended' | 'on';
+
+/**
+ * Whether Animazione draws the morph: an audio effect that shows holds it back, unless the
+ * two are combined. The canvas and the Morph card both ask here, so they cannot disagree.
+ * The keyframes run in any case: only the drawing changes.
+ */
+export function morphStatus(): MorphStatus {
+	if (!animationState.layers.morph) return 'off';
+	return audioShows() && !animationState.combineMorph ? 'suspended' : 'on';
+}
+
+export function setCombineMorph(on: boolean): void {
+	animationState.combineMorph = on;
 }
 
 // The one Play: the song plays while the timeline plays. Playback starts and ends in many
@@ -225,10 +253,15 @@ function haveSameIndices(left: number[], right: number[]): boolean {
 	return left.length === right.length && left.every((index, offset) => index === right[offset]);
 }
 
-function applyMorphT(t: number) {
-	for (const index of animatedIndices) {
-		setRingMorphT(index, t);
-	}
+// Every blend back to where its keyframes begin: a trimmed track has no value before that.
+// A blend without keyframes is not playback's: it stays as the person set it.
+function resetMorphT() {
+	composition.rings.forEach((ring, index) => {
+		if (ring.arrivalCurveId == null) return;
+		const id = `ring.${ring.id}.morphT`;
+		const start = keyframes.sampleParam(id, keyframes.tracks[id]?.inPoint ?? 0);
+		if (start !== null) setRingMorphT(index, start);
+	});
 }
 
 function cleanupCurrentAnimation() {
@@ -249,7 +282,7 @@ function stopInternal(resetProgress = true) {
 	cleanupCurrentAnimation();
 	for (const l of DRIVER_LAYERS) runtime.setActive(l, false);
 	if (resetProgress) {
-		applyMorphT(0);
+		resetMorphT();
 		animationState.progress = 0;
 	}
 	lastTickNowMs = null;
@@ -259,8 +292,8 @@ function stopInternal(resetProgress = true) {
 	animationState.isPaused = false;
 }
 
-// Refresh the morph-ring bookkeeping (animatedIndices/lastRingCount) so a later
-// stop zeroes the rings that were actually morphing.
+// Refresh the morph-ring bookkeeping (animatedIndices/lastRingCount) that
+// handleCompositionChanged compares against.
 function hasMorphTargets(): boolean {
 	animatedIndices = getMorphRingIndices();
 	lastRingCount = composition.rings.length;
@@ -274,6 +307,9 @@ const AUDIO_BARS_PARAMS = buildAudioBarsParams({
 	getConfig: () => animationState.audioBars,
 	setConfig: setAudioBarsConfig,
 	labels: {
+		get effect() {
+			return m.animate_layer_audio_bars();
+		},
 		get inputGain() {
 			return m.animate_input_gain();
 		},
@@ -296,6 +332,9 @@ const AUDIO_ZONES_PARAMS = buildAudioZonesParams({
 	getIntensity: () => animationState.audioZones.defaultIntensity,
 	setIntensity: setAudioZonesDefaultIntensity,
 	labels: {
+		get effect() {
+			return m.animate_layer_audio_zones();
+		},
 		get bass() {
 			return m.animate_zone_bass();
 		},
@@ -315,6 +354,17 @@ export function getAudioBarsParams(): AnimatableParam[] {
 }
 export function getAudioZonesParams(): AnimatableParam[] {
 	return AUDIO_ZONES_PARAMS;
+}
+
+/** The morph blend of a ring, for its slider; null while it has no arrival shape. */
+export function getRingMorphParam(index: number): AnimatableParam | null {
+	const id = `ring.${composition.rings[index]?.id}.morphT`;
+	const params = buildRingMorphParams(composition.rings, {
+		setMorphT: setRingMorphT,
+		ringLabel,
+		labels: { morph: m.animate_morph_blend() }
+	});
+	return params.find((p) => p.id === id) ?? null;
 }
 
 /**
@@ -403,7 +453,7 @@ function getProgressFromElapsed(elapsedMs: number): number {
 }
 
 function hasCompleted(elapsedMs: number): boolean {
-	if (audioEffectOn()) return false;
+	if (audioShows()) return false;
 	if (animationState.loop) return false;
 	const durationMs = Math.max(0.1, animationState.durationSec) * 1000;
 	const cycles = Math.max(0, elapsedMs / durationMs);
@@ -421,6 +471,11 @@ function tick(nowMs: number) {
 		logicalElapsedMs += Math.max(0, nowMs - lastTickNowMs);
 	}
 	lastTickNowMs = nowMs;
+	// While the audio shows, the clock runs on past the end. When it no longer does, the
+	// timeline starts over instead of ending there at once.
+	const openEnded = audioShows();
+	if (wasOpenEnded && !openEnded && hasCompleted(logicalElapsedMs)) logicalElapsedMs = 0;
+	wasOpenEnded = openEnded;
 	animationState.elapsedMs = logicalElapsedMs;
 	const progress = getProgressFromElapsed(logicalElapsedMs);
 
@@ -432,8 +487,8 @@ function tick(nowMs: number) {
 
 	if (songIsSource()) {
 		audioSource.keepInRegion();
-		// With an audio effect on, the song decides when playback ends.
-		if (audioSource.hasEnded() && audioEffectOn()) {
+		// While the audio shows, the song decides when playback ends.
+		if (audioSource.hasEnded() && openEnded) {
 			stopAnimation();
 			return;
 		}
@@ -454,7 +509,6 @@ function tick(nowMs: number) {
 
 function startNewAnimation() {
 	lastRingCount = composition.rings.length;
-	// Sync the morph-ring bookkeeping so a stop still zeroes the right rings.
 	hasMorphTargets();
 	// Play is always activatable: the timeline always runs the clock, regardless of
 	// whether any layer drives or any keyframe track is armed.
@@ -510,8 +564,8 @@ export function setLayerEnabled(layer: AnimationLayer, on: boolean): void {
 
 	animationState.layers = { ...animationState.layers, [layer]: on };
 
-	// Only driver layers touch the runtime; gate (kaleidoscope) and inert
-	// (dataSeries) layers don't. The shared clock keeps running across toggles.
+	// Only driver layers touch the runtime; drawn (morph), gate (kaleidoscope) and
+	// inert (dataSeries) layers don't. The shared clock keeps running across toggles.
 	if (isDriverLayer(layer) && animationState.isPlaying) {
 		runtime.setActive(layer, on);
 	}
@@ -620,6 +674,7 @@ export function stopAnimation(resetProgress = true) {
  */
 export function createRingMorph(index: number): void {
 	if (!createArrivalCurve(index)) return;
+	setLayerEnabled('morph', true); // an arrival shape that does not show would look like an error
 	const id = `ring.${composition.rings[index].id}.morphT`;
 	// The keyframes make the track inside this undo step; `ensureTrack` would make it
 	// outside the history, and undoing the morph would leave it behind, empty.

@@ -5,18 +5,18 @@ import RingMorphConfigItem from './RingMorphConfigItem.svelte';
 import { composition } from '$lib/state/composition';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
-import { drawableRing, findCurve } from '$lib/state/curve-links';
+import { findCurve } from '$lib/state/curve-links';
 import { pathLibrary } from '$lib/state/path-library';
 import type { Path, Ring } from '$lib/types';
 
 const PATH: Path = { cmds: ['M', 'L', 'Z'], crds: [0, 0, 10, 0] };
 
-function ring(secondary: boolean): Ring {
+function ring(): Ring {
 	return {
 		id: 'test-ring',
 		color: '#000',
 		curveId: 'start',
-		arrivalCurveId: secondary ? 'arrival' : null,
+		arrivalCurveId: 'arrival',
 		morphT: 0,
 		ringHeightOverride: 0.25
 	};
@@ -25,31 +25,29 @@ function ring(secondary: boolean): Ring {
 describe('RingMorphConfigItem', () => {
 	beforeEach(() => {
 		switchLocale('en');
-		composition.rings = [ring(false)];
+		composition.rings = [ring()];
 		pathLibrary.entries = withBuiltinCurves([
 			{ id: 'start', name: 'Forma', createdAt: 1, path: PATH },
 			{ id: 'arrival', name: 'Forma · arrival', createdAt: 1, path: PATH }
 		]);
 	});
 
-	it('shows Create morph shape when the ring has no secondary', async () => {
+	it('calls the ring by its name', async () => {
+		composition.rings = [{ ...ring(), name: 'Petali' }];
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
-		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
-		await expect
-			.element(page.getByRole('button', { name: 'Create morph shape' }))
-			.toBeInTheDocument();
-	});
-
-	it('calls the ring by its name, in the header and on the blend slider', async () => {
-		composition.rings = [{ ...ring(true), name: 'Petali' }];
-		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
-		await userEvent.click(page.getByRole('button', { name: 'Petali' }));
-		await expect.element(page.getByText('Petali (0.00)')).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: 'Petali' })).toBeInTheDocument();
 		expect(page.getByText('Ring 1').query()).toBeNull();
 	});
 
+	it('can start open', async () => {
+		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0, startOpen: true });
+		await expect
+			.element(page.getByRole('button', { name: 'Remove arrival shape' }))
+			.toBeInTheDocument();
+	});
+
 	it('explains an incompatible shape in the current language', async () => {
-		composition.rings = [ring(true)];
+		composition.rings = [ring()];
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
 		const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 C1 1 2 2 3 3"/></svg>';
@@ -61,31 +59,23 @@ describe('RingMorphConfigItem', () => {
 		expect(composition.rings[0].arrivalCurveId).toBe('arrival');
 	});
 
-	it('creating a morph shape gives the ring an arrival curve equal to the starting one', async () => {
-		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
-		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
-		await userEvent.click(page.getByRole('button', { name: 'Create morph shape' }));
-		expect(drawableRing(composition.rings[0]).secondaryTemplatePath).toEqual(PATH);
-		expect(composition.rings[0].curveId).toBe('start');
-		expect(composition.rings[0].arrivalCurveId).not.toBe('start');
-	});
-
-	it('with a secondary, shows the morphT slider and Remove, and removing clears it', async () => {
-		composition.rings = [ring(true)];
+	it('changes or removes the arrival shape; the blend is on the card', async () => {
+		composition.rings = [ring()];
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
 		await expect
-			.element(page.getByRole('button', { name: 'Remove morph shape' }))
+			.element(page.getByRole('button', { name: 'Remove arrival shape' }))
 			.toBeInTheDocument();
 		await expect
 			.element(page.getByRole('button', { name: 'Load from library' }))
 			.toBeInTheDocument();
-		await userEvent.click(page.getByRole('button', { name: 'Remove morph shape' }));
+		expect(page.getByRole('slider').query()).toBeNull();
+		await userEvent.click(page.getByRole('button', { name: 'Remove arrival shape' }));
 		expect(composition.rings[0].arrivalCurveId).toBeNull();
 	});
 
 	it('loading the arrival shape from the library links it, or explains why it cannot', async () => {
-		composition.rings = [{ ...ring(true), curveId: 'builtin-0', arrivalCurveId: 'builtin-1' }];
+		composition.rings = [{ ...ring(), curveId: 'builtin-0', arrivalCurveId: 'builtin-1' }];
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
 		const load = async (id: string) => {
@@ -102,7 +92,7 @@ describe('RingMorphConfigItem', () => {
 	});
 
 	it('shows which curve the arrival shape uses and detaches it from the other rings', async () => {
-		composition.rings = [ring(true), { ...ring(true), id: 'other', name: 'Corona' }];
+		composition.rings = [ring(), { ...ring(), id: 'other', name: 'Corona' }];
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
 		const info = page.getByTestId('morph-curve-info-0');
@@ -114,21 +104,8 @@ describe('RingMorphConfigItem', () => {
 		expect(second.arrivalCurveId).toBe('arrival');
 	});
 
-	it('shows the primary reference above Create morph when there is no target', async () => {
-		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
-		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
-		expect(page.getByTestId('ring-morph-preview-canvas').query()).not.toBeNull();
-		// The primary reference label is shown even before a target exists.
-		await expect.element(page.getByText('Starting shape')).toBeInTheDocument();
-		await expect
-			.element(page.getByRole('button', { name: 'Create morph shape' }))
-			.toBeInTheDocument();
-		// No morph result / Try button before a target exists.
-		expect(page.getByTestId('ring-morph-preview-try').query()).toBeNull();
-	});
-
 	it('shows the morph preview, primary reference and Try once a target exists', async () => {
-		composition.rings = [ring(true)];
+		composition.rings = [ring()];
 		render(RingMorphConfigItem, { ring: composition.rings[0], index: 0 });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
 		expect(page.getByTestId('ring-morph-preview-try').query()).not.toBeNull();

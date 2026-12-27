@@ -22,7 +22,7 @@ describe('RingConfigShell', () => {
 
 	it('renders the custom badge only when badge is true', async () => {
 		render(RingConfigShell, { title: 'Ring 2', badge: true, content: body });
-		await expect.element(page.getByText('(custom)')).toBeInTheDocument();
+		await expect.element(page.getByText('exception')).toBeInTheDocument();
 	});
 
 	it('applies the testid to the wrapper when provided', async () => {

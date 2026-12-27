@@ -2,7 +2,12 @@ import paper from 'paper';
 import { telaPixelSize, telaProportion, telaSvgSize } from '$lib/state/tela.svelte';
 import { setSvgSize } from '$lib/geometry/svg-size';
 import { background as compositionBackground } from '$lib/state/background.svelte';
-import { animationState, getExportAudioStream } from '$lib/state/animation';
+import {
+	animationState,
+	audioShows,
+	getExportAudioStream,
+	morphStatus
+} from '$lib/state/animation';
 import { drawableComposition } from '$lib/state/curve-links';
 import {
 	createRenderPipeline,
@@ -40,18 +45,25 @@ export type PreviewView = 'mark' | 'layout' | 'animation';
 /**
  * How the rings are drawn in a view: the one source for the canvas, the kaleidoscope tile
  * and the static exports. Still views show the current frame: they keep the morph and leave
- * out what the audio effects wrote on the rings, without clearing it.
+ * out what the audio effects wrote on the rings, without clearing it. So does the animation
+ * when the audio does not show. With the morph off every view shows the starting shapes.
  */
 function poseFor(view: PreviewView): Partial<RenderInput> {
-	if (view === 'mark') return { ignoreWave: true, ignoreZoneDrive: true };
+	const morph = morphStatus();
+	// A still view has no audio, so nothing holds the morph back there.
+	const still = { ignoreMorph: morph === 'off', ignoreWave: true, ignoreZoneDrive: true };
+	if (view === 'mark') return still;
 	// Composizione and Animazione lay the mark out; Anelli shows it fitted, without layout.
 	const placement = layoutPlacement();
-	if (view === 'layout') return { ignoreWave: true, ignoreZoneDrive: true, placement };
+	if (view === 'layout' || !audioShows()) return { ...still, placement };
 	const { audioBars, audioZones } = animationState.layers;
 	return {
 		placement,
-		// An active audio layer rides the primary petal; bypass morph in the render only.
-		ignoreMorph: audioBars || audioZones,
+		// In pause an effect switched off leaves its last pose on the rings.
+		ignoreWave: !audioBars,
+		ignoreZoneDrive: !audioZones,
+		// Held back, the audio rides the primary petal: bypassed in the render only.
+		ignoreMorph: morph !== 'on',
 		// audioZones reserves edge headroom by holding a stable rest-derived scale instead
 		// of re-fitting the deformed pose; the pipeline owns that two-pass.
 		restFit: audioZones ? { fraction: REST_FRACTION } : undefined
@@ -84,7 +96,7 @@ export function createPreviewPresenter() {
 
 	let tileScope: paper.PaperScope | undefined;
 	let tileCanvas: HTMLCanvasElement | undefined;
-	let staticTile: HTMLCanvasElement | undefined;
+	let currentTile: HTMLCanvasElement | undefined;
 	let kaleidoFrame: number | null = null;
 	let exportProgress = $state(0);
 
@@ -131,7 +143,7 @@ export function createPreviewPresenter() {
 		if (!canvasEl) return;
 		const ctx = canvasEl.getContext('2d');
 		if (!ctx) return;
-		const tile = kaleidoscope.liveTile ? renderTile(view) : (staticTile ??= renderTile(view));
+		const tile = (currentTile ??= renderTile(view));
 		renderKaleidoscopeToCanvas(ctx, tile, tile.width, tile.height, kaleidoParams(), {
 			width: canvasEl.width,
 			height: canvasEl.height
@@ -346,11 +358,10 @@ export function createPreviewPresenter() {
 				}
 				return;
 			}
-			// Restart only when the tile SOURCE changes (live vs static). sectors/repeat are read
-			// live inside drawKaleidoscope every frame, so they must NOT be dependencies here —
+			// Restart only when the view changes. sectors/repeat are read live inside
+			// drawKaleidoscope every frame, so they must NOT be dependencies here —
 			// keyframing them would otherwise tear down and rebuild the rAF loop every frame.
-			void kaleidoscope.liveTile;
-			staticTile = undefined;
+			currentTile = undefined;
 			const view = getView();
 			const loop = () => {
 				drawKaleidoscope(view);
@@ -366,8 +377,9 @@ export function createPreviewPresenter() {
 		});
 
 		// While in kaleidoscope mode the composition no longer paints the visible canvas
-		// (gated above), so this keeps the canvas sized to the aspect ratio and re-snapshots
-		// the static tile whenever the composition, its curves or the aspect change. The tile
+		// (gated above), so this keeps the canvas sized to the aspect ratio and redraws the
+		// tile whenever the composition (playback writes on it at every frame), its curves, the
+		// way the view draws them or the aspect change. The tile
 		// renders to the OFFSCREEN scope, so the rAF loop stays the only writer of the visible
 		// canvas (no flicker).
 		$effect(() => {
@@ -385,7 +397,7 @@ export function createPreviewPresenter() {
 				canvasEl.style.width = `${width}px`;
 				canvasEl.style.height = `${height}px`;
 			}
-			if (!kaleidoscope.liveTile) staticTile = renderTile(getView());
+			currentTile = renderTile(getView());
 		});
 
 		return () => {

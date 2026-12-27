@@ -33,7 +33,14 @@ const DEFAULT_DATA_SERIES_CONFIG: DataSeriesConfig = {
 };
 
 export const DEFAULT_ANIMATION_STATE: AnimationState = {
-	layers: { audioBars: false, audioZones: false, dataSeries: false, kaleidoscope: true },
+	layers: {
+		morph: true,
+		audioBars: false,
+		audioZones: false,
+		dataSeries: false,
+		kaleidoscope: true
+	},
+	combineMorph: false,
 	isPlaying: false,
 	isPaused: false,
 	progress: 0,
@@ -53,6 +60,7 @@ export const DEFAULT_ANIMATION_STATE: AnimationState = {
 export type PersistedAnimationState = Pick<
 	AnimationState,
 	| 'layers'
+	| 'combineMorph'
 	| 'audioBars'
 	| 'audioZones'
 	| 'audioSource'
@@ -83,6 +91,7 @@ function booleanOr(value: unknown, fallback: boolean): boolean {
 export function serializeAnimationState(state: AnimationState): PersistedAnimationState {
 	return {
 		layers: state.layers,
+		combineMorph: state.combineMorph,
 		audioBars: state.audioBars,
 		audioZones: state.audioZones,
 		audioSource: state.audioSource,
@@ -104,6 +113,7 @@ export function historyAnimationState(
 ): Omit<PersistedAnimationState, 'audioSource' | 'audioFileName'> {
 	return {
 		layers: state.layers,
+		combineMorph: state.combineMorph,
 		audioBars: state.audioBars,
 		audioZones: state.audioZones,
 		dataSeries: state.dataSeries,
@@ -166,11 +176,13 @@ export function normalizeAnimationState(data: unknown): AnimationState {
 	const audioSource = normalizeAudioSource(d.audioSource);
 	return {
 		layers: {
+			morph: booleanOr(layers.morph, L.morph),
 			audioBars: booleanOr(layers.audioBars, L.audioBars),
 			audioZones: booleanOr(layers.audioZones, L.audioZones),
 			dataSeries: booleanOr(layers.dataSeries, L.dataSeries),
 			kaleidoscope: booleanOr(layers.kaleidoscope, L.kaleidoscope)
 		},
+		combineMorph: booleanOr(d.combineMorph, DEFAULT_ANIMATION_STATE.combineMorph),
 		isPlaying: false,
 		isPaused: false,
 		progress: 0,

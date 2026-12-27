@@ -1,10 +1,9 @@
 <script lang="ts">
 	import paper from 'paper';
-	import { Slider } from '$lib/shadcn/ui/slider/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
-	import { composition, setRingMorphT } from '$lib/state/composition';
-	import { createRingMorph, removeRingMorph } from '$lib/state/animation';
+	import { composition } from '$lib/state/composition';
+	import { removeRingMorph } from '$lib/state/animation';
 	import {
 		applyCurveToRing,
 		editRingCurveWithNotice,
@@ -27,7 +26,12 @@
 
 	let gridOptions = $state<GridOptions>({ ...DEFAULT_GRID_OPTIONS });
 
-	let { ring, index }: { ring: Ring; index: number } = $props();
+	/** The arrival shape of a ring that has one: see it, change it, remove it. */
+	let {
+		ring,
+		index,
+		startOpen = false
+	}: { ring: Ring; index: number; startOpen?: boolean } = $props();
 
 	const shape = $derived(findCurve(ring.curveId)?.path ?? null);
 	const arrival = $derived(findCurve(ring.arrivalCurveId)?.path ?? null);
@@ -65,7 +69,7 @@
 	}
 </script>
 
-<RingConfigShell title={ringLabel(ring, index)} testid="ring-morph-config-{index}">
+<RingConfigShell title={ringLabel(ring, index)} testid="ring-morph-config-{index}" {startOpen}>
 	{#snippet content()}
 		<div class="flex flex-col gap-1">
 			<span class="text-xs text-muted-foreground">{m.animate_morph_primary_label()}</span>
@@ -78,95 +82,61 @@
 			/>
 		</div>
 
-		{#if ring.arrivalCurveId == null}
-			<Button
-				variant="outline"
-				size="sm"
-				onclick={() => {
-					ringPathError = null;
-					createRingMorph(index);
-				}}
-			>
-				{m.editor_create_morph()}
-			</Button>
-		{:else}
-			<RingMorphPreview
-				path={shape}
-				secondaryPath={arrival}
-				morphT={ring.morphT ?? 0}
-				copies={composition.copies}
-				baseRadius={composition.baseRadius}
-				ringIncrement={composition.ringIncrement}
-				size={200}
-				showTry
-			/>
+		<RingMorphPreview
+			path={shape}
+			secondaryPath={arrival}
+			morphT={ring.morphT ?? 0}
+			copies={composition.copies}
+			baseRadius={composition.baseRadius}
+			ringIncrement={composition.ringIncrement}
+			size={200}
+			showTry
+		/>
 
-			<RingCurveInfo {ring} {index} curveSlot="arrival" />
+		<RingCurveInfo {ring} {index} curveSlot="arrival" />
 
-			<CurveEditor
-				templatePath={arrival}
-				onchange={applyPathFromEditor}
-				{gridOptions}
-				ongridoptionschange={(o) => (gridOptions = o)}
-			/>
+		<CurveEditor
+			templatePath={arrival}
+			onchange={applyPathFromEditor}
+			{gridOptions}
+			ongridoptionschange={(o) => (gridOptions = o)}
+		/>
 
-			{#if ringPathError}
-				<p class="text-xs text-destructive">{ringPathErrorText(ringPathError)}</p>
-			{/if}
-
-			<div class="flex flex-col gap-1">
-				<span class="text-xs text-muted-foreground">
-					{ringLabel(ring, index)} ({(ring.morphT ?? 0).toFixed(2)})
-				</span>
-				<Slider
-					type="single"
-					min={0}
-					max={1}
-					step={0.01}
-					value={ring.morphT ?? 0}
-					onValueChange={(v) => setRingMorphT(index, v)}
-				/>
-			</div>
-
-			<div class="flex flex-wrap items-center gap-2">
-				<Button variant="outline" size="sm" onclick={() => (libraryOpen = true)}>
-					{m.editor_load_from_library()}
-				</Button>
-				<Button
-					variant="outline"
-					size="sm"
-					onclick={() => {
-						ringPathError = null;
-						removeRingMorph(index);
-					}}
-				>
-					{m.editor_remove_morph()}
-				</Button>
-			</div>
-
-			{#if libraryApplyError}
-				<p class="text-xs text-destructive">{ringPathErrorText(libraryApplyError)}</p>
-			{/if}
-
-			<LibraryPickerSheet
-				bind:open={libraryOpen}
-				copies={resolveRingCopies(ring, composition.copies)}
-				onapply={handleApplyFromLibrary}
-			/>
-
-			<div class="flex flex-col gap-1">
-				<Label for="morph-svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>
-				<input
-					id="morph-svg-upload-{index}"
-					type="file"
-					accept=".svg,image/svg+xml"
-					onchange={handleFileChange}
-					class="cursor-pointer text-xs file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-xs"
-				/>
-				{#if importError}
-					<p class="text-xs text-destructive">{importError}</p>
-				{/if}
-			</div>
+		{#if ringPathError}
+			<p class="text-xs text-destructive">{ringPathErrorText(ringPathError)}</p>
 		{/if}
+
+		<div class="flex flex-wrap items-center gap-2">
+			<Button variant="outline" size="sm" onclick={() => (libraryOpen = true)}>
+				{m.editor_load_from_library()}
+			</Button>
+			<Button variant="outline" size="sm" onclick={() => removeRingMorph(index)}>
+				{m.editor_remove_morph()}
+			</Button>
+		</div>
+
+		{#if libraryApplyError}
+			<p class="text-xs text-destructive">{ringPathErrorText(libraryApplyError)}</p>
+		{/if}
+
+		<LibraryPickerSheet
+			bind:open={libraryOpen}
+			copies={resolveRingCopies(ring, composition.copies)}
+			onapply={handleApplyFromLibrary}
+		/>
+
+		<div class="flex flex-col gap-1">
+			<Label for="morph-svg-upload-{index}" class="text-xs">{m.editor_import_svg()}</Label>
+			<input
+				id="morph-svg-upload-{index}"
+				type="file"
+				accept=".svg,image/svg+xml"
+				onchange={handleFileChange}
+				class="cursor-pointer text-xs file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-muted file:px-2 file:py-1 file:text-xs"
+			/>
+			{#if importError}
+				<p class="text-xs text-destructive">{importError}</p>
+			{/if}
+		</div>
 	{/snippet}
 </RingConfigShell>

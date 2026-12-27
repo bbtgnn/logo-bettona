@@ -7,11 +7,14 @@ import { switchLocale } from '$lib/state/locale.svelte';
 describe('Animate page', () => {
 	beforeEach(() => switchLocale('en'));
 
-	it('renders the per-layer windows with their switches', async () => {
+	it('has the effects after the audio source', async () => {
 		render(AnimatePage);
-		await expect.element(page.getByTestId('layer-toggle-dataSeries')).toBeInTheDocument();
-		await expect.element(page.getByTestId('layer-toggle-audioBars')).toBeInTheDocument();
-		await expect.element(page.getByTestId('layer-toggle-audioZones')).toBeInTheDocument();
+		const effects = page.getByRole('button', { name: 'Effects', exact: true });
+		await expect.element(effects).toBeInTheDocument();
+		const source = page.getByRole('group', { name: 'Audio source' }).element();
+		expect(source.compareDocumentPosition(effects.element())).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING
+		);
 	});
 
 	it('starts with the audio source, once', async () => {
@@ -23,9 +26,9 @@ describe('Animate page', () => {
 		expect(groups.element().compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 	});
 
-	it('shows the kaleidoscope audio section but no static sliders', async () => {
+	it('shows no static kaleidoscope sliders', async () => {
 		render(AnimatePage);
-		await expect.element(page.getByTestId('layer-toggle-kaleidoscope')).toBeInTheDocument();
+		await expect.element(page.getByTestId('layer-toggle-audioBars')).toBeInTheDocument();
 		expect(page.getByLabelText('Animate Global rotation').query()).toBeNull();
 		expect(page.getByLabelText('Sectors', { exact: true }).query()).toBeNull();
 	});

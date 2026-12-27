@@ -3,8 +3,8 @@ import { flushSync } from 'svelte';
 import type { RenderInput } from '$lib/geometry/render-pipeline';
 import { composition } from '$lib/state/composition';
 import { setFreeRatio } from '$lib/state/tela.svelte';
-import { setLayerEnabled } from '$lib/state/animation';
-import { setLiveTile } from '$lib/state/kaleidoscope.svelte';
+import { setCombineMorph, setLayerEnabled } from '$lib/state/animation';
+import { setFollowAudio } from '$lib/state/kaleidoscope.svelte';
 import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
 import { background } from '$lib/state/background.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
@@ -99,6 +99,9 @@ describe('preview-presenter views', () => {
 		mounted = undefined;
 		setLayerEnabled('audioBars', false);
 		setLayerEnabled('audioZones', false);
+		setLayerEnabled('morph', true);
+		setCombineMorph(false);
+		setFollowAudio(true);
 		setLayoutMode('single');
 	});
 
@@ -140,9 +143,43 @@ describe('preview-presenter views', () => {
 		const input = inputs.at(-1)!;
 		expect(input.ignoreMorph).toBe(true);
 		expect(input.restFit).toEqual({ fraction: 0.45 });
-		expect(input.ignoreWave ?? false).toBe(false);
 		expect(input.ignoreZoneDrive ?? false).toBe(false);
 	});
+
+	it('draws only the effects that are on: in pause one switched off leaves its last pose', () => {
+		setLayerEnabled('audioZones', true);
+		mounted = mountWithView('animation');
+		expect(inputs.at(-1)!.ignoreWave).toBe(true);
+		setLayerEnabled('audioBars', true);
+		flushSync();
+		expect(inputs.at(-1)!.ignoreWave).toBe(false);
+		setLayerEnabled('audioZones', false);
+		flushSync();
+		expect(inputs.at(-1)!).toMatchObject({ ignoreWave: false, ignoreZoneDrive: true });
+	});
+
+	it('combined, the morph and the audio are drawn together', () => {
+		setLayerEnabled('audioZones', true);
+		setCombineMorph(true);
+		mounted = mountWithView('animation');
+		const input = inputs.at(-1)!;
+		expect(input.ignoreMorph ?? false).toBe(false);
+		expect(input.restFit).toEqual({ fraction: 0.45 });
+		expect(input.ignoreZoneDrive ?? false).toBe(false);
+	});
+
+	it.each(['mark', 'layout', 'animation'] as const)(
+		'with the morph off the %s view shows the starting shape',
+		(view) => {
+			setLayerEnabled('morph', false);
+			setCombineMorph(true);
+			mounted = mountWithView(view);
+			expect(inputs.at(-1)!.ignoreMorph).toBe(true);
+			setLayerEnabled('morph', true);
+			flushSync();
+			expect(inputs.at(-1)!.ignoreMorph ?? false).toBe(false);
+		}
+	);
 
 	it('the kaleidoscope tile follows the view too', async () => {
 		setLayerEnabled('audioZones', true);
@@ -154,6 +191,36 @@ describe('preview-presenter views', () => {
 		await frames(2);
 		expect(inputs.at(-1)!.restFit).toBeUndefined();
 		expect(inputs.at(-1)!.ignoreZoneDrive).toBe(true);
+	});
+
+	it('a kaleidoscope that does not follow the audio leaves the effects out', () => {
+		setLayerEnabled('audioBars', true);
+		setLayerEnabled('audioZones', true);
+		setLayoutMode('kaleidoscope');
+		setFollowAudio(false);
+		mounted = mountWithView('animation');
+		const still = inputs.at(-1)!;
+		expect(still.ignoreWave).toBe(true);
+		expect(still.ignoreZoneDrive).toBe(true);
+		expect(still.restFit).toBeUndefined();
+		// Nothing holds the morph back: the effects do not show.
+		expect(still.ignoreMorph ?? false).toBe(false);
+
+		setFollowAudio(true);
+		flushSync();
+		const following = inputs.at(-1)!;
+		expect(following.ignoreWave ?? false).toBe(false);
+		expect(following.ignoreZoneDrive ?? false).toBe(false);
+		expect(following.restFit).toEqual({ fraction: 0.45 });
+		expect(following.ignoreMorph).toBe(true);
+	});
+
+	it('the other layouts always follow the audio', () => {
+		setLayerEnabled('audioBars', true);
+		setFollowAudio(false);
+		mounted = mountWithView('animation');
+		expect(inputs.at(-1)!.ignoreWave ?? false).toBe(false);
+		expect(inputs.at(-1)!.ignoreMorph).toBe(true);
 	});
 
 	it('editing a curve redraws the rings that use it', () => {
@@ -170,7 +237,6 @@ describe('preview-presenter views', () => {
 	});
 
 	it('editing a curve redraws the still kaleidoscope tile', async () => {
-		setLiveTile(false);
 		setLayoutMode('kaleidoscope');
 		mounted = mountWithView('layout');
 		await frames(3);

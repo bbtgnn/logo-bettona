@@ -7,7 +7,7 @@ test('has expected h1', async ({ page }) => {
 
 test('creates and removes ring morph target controls', async ({ page }) => {
 	// A new profile starts with an empty mark: this project has one ring, without a morph.
-	// Morph lives in the Animate → Morph section, which is open by default.
+	// Morph is a card of Animate → Effects.
 	await page.goto('/animate');
 	await page.evaluate(() => {
 		localStorage.clear();
@@ -38,14 +38,13 @@ test('creates and removes ring morph target controls', async ({ page }) => {
 	});
 	await page.reload();
 
-	// Other layers (Audio Bars, Audio Zones) also render "Ring N" buttons, so scope
-	// to the Morph section's own ring rows to find the last one and open it.
-	const lastRingRow = page.locator('[data-testid^="ring-morph-config-"]').last();
-	await lastRingRow.getByRole('button', { name: /^Ring \d+$/ }).click();
-	await lastRingRow.getByRole('button', { name: 'Create morph shape' }).click();
-	await expect(lastRingRow.getByRole('button', { name: 'Remove morph shape' })).toBeVisible();
+	const row = page.getByTestId('morph-row-0');
+	await row.getByRole('button', { name: '+ Arrival shape' }).click();
+	const item = page.getByTestId('ring-morph-config-0');
+	await expect(item.getByRole('button', { name: 'Remove arrival shape' })).toBeVisible();
 
 	// Removing reverts the control.
-	await lastRingRow.getByRole('button', { name: 'Remove morph shape' }).click();
-	await expect(lastRingRow.getByRole('button', { name: 'Create morph shape' })).toBeVisible();
+	await item.getByRole('button', { name: 'Remove arrival shape' }).click();
+	await expect(row.getByRole('button', { name: '+ Arrival shape' })).toBeVisible();
+	await expect(item).toHaveCount(0);
 });

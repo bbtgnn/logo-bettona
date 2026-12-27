@@ -11,7 +11,8 @@ export type KaleidoscopeState = Omit<KaleidoscopeParams, 'backgroundColor'> & {
 	 * layout conversion reads it; nothing writes it. Removed in Z1.
 	 */
 	enabled: boolean;
-	liveTile: boolean;
+	/** Animazione: the kaleidoscope shows the audio effects. Off, it leaves them out. */
+	followAudio: boolean;
 };
 
 export const DEFAULT_KALEIDOSCOPE: KaleidoscopeState = {
@@ -25,7 +26,7 @@ export const DEFAULT_KALEIDOSCOPE: KaleidoscopeState = {
 	carpetRotation: 0,
 	globalRotation: 0,
 	circularMask: true,
-	liveTile: false,
+	followAudio: true,
 	// The kaleidoscope always paints its own background; the source tile stays transparent
 	// (the render layout reads params.drawBackground straight off this object).
 	drawBackground: true
@@ -58,7 +59,7 @@ export function normalizeKaleidoscope(data: unknown): KaleidoscopeState {
 		carpetRotation: finiteOr(d.carpetRotation, D.carpetRotation),
 		globalRotation: finiteOr(d.globalRotation, D.globalRotation),
 		circularMask: booleanOr(d.circularMask, D.circularMask),
-		liveTile: booleanOr(d.liveTile, D.liveTile),
+		followAudio: booleanOr(d.followAudio, D.followAudio),
 		drawBackground: true
 	};
 }
@@ -97,6 +98,6 @@ export function setGlobalRotation(n: number) {
 export function setCircularMask(v: boolean) {
 	kaleidoscope.circularMask = v;
 }
-export function setLiveTile(v: boolean) {
-	kaleidoscope.liveTile = v;
+export function setFollowAudio(v: boolean) {
+	kaleidoscope.followAudio = v;
 }
