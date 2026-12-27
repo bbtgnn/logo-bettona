@@ -4,7 +4,7 @@ import paper from 'paper';
 import type { RenderResult } from '$lib/geometry/render-pipeline';
 import { composition, isRingExpanded, setRingExpanded } from '$lib/state/composition';
 import { setFreeRatio } from '$lib/state/tela.svelte';
-import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
+import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary } from '$lib/state/path-library';
 import { hoverRing, selectRing, selection } from '$lib/state/selection.svelte';
@@ -113,7 +113,7 @@ describe('preview-presenter selection', () => {
 	beforeEach(() => {
 		results = [];
 		setFreeRatio('1:1');
-		setKaleidoscopeEnabled(false);
+		setLayoutMode('single');
 		pathLibrary.entries = withBuiltinCurves([
 			{ id: 'curve', name: 'Forma', createdAt: 1, path: SHAPE }
 		]);
@@ -160,6 +160,22 @@ describe('preview-presenter selection', () => {
 		pointer('click', 'b');
 		expect(selection.selectedId).toBe('b');
 		expect(isRingExpanded(1)).toBe(true);
+	});
+
+	it('a moved and resized layout does not move the rings in the mark view', () => {
+		const saved = { ...layout.single };
+		mount('mark');
+		const before = lastItems().map((r) => r.item.bounds.toString());
+		setSingleSize(0.5);
+		setSingleOffsetX(0.3);
+		flushSync();
+		try {
+			expect(lastItems().map((r) => r.item.bounds.toString())).toEqual(before);
+			pointer('click', 'b');
+			expect(selection.selectedId).toBe('b');
+		} finally {
+			Object.assign(layout.single, saved);
+		}
 	});
 
 	it('picks the right ring when the page shows the canvas smaller than its drawing', () => {

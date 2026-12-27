@@ -12,7 +12,7 @@ import {
 } from '$lib/state/tela.svelte';
 import { background, setBackgroundColor } from '$lib/state/background.svelte';
 import { setLayerEnabled } from '$lib/state/animation';
-import { setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
+import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
 import { hoverRing, selectRing } from '$lib/state/selection.svelte';
@@ -108,8 +108,13 @@ describe('preview-presenter export', () => {
 			}
 		];
 	});
+	let savedSingle = { ...layout.single };
+	beforeEach(() => {
+		savedSingle = { ...layout.single };
+	});
 	afterEach(() => {
-		setKaleidoscopeEnabled(false);
+		Object.assign(layout.single, savedSingle);
+		setLayoutMode('single');
 		setLayerEnabled('audioBars', false);
 		setLayerEnabled('audioZones', false);
 		setDestination('screen');
@@ -148,7 +153,7 @@ describe('preview-presenter export', () => {
 			cmds: ['M', 'C', 'L', 'Z'],
 			crds: [0, 0, 30, 0, 60, 20, 100, 50, 0, 50]
 		});
-		setKaleidoscopeEnabled(kaleido);
+		setLayoutMode(kaleido ? 'kaleidoscope' : 'single');
 		const atRest = await exportBoth('layout');
 
 		setLayerEnabled('audioBars', true);
@@ -261,7 +266,7 @@ describe('preview-presenter export', () => {
 
 	it('kaleidoscope PNG and SVG take the tela size', async () => {
 		setScreenFormat('story');
-		setKaleidoscopeEnabled(true);
+		setLayoutMode('kaleidoscope');
 		expect(await pngSize()).toEqual({ w: 1080, h: 1920 });
 		const root = await svgRoot();
 		expect(root.getAttribute('width')).toBe('1080');
@@ -276,7 +281,7 @@ describe('preview-presenter export', () => {
 		try {
 			await withCapturedDownloads(async (caught) => {
 				presenter.exportPng({ includeBackground: true });
-				setKaleidoscopeEnabled(true);
+				setLayoutMode('kaleidoscope');
 				presenter.exportPng({ includeBackground: true });
 				expect(await Promise.all(caught.map((c) => dataUrlSize(c.href)))).toEqual([
 					{ w: 1080, h: 1350 },
@@ -287,6 +292,111 @@ describe('preview-presenter export', () => {
 			cleanup();
 			Object.defineProperty(window, 'devicePixelRatio', ratio);
 		}
+	});
+
+	// Bounds of the drawn pixels of a PNG exported without background (transparent elsewhere).
+	async function pngMarkBounds(): Promise<{
+		w: number;
+		h: number;
+		side: number;
+		cx: number;
+		cy: number;
+	}> {
+		const { presenter, cleanup } = mountPresenter();
+		try {
+			let href = '';
+			await withCapturedDownloads(async (caught) => {
+				presenter.exportPng({ includeBackground: false });
+				href = caught[0].href;
+			});
+			const img = new Image();
+			await new Promise((res, rej) => {
+				img.onload = res;
+				img.onerror = rej;
+				img.src = href;
+			});
+			const c = document.createElement('canvas');
+			c.width = img.naturalWidth;
+			c.height = img.naturalHeight;
+			const ctx = c.getContext('2d')!;
+			ctx.drawImage(img, 0, 0);
+			const { data } = ctx.getImageData(0, 0, c.width, c.height);
+			let [x0, y0, x1, y1] = [c.width, c.height, -1, -1];
+			for (let y = 0; y < c.height; y++) {
+				for (let x = 0; x < c.width; x++) {
+					if (data[(y * c.width + x) * 4 + 3] === 0) continue;
+					x0 = Math.min(x0, x);
+					y0 = Math.min(y0, y);
+					x1 = Math.max(x1, x);
+					y1 = Math.max(y1, y);
+				}
+			}
+			const w = x1 - x0 + 1;
+			const h = y1 - y0 + 1;
+			return { w: c.width, h: c.height, side: Math.max(w, h), cx: x0 + w / 2, cy: y0 + h / 2 };
+		} finally {
+			cleanup();
+		}
+	}
+
+	// Bounds of the drawing of an SVG exported without background, in its viewBox units.
+	async function svgMarkBounds(): Promise<{ side: number; cx: number; cy: number }> {
+		const { presenter, cleanup } = mountPresenter();
+		try {
+			let text = '';
+			await withCapturedDownloads(async (_caught, blobs) => {
+				presenter.exportSvg({ includeBackground: false });
+				text = await blobs[blobs.length - 1].text();
+			});
+			const host = document.createElement('div');
+			host.innerHTML = text;
+			document.body.appendChild(host);
+			try {
+				const root = host.querySelector('svg')!;
+				const box = (root.firstElementChild as SVGGraphicsElement).getBBox();
+				return {
+					side: Math.max(box.width, box.height),
+					cx: box.x + box.width / 2,
+					cy: box.y + box.height / 2
+				};
+			} finally {
+				host.remove();
+			}
+		} finally {
+			cleanup();
+		}
+	}
+
+	it('Singolo at 50 % is the same in PNG and SVG', async () => {
+		setSingleSize(0.5);
+		const png = await pngMarkBounds();
+		expect(png.w).toBe(1080);
+		expect(Math.abs(png.side - 540)).toBeLessThanOrEqual(2);
+		expect(Math.abs(png.cx - 540)).toBeLessThanOrEqual(2);
+		expect(Math.abs(png.cy - 540)).toBeLessThanOrEqual(2);
+		const svg = await svgMarkBounds();
+		expect(Math.abs(svg.side - 300)).toBeLessThanOrEqual(1);
+		expect(Math.abs(svg.cx - 300)).toBeLessThanOrEqual(1);
+		expect(Math.abs(svg.cy - 300)).toBeLessThanOrEqual(1);
+	});
+
+	it('the Singolo offset moves the mark in PNG and SVG alike', async () => {
+		setSingleSize(0.5);
+		setSingleOffsetX(0.25);
+		const png = await pngMarkBounds();
+		expect(Math.abs(png.cx - 810)).toBeLessThanOrEqual(2);
+		const svg = await svgMarkBounds();
+		expect(Math.abs(svg.cx - 450)).toBeLessThanOrEqual(1);
+	});
+
+	it('a tela change keeps the Singolo share of the short side', async () => {
+		setSingleSize(0.6);
+		setScreenFormat('story');
+		const png = await pngMarkBounds();
+		expect({ w: png.w, h: png.h }).toEqual({ w: 1080, h: 1920 });
+		expect(Math.abs(png.side - 648)).toBeLessThanOrEqual(2);
+		expect(Math.abs(png.cx - 540)).toBeLessThanOrEqual(2);
+		expect(Math.abs(png.cy - 960)).toBeLessThanOrEqual(2);
 	});
 
 	it('flat SVG with background off omits the preview-background rect', async () => {
@@ -342,7 +452,7 @@ describe('preview-presenter export', () => {
 			// No rings: the whole tile is empty, so the centre (inside the circular mask) shows
 			// only the background.
 			composition.rings = [];
-			setKaleidoscopeEnabled(true);
+			setLayoutMode('kaleidoscope');
 			const { presenter, cleanup } = mountPresenter();
 			try {
 				await withCapturedDownloads(async (caught) => {

@@ -1,32 +1,49 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
-	import { kaleidoscope, setKaleidoscopeEnabled } from '$lib/state/kaleidoscope.svelte';
+	import SidebarCollapsible from './SidebarCollapsible.svelte';
+	import SinglePanel from './SinglePanel.svelte';
+	import KaleidoscopePanel from './KaleidoscopePanel.svelte';
+	import { layout, setLayoutMode, type LayoutMode } from '$lib/state/layout.svelte';
+	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { m } from '$lib/paraglide/messages';
+
+	const MODES: { mode: LayoutMode; label: () => string }[] = [
+		{ mode: 'single', label: m.composition_layout_single },
+		{ mode: 'kaleidoscope', label: m.composition_layout_kaleidoscope }
+	];
+
+	// A change of mode while a video records would switch who draws the canvas mid-recording.
+	const locked = $derived(exportStatus.rendering);
 </script>
 
-<div class="flex flex-col gap-2 p-2">
-	<span class="text-xs font-medium">{m.composition_layout()}</span>
-	<div class="flex gap-1" role="group" aria-label={m.composition_layout()}>
-		<Button
-			variant={kaleidoscope.enabled ? 'outline' : 'default'}
-			class="flex-1"
-			aria-pressed={!kaleidoscope.enabled}
-			data-testid="layout-poster"
-			onclick={() => setKaleidoscopeEnabled(false)}
-		>
-			{m.composition_layout_poster()}
-		</Button>
-		<Button
-			variant={kaleidoscope.enabled ? 'default' : 'outline'}
-			class="flex-1"
-			aria-pressed={kaleidoscope.enabled}
-			data-testid="layout-kaleidoscope"
-			onclick={() => setKaleidoscopeEnabled(true)}
-		>
-			{m.composition_layout_kaleidoscope()}
-		</Button>
-	</div>
-	{#if !kaleidoscope.enabled}
-		<p class="text-[10px] text-muted-foreground">{m.composition_poster_hint()}</p>
-	{/if}
-</div>
+<SidebarCollapsible>
+	{#snippet trigger()}
+		{m.composition_layout()}
+	{/snippet}
+
+	{#snippet content()}
+		<div class="flex flex-col gap-1.5">
+			<span class="text-xs">{m.composition_layout_mode()}</span>
+			<div class="flex gap-1" role="group" aria-label={m.composition_layout_mode()}>
+				{#each MODES as { mode, label } (mode)}
+					<Button
+						variant={layout.mode === mode ? 'default' : 'outline'}
+						class="flex-1"
+						aria-pressed={layout.mode === mode}
+						data-testid="layout-{mode}"
+						disabled={locked}
+						onclick={() => setLayoutMode(mode)}
+					>
+						{label()}
+					</Button>
+				{/each}
+			</div>
+		</div>
+
+		{#if layout.mode === 'kaleidoscope'}
+			<KaleidoscopePanel />
+		{:else}
+			<SinglePanel />
+		{/if}
+	{/snippet}
+</SidebarCollapsible>

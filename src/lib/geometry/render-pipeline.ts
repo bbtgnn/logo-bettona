@@ -4,6 +4,7 @@ import { buildRingPath } from './bend';
 import { composeRingTemplate } from './compose-ring';
 import { computeRingRadii } from './ring-radii';
 import { resolveRingCopies } from './ring-copies';
+import { markFrame, type Placement } from './placement';
 
 type RenderViewport = {
 	width: number;
@@ -39,6 +40,12 @@ export type RenderInput = {
 	 * canvas and the kaleidoscope tile alike — gets the same stable audioZones scale.
 	 */
 	restFit?: { fraction: number };
+	/**
+	 * Where the Singolo layout puts the mark: its longest side as a share of the viewport's
+	 * short side, its centre moved by a share of the width and height. Without it the mark
+	 * fills the viewport less the padding, centred.
+	 */
+	placement?: Placement;
 };
 
 export type RenderResult = {
@@ -73,10 +80,10 @@ function toPipelineError(error: unknown, context: string): RenderPipelineError {
 export function computeRestScale(
 	boundSide: number,
 	viewport: { width: number; height: number; padding?: number },
-	restFraction: number
+	restFraction: number,
+	placement?: Placement
 ): number {
-	const padding = viewport.padding ?? 32;
-	const available = Math.min(viewport.width, viewport.height) - padding * 2;
+	const available = markFrame(viewport, placement).side;
 	if (!Number.isFinite(boundSide) || boundSide <= 0 || available <= 0) return 1;
 	return (available * restFraction) / boundSide;
 }
@@ -129,26 +136,29 @@ export function createRenderPipeline(): {
 	function fitToView(
 		scope: paper.PaperScope,
 		viewport: RenderViewport,
-		bounds: paper.Rectangle
+		bounds: paper.Rectangle,
+		placement: Placement | undefined
 	): void {
 		if (bounds.width === 0 || bounds.height === 0) return;
 
-		const padding = viewport.padding ?? 32;
-		const available = Math.min(viewport.width, viewport.height) - padding * 2;
-		if (available <= 0) return;
+		const frame = markFrame(viewport, placement);
+		if (frame.side <= 0) return;
 
-		const scale = available / Math.max(bounds.width, bounds.height);
+		const scale = frame.side / Math.max(bounds.width, bounds.height);
 		scope.project.activeLayer.scale(scale, bounds.center);
-		scope.project.activeLayer.position = scope.view.bounds.center;
+		scope.project.activeLayer.position = new paper.Point(frame.centerX, frame.centerY);
 	}
 
 	function applyFixedScale(
 		scope: paper.PaperScope,
 		fitScale: number,
-		bounds: paper.Rectangle
+		bounds: paper.Rectangle,
+		viewport: RenderViewport,
+		placement: Placement | undefined
 	): void {
+		const frame = markFrame(viewport, placement);
 		scope.project.activeLayer.scale(fitScale, bounds.center);
-		scope.project.activeLayer.position = scope.view.bounds.center;
+		scope.project.activeLayer.position = new paper.Point(frame.centerX, frame.centerY);
 	}
 
 	function renderOnce(input: RenderInput): RenderResult {
@@ -229,9 +239,9 @@ export function createRenderPipeline(): {
 			boundSide = bounds ? Math.max(bounds.width, bounds.height) : 0;
 			if (bounds) {
 				if (input.fitScale && Number.isFinite(input.fitScale) && input.fitScale > 0) {
-					applyFixedScale(scope, input.fitScale, bounds);
+					applyFixedScale(scope, input.fitScale, bounds, viewport, input.placement);
 				} else {
-					fitToView(scope, viewport, bounds);
+					fitToView(scope, viewport, bounds, input.placement);
 				}
 			}
 			scope.view.update();
@@ -260,7 +270,12 @@ export function createRenderPipeline(): {
 			});
 			// Second pass: render the deformed pose at the headroom-derived fixed scale so
 			// opening petals extend toward the reserved edge instead of being re-fitted away.
-			const fitScale = computeRestScale(rest.boundSide, input.viewport, input.restFit.fraction);
+			const fitScale = computeRestScale(
+				rest.boundSide,
+				input.viewport,
+				input.restFit.fraction,
+				input.placement
+			);
 			return renderOnce({ ...input, fitScale, restFit: undefined });
 		}
 		return renderOnce(input);
