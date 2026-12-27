@@ -10,7 +10,7 @@
 		setCombineMorph
 	} from '$lib/state/animation';
 	import { composition } from '$lib/state/composition';
-	import { arrivalEqualsStart, findCurve } from '$lib/state/curve-links';
+	import { arrivalEqualsStart, detachRingCurve, findCurve } from '$lib/state/curve-links';
 	import { ringLabel } from '$lib/state/ring-label';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { m } from '$lib/paraglide/messages';
@@ -47,6 +47,15 @@
 		if (index < 0) return;
 		createRingMorph(index);
 		onedit?.(composition.rings[index].id);
+	}
+
+	// When one curve is both shapes an edit would move them together, and the morph would still
+	// stand still: the arrival shape gets a copy first. A base curve is copied by the edit itself.
+	function editSame(ring: Ring, index: number) {
+		if (ring.arrivalCurveId === ring.curveId && !findCurve(ring.curveId)?.builtin) {
+			detachRingCurve(index, 'arrival');
+		}
+		onedit?.(ring.id);
 	}
 
 	/** The same button is on every row: its accessible name adds the ring. */
@@ -182,7 +191,7 @@
 						variant="outline"
 						size="sm"
 						aria-label={named(m.curve_edit(), ring, i)}
-						onclick={() => onedit?.(ring.id)}
+						onclick={() => editSame(ring, i)}
 					>
 						{m.curve_edit()}
 					</Button>

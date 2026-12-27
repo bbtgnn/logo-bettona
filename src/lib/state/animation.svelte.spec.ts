@@ -458,10 +458,10 @@ describe('ring morph create/remove (a morph IS keyframes)', () => {
 		const animation = await import('./animation');
 		const { keyframes } = await import('./keyframes.svelte');
 		const { composition } = await import('./composition');
-		const id = `ring.${composition.rings[0].id}.morphT`;
+		const id = `ring.${composition.rings[1].id}.morphT`;
 		keyframes.deleteTrack(id);
 
-		animation.createRingMorph(0);
+		animation.createRingMorph(1);
 
 		const track = keyframes.tracks[id];
 		expect(track?.enabled).toBe(true);
@@ -477,11 +477,11 @@ describe('ring morph create/remove (a morph IS keyframes)', () => {
 		const animation = await import('./animation');
 		const { keyframes } = await import('./keyframes.svelte');
 		const { composition } = await import('./composition');
-		const id = `ring.${composition.rings[0].id}.morphT`;
-		animation.createRingMorph(0);
+		const id = `ring.${composition.rings[1].id}.morphT`;
+		animation.createRingMorph(1);
 		expect(keyframes.tracks[id]).toBeDefined();
 
-		animation.removeRingMorph(0);
+		animation.removeRingMorph(1);
 		expect(keyframes.tracks[id]).toBeUndefined();
 	});
 });

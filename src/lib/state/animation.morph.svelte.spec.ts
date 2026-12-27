@@ -221,6 +221,30 @@ describe('applyRingArrival', () => {
 		expect(values('a')).toEqual(before);
 	});
 
+	it('so does an arrival shape made from the starting one, also with the track switched off', () => {
+		project([ring('a', 'builtin-0', 'builtin-1')], [], ['a']);
+		withoutHistory(() => {
+			keyframes.addKeyframe(track('a'), { time: 0.4, value: 0.9 });
+			keyframes.addKeyframe(track('a'), { time: 0.7, value: 0.2 });
+			keyframes.setTrackEnabled(track('a'), false);
+			setLayerEnabled('morph', false);
+		});
+		const before = values('a');
+		createRingMorph(0);
+		closeStep();
+		expect(composition.rings[0].arrivalCurveId).not.toBe('builtin-1');
+		expect(before).toHaveLength(3);
+		expect(values('a')).toEqual(before);
+		expect(keyframes.tracks[track('a')].enabled).toBe(false);
+		expect(animationState.layers.morph).toBe(true);
+
+		history.undo();
+		flushSync();
+		expect(composition.rings[0].arrivalCurveId).toBe('builtin-1');
+		expect(values('a')).toEqual(before);
+		expect(history.canUndo).toBe(false);
+	});
+
 	it('a curve that does not fit changes nothing', () => {
 		project([ring('a', 'builtin-0')], [curve('short', 'Due punti', LINE)]);
 		withoutHistory(() => setLayerEnabled('morph', false));

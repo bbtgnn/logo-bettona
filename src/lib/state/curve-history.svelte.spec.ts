@@ -84,8 +84,7 @@ function operation(random: () => number): [name: string, run: () => unknown] {
 		'rename a curve': () => renameEntry(mine.id, `Curva di ${Math.floor(random() * 1000)}`),
 		'add a ring': () => addRingWithCurve(any.id),
 		'duplicate a ring': () => duplicateRing(index),
-		'create a morph': () =>
-			composition.rings[index].arrivalCurveId === null && createRingMorph(index),
+		'create a morph': () => createRingMorph(index),
 		'choose an arrival shape': () => applyRingArrival(index, any.id),
 		'remove a morph': () => removeRingMorph(index),
 		// One ring always stays: without rings most operations would have nothing to do.

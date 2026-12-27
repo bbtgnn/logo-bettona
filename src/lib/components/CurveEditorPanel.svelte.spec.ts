@@ -153,6 +153,8 @@ describe('CurveEditorPanel', () => {
 				e.id === 'builtin-0' ? { ...e, path: TRIANGLE } : e
 			);
 			render(CurveEditorPanel, { ringId: 'one', slot: 'arrival', onclose: vi.fn() });
+			await expect.element(panel()).toHaveTextContent(m.curve_panel_base());
+			await expect.element(panel()).not.toHaveTextContent(m.curve_panel_both());
 			await dragTop();
 			expect(composition.rings[0].curveId).toBe('builtin-0');
 			expect(composition.rings[0].arrivalCurveId).not.toBe('builtin-0');

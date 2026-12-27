@@ -680,19 +680,20 @@ function startMorph(index: number): void {
 	keyframes.setTrackEnabled(id, true);
 }
 
+/** Only a ring's first arrival shape starts its morph; another one keeps the keyframes there are. */
+const hasNoArrival = (index: number) => composition.rings[index]?.arrivalCurveId == null;
+
 /** Gives a ring an arrival shape equal to its starting one, to be edited; none without a starting one. */
 export function createRingMorph(index: number): void {
+	const isFirst = hasNoArrival(index);
 	if (!createArrivalCurve(index)) return;
-	startMorph(index);
+	if (isFirst) startMorph(index);
 	showMorph();
 }
 
-/**
- * Makes a library curve the ring's arrival shape. The first one starts the morph; another
- * one keeps the keyframes there are. Returns why the curve was refused, or null.
- */
+/** Makes a library curve the ring's arrival shape. Returns why it was refused, or null. */
 export function applyRingArrival(index: number, curveId: string): RingCurveError | null {
-	const isFirst = composition.rings[index]?.arrivalCurveId == null;
+	const isFirst = hasNoArrival(index);
 	const result = setRingCurve(index, 'arrival', curveId);
 	if (!result.ok) return result.reason;
 	if (isFirst) startMorph(index);

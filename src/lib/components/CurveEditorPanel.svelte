@@ -39,7 +39,10 @@
 	);
 	// Deleted or undone away: the ring, or the arrival shape in the editor.
 	const gone = $derived(!ring || (slot === 'arrival' && !curve));
-	const inBothShapes = $derived(slot === 'arrival' && ring?.curveId === ring?.arrivalCurveId);
+	// Not a base curve: its first edit makes a copy for the arrival shape only.
+	const inBothShapes = $derived(
+		slot === 'arrival' && !curve?.builtin && ring?.curveId === ring?.arrivalCurveId
+	);
 	const otherRings = $derived(
 		curve
 			? ringNames(

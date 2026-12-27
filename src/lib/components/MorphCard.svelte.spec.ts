@@ -15,7 +15,7 @@ import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { drawableRing, editRingCurve, findCurve } from '$lib/state/curve-links';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
-import { pathLibrary } from '$lib/state/path-library';
+import { addCurve, pathLibrary } from '$lib/state/path-library';
 import type { Ring } from '$lib/types';
 
 const ring = (id: string, arrival: string | null, name?: string): Ring => ({
@@ -145,6 +145,20 @@ describe('MorphCard', () => {
 		expect(onedit.mock.calls).toEqual([['b'], ['b']]);
 		editRingCurve(1, 'arrival', findCurve('builtin-3')!.path);
 		await expect.element(same).not.toBeInTheDocument();
+	});
+
+	it('one curve as both shapes: Edit on the hint edits a copy, so the morph can move', async () => {
+		const { id } = addCurve({ name: 'Mine', path: findCurve('builtin-0')!.path });
+		composition.rings = [{ ...ring('a', id), curveId: id }];
+		const { onedit } = open();
+		const same = page.getByTestId('morph-same-0');
+		await userEvent.click(same.getByRole('button', { name: 'Edit · Ring 1' }));
+		expect(onedit.mock.calls).toEqual([['a']]);
+		expect(composition.rings[0].curveId).toBe(id);
+		expect(composition.rings[0].arrivalCurveId).not.toBe(id);
+		editRingCurve(0, 'arrival', findCurve('builtin-3')!.path);
+		await expect.element(same).not.toBeInTheDocument();
+		expect(findCurve(id)!.path).toEqual(findCurve('builtin-0')!.path);
 	});
 
 	it('the sheet stays on its ring when the rings are reordered', async () => {
