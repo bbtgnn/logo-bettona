@@ -125,15 +125,6 @@
 					{:else}
 						<p class="text-xs text-muted-foreground">{m.arrival_none()}</p>
 					{/if}
-					<Button
-						variant="outline"
-						size="sm"
-						class="self-start"
-						onclick={create}
-						data-testid="arrival-create"
-					>
-						{m.arrival_create()}
-					</Button>
 				</section>
 
 				{#if choices.incompatible.length > 0}
@@ -155,6 +146,9 @@
 
 			<!-- Always in sight, however long the library is. -->
 			<div class="flex flex-col gap-3 border-t p-4">
+				<Button variant="outline" size="sm" onclick={create} data-testid="arrival-create">
+					{m.arrival_create()}
+				</Button>
 				{#if selected && drawn}
 					<div class="flex flex-col items-center gap-2" data-testid="arrival-preview">
 						<RingMorphPreview

@@ -129,6 +129,8 @@ test('only the curves that fit can be chosen, and one Annulla takes the choice b
 	await expect(sheet.getByRole('button', { name: 'Applica' })).toBeDisabled();
 	await sheet.getByTestId('arrival-option-builtin-1').click();
 	await expect(sheet.getByTestId('arrival-preview')).toBeInViewport({ ratio: 1 });
+	// Not at the end of the list, which scrolls.
+	await expect(sheet.getByTestId('arrival-create')).toBeInViewport({ ratio: 1 });
 	await sheet.getByRole('button', { name: 'Applica' }).click();
 	await expect(sheet).toHaveCount(0);
 
