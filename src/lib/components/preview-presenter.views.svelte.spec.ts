@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import type { RenderInput } from '$lib/geometry/render-pipeline';
 import { composition } from '$lib/state/composition';
 import { setFreeRatio } from '$lib/state/tela.svelte';
-import { setLayerEnabled } from '$lib/state/animation';
+import { setCombineMorph, setLayerEnabled } from '$lib/state/animation';
 import { setFollowAudio } from '$lib/state/kaleidoscope.svelte';
 import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
 import { background } from '$lib/state/background.svelte';
@@ -99,6 +99,8 @@ describe('preview-presenter views', () => {
 		mounted = undefined;
 		setLayerEnabled('audioBars', false);
 		setLayerEnabled('audioZones', false);
+		setLayerEnabled('morph', true);
+		setCombineMorph(false);
 		setFollowAudio(true);
 		setLayoutMode('single');
 	});
@@ -144,6 +146,29 @@ describe('preview-presenter views', () => {
 		expect(input.ignoreWave ?? false).toBe(false);
 		expect(input.ignoreZoneDrive ?? false).toBe(false);
 	});
+
+	it('combined, the morph and the audio are drawn together', () => {
+		setLayerEnabled('audioZones', true);
+		setCombineMorph(true);
+		mounted = mountWithView('animation');
+		const input = inputs.at(-1)!;
+		expect(input.ignoreMorph ?? false).toBe(false);
+		expect(input.restFit).toEqual({ fraction: 0.45 });
+		expect(input.ignoreZoneDrive ?? false).toBe(false);
+	});
+
+	it.each(['mark', 'layout', 'animation'] as const)(
+		'with the morph off the %s view shows the starting shape',
+		(view) => {
+			setLayerEnabled('morph', false);
+			setCombineMorph(true);
+			mounted = mountWithView(view);
+			expect(inputs.at(-1)!.ignoreMorph).toBe(true);
+			setLayerEnabled('morph', true);
+			flushSync();
+			expect(inputs.at(-1)!.ignoreMorph ?? false).toBe(false);
+		}
+	);
 
 	it('the kaleidoscope tile follows the view too', async () => {
 		setLayerEnabled('audioZones', true);

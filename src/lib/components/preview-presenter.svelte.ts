@@ -2,7 +2,12 @@ import paper from 'paper';
 import { telaPixelSize, telaProportion, telaSvgSize } from '$lib/state/tela.svelte';
 import { setSvgSize } from '$lib/geometry/svg-size';
 import { background as compositionBackground } from '$lib/state/background.svelte';
-import { animationState, audioShows, getExportAudioStream } from '$lib/state/animation';
+import {
+	animationState,
+	audioShows,
+	getExportAudioStream,
+	morphStatus
+} from '$lib/state/animation';
 import { drawableComposition } from '$lib/state/curve-links';
 import {
 	createRenderPipeline,
@@ -41,19 +46,20 @@ export type PreviewView = 'mark' | 'layout' | 'animation';
  * How the rings are drawn in a view: the one source for the canvas, the kaleidoscope tile
  * and the static exports. Still views show the current frame: they keep the morph and leave
  * out what the audio effects wrote on the rings, without clearing it. So does the animation
- * when the audio does not show.
+ * when the audio does not show. With the morph off every view shows the starting shapes.
  */
 function poseFor(view: PreviewView): Partial<RenderInput> {
-	if (view === 'mark') return { ignoreWave: true, ignoreZoneDrive: true };
+	const morph = morphStatus();
+	// A still view has no audio, so nothing holds the morph back there.
+	const still = { ignoreMorph: morph === 'off', ignoreWave: true, ignoreZoneDrive: true };
+	if (view === 'mark') return still;
 	// Composizione and Animazione lay the mark out; Anelli shows it fitted, without layout.
 	const placement = layoutPlacement();
-	if (view === 'layout' || !audioShows()) {
-		return { ignoreWave: true, ignoreZoneDrive: true, placement };
-	}
+	if (view === 'layout' || !audioShows()) return { ...still, placement };
 	return {
 		placement,
-		// An active audio layer rides the primary petal; bypass morph in the render only.
-		ignoreMorph: true,
+		// Held back, the audio rides the primary petal: bypassed in the render only.
+		ignoreMorph: morph !== 'on',
 		// audioZones reserves edge headroom by holding a stable rest-derived scale instead
 		// of re-fitting the deformed pose; the pipeline owns that two-pass.
 		restFit: animationState.layers.audioZones ? { fraction: REST_FRACTION } : undefined

@@ -47,17 +47,19 @@ import {
 } from './animatable-params';
 import { m } from '$lib/paraglide/messages';
 
-export type AnimationLayer = 'audioBars' | 'audioZones' | 'dataSeries' | 'kaleidoscope';
+export type AnimationLayer = 'morph' | 'audioBars' | 'audioZones' | 'dataSeries' | 'kaleidoscope';
 export type AnimationLayers = Record<AnimationLayer, boolean>;
 
 // What each layer IS — the single source for the three behaviours that used to be
 // scattered string special-cases across setLayerEnabled / syncActiveDrivers / applyKeyframes:
 //  - 'driver' → registers + activates a runtime driver (today: the effects that follow the audio)
+//  - 'drawn'  → not a driver; its flag only decides what is drawn (see morphStatus)
 //  - 'gate'   → not a driver; its flag gates whether its `<layer>.*` keyframe params apply
 //  - 'inert'  → placeholder, never runs (dataSeries — the UI shows it as unavailable)
-export type LayerKind = 'driver' | 'gate' | 'inert';
+export type LayerKind = 'driver' | 'drawn' | 'gate' | 'inert';
 
 const LAYER_KIND: Record<AnimationLayer, LayerKind> = {
+	morph: 'drawn',
 	audioBars: 'driver',
 	audioZones: 'driver',
 	kaleidoscope: 'gate',
@@ -78,6 +80,8 @@ function isDriverLayer(layer: AnimationLayer): layer is AnimationDriverType {
 
 export type AnimationState = {
 	layers: AnimationLayers;
+	/** The morph is drawn also while an audio effect is on, instead of being held back. */
+	combineMorph: boolean;
 	isPlaying: boolean;
 	isPaused: boolean;
 	progress: number;
@@ -170,6 +174,22 @@ function audioEffectOn(): boolean {
 /** An audio effect is on and shows: the kaleidoscope may leave the audio out. */
 export function audioShows(): boolean {
 	return audioEffectOn() && (layout.mode !== 'kaleidoscope' || kaleidoscope.followAudio);
+}
+
+export type MorphStatus = 'off' | 'suspended' | 'on';
+
+/**
+ * Whether Animazione draws the morph: an audio effect that shows holds it back, unless the
+ * two are combined. The canvas and the Morph card both ask here, so they cannot disagree.
+ * The keyframes run in any case: only the drawing changes.
+ */
+export function morphStatus(): MorphStatus {
+	if (!animationState.layers.morph) return 'off';
+	return audioShows() && !animationState.combineMorph ? 'suspended' : 'on';
+}
+
+export function setCombineMorph(on: boolean): void {
+	animationState.combineMorph = on;
 }
 
 // The one Play: the song plays while the timeline plays. Playback starts and ends in many
@@ -517,8 +537,8 @@ export function setLayerEnabled(layer: AnimationLayer, on: boolean): void {
 
 	animationState.layers = { ...animationState.layers, [layer]: on };
 
-	// Only driver layers touch the runtime; gate (kaleidoscope) and inert
-	// (dataSeries) layers don't. The shared clock keeps running across toggles.
+	// Only driver layers touch the runtime; drawn (morph), gate (kaleidoscope) and
+	// inert (dataSeries) layers don't. The shared clock keeps running across toggles.
 	if (isDriverLayer(layer) && animationState.isPlaying) {
 		runtime.setActive(layer, on);
 	}
@@ -627,6 +647,7 @@ export function stopAnimation(resetProgress = true) {
  */
 export function createRingMorph(index: number): void {
 	if (!createArrivalCurve(index)) return;
+	setLayerEnabled('morph', true); // an arrival shape that does not show would look like an error
 	const id = `ring.${composition.rings[index].id}.morphT`;
 	// The keyframes make the track inside this undo step; `ensureTrack` would make it
 	// outside the history, and undoing the morph would leave it behind, empty.
