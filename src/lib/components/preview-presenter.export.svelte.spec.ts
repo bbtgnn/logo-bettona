@@ -17,7 +17,8 @@ import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
 import { hoverRing, selectRing } from '$lib/state/selection.svelte';
 import type { Path } from '$lib/types';
-import { pixelsOf, repeatsEvery } from './fixtures/pixels';
+import { DEFAULT_PATTERN } from '$lib/geometry/pattern';
+import { movedBy, pixelsOf, repeatsEvery, samePicture } from './fixtures/pixels';
 
 const SHAPE: Path = {
 	cmds: ['M', 'L', 'L', 'L', 'Z'],
@@ -114,7 +115,7 @@ describe('preview-presenter export', () => {
 	beforeEach(() => {
 		savedSingle = { ...layout.single };
 		savedPattern = { ...layout.pattern };
-		Object.assign(layout.pattern, { size: 0.25, spacing: 0.1 });
+		Object.assign(layout.pattern, DEFAULT_PATTERN);
 	});
 	afterEach(() => {
 		Object.assign(layout.single, savedSingle);
@@ -405,8 +406,7 @@ describe('preview-presenter export', () => {
 	});
 
 	/** The PNG and the SVG exported without background, with their file names. */
-	async function exportPattern() {
-		setLayoutMode('pattern');
+	async function exportStill() {
 		const { presenter, cleanup } = mountPresenter();
 		try {
 			let png = '';
@@ -426,7 +426,8 @@ describe('preview-presenter export', () => {
 	}
 
 	it('the pattern PNG is a regular grid up to the edges', async () => {
-		const { png, names } = await exportPattern();
+		setLayoutMode('pattern');
+		const { png, names } = await exportStill();
 		expect(names[0]).toBe('pattern.png');
 		// 25 % of 1080 px plus 10 % of that: a mark every 297 px.
 		const pixels = await pixelsOf(png);
@@ -445,16 +446,82 @@ describe('preview-presenter export', () => {
 	});
 
 	it('the pattern SVG holds the mark once and uses it 25 times', async () => {
-		const { svg, names } = await exportPattern();
+		setLayoutMode('pattern');
+		const { svg, names } = await exportStill();
 		expect(names[1]).toBe('pattern.svg');
 		expect(svg.match(/<symbol\b/g)).toHaveLength(1);
 		expect(svg.match(/<use\b/g)).toHaveLength(25);
 		expect(svg.match(/<svg\b[^>]*>/)![0]).toContain('width="1080"');
 	});
 
+	/** The SVG and the PNG of one export are the same picture, at the PNG's size. */
+	async function sameInBoth({ png, svg }: { png: string; svg: string }): Promise<boolean> {
+		const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+		const pixels = await pixelsOf(png);
+		return samePicture(await pixelsOf(url, pixels.width), pixels);
+	}
+	const count = (text: string, tag: string) =>
+		text.match(new RegExp(`<${tag}\\b`, 'g'))?.length ?? 0;
+
+	it('Mattoni repeats half a step across, one row down', async () => {
+		setLayoutMode('pattern');
+		// A step of 324 px: half of it is a whole number of pixels.
+		Object.assign(layout.pattern, { arrangement: 'bricks', spacing: 0.2 });
+		const pixels = await pixelsOf((await exportStill()).png);
+		expect(movedBy(pixels, 162, 324)).toBe(true);
+		expect(movedBy(pixels, 324, 0)).toBe(true);
+		expect(movedBy(pixels, 0, 324)).toBe(false);
+	});
+
+	it('a turned and moved Esagoni is the same in PNG and SVG, cut at the edges', async () => {
+		setLayoutMode('pattern');
+		Object.assign(layout.pattern, {
+			arrangement: 'hexagons',
+			rotation: 30,
+			markRotation: 20,
+			offsetX: 0.3,
+			offsetY: -0.2
+		});
+		const both = await exportStill();
+		expect(await sameInBoth(both)).toBe(true);
+		expect(count(both.svg, 'clipPath')).toBe(1);
+		expect(count(both.svg, 'symbol')).toBe(1);
+	});
+
+	it('Singolo is cut in the SVG only when it goes past the tela', async () => {
+		setSingleSize(0.5);
+		const inside = await exportStill();
+		expect(count(inside.svg, 'clipPath')).toBe(0);
+		expect(await sameInBoth(inside)).toBe(true);
+		// At 100 % it touches the edges without going past them.
+		setSingleSize(1);
+		expect(count((await exportStill()).svg, 'clipPath')).toBe(0);
+		setSingleSize(1.5);
+		const past = await exportStill();
+		expect(count(past.svg, 'clipPath')).toBe(1);
+		expect(await sameInBoth(past)).toBe(true);
+	});
+
+	it('the background of a cut SVG still fills the tela', async () => {
+		setLayoutMode('pattern');
+		const { presenter, cleanup } = mountPresenter();
+		try {
+			await withCapturedDownloads(async (_caught, blobs) => {
+				presenter.exportSvg({ includeBackground: true });
+				const root = new DOMParser().parseFromString(await blobs[0].text(), 'image/svg+xml');
+				const rect = root.getElementById('preview-background');
+				expect(rect).not.toBeNull();
+				expect(rect!.closest('[clip-path]')).toBeNull();
+			});
+		} finally {
+			cleanup();
+		}
+	});
+
 	it('an empty mark exports no pattern SVG', async () => {
+		setLayoutMode('pattern');
 		composition.rings = [];
-		const { names } = await exportPattern();
+		const { names } = await exportStill();
 		expect(names).toEqual(['pattern.png']);
 	});
 

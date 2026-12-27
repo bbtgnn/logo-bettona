@@ -11,6 +11,7 @@ import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { editCurve } from '$lib/state/curve-links';
 import { pathLibrary } from '$lib/state/path-library';
 import type { Path } from '$lib/types';
+import { DEFAULT_PATTERN, type PatternParams } from '$lib/geometry/pattern';
 import { pixelsOf, repeatsEvery } from './fixtures/pixels';
 
 const SHAPE: Path = {
@@ -211,7 +212,7 @@ describe('preview-presenter views', () => {
 		beforeEach(() => {
 			saved = { ...layout.pattern };
 			// A mark every 165 px on the 600 px canvas.
-			Object.assign(layout.pattern, { size: 0.25, spacing: 0.1 });
+			Object.assign(layout.pattern, DEFAULT_PATTERN);
 		});
 		afterEach(() => {
 			Object.assign(layout.pattern, saved);
@@ -235,6 +236,31 @@ describe('preview-presenter views', () => {
 			}
 			mounted.setView('mark');
 			expect(mounted.canvas.toDataURL()).toBe(plain);
+		});
+
+		it.each([
+			{ arrangement: 'bricks' },
+			{ arrangement: 'hexagons' },
+			{ spacingY: 0.6 },
+			{ arrangement: 'bricks', rowShift: 0.2 },
+			{ markRotation: 20 },
+			{ rotation: 30 },
+			{ offsetX: 0.3 },
+			{ offsetY: 0.3 }
+		] satisfies Partial<PatternParams>[])('%o reaches the canvas, not Anelli', (change) => {
+			setLayoutMode('pattern');
+			// The row shift is compared with Mattoni at its usual shift.
+			if ('rowShift' in change) layout.pattern.arrangement = 'bricks';
+			mounted = mountWithView('layout');
+			const before = mounted.canvas.toDataURL();
+			mounted.setView('mark');
+			const mark = mounted.canvas.toDataURL();
+
+			Object.assign(layout.pattern, change);
+			flushSync();
+			expect(mounted.canvas.toDataURL()).toBe(mark);
+			mounted.setView('layout');
+			expect(mounted.canvas.toDataURL()).not.toBe(before);
 		});
 
 		it('every mark follows the morph', async () => {
