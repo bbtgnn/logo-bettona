@@ -97,6 +97,29 @@ describe('one Play', () => {
 		expect(play).toHaveBeenCalledTimes(2);
 	});
 
+	it.each(['playing', 'paused'])(
+		'a new duration starts mark and song over together (%s)',
+		async (playback) => {
+			await playingSong();
+			audioSource.setRegion(0.2, 0.9);
+			audioSource.seek(0.6);
+			if (playback === 'paused') togglePlay();
+			setAnimationDurationSec(5);
+			expect(animationState.progress).toBe(0);
+			expect(audioSource.getCurrentTime()).toBeCloseTo(0.2, 3);
+			expect(animationState.isPlaying).toBe(playback === 'playing');
+		}
+	);
+
+	it('Play starts from the point chosen on the waveform', async () => {
+		await setAudioSource('file');
+		await loadAudioFile(song());
+		audioSource.seek(0.5);
+		togglePlay();
+		flushSync();
+		expect(audioSource.getCurrentTime()).toBeCloseTo(0.5, 3);
+	});
+
 	it('a song that cannot play is no unhandled error', async () => {
 		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 		await setAudioSource('file');

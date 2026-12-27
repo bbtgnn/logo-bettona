@@ -79,6 +79,20 @@ describe('AudioSourceSection', () => {
 		await expect.element(demo).toHaveAttribute('aria-pressed', 'true');
 	});
 
+	it('Demo closes the open question also after the section was left and shown again', async () => {
+		const answer = Promise.withResolvers<MediaStream>();
+		getUserMedia.mockReturnValueOnce(answer.promise);
+		const { unmount } = render(AudioSourceSection);
+		await userEvent.click(mic);
+		await expect.element(asking).toBeInTheDocument();
+		await unmount();
+		render(AudioSourceSection);
+		await userEvent.click(demo);
+		answer.resolve(stream);
+		await vi.waitFor(() => expect(stream.getTracks()[0].readyState).toBe('ended'));
+		expect(animationState.audioSource).toBe('demo');
+	});
+
 	it.each([
 		[new DOMException('no', 'NotAllowedError'), /Your browser is blocking the microphone/],
 		[new DOMException('no', 'NotFoundError'), /No microphone found/],

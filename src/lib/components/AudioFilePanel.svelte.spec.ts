@@ -158,6 +158,23 @@ describe('AudioFilePanel', () => {
 		expect(animApi.audioSource.setRegion).toHaveBeenLastCalledWith(1, 4.5);
 	});
 
+	it('Start keeps the end of the song in a region that reaches it', async () => {
+		songLoaded('brano.mp3', 60, { start: 10, end: 60 });
+		render(AudioFilePanel);
+		const start = page.getByTestId('audio-region-start');
+		await userEvent.fill(start, '5');
+		await userEvent.keyboard('{Enter}');
+		expect(animApi.audioSource.setRegion).toHaveBeenLastCalledWith(5, 60);
+	});
+
+	it('Start below zero is zero, with the same length', async () => {
+		songLoaded('brano.mp3', 60, { start: 2, end: 10 });
+		render(AudioFilePanel);
+		await userEvent.fill(page.getByTestId('audio-region-start'), '-1');
+		await userEvent.keyboard('{Enter}');
+		expect(animApi.audioSource.setRegion).toHaveBeenLastCalledWith(0, 8);
+	});
+
 	it('an empty region field goes back to its value', async () => {
 		songLoaded('brano.mp3', 5, { start: 1, end: 3 });
 		render(AudioFilePanel);

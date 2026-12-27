@@ -27,8 +27,6 @@
 
 	async function choose(source: Source) {
 		problem = null;
-		const inUse = source === animationState.audioSource && animationState.audioReady;
-		if (inUse && !asking) return;
 		const choice = ++latestChoice;
 		asking = source === 'mic';
 		const result = await setAudioSource(source);

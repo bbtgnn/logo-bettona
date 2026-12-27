@@ -477,6 +477,8 @@ function reconfigureCurrentAnimation() {
 	cleanupCurrentAnimation();
 	lastTickNowMs = null;
 
+	// The timeline starts over, and the song with it: a song that is playing goes on from there.
+	audioSource.seek(audioSource.getRegion().start);
 	startNewAnimation();
 
 	if (wasPaused || !wasPlaying) {

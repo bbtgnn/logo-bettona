@@ -569,6 +569,26 @@ describe('one source that survives Stop, a refusal and a broken file', () => {
 		expect(source.readBars()).toEqual([]);
 	});
 
+	it('choosing the source in use again drops the open request, and reconnects nothing', async () => {
+		const source = await withSong(5);
+		await source.setMode('file');
+		const answer = Promise.withResolvers<MediaStream>();
+		getUserMedia.mockReturnValueOnce(answer.promise);
+		const mic = source.setMode('mic');
+		expect(await source.setMode('file')).toBe(true);
+		answer.resolve(stream);
+		expect(await mic).toBe(false);
+		expect(track.stop).toHaveBeenCalledOnce();
+		expect(fileNode.disconnect).not.toHaveBeenCalled();
+
+		track.stop.mockClear();
+		await source.setMode('mic');
+		getUserMedia.mockClear();
+		expect(await source.setMode('mic')).toBe(true);
+		expect(getUserMedia).not.toHaveBeenCalled();
+		expect(track.stop).not.toHaveBeenCalled();
+	});
+
 	it('a late refusal does not disturb a later choice', async () => {
 		const answer = Promise.withResolvers<MediaStream>();
 		getUserMedia.mockReturnValueOnce(answer.promise);

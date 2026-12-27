@@ -156,10 +156,12 @@
 		field.value = String(seconds(shown()));
 	}
 
-	/** The whole piece moves, as long as the song has room for it. */
-	function moveRegion(start: number) {
+	/** The whole piece moves. One that reaches the end of the song keeps reaching it. */
+	function moveRegion(value: number) {
+		const start = Math.max(0, value);
 		const { start: from, end } = audioSource.getRegion();
-		audioSource.setRegion(start, start + (end - from));
+		const toSongEnd = end >= audioSource.getDuration();
+		audioSource.setRegion(start, toSongEnd ? end : start + (end - from));
 	}
 
 	function setRegionLength(length: number) {

@@ -283,6 +283,7 @@ export function createAudioSource(deps: CreateAudioSourceDeps): AudioSource {
 
 	async function setMode(next: AudioSourceMode): Promise<boolean> {
 		const request = ++modeRequest;
+		if (next === mode) return true; // in use already: only an open request is dropped
 		if (next === 'off') {
 			detachSources();
 			return true;
