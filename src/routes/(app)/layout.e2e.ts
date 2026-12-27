@@ -92,13 +92,13 @@ function svgMark(page: Page, text: string) {
 }
 
 /**
- * Whether a picture equals itself moved by `step` pixels, across and down. As in
+ * Whether a picture equals itself moved by (dx, dy) pixels, where the two overlap. As in
  * lib/components/fixtures/pixels.ts, 1 pixel in 1000 may differ: the browser smooths the
  * edges of equal shapes a little differently from place to place.
  */
-function repeatsEvery(page: Page, dataUrl: string, step: number) {
+function movedBy(page: Page, dataUrl: string, dx: number, dy: number) {
 	return page.evaluate(
-		async ([src, by]) => {
+		async ([src, right, down]) => {
 			const img = new Image();
 			img.src = src;
 			await img.decode();
@@ -111,20 +111,23 @@ function repeatsEvery(page: Page, dataUrl: string, step: number) {
 			ctx.fillRect(0, 0, c.width, c.height);
 			ctx.drawImage(img, 0, 0);
 			const { width, height, data } = ctx.getImageData(0, 0, c.width, c.height);
-			const differ = (a: number, b: number) =>
-				[0, 1, 2].some((k) => Math.abs(data[a + k] - data[b + k]) > 64);
 			let different = 0;
-			for (let y = 0; y < height - by; y++) {
-				for (let x = 0; x < width - by; x++) {
-					const here = (y * width + x) * 4;
-					if (differ(here, here + by * 4) || differ(here, here + by * width * 4)) different++;
+			for (let y = 0; y < height - down; y++) {
+				for (let x = 0; x < width - right; x++) {
+					const from = (y * width + x) * 4;
+					const to = from + (down * width + right) * 4;
+					if ([0, 1, 2].some((k) => Math.abs(data[from + k] - data[to + k]) > 64)) different++;
 				}
 			}
-			return different <= ((width - by) * (height - by)) / 1000;
+			return different <= ((width - right) * (height - down)) / 1000;
 		},
-		[dataUrl, step] as const
+		[dataUrl, dx, dy] as const
 	);
 }
+
+/** Whether a picture equals itself moved by `step` pixels, across and down. */
+const repeatsEvery = async (page: Page, dataUrl: string, step: number) =>
+	(await movedBy(page, dataUrl, step, 0)) && (await movedBy(page, dataUrl, 0, step));
 
 const picture = (page: Page) =>
 	page
@@ -247,4 +250,87 @@ test('Play moves every mark of the pattern together; Anelli shows one mark', asy
 	await expect(page).toHaveURL(/editor/);
 	// The canvas changes a moment after the address: the pages cross-fade.
 	await expect.poll(async () => repeatsEvery(page, await picture(page), 165)).toBe(false);
+});
+
+test('a C4 pattern opens unchanged; Esagoni exports a light SVG, cut at the edges', async ({
+	page
+}) => {
+	const c4 = {
+		$version: 2,
+		data: {
+			mode: 'pattern',
+			single: { size: 0.5, offsetX: 0, offsetY: 0 },
+			pattern: { size: 0.25, spacing: 0.1 }
+		}
+	};
+	await open(page, {
+		'composition-background': { $version: 1, data: { include: false, color: WHITE } },
+		'bettona-layout': c4
+	});
+	await expect(page.getByTestId('pattern-arrangement-grid')).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expect(page.getByTestId('pattern-rotation-input')).not.toBeVisible();
+	expect(await storedJson(page, 'bettona-backup:bettona-layout:v2')).toEqual(c4);
+	const asUrl = (png: Buffer) => `data:image/png;base64,${png.toString('base64')}`;
+	const grid = asUrl(await download(page, 'Esporta PNG'));
+	expect(await repeatsEvery(page, grid, 297)).toBe(true);
+
+	await page.getByTestId('pattern-arrangement-hexagons').click();
+	const hexagons = asUrl(await download(page, 'Esporta PNG'));
+	expect(await movedBy(page, hexagons, 297, 0)).toBe(true);
+	expect(await movedBy(page, hexagons, 0, 297)).toBe(false);
+
+	const svg = (await download(page, 'Esporta SVG')).toString('utf8');
+	expect(svg.match(/<clipPath\b/g)).toHaveLength(1);
+	expect(svg.match(/<symbol\b/g)).toHaveLength(1);
+	expect(svg.match(/<use\b/g)!.length).toBeGreaterThan(20);
+	expect(svg).not.toContain('<image');
+});
+
+test('advanced values survive a reload with their part open, and are undone', async ({ page }) => {
+	await open(page);
+	await page.getByTestId('layout-pattern').click();
+	await page.getByTestId('pattern-arrangement-bricks').click();
+	await page.getByTestId('pattern-advanced-toggle').click();
+	await typeIn(page, 'pattern-row-shift-input', '25');
+	await typeIn(page, 'pattern-rotation-input', '30');
+	await page.reload();
+	await expect(page.getByTestId('pattern-row-shift-input')).toBeVisible();
+	await expect(page.getByTestId('pattern-row-shift-input')).toHaveValue('25');
+	await expect(page.getByTestId('pattern-rotation-input')).toHaveValue('30');
+
+	await typeIn(page, 'pattern-rotation-input', '60');
+	await page.locator('body').click();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(page.getByTestId('pattern-rotation-input')).toHaveValue('30');
+});
+
+test('a turned pattern plays; Anelli keeps its one mark as it was', async ({ page }) => {
+	await page.goto('/paths');
+	await page.getByTestId('empty-mark-bettona').click();
+	await page.getByTestId('nav-composition').click();
+	// Waits for each page's own picture: the pages cross-fade.
+	await expect(page.getByTestId('layout-pattern')).toBeVisible();
+	await page.getByTestId('layout-pattern').click();
+	const grid = await picture(page);
+	await page.getByTestId('nav-editor').click();
+	await expect.poll(() => picture(page)).not.toBe(grid);
+	const mark = await picture(page);
+
+	await page.getByTestId('nav-composition').click();
+	await page.getByTestId('pattern-arrangement-hexagons').click();
+	await page.getByTestId('pattern-advanced-toggle').click();
+	await typeIn(page, 'pattern-rotation-input', '30');
+	await expect.poll(() => picture(page)).not.toBe(mark);
+	const turned = await picture(page);
+	expect(turned).not.toBe(grid);
+	await page.getByTestId('nav-editor').click();
+	await expect.poll(() => picture(page)).toBe(mark);
+
+	await page.getByTestId('nav-animate').click();
+	await expect.poll(() => picture(page)).toBe(turned);
+	await page.getByTestId('timeline-play').click();
+	await expect.poll(() => picture(page)).not.toBe(turned);
 });

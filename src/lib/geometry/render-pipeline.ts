@@ -41,9 +41,9 @@ export type RenderInput = {
 	 */
 	restFit?: { fraction: number };
 	/**
-	 * Where the Singolo layout puts the mark: its longest side as a share of the viewport's
-	 * short side, its centre moved by a share of the width and height. Without it the mark
-	 * fills the viewport less the padding, centred.
+	 * Where a flat layout puts the mark (Singolo's placement, or Pattern's central mark): its
+	 * longest side as a share of the viewport's short side, its centre moved by a share of the
+	 * width and height. Without it the mark fills the viewport less the padding, centred.
 	 */
 	placement?: Placement;
 };

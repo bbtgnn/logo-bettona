@@ -1,9 +1,9 @@
 import { proportionToCanvasSize } from './aspect-ratio';
 
 /**
- * Where the Singolo layout puts the mark in the tela: its longest side as a share of the
- * tela's short side, and its centre moved by a share of the tela's width and height
- * (X positive = right, Y positive = down).
+ * Where a flat layout puts the mark in the tela (Singolo's placement, or Pattern's central
+ * mark): its longest side as a share of the tela's short side, and its centre moved by a
+ * share of the tela's width and height (X positive = right, Y positive = down).
  */
 export type Placement = { size: number; offsetX: number; offsetY: number };
 

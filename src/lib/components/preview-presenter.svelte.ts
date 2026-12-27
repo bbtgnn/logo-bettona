@@ -10,7 +10,8 @@ import {
 	type RenderResult
 } from '$lib/geometry/render-pipeline';
 import { highlightRing } from '$lib/geometry/mark-highlight';
-import { patternOffsets } from '$lib/geometry/pattern';
+import { clipToView } from '$lib/geometry/clip-to-view';
+import { patternOffsets, patternTurn } from '$lib/geometry/pattern';
 import { repeatMark } from '$lib/geometry/repeat-mark';
 import { ringAtPoint } from '$lib/geometry/ring-hit';
 import { highlightedRingId, hoverRing, openRingFromCanvas } from '$lib/state/selection.svelte';
@@ -189,7 +190,7 @@ export function createPreviewPresenter() {
 		}
 	}
 
-	/** Draws a flat view: the mark, repeated in a grid when the layout is Pattern. */
+	/** Draws a flat view: the mark, repeated over the tela when the layout is Pattern. */
 	function drawFlat(
 		target: paper.PaperScope,
 		viewport: RenderInput['viewport'],
@@ -202,7 +203,7 @@ export function createPreviewPresenter() {
 			...poseFor(view)
 		});
 		if (view !== 'mark' && layout.mode === 'pattern') {
-			repeatMark(target, patternOffsets(viewport, layout.pattern));
+			repeatMark(target, patternOffsets(viewport, layout.pattern), patternTurn(layout.pattern));
 		}
 		return result;
 	}
@@ -225,6 +226,7 @@ export function createPreviewPresenter() {
 		// Off screen, so the visible canvas never flickers.
 		const { renderedCount } = drawFlat(off, { width, height }, 'layout');
 		if (renderedCount === 0) return;
+		clipToView(off);
 		if (includeBackground) paintBackground(off);
 		const svgData = off.project.exportSVG({ asString: true }) as string;
 		off.project.clear();
