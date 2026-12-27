@@ -99,6 +99,20 @@ describe('PatternPanel', () => {
 		await expect.element(input('rotation')).not.toBeVisible();
 	});
 
+	it('back in Bricks, a kept row shift opens Advanced: it changes the pattern again', async () => {
+		layout.pattern.rowShift = 0.3;
+		render(PatternPanel);
+		await userEvent.click(page.getByRole('button', { name: 'Bricks' }));
+		await expect.element(input('row-shift')).toBeVisible();
+		await expect.element(input('row-shift')).toHaveValue(30);
+	});
+
+	it('Bricks at its usual shift leaves Advanced closed', async () => {
+		render(PatternPanel);
+		await userEvent.click(page.getByRole('button', { name: 'Bricks' }));
+		await expect.element(input('row-shift')).not.toBeVisible();
+	});
+
 	it('shows the row shift only in Bricks, and keeps its value', async () => {
 		layout.pattern.arrangement = 'bricks';
 		layout.pattern.rowShift = 0.25;

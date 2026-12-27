@@ -32,17 +32,24 @@
 
 	const separate = $derived(layout.pattern.spacingY !== null);
 
+	/** The row shift is kept in the other arrangements too, but only Mattoni uses and shows it. */
+	const rowShiftInUse = () =>
+		layout.pattern.arrangement === 'bricks' && layout.pattern.rowShift !== DEFAULT_PATTERN.rowShift;
 	/** Whether a control of the advanced part, among those shown, is away from its start. */
 	function advancedInUse(): boolean {
-		const { pattern } = layout;
 		const fields = ['spacingY', 'markRotation', 'rotation', 'offsetX', 'offsetY'] as const;
 		return (
-			fields.some((field) => pattern[field] !== DEFAULT_PATTERN[field]) ||
-			(pattern.arrangement === 'bricks' && pattern.rowShift !== DEFAULT_PATTERN.rowShift)
+			fields.some((field) => layout.pattern[field] !== DEFAULT_PATTERN[field]) || rowShiftInUse()
 		);
 	}
 	// Open at mount when in use, so what changes the pattern is in sight.
 	let advancedOpen = $state(advancedInUse());
+
+	function chooseArrangement(arrangement: Arrangement) {
+		setPatternArrangement(arrangement);
+		// Back in Mattoni a kept row shift changes the pattern again: show it.
+		if (rowShiftInUse()) advancedOpen = true;
+	}
 </script>
 
 <div class="flex flex-col gap-3">
@@ -56,7 +63,7 @@
 					class="flex-1"
 					aria-pressed={layout.pattern.arrangement === arrangement}
 					data-testid="pattern-arrangement-{arrangement}"
-					onclick={() => setPatternArrangement(arrangement)}
+					onclick={() => chooseArrangement(arrangement)}
 				>
 					{LABELS[arrangement]()}
 				</Button>
