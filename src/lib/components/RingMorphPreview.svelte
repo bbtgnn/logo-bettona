@@ -13,6 +13,7 @@
 		copies = 8,
 		baseRadius,
 		ringIncrement,
+		ringHeight = 0.12,
 		size = 280,
 		showTry = false
 	}: {
@@ -22,6 +23,7 @@
 		copies?: number;
 		baseRadius: number;
 		ringIncrement: number;
+		ringHeight?: number;
 		size?: number;
 		showTry?: boolean;
 	} = $props();
@@ -54,7 +56,7 @@
 					templatePath: path,
 					secondaryTemplatePath: secondaryPath ?? null,
 					morphT: effectiveMorphT,
-					ringHeight: 0.12
+					ringHeight
 				}
 			],
 			monochromePalettes: [{ primary: '#000000', secondary: '#ffffff', background: '#ffffff' }],
