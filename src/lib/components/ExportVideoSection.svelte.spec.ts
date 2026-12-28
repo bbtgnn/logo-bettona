@@ -4,9 +4,12 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import {
 	animationState,
+	audioSource,
+	loadAudioFile,
 	setAnimationAlternate,
 	setAnimationDurationSec,
 	setAnimationFps,
+	setAudioSource,
 	setLayerEnabled,
 	setVideoFormat
 } from '$lib/state/animation';
@@ -56,6 +59,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	exportStatus.rendering = false;
 	setLayerEnabled('audioBars', false);
 	setAnimationAlternate(false);
@@ -100,6 +104,36 @@ describe('ExportVideoSection', () => {
 		Object.assign(animationState, { audioSource, audioReady, audioFileName: name });
 		render(ExportVideoSection);
 		await expect.element(text('export-video-audio')).toHaveTextContent(said);
+	});
+
+	it('waits for a song that is being loaded', async () => {
+		const decoded = Promise.withResolvers<void>();
+		vi.spyOn(audioSource, 'loadFile').mockReturnValue(decoded.promise);
+		Object.assign(animationState, { audioSource: 'file', audioReady: false });
+		render(ExportVideoSection);
+		await expect.element(button()).toBeEnabled();
+		const loading = loadAudioFile(new File([], 'brano.mp3'));
+		await expect.element(button()).toBeDisabled();
+		await expect.element(text('export-video-audio')).toHaveTextContent('Caricamento…');
+		decoded.resolve();
+		await loading;
+		await expect.element(button()).toBeEnabled();
+	});
+
+	it('waits for the answer about the microphone, unless something else is chosen', async () => {
+		const answer = Promise.withResolvers<boolean>();
+		vi.spyOn(audioSource, 'setMode').mockImplementation(async (mode) =>
+			mode === 'mic' ? answer.promise : true
+		);
+		render(ExportVideoSection);
+		const asked = setAudioSource('mic');
+		await expect.element(button()).toBeDisabled();
+		await expect.element(text('export-video-audio')).toHaveTextContent('scegli Consenti');
+		await setAudioSource('demo');
+		await expect.element(button()).toBeEnabled();
+		answer.resolve(false);
+		await asked;
+		await expect.element(text('export-video-audio')).toHaveTextContent('Senza audio.');
 	});
 
 	it('lets choose the format, where there is a choice', async () => {

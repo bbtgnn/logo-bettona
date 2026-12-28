@@ -729,6 +729,25 @@ export function setAudioZonesDefaultIntensity(next: Partial<ZoneIntensity>): voi
 	};
 }
 
+// The answer an audio source is waited for: the latest choice only, one before it is ignored.
+let pendingAudio = $state<'song' | 'mic' | null>(null);
+let latestAudioWait = 0;
+
+async function waitForAudio<T>(kind: 'song' | 'mic' | null, answer: Promise<T>): Promise<T> {
+	const wait = ++latestAudioWait;
+	pendingAudio = kind;
+	try {
+		return await answer;
+	} finally {
+		if (wait === latestAudioWait) pendingAudio = null;
+	}
+}
+
+/** Reactive: a song being loaded, or a microphone the browser is asking about; null if none. */
+export function audioPending(): 'song' | 'mic' | null {
+	return pendingAudio;
+}
+
 /**
  * Chooses the audio source. The state changes only once the source works: a microphone that
  * cannot be opened gives back the reason, and the source in use stays. File is accepted
@@ -739,7 +758,8 @@ export async function setAudioSource(
 ): Promise<MicProblem | null> {
 	try {
 		// False: something else was chosen while the browser was asking for the permission.
-		if (!(await audioSource.setMode(source === 'demo' ? 'off' : source))) return null;
+		const opened = audioSource.setMode(source === 'demo' ? 'off' : source);
+		if (!(await waitForAudio(source === 'mic' ? 'mic' : null, opened))) return null;
 	} catch (e) {
 		if (source === 'mic') return micProblem(e);
 		// No Web Audio here: loading the song says so.
@@ -751,7 +771,7 @@ export async function setAudioSource(
 
 /** Loads a song. One that does not decode throws, and changes nothing. */
 export async function loadAudioFile(file: File): Promise<void> {
-	await audioSource.loadFile(file);
+	await waitForAudio('song', audioSource.loadFile(file));
 	const name = audioSource.getFileName();
 	if (name === null) return; // removed, or replaced by another choice, while decoding
 	animationState.audioFileName = name;
@@ -764,6 +784,8 @@ export async function loadAudioFile(file: File): Promise<void> {
 /** Forgets the song and its name, and pauses the timeline. */
 export function clearAudioFile(): void {
 	audioSource.clearFile();
+	latestAudioWait++;
+	pendingAudio = null;
 	animationState.audioFileName = null;
 	if (animationState.audioSource === 'file') animationState.audioReady = false;
 	pauseAnimation();

@@ -4,7 +4,13 @@
 	import { supportedVideoFormats, type VideoFormat } from '$lib/export/video-recorder';
 	import { m } from '$lib/paraglide/messages';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
-	import { animationState, playProblem, setVideoFormat, turnSec } from '$lib/state/animation';
+	import {
+		animationState,
+		audioPending,
+		playProblem,
+		setVideoFormat,
+		turnSec
+	} from '$lib/state/animation';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { currentLocale } from '$lib/state/locale.svelte';
 	import { telaVideoSize } from '$lib/state/tela.svelte';
@@ -25,6 +31,8 @@
 	);
 	const audio = $derived.by(() => {
 		const { audioSource, audioReady, audioFileName } = animationState;
+		if (audioPending() === 'song') return m.animate_audio_loading();
+		if (audioPending() === 'mic') return m.animate_mic_asking();
 		if (audioSource === 'demo' || !audioReady) return m.export_video_silent();
 		if (audioSource === 'mic') return m.export_video_with_mic();
 		return m.export_video_with_song({ name: audioFileName ?? '' });
@@ -88,7 +96,7 @@
 				bind:ref={exportButton}
 				variant="outline"
 				data-testid="export-video"
-				disabled={exportStatus.rendering || formats.length === 0}
+				disabled={exportStatus.rendering || formats.length === 0 || audioPending() !== null}
 				onclick={start}
 			>
 				{m.export_video()}

@@ -19,6 +19,14 @@ describe('toasts', () => {
 		vi.advanceTimersByTime(1);
 		expect(t.toasts.items).toHaveLength(0);
 	});
+	it('keeps a notice until it is closed, when asked to', async () => {
+		const t = await fresh();
+		const id = t.showToast({ message: 'x', durationMs: null });
+		vi.advanceTimersByTime(3_600_000);
+		expect(t.toasts.items).toHaveLength(1);
+		t.dismissToast(id);
+		expect(t.toasts.items).toHaveLength(0);
+	});
 	it('closes a notice on request', async () => {
 		const t = await fresh();
 		const id = t.showToast({ message: 'x' });

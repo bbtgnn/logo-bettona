@@ -11,7 +11,7 @@ import {
 } from '$lib/state/animation';
 import { exportStatus } from '$lib/state/export-status.svelte';
 import { telaVideoSize } from '$lib/state/tela.svelte';
-import { showToast } from '$lib/state/toasts.svelte';
+import { dismissToast, showToast } from '$lib/state/toasts.svelte';
 import {
 	recordCanvas,
 	supportedVideoFormats,
@@ -45,15 +45,19 @@ function pageShown(): Promise<void> {
 	);
 }
 
+let failureNotice = -1;
+
 /**
  * Records one whole turn of the animation, with its audio, and saves the file. It takes as
- * long as the video; `exportStatus` follows it. A failure is said in a notice.
+ * long as the video; `exportStatus` follows it. A failure is said in a notice, which waits for
+ * whoever went away meanwhile.
  */
 export async function exportVideo(): Promise<void> {
 	const format = chosenVideoFormat();
 	if (exportStatus.rendering || !format) return;
 	exportStatus.rendering = true;
 	exportStatus.progress = 0;
+	dismissToast(failureNotice);
 
 	// All read once: another tab can change the tela meanwhile.
 	const size = telaVideoSize();
@@ -63,7 +67,7 @@ export async function exportVideo(): Promise<void> {
 
 	let surface: VideoSurface | null = null;
 	let recorder: VideoRecorder | null = null;
-	const audio = getExportAudioStream();
+	let audio: ReturnType<typeof getExportAudioStream> = null;
 
 	async function getReady() {
 		surface = previewPresenter.videoSurface(size);
@@ -107,18 +111,20 @@ export async function exportVideo(): Promise<void> {
 
 	document.addEventListener('visibilitychange', onVisibilityChange);
 	try {
+		audio = getExportAudioStream();
 		const whole = await playTurn(onFrame, getReady);
 		if (failure) throw failure;
 		if (whole) save(await recorder!.finish(), `animation.${format}`);
 	} catch (e) {
 		console.error(e);
-		showToast({ message: m.export_video_failed() });
+		failureNotice = showToast({ message: m.export_video_failed(), durationMs: null });
 	} finally {
+		// First: whatever goes wrong below, the page is free.
+		exportStatus.rendering = false;
 		document.removeEventListener('visibilitychange', onVisibilityChange);
 		(recorder as VideoRecorder | null)?.cancel();
 		(surface as VideoSurface | null)?.dispose();
 		audio?.dispose();
-		exportStatus.rendering = false;
 	}
 }
 

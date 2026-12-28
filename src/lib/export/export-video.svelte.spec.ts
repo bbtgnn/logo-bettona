@@ -3,9 +3,11 @@ import { flushSync } from 'svelte';
 import { previewPresenter } from '$lib/components/preview-presenter.svelte';
 import {
 	animationState,
+	audioSource,
 	scrubTo,
 	setAnimationAlternate,
 	setAnimationDurationSec,
+	setAudioSource,
 	setVideoFormat,
 	stopAnimation,
 	togglePlay
@@ -57,6 +59,7 @@ afterEach(() => {
 	stopAnimation();
 	unmount();
 	vi.restoreAllMocks();
+	void setAudioSource('demo');
 	vi.unstubAllGlobals();
 	Reflect.deleteProperty(document, 'hidden');
 	setAnimationAlternate(false);
@@ -72,6 +75,15 @@ function setHidden(hidden: boolean) {
 const read = (times: number[] = []) => readVideo({ src: saved[0].src, times, sampleWidth: 54 });
 /** The export is running, and past the warm-up. */
 const playing = () => vi.waitFor(() => expect(animationState.progress).toBeGreaterThan(0.3));
+const microphone = { stop: vi.fn(), onended: null as (() => void) | null };
+async function useMicrophone() {
+	// A real, silent stream: the audio graph refuses anything else.
+	const { stream } = new AudioContext().createMediaStreamDestination();
+	vi.spyOn(stream, 'getTracks').mockReturnValue([microphone as unknown as MediaStreamTrack]);
+	vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockResolvedValue(stream);
+	await setAudioSource('mic');
+	expect(animationState).toMatchObject({ audioSource: 'mic', audioReady: true });
+}
 /** Everything is as before the export. */
 function expectFree() {
 	expect(exportStatus.rendering).toBe(false);
@@ -152,6 +164,17 @@ describe('exportVideo', () => {
 		expectFree();
 	});
 
+	it('a microphone that goes away half way leaves nothing locked', async () => {
+		await useMicrophone();
+		const over = exportVideo();
+		await playing();
+		microphone.onended?.();
+		await over;
+		expect(saved).toHaveLength(1);
+		expect((await read()).duration).toBeGreaterThan(0.4);
+		expectFree();
+	});
+
 	it('keeps the size it started with', async () => {
 		const over = exportVideo();
 		await playing();
@@ -181,6 +204,30 @@ describe('exportVideo', () => {
 			};
 			vi.stubGlobal('MediaRecorder', Object.assign(Broken, { isTypeSupported }));
 			await expectFailure();
+		});
+
+		it('an audio that cannot be recorded', async () => {
+			await useMicrophone();
+			vi.spyOn(audioSource, 'createRecordingStream').mockImplementation(() => {
+				throw new Error('no audio');
+			});
+			await expectFailure();
+		});
+
+		it('and says so until the next one', async () => {
+			const { videoSurface } = previewPresenter;
+			const surface = vi.spyOn(previewPresenter, 'videoSurface').mockImplementation(() => {
+				throw new Error('no picture');
+			});
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			await exportVideo();
+			vi.advanceTimersByTime(3_600_000);
+			vi.useRealTimers();
+			expect(toasts.items).toHaveLength(1);
+			surface.mockImplementation(videoSurface);
+			await exportVideo();
+			expect(toasts.items).toEqual([]);
+			expect(saved).toHaveLength(1);
 		});
 
 		it('a recorder that stops by itself', async () => {
