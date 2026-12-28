@@ -285,9 +285,7 @@ function stopInternal(resetProgress = true) {
 	for (const l of DRIVER_LAYERS) runtime.setActive(l, false);
 	if (resetProgress) {
 		resetMorphT();
-		// Not `scrubTo`: its `withoutHistory`, inside the one of Stop, would record this reset.
-		animationState.progress = 0;
-		applyKeyframes(0);
+		scrubTo(0);
 	}
 	lastTickNowMs = null;
 	setElapsed(0);
