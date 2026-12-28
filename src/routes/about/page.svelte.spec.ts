@@ -26,10 +26,13 @@ describe('About page', () => {
 			.toBeInTheDocument();
 	});
 
-	it('says Colors proposes the background, which is set in Composition', async () => {
+	it.each([
+		['en', ['Paths', 'Rings', 'Composition', 'Animate']],
+		['it', ['Tracciati', 'Anelli', 'Composizione', 'Animazione']]
+	] as const)('"How to use it" follows the four sections of the app (%s)', (locale, sections) => {
+		switchLocale(locale);
 		render(AboutPage);
-		await expect
-			.element(page.getByText(/Defines the ring colours and proposes a background/))
-			.toBeInTheDocument();
+		const items = [...page.getByTestId('about-how').element().querySelectorAll('li')];
+		expect(items.map((item) => item.textContent?.split('—')[0].trim())).toEqual(sections);
 	});
 });
