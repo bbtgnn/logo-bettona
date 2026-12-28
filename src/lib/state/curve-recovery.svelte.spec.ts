@@ -13,7 +13,7 @@ import { composition } from './composition';
 import { applyCurveToRing, editRingCurveWithNotice } from './curve-actions';
 import { addRingCurve, drawableComposition, findCurve } from './curve-links';
 import { LINE, PETAL, WIDE, closeStep, curve, project, ring } from './fixtures/curve-project';
-import { history } from './history.svelte';
+import { history, withoutHistory } from './history.svelte';
 import { addCurve, pathLibrary } from './path-library';
 import { dismissToast, toasts } from './toasts.svelte';
 
@@ -174,8 +174,11 @@ describe('when playback ends', () => {
 
 	it('an imported curve comes back when the timeline reaches its end', async () => {
 		const { durationSec } = animationState;
-		setAnimationDurationSec(0.2);
-		setAnimationLoop(false);
+		// Not steps: `project` undoes everything first.
+		withoutHistory(() => {
+			setAnimationDurationSec(0.2);
+			setAnimationLoop(false);
+		});
 		try {
 			const id = importedArrivalOverwritten();
 			await vi.waitFor(() => expect(animationState.isPlaying).toBe(false), 3000);
