@@ -134,7 +134,7 @@ test('only the curves that fit can be chosen, and one Annulla takes the choice b
 	await sheet.getByRole('button', { name: 'Applica' }).click();
 	await expect(sheet).toHaveCount(0);
 
-	const track = page.getByTestId('timeline-panel').getByTitle('Anello 1 · Morph');
+	const track = page.getByTestId('timeline-panel').getByTitle('Anello 1 · Miscela');
 	await expect(track).toBeVisible();
 	const start = await picture(page);
 	await play(page).click();

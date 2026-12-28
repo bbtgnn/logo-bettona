@@ -49,7 +49,7 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 	await page.getByTestId('curve-editor-panel-done').click();
 	await expect(page.getByRole('slider', { name: 'Petali · Miscela', exact: true })).toBeVisible();
 	const timeline = page.getByTestId('timeline-panel');
-	await expect(timeline.getByTitle('Petali · Morph')).toBeVisible();
+	await expect(timeline.getByTitle('Petali · Miscela')).toBeVisible();
 	const keyframes = timeline
 		.locator('[data-testid^="track-ring."]')
 		.locator('[data-testid^="kf-"]');
@@ -69,6 +69,6 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 	// The card comes back open, as it was left: clicking it would close it.
 	await page.getByTestId('ring-name-0').fill('');
 	await page.getByTestId('nav-animate').click();
-	await expect(timeline.getByTitle('Anello 1 · Morph')).toBeVisible();
+	await expect(timeline.getByTitle('Anello 1 · Miscela')).toBeVisible();
 	await expect(keyframes).toHaveCount(2);
 });
