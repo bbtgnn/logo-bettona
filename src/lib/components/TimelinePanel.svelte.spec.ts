@@ -1,11 +1,19 @@
 import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import TimelinePanel from './TimelinePanel.svelte';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { setLayoutMode } from '$lib/state/layout.svelte';
 import { setFollowAudio } from '$lib/state/kaleidoscope.svelte';
-import { animationState, setLayerEnabled, stopAnimation } from '$lib/state/animation';
+import {
+	animationState,
+	setAnimationDurationSec,
+	setLayerEnabled,
+	stopAnimation
+} from '$lib/state/animation';
+import { closeStep, project } from '$lib/state/fixtures/curve-project';
+import { history } from '$lib/state/history.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 
 describe('TimelinePanel', () => {
@@ -107,7 +115,7 @@ describe('TimelinePanel', () => {
 		keyframes.setTrackEnabled('kaleidoscope.sectors', true);
 		keyframes.addKeyframe('kaleidoscope.sectors', { time: 0.5, value: 10 });
 		render(TimelinePanel);
-		await userEvent.click(page.getByRole('button', { name: 'Graph Editor' }));
+		await userEvent.click(page.getByRole('button', { name: 'Graph', exact: true }));
 		// scale comes first in the registry, but the graph should skip it for the
 		// param that actually has a curve.
 		await expect
@@ -119,10 +127,10 @@ describe('TimelinePanel', () => {
 		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		render(TimelinePanel);
-		await userEvent.click(page.getByRole('button', { name: 'Graph Editor' }));
+		await userEvent.click(page.getByRole('button', { name: 'Graph', exact: true }));
 		await expect.element(page.getByTestId('timeline-graph')).toBeInTheDocument();
 		// The bug: pressing Timeline used to close the panel. It must return to tracks instead.
-		await userEvent.click(page.getByRole('button', { name: 'Timeline', exact: true }));
+		await userEvent.click(page.getByRole('button', { name: 'Tracks', exact: true }));
 		await expect.element(page.getByTestId('timeline-tracks')).toBeInTheDocument();
 		await expect.element(page.getByTestId('timeline-body')).toBeInTheDocument();
 	});
@@ -264,19 +272,78 @@ describe('TimelinePanel', () => {
 		await expect.element(page.getByText('1:05:13')).toBeInTheDocument();
 	});
 
-	it('has no fixed end while the audio shows, and has one while the kaleidoscope leaves it out', async () => {
+	it('has the duration and the current time always, and the elapsed time while the audio shows', async () => {
 		setLayerEnabled('audioBars', true);
 		setLayoutMode('kaleidoscope');
 		try {
 			render(TimelinePanel);
-			await expect.element(page.getByTestId('timeline-play')).toBeInTheDocument();
-			expect(page.getByTestId('timeline-duration').query()).toBeNull();
-			setFollowAudio(false);
+			const currentTime = page.getByLabelText('Current time (type to jump)');
+			await expect.element(page.getByTestId('timeline-elapsed')).toBeInTheDocument();
 			await expect.element(page.getByTestId('timeline-duration')).toBeInTheDocument();
+			await expect.element(currentTime).toBeInTheDocument();
+			setFollowAudio(false);
+			await expect.element(page.getByTestId('timeline-elapsed')).not.toBeInTheDocument();
+			await expect.element(page.getByTestId('timeline-duration')).toBeInTheDocument();
+			await expect.element(currentTime).toBeInTheDocument();
 		} finally {
 			setFollowAudio(true);
 			setLayoutMode('single');
 			setLayerEnabled('audioBars', false);
 		}
+	});
+
+	it.each([
+		['Loop', 'timeline-loop', 'loop', true],
+		['Back and forth', 'timeline-alternate', 'alternate', false]
+	] as const)(
+		'%s is a checkbox, and its change one undo step',
+		async (name, testid, key, start) => {
+			project([]);
+			render(TimelinePanel);
+			const box = page.getByTestId(testid);
+			await expect.element(page.getByRole('checkbox', { name, exact: true })).toBeInTheDocument();
+			expect((box.element() as HTMLInputElement).checked).toBe(start);
+			await userEvent.click(box);
+			expect(animationState[key]).toBe(!start);
+			closeStep();
+			expect(history.undo()).toBe(true);
+			flushSync();
+			expect(animationState[key]).toBe(start);
+			expect((box.element() as HTMLInputElement).checked).toBe(start);
+			expect(history.canUndo).toBe(false);
+		}
+	);
+
+	describe('the duration', () => {
+		const field = () => page.getByTestId('timeline-duration');
+		beforeEach(() => setAnimationDurationSec(8));
+
+		it('changes when confirmed, not at every key', async () => {
+			render(TimelinePanel);
+			await userEvent.fill(field(), '');
+			expect(animationState.durationSec).toBe(8);
+			await userEvent.type(field(), '12');
+			expect(animationState.durationSec).toBe(8);
+			await userEvent.keyboard('{Enter}');
+			expect(animationState.durationSec).toBe(12);
+		});
+
+		it('comes back when the field is left empty', async () => {
+			render(TimelinePanel);
+			await userEvent.fill(field(), '');
+			await userEvent.tab();
+			expect(animationState.durationSec).toBe(8);
+			await expect.element(field()).toHaveValue(8);
+		});
+
+		it('stays above zero, and the field says so', async () => {
+			render(TimelinePanel);
+			for (const typed of ['-5', '-3']) {
+				await userEvent.fill(field(), typed);
+				await userEvent.keyboard('{Enter}');
+				expect(animationState.durationSec).toBe(0.1);
+				await expect.element(field()).toHaveValue(0.1);
+			}
+		});
 	});
 });

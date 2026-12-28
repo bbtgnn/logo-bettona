@@ -32,6 +32,22 @@ export function snapProgressToFps(progress: number, durationSec: number, fps: nu
 	return clamp01(snappedFrame / frames);
 }
 
+const RULER_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+
+/**
+ * The seconds a ruler this wide has room to label, `minGap` pixels apart: from 0, at a round
+ * step, to the duration, which is always there.
+ */
+export function rulerMarks(durationSec: number, width: number, minGap = 40): number[] {
+	const gap = width > 0 ? (minGap / width) * durationSec : Infinity;
+	if (gap >= durationSec) return [0, durationSec];
+	let step = RULER_STEPS.find((s) => s >= gap) ?? RULER_STEPS[RULER_STEPS.length - 1];
+	while (step < gap) step *= 2;
+	const marks: number[] = [];
+	for (let s = 0; durationSec - s >= gap; s += step) marks.push(s);
+	return [...marks, durationSec];
+}
+
 export function formatSeconds(sec: number): string {
 	const r = Math.round(sec * 10) / 10;
 	return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + 's';

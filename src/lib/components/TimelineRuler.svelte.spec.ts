@@ -25,6 +25,17 @@ describe('TimelineRuler', () => {
 		await expect.element(page.getByText('3s', { exact: true })).toBeInTheDocument();
 	});
 
+	it('has readable labels on a long timeline', async () => {
+		animationState.durationSec = 90;
+		render(TimelineRuler);
+		await expect.element(page.getByText('90s', { exact: true })).toBeInTheDocument();
+		await vi.waitFor(() => {
+			const labels = page.getByText(/^\d+s$/).all().length;
+			expect(labels).toBeGreaterThan(2);
+			expect(labels).toBeLessThan(40);
+		});
+	});
+
 	it('scrubs progress on ruler click', async () => {
 		render(TimelineRuler);
 		const ruler = page.getByTestId('timeline-ruler').element() as HTMLElement;

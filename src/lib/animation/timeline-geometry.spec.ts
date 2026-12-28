@@ -8,7 +8,8 @@ import {
 	formatSeconds,
 	snapProgressToFps,
 	formatTimecode,
-	parseTimecode
+	parseTimecode,
+	rulerMarks
 } from './timeline-geometry';
 
 describe('timeline geometry', () => {
@@ -125,5 +126,39 @@ describe('timecode', () => {
 		expect(parseTimecode('abc', 25)).toBeNull();
 		expect(parseTimecode('-1', 25)).toBeNull();
 		expect(parseTimecode('1:2:3:4', 25)).toBeNull();
+	});
+});
+
+describe('rulerMarks', () => {
+	it('marks every second where there is room', () => {
+		expect(rulerMarks(8, 700)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+	});
+
+	it('takes longer steps when seconds would be on top of each other', () => {
+		expect(rulerMarks(90, 700)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90]);
+	});
+
+	it('always ends with the duration, and drops the mark too close to it', () => {
+		expect(rulerMarks(3.2, 600)).toEqual([0, 1, 2, 3.2]);
+		expect(rulerMarks(0.1, 600)).toEqual([0, 0.1]);
+	});
+
+	it('has only the two ends before the ruler is measured', () => {
+		expect(rulerMarks(90, 0)).toEqual([0, 90]);
+	});
+
+	it.each([
+		[8, 200],
+		[59.9, 700],
+		[90, 5600],
+		[1000, 900],
+		[100000, 700]
+	])('keeps marks 40 px apart (%d s in %d px)', (duration, width) => {
+		const marks = rulerMarks(duration, width);
+		expect(marks.length).toBeLessThanOrEqual(width / 40 + 1);
+		expect(marks.at(-1)).toBe(duration);
+		for (let i = 1; i < marks.length; i++) {
+			expect(((marks[i] - marks[i - 1]) / duration) * width).toBeGreaterThanOrEqual(40);
+		}
 	});
 });
