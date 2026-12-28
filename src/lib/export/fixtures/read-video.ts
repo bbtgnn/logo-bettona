@@ -31,6 +31,7 @@ export async function readVideo(input: {
 	canvas.width = input.sampleWidth;
 	canvas.height = Math.round((input.sampleWidth * video.videoHeight) / video.videoWidth);
 	const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+	ctx.imageSmoothingQuality = 'high';
 	const frames: number[][] = [];
 	for (const time of input.times) {
 		const moved = new Promise((resolve) => (video.onseeked = resolve));
