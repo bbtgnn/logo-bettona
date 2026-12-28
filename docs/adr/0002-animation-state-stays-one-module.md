@@ -21,3 +21,15 @@ Extracting those two would drop the file to ~450 lines but isolate only the clea
 
 - A future architecture review will again see ~600 lines and may re-propose a split. **This ADR is the standing answer:** the dependency analysis showed the core is coupled through shared mutable bookkeeping (`animatedIndices`/`lastRingCount`) and the shared `runtime`; only two thin leaves are cleanly separable, and those are optional. Don't split for length alone.
 - If a real driver for change appears (e.g. the param registry needs isolated tests, or a second transport consumer emerges), extract the relevant leaf then — not preemptively.
+
+## Update, 2026-12-28
+
+The decision stands; one of its reasons is gone. `animatedIndices`, `lastRingCount` and `handleCompositionChanged` were deleted: only tests called them. The kaleidoscope is no longer a layer, so there is no `GATE_LAYERS`. The file is about 880 lines.
+
+What couples the core today, read from the code:
+
+- **One clock.** `logicalElapsedMs` and `lastTickNowMs` are written by play, pause, Stop, start over, scrub, a change of duration or Loop, and every `tick`. Playhead, effects and song all follow it.
+- **`runtime` and `audioSource`** are switched on and off by the transport, by the effect cards and by the choice of the source, and read at every frame.
+- **`turn`**, the turn played for a video (`playTurn`), starts and ends inside `tick` and Stop, and hands each frame to the recorder.
+
+The driver logic, the saved shape of the state (`animation-persistence.ts`), the params (`animatable-params.ts`) and the recording (`export-video.ts`) are already modules of their own. The two leaves named above are still the only others that would come off cleanly.

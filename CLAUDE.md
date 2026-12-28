@@ -12,7 +12,6 @@
   - mcp
   - shadcn/svelte
   - paper.js
-  - rune-sync
 
 ---
 

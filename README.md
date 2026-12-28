@@ -1,42 +1,74 @@
-# sv
+# logo-bettona
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Uno strumento per disegnare loghi a forma di anello e animarli. Si parte da una curva, la si ripete in cerchio, si compongono più anelli, si scelgono colori e formato; il marchio si può muovere, anche a tempo di musica. Si esporta in PNG, SVG e video.
 
-## Creating a project
+**L'app:** <https://bbtgnn.github.io/logo-bettona/>
 
-If you're seeing this, you've probably already done this step. Congrats!
+Gira tutta nel browser: nessun account, nessun server. Il lavoro resta salvato nel browser in cui lo fai.
 
-```sh
-# create a new project
-npx sv create my-app
-```
+Questo documento è per **designer** (cosa fa) e per **sviluppatori** (com'è fatta).
 
-To recreate this project with the same configuration:
+## Le quattro sezioni
 
-```sh
-# recreate this project
-bun x sv@0.13.0 create --template minimal --types ts --add prettier eslint vitest="usages:unit,component" playwright tailwindcss="plugins:typography,forms" sveltekit-adapter="adapter:static" mcp="ide:cursor,claude-code+setup:remote" --install bun ./
-```
+| Sezione          | A cosa serve                     | Cosa ci trovi                                                                                                              |
+| ---------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Tracciati**    | Dove nascono le forme            | La libreria delle curve: quelle di base e le tue. Si disegnano, si importano da SVG, si applicano a un anello              |
+| **Anelli**       | Dove le forme diventano marchio  | Raggio, altezza, copie e colori del marchio. Ogni anello può fare **eccezione**, e tornare a seguire il marchio            |
+| **Composizione** | Dove il marchio diventa immagine | Destinazione (Schermo e social, o Stampa), sfondo, layout (Singolo, Pattern, Caleidoscopio). Da qui si esportano PNG e SVG |
+| **Animazione**   | Come il marchio si muove         | Effetti (Morph, Onda audio, Zone audio), canzone o microfono, timeline con i keyframe. Da qui si esporta il video          |
 
-## Developing
+Vale in tutta l'app:
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+- **Una curva sta nella libreria.** Se la modifichi, cambia in tutti gli anelli che la usano. Le curve di base non si modificano: chi le ritocca ne ottiene una copia.
+- **Annulla e Ripristina** funzionano ovunque, tranne mentre l'animazione va o un video si registra.
+- **La misura finale si sceglie una volta,** in Composizione: PNG, SVG e video la seguono.
+- **Italiano e inglese,** dal selettore in alto.
 
-```sh
-npm run dev
+Limiti noti: in Safari la canzone nel video parte con circa mezzo secondo di ritardo; l'effetto "Dati" è in arrivo. L'elenco completo è in [CONCERNS](.planning/codebase/CONCERNS.md).
 
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
+## Per iniziare
 
-## Building
-
-To create a production version of your app:
+Servono [Bun](https://bun.sh) e, per i test, il Chromium di Playwright.
 
 ```sh
-npm run build
+bun install
+bunx playwright install chromium   # una volta, solo per i test
+
+bun run dev                        # l'app in locale
+bun run build                      # il sito, in build/
+bun run preview                    # il sito appena costruito, su http://localhost:4173
+
+bun run check                      # tipi
+bun run test:unit --run            # test di codice e componenti
+bun run test:e2e                   # test dell'app intera
 ```
 
-You can preview the production build with `npm run preview`.
+Ogni push su `main` pubblica il sito su GitHub Pages (`.github/workflows/`). La pubblicazione **non** esegue i test: vanno lanciati prima.
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+## Com'è fatta
+
+SvelteKit in versione statica, Svelte 5, TypeScript, [paper.js](http://paperjs.org) per la geometria, Tailwind e shadcn-svelte per l'interfaccia.
+
+```
+curve + anelli + impostazioni        src/lib/state/        salvati nel browser
+        │
+        ▼
+anelli pronti da disegnare           drawableComposition()
+        │
+        ▼
+geometria                            src/lib/geometry/     morph → onda → curvatura → zone
+        │
+        ▼
+un solo "presentatore"               preview-presenter     disegna canvas, PNG, SVG e fotogrammi del video
+```
+
+- **Lo stato** è fatto di oggetti reattivi, uno per argomento (composizione, libreria, tela, layout, sfondo…). Tutti si salvano con lo stesso strumento, `createPersisted`: versioni, conversione dei salvataggi vecchi con copia di riserva, più schede aperte insieme, cronologia di Annulla.
+- **La geometria** non conosce né la libreria né l'interfaccia: riceve anelli con le loro forme e disegna.
+- **Il tempo** è uno solo, in `animation.svelte.ts`: timeline, effetti, canzone e video seguono lo stesso orologio.
+
+## Dove leggere di più
+
+- [`CONTEXT.md`](CONTEXT.md): le parole del progetto e cosa vogliono dire. Da leggere prima di dare un nome a qualcosa.
+- [`docs/adr/`](docs/adr/): le decisioni di architettura, con le alternative scartate.
+- [`.planning/codebase/`](.planning/codebase/ARCHITECTURE.md): la mappa del codice. [Architettura](.planning/codebase/ARCHITECTURE.md), [struttura](.planning/codebase/STRUCTURE.md), [convenzioni](.planning/codebase/CONVENTIONS.md), [test](.planning/codebase/TESTING.md), [tecnologie](.planning/codebase/STACK.md), [servizi del browser](.planning/codebase/INTEGRATIONS.md), [problemi aperti](.planning/codebase/CONCERNS.md).
+- [`docs/superpowers/`](docs/superpowers/): specifiche e piani delle funzioni, uno per volta. Il redesign di dicembre 2026 è in [questa specifica](docs/superpowers/specs/2026-12-16-redesign-ux-4-sezioni-design.md).
