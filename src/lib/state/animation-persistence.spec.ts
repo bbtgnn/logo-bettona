@@ -73,6 +73,15 @@ describe('animation persistence', () => {
 		});
 		expect(normalizeAnimationState({ durationSec: 'x' }).durationSec).toBe(3);
 	});
+	it('starts new projects with Loop on, and leaves it off where it was never saved', () => {
+		expect(D.loop).toBe(true);
+		expect(normalizeAnimationState({ durationSec: 8 }).loop).toBe(false);
+	});
+	it('drops the old switch of the kaleidoscope keyframes', () => {
+		const { layers } = normalizeAnimationState({ layers: { kaleidoscope: false, morph: false } });
+		expect(layers).toEqual({ ...D.layers, morph: false });
+		expect(layers).not.toHaveProperty('kaleidoscope');
+	});
 	it('fills missing audio fields with defaults', () => {
 		const s = normalizeAnimationState({
 			audioBars: { waveCrests: 4 },

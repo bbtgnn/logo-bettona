@@ -37,8 +37,7 @@ export const DEFAULT_ANIMATION_STATE: AnimationState = {
 		morph: true,
 		audioBars: false,
 		audioZones: false,
-		dataSeries: false,
-		kaleidoscope: true
+		dataSeries: false
 	},
 	combineMorph: false,
 	isPlaying: false,
@@ -52,7 +51,7 @@ export const DEFAULT_ANIMATION_STATE: AnimationState = {
 	dataSeries: DEFAULT_DATA_SERIES_CONFIG,
 	durationSec: 3,
 	fps: 30,
-	loop: false,
+	loop: true,
 	alternate: false,
 	elapsedMs: 0
 };
@@ -179,8 +178,7 @@ export function normalizeAnimationState(data: unknown): AnimationState {
 			morph: booleanOr(layers.morph, L.morph),
 			audioBars: booleanOr(layers.audioBars, L.audioBars),
 			audioZones: booleanOr(layers.audioZones, L.audioZones),
-			dataSeries: booleanOr(layers.dataSeries, L.dataSeries),
-			kaleidoscope: booleanOr(layers.kaleidoscope, L.kaleidoscope)
+			dataSeries: booleanOr(layers.dataSeries, L.dataSeries)
 		},
 		combineMorph: booleanOr(d.combineMorph, DEFAULT_ANIMATION_STATE.combineMorph),
 		isPlaying: false,
@@ -194,7 +192,8 @@ export function normalizeAnimationState(data: unknown): AnimationState {
 		dataSeries: normalizeDataSeries(d.dataSeries),
 		durationSec: typeof d.durationSec === 'number' ? sanitizeDurationSec(d.durationSec) : 3,
 		fps: typeof d.fps === 'number' ? sanitizeFps(d.fps) : 30,
-		loop: booleanOr(d.loop, false),
+		// Not the default: a project saved before Loop had a control played once.
+		loop: booleanOr(d.loop, isRecord(data) ? false : DEFAULT_ANIMATION_STATE.loop),
 		alternate: booleanOr(d.alternate, false),
 		elapsedMs: 0
 	};

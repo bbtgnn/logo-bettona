@@ -5,6 +5,7 @@ import {
 	animationState,
 	pauseAnimation,
 	setAnimationDurationSec,
+	setAnimationLoop,
 	stopAnimation,
 	togglePlay
 } from './animation';
@@ -174,6 +175,7 @@ describe('when playback ends', () => {
 	it('an imported curve comes back when the timeline reaches its end', async () => {
 		const { durationSec } = animationState;
 		setAnimationDurationSec(0.2);
+		setAnimationLoop(false);
 		try {
 			const id = importedArrivalOverwritten();
 			await vi.waitFor(() => expect(animationState.isPlaying).toBe(false), 3000);
@@ -181,6 +183,7 @@ describe('when playback ends', () => {
 			expect(findCurve(id)).not.toBeNull();
 		} finally {
 			setAnimationDurationSec(durationSec);
+			setAnimationLoop(true);
 		}
 	});
 

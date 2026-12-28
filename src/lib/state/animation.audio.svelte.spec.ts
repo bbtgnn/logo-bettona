@@ -10,6 +10,8 @@ import {
 	loadAudioFile,
 	pauseAnimation,
 	removeRing,
+	scrubTo,
+	setAnimationAlternate,
 	setAnimationDurationSec,
 	setAnimationLoop,
 	setAudioSource,
@@ -47,6 +49,7 @@ afterEach(async () => {
 	setLayerEnabled('audioZones', false);
 	setAnimationDurationSec(3);
 	setAnimationLoop(false);
+	setAnimationAlternate(false);
 	composition.rings = [];
 	flushSync();
 });
@@ -110,6 +113,20 @@ describe('one Play', () => {
 			expect(animationState.isPlaying).toBe(playback === 'playing');
 		}
 	);
+
+	it('Loop, the return trip and the playhead leave the song alone', async () => {
+		await playingSong();
+		const seek = vi.spyOn(audioSource, 'seek');
+		setAnimationLoop(true);
+		setAnimationAlternate(true);
+		scrubTo(0.5);
+		setAnimationLoop(false);
+		flushSync();
+		expect(seek).not.toHaveBeenCalled();
+		expect(pause).not.toHaveBeenCalled();
+		expect(stop).not.toHaveBeenCalled();
+		expect(animationState.isPlaying).toBe(true);
+	});
 
 	it('Play starts from the point chosen on the waveform', async () => {
 		await setAudioSource('file');

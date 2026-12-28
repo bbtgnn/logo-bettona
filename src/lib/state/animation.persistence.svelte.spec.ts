@@ -35,7 +35,6 @@ describe('animation settings persistence', () => {
 	});
 
 	it('writes nothing while playing and saves once on pause', async () => {
-		setLayerEnabled('kaleidoscope', true);
 		keyframes.ensureTrack(ROT);
 		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
 		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
@@ -77,7 +76,6 @@ describe('pauseAnimation', () => {
 
 describe('animation undo history', () => {
 	it('adds no undo step while playing and none on pause', async () => {
-		setLayerEnabled('kaleidoscope', true);
 		keyframes.ensureTrack(ROT);
 		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
 		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
@@ -97,7 +95,6 @@ describe('animation undo history', () => {
 	});
 
 	it('adds no undo step for scrubbing the playhead or pressing Stop', () => {
-		setLayerEnabled('kaleidoscope', true);
 		keyframes.ensureTrack(ROT);
 		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
 		keyframes.addKeyframe(ROT, { time: 1, value: 360 });

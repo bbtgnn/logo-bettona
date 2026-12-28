@@ -47,22 +47,20 @@ import {
 } from './animatable-params';
 import { m } from '$lib/paraglide/messages';
 
-export type AnimationLayer = 'morph' | 'audioBars' | 'audioZones' | 'dataSeries' | 'kaleidoscope';
+export type AnimationLayer = 'morph' | 'audioBars' | 'audioZones' | 'dataSeries';
 export type AnimationLayers = Record<AnimationLayer, boolean>;
 
-// What each layer IS — the single source for the three behaviours that used to be
-// scattered string special-cases across setLayerEnabled / syncActiveDrivers / applyKeyframes:
+// What each layer IS — the single source for the behaviours that used to be scattered
+// string special-cases across setLayerEnabled / syncActiveDrivers:
 //  - 'driver' → registers + activates a runtime driver (today: the effects that follow the audio)
 //  - 'drawn'  → not a driver; its flag only decides what is drawn (see morphStatus)
-//  - 'gate'   → not a driver; its flag gates whether its `<layer>.*` keyframe params apply
 //  - 'inert'  → placeholder, never runs (dataSeries — the UI shows it as unavailable)
-export type LayerKind = 'driver' | 'drawn' | 'gate' | 'inert';
+export type LayerKind = 'driver' | 'drawn' | 'inert';
 
 const LAYER_KIND: Record<AnimationLayer, LayerKind> = {
 	morph: 'drawn',
 	audioBars: 'driver',
 	audioZones: 'driver',
-	kaleidoscope: 'gate',
 	dataSeries: 'inert'
 };
 
@@ -70,7 +68,6 @@ const ALL_LAYERS = Object.keys(LAYER_KIND) as AnimationLayer[];
 // Driver layers are the only ones the runtime activates. The cast is sound: a
 // 'driver'-kind layer is by construction a runtime AnimationDriverType.
 const DRIVER_LAYERS = ALL_LAYERS.filter((l) => LAYER_KIND[l] === 'driver') as AnimationDriverType[];
-const GATE_LAYERS = ALL_LAYERS.filter((l) => LAYER_KIND[l] === 'gate');
 
 // Narrowing predicate: a 'driver'-kind layer is a runtime AnimationDriverType, so
 // guarding on this lets `runtime.setActive(layer, …)` type-check without a cast.
@@ -272,7 +269,7 @@ function cleanupCurrentAnimation() {
 }
 
 // Mirror the runtime's active set onto the current layer flags. Only driver layers
-// are activated; gate (kaleidoscope) and inert (dataSeries) layers never are.
+// are activated; drawn (morph) and inert (dataSeries) layers never are.
 function syncActiveDrivers(): void {
 	for (const l of DRIVER_LAYERS) runtime.setActive(l, animationState.layers[l]);
 }
@@ -286,8 +283,7 @@ function stopInternal(resetProgress = true) {
 		animationState.progress = 0;
 	}
 	lastTickNowMs = null;
-	logicalElapsedMs = 0;
-	animationState.elapsedMs = 0;
+	setElapsed(0);
 	animationState.isPlaying = false;
 	animationState.isPaused = false;
 }
@@ -408,9 +404,6 @@ export function getAllAnimatableParams(): AnimatableParam[] {
  */
 export function applyKeyframes(progress: number): void {
 	for (const p of getAllAnimatableParams()) {
-		// A gate layer's `<layer>.*` params apply only while that layer is on.
-		const gate = GATE_LAYERS.find((l) => p.id.startsWith(`${l}.`));
-		if (gate && !animationState.layers[gate]) continue;
 		const v = keyframes.sampleParam(p.id, progress);
 		if (v !== null) p.set(v);
 	}
@@ -418,12 +411,13 @@ export function applyKeyframes(progress: number): void {
 
 /**
  * Move the playhead to a normalized position and drive the preview to it. This is the
- * scrubbing entry point; tick() does the same continuously while playing. Neither the
- * playhead nor the values its keyframes apply are undo steps.
+ * scrubbing entry point; tick() does the same continuously while playing. Playback goes on
+ * from there. Neither the playhead nor the values its keyframes apply are undo steps.
  */
 export function scrubTo(progress: number): void {
 	withoutHistory(() => {
 		animationState.progress = clamp01(progress);
+		countFromPlayhead();
 		applyKeyframes(animationState.progress);
 	});
 }
@@ -439,25 +433,30 @@ export function refreshPreview(): void {
 	applyKeyframes(animationState.progress);
 }
 
+const durationMs = () => Math.max(0.1, animationState.durationSec) * 1000;
+
+/** A whole turn: the way there, and the way back when there is one. */
+const turnMs = () => durationMs() * (animationState.alternate ? 2 : 1);
+
+function setElapsed(ms: number): void {
+	logicalElapsedMs = ms;
+	animationState.elapsedMs = ms;
+}
+
+/** The clock goes on from the playhead, on the way there. */
+function countFromPlayhead(): void {
+	setElapsed(animationState.progress * durationMs());
+}
+
+/** With Loop the turns follow each other; without, the last instant of the first one stays. */
 function getProgressFromElapsed(elapsedMs: number): number {
-	const durationMs = Math.max(0.1, animationState.durationSec) * 1000;
-	const cycles = Math.max(0, elapsedMs / durationMs);
-
-	if (!animationState.alternate) {
-		return animationState.loop && cycles > 0 ? cycles - Math.floor(cycles) : clamp01(cycles);
-	}
-
-	const cyclePosition = cycles % 2;
-	const triangle = cyclePosition <= 1 ? cyclePosition : 2 - cyclePosition;
-	return clamp01(triangle);
+	const inTurn = animationState.loop ? elapsedMs % turnMs() : Math.min(elapsedMs, turnMs());
+	const position = Math.max(0, inTurn) / durationMs();
+	return clamp01(position <= 1 ? position : 2 - position);
 }
 
 function hasCompleted(elapsedMs: number): boolean {
-	if (audioShows()) return false;
-	if (animationState.loop) return false;
-	const durationMs = Math.max(0.1, animationState.durationSec) * 1000;
-	const cycles = Math.max(0, elapsedMs / durationMs);
-	return cycles >= (animationState.alternate ? 2 : 1);
+	return !audioShows() && !animationState.loop && elapsedMs >= turnMs();
 }
 
 function tick(nowMs: number) {
@@ -476,7 +475,7 @@ function tick(nowMs: number) {
 	const openEnded = audioShows();
 	if (wasOpenEnded && !openEnded && hasCompleted(logicalElapsedMs)) logicalElapsedMs = 0;
 	wasOpenEnded = openEnded;
-	animationState.elapsedMs = logicalElapsedMs;
+	setElapsed(logicalElapsedMs);
 	const progress = getProgressFromElapsed(logicalElapsedMs);
 
 	runtime.tick(logicalElapsedMs);
@@ -499,8 +498,7 @@ function tick(nowMs: number) {
 		animationState.isPlaying = false;
 		animationState.isPaused = false;
 		lastTickNowMs = null;
-		logicalElapsedMs = 0;
-		animationState.elapsedMs = 0;
+		setElapsed(0);
 		frameRequestId = null;
 		return;
 	}
@@ -511,18 +509,19 @@ function startNewAnimation() {
 	lastRingCount = composition.rings.length;
 	hasMorphTargets();
 	// Play is always activatable: the timeline always runs the clock, regardless of
-	// whether any layer drives or any keyframe track is armed.
-	animationState.progress = 0;
+	// whether any layer drives or any keyframe track is armed. It starts from the playhead,
+	// or over again when that is at the end.
+	if (animationState.progress >= 1) animationState.progress = 0;
 	lastTickNowMs = null;
-	logicalElapsedMs = 0;
-	animationState.elapsedMs = 0;
+	countFromPlayhead();
 	syncActiveDrivers();
 	animationState.isPlaying = true;
 	animationState.isPaused = false;
 	frameRequestId = requestAnimationFrame(tick);
 }
 
-function reconfigureCurrentAnimation() {
+/** Mark and song start over together, playing or paused as they were. */
+function startOver() {
 	if (!animationState.isPlaying && !animationState.isPaused) return;
 
 	const wasPlaying = animationState.isPlaying;
@@ -533,6 +532,7 @@ function reconfigureCurrentAnimation() {
 
 	// The timeline starts over, and the song with it: a song that is playing goes on from there.
 	audioSource.seek(audioSource.getRegion().start);
+	animationState.progress = 0;
 	startNewAnimation();
 
 	if (wasPaused || !wasPlaying) {
@@ -542,21 +542,23 @@ function reconfigureCurrentAnimation() {
 
 export function setAnimationDurationSec(value: number) {
 	animationState.durationSec = sanitizeDurationSec(value);
-	reconfigureCurrentAnimation();
+	startOver();
 }
 
 export function setAnimationFps(value: number) {
 	animationState.fps = sanitizeFps(value);
 }
 
+/** Turned off, the current turn finishes; turned on past the end, the timeline starts over. */
 export function setAnimationLoop(value: boolean) {
+	if (logicalElapsedMs >= turnMs()) setElapsed(value ? 0 : logicalElapsedMs % turnMs());
 	animationState.loop = value;
-	reconfigureCurrentAnimation();
 }
 
+/** The playhead stays where it is, on the way there. */
 export function setAnimationAlternate(value: boolean) {
+	countFromPlayhead();
 	animationState.alternate = value;
-	reconfigureCurrentAnimation();
 }
 
 export function setLayerEnabled(layer: AnimationLayer, on: boolean): void {
@@ -564,8 +566,8 @@ export function setLayerEnabled(layer: AnimationLayer, on: boolean): void {
 
 	animationState.layers = { ...animationState.layers, [layer]: on };
 
-	// Only driver layers touch the runtime; drawn (morph), gate (kaleidoscope) and
-	// inert (dataSeries) layers don't. The shared clock keeps running across toggles.
+	// Only driver layers touch the runtime; drawn (morph) and inert (dataSeries) layers
+	// don't. The shared clock keeps running across toggles.
 	if (isDriverLayer(layer) && animationState.isPlaying) {
 		runtime.setActive(layer, on);
 	}
