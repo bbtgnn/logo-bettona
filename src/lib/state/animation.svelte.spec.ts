@@ -489,6 +489,112 @@ describe('the clock', () => {
 		expect(state).toMatchObject({ progress: 0, isPlaying: false, isPaused: true });
 		expect(kaleidoscope.globalRotation).toBe(10);
 	});
+
+	describe('one whole turn, for a video', () => {
+		async function turn(set: { loop: boolean; alternate?: boolean; audio?: boolean }) {
+			const animation = await clock(set);
+			const seen: [number, number][] = [];
+			let answer: boolean | null = null;
+			const start = (onFrame: () => void = () => {}) => {
+				rafCallbacks.length = 0;
+				const playing = animation.playTurn((ms) => {
+					seen.push([ms, Number(animation.state.progress.toFixed(3))]);
+					onFrame();
+				});
+				return playing.then((whole) => (answer = whole));
+			};
+			return { ...animation, start, seen, answer: () => answer };
+		}
+
+		it.each([
+			{ loop: false },
+			{ loop: true },
+			{ loop: false, audio: true },
+			{ loop: true, audio: true }
+		])('goes from the first instant to the last, once: $loop, $audio', async (set) => {
+			const { start, scrubTo, at, seen, state, turnSec } = await turn(set);
+			expect(turnSec()).toBe(1);
+			scrubTo(0.6);
+			const over = start();
+			[3, 3.5, 3.9, 4].forEach(at);
+			expect(await over).toBe(true);
+			expect(seen.map(([ms, progress]) => [Math.round(ms), progress])).toEqual([
+				[0, 0],
+				[500, 0.5],
+				[900, 0.9]
+			]);
+			expect(state).toMatchObject({ isPlaying: false, isPaused: false, progress: 0.6 });
+		});
+
+		it('with the return trip lasts twice as long', async () => {
+			const { start, at, seen, turnSec } = await turn({ loop: true, alternate: true });
+			expect(turnSec()).toBe(2);
+			const over = start();
+			[0, 0.5, 1, 1.5, 2].forEach(at);
+			expect(await over).toBe(true);
+			expect(seen.map(([, progress]) => progress)).toEqual([0, 0.5, 1, 0.5]);
+		});
+
+		it('applies the keyframes before the frame, and those of the playhead after the end', async () => {
+			const { start, scrubTo, at } = await turn({ loop: true });
+			const { keyframes, KALEIDO_GLOBAL_ROTATION: ROT } = await import('./keyframes.svelte');
+			const { kaleidoscope } = await import('./kaleidoscope.svelte');
+			keyframes.addKeyframe(ROT, { time: 0, value: 10 });
+			keyframes.addKeyframe(ROT, { time: 1, value: 110 });
+			keyframes.setTrackEnabled(ROT, true);
+			scrubTo(0.8);
+			const drawn: number[] = [];
+			const over = start(() => drawn.push(Math.round(kaleidoscope.globalRotation)));
+			[0, 0.5, 1].forEach(at);
+			await over;
+			expect(drawn).toEqual([10, 60]);
+			expect(kaleidoscope.globalRotation).toBeCloseTo(90, 4);
+			keyframes.deleteTrack(ROT);
+		});
+
+		it('leaves out a pause', async () => {
+			const { start, pauseAnimation, togglePlay, at, seen, answer } = await turn({ loop: true });
+			const over = start();
+			at(0);
+			at(0.4);
+			pauseAnimation();
+			await Promise.resolve();
+			expect(answer()).toBeNull();
+			rafCallbacks.length = 0;
+			togglePlay();
+			[5, 5.5, 5.61].forEach(at);
+			expect(await over).toBe(true);
+			expect(seen.map(([, progress]) => progress)).toEqual([0, 0.4, 0.4, 0.9]);
+		});
+
+		it('says when it was stopped before, also from its own frame', async () => {
+			const { start, stopAnimation, scrubTo, at, state, seen } = await turn({ loop: true });
+			scrubTo(0.3);
+			const over = start();
+			at(0);
+			stopAnimation();
+			expect(await over).toBe(false);
+			expect(state).toMatchObject({ isPlaying: false, progress: 0.3 });
+
+			const again = start(() => stopAnimation());
+			at(0);
+			expect(await again).toBe(false);
+			expect(seen).toHaveLength(2);
+			expect(rafCallbacks).toHaveLength(0);
+		});
+
+		it('is over with it: Play is Play again', async () => {
+			const { start, togglePlay, at, seen, state } = await turn({ loop: true });
+			const over = start();
+			[0, 1].forEach(at);
+			await over;
+			rafCallbacks.length = 0;
+			togglePlay();
+			[0, 0.5, 1.5].forEach(at);
+			expect(seen).toHaveLength(1);
+			expect(state.isPlaying).toBe(true);
+		});
+	});
 });
 
 describe('kaleidoscope keyframe application', () => {

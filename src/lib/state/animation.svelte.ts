@@ -527,6 +527,33 @@ const durationMs = () => Math.max(0.1, animationState.durationSec) * 1000;
 /** A whole turn: the way there, and the way back when there is one. */
 const turnMs = () => durationMs() * (animationState.alternate ? 2 : 1);
 
+/** How long a whole turn takes, in seconds: a video lasts this much. */
+export function turnSec(): number {
+	return turnMs() / 1000;
+}
+
+/** The turn being played for a video, if any: whom each frame is for, and who waits for the end. */
+let turn: { onFrame: (elapsedMs: number) => void; end: (whole: boolean) => void } | null = null;
+
+/**
+ * Plays one whole turn from the first instant, mark and song, whatever Loop and the length of
+ * the song say, and gives every frame of it to `onFrame` once its state is applied. Answers
+ * true at the end of the turn, false if something stopped it before; a pause does not. After
+ * it nothing plays, and the playhead is where it was.
+ */
+export function playTurn(onFrame: (elapsedMs: number) => void): Promise<boolean> {
+	const playhead = animationState.progress;
+	stopAnimation();
+	startNewAnimation();
+	return new Promise((resolve) => {
+		const end = (whole: boolean) => {
+			scrubTo(playhead);
+			resolve(whole);
+		};
+		turn = { onFrame, end };
+	});
+}
+
 function setElapsed(ms: number): void {
 	logicalElapsedMs = ms;
 	animationState.elapsedMs = ms;
@@ -559,6 +586,13 @@ function tick(nowMs: number) {
 		logicalElapsedMs += Math.max(0, nowMs - lastTickNowMs);
 	}
 	lastTickNowMs = nowMs;
+	if (turn && logicalElapsedMs >= turnMs()) {
+		const { end } = turn;
+		turn = null;
+		stopAnimation();
+		end(true);
+		return;
+	}
 	// While the audio shows, the clock runs on past the end. When it no longer does, the
 	// timeline starts over instead of ending there at once.
 	const openEnded = audioShows();
@@ -575,8 +609,8 @@ function tick(nowMs: number) {
 
 	if (songIsSource()) {
 		audioSource.keepInRegion();
-		// While the audio shows, the song decides when playback ends.
-		if (audioSource.hasEnded() && openEnded) {
+		// While the audio shows, the song decides when playback ends; not that of a video.
+		if (audioSource.hasEnded() && openEnded && !turn) {
 			stopAnimation();
 			return;
 		}
@@ -591,6 +625,8 @@ function tick(nowMs: number) {
 		frameRequestId = null;
 		return;
 	}
+	turn?.onFrame(logicalElapsedMs);
+	if (!animationState.isPlaying) return; // stopped by its own frame
 	frameRequestId = requestAnimationFrame(tick);
 }
 
@@ -764,6 +800,9 @@ export function togglePlay() {
 // Stop, and the morph blend it resets, are not undo steps.
 export function stopAnimation(resetProgress = true) {
 	withoutHistory(() => stopInternal(resetProgress));
+	const stopped = turn;
+	turn = null;
+	stopped?.end(false);
 }
 
 /**
