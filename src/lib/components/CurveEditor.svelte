@@ -41,7 +41,7 @@
 
 	let advancedOpen = $state(false);
 
-	// --- Point transform helpers (local copy, not imported from experiments) ---
+	// --- Point transform helpers ---
 
 	type PointTransform = (point: paper.Point) => paper.Point;
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import CustomCurveItem from './CustomCurveItem.svelte';
 import { pathLibrary } from '$lib/state/path-library';
 import { toasts } from '$lib/state/toasts.svelte';
