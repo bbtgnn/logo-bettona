@@ -1,19 +1,17 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { keyframes, KALEIDO_GLOBAL_ROTATION as ROT } from './keyframes.svelte';
-import { history } from './history.svelte';
 
 const PERSIST_KEY = 'bettona-keyframes';
 
 describe('keyframes store', () => {
 	beforeEach(() => {
 		// Reset the track between tests.
-		keyframes.ensureTrack(ROT);
-		for (const k of [...keyframes.tracks[ROT].keyframes]) keyframes.deleteKeyframe(ROT, k.id);
 		keyframes.setTrackEnabled(ROT, false);
+		for (const k of [...keyframes.tracks[ROT].keyframes]) keyframes.deleteKeyframe(ROT, k.id);
 	});
 
-	it('ensures a track exists, disabled, empty', () => {
+	it('a track starts disabled and empty', () => {
 		expect(keyframes.tracks[ROT]).toBeDefined();
 		expect(keyframes.tracks[ROT].enabled).toBe(false);
 		expect(keyframes.tracks[ROT].keyframes).toHaveLength(0);
@@ -104,17 +102,17 @@ describe('keyframes store', () => {
 	});
 
 	it('deleteTrack removes the track entry', () => {
-		keyframes.ensureTrack('t.del');
+		keyframes.setTrackEnabled('t.del', false);
 		expect(keyframes.tracks['t.del']).toBeDefined();
 		keyframes.deleteTrack('t.del');
 		expect(keyframes.tracks['t.del']).toBeUndefined();
 	});
 
 	it('deleteTracksForRing removes every track for that ring id only', () => {
-		keyframes.ensureTrack('ring.aaa.morphT');
-		keyframes.ensureTrack('ring.aaa.wave.crests');
-		keyframes.ensureTrack('ring.bbb.morphT');
-		keyframes.ensureTrack('kaleidoscope.globalRotation');
+		keyframes.setTrackEnabled('ring.aaa.morphT', false);
+		keyframes.setTrackEnabled('ring.aaa.wave.crests', false);
+		keyframes.setTrackEnabled('ring.bbb.morphT', false);
+		keyframes.setTrackEnabled('kaleidoscope.globalRotation', false);
 
 		keyframes.deleteTracksForRing('aaa');
 
@@ -122,14 +120,5 @@ describe('keyframes store', () => {
 		expect(keyframes.tracks['ring.aaa.wave.crests']).toBeUndefined();
 		expect(keyframes.tracks['ring.bbb.morphT']).toBeDefined();
 		expect(keyframes.tracks['kaleidoscope.globalRotation']).toBeDefined();
-	});
-
-	it('creating an empty track lazily is not an undo step', () => {
-		flushSync();
-		history.commit();
-		keyframes.ensureTrack('test.lazy.track');
-		flushSync();
-		expect(history.commit()).toBeNull();
-		expect(keyframes.tracks['test.lazy.track']).toBeDefined();
 	});
 });

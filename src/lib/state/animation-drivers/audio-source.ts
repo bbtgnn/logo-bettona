@@ -183,8 +183,9 @@ const MIN_REGION_SEC = 0.1;
  * Owns one AudioContext + one AnalyserNode and feeds the same `readBars(): number[]`
  * contract as the dev fallback. The mic is never routed to `destination` (feedback);
  * the file IS routed to `destination` so it stays audible while tuning. The context is
- * created lazily and `resume()`d from a user gesture by the caller. All Web Audio access
- * is guarded so a missing API / denied permission degrades to `readBars() === []`.
+ * created lazily and `resume()`d from a user gesture by the caller. Where the API is
+ * missing or the permission is denied, `setMode` rejects and the caller tells the person;
+ * with nothing connected, `readBars()` is `[]`.
  */
 export function createAudioSource(deps: CreateAudioSourceDeps): AudioSource {
 	let audioContext: AudioContext | null = null;

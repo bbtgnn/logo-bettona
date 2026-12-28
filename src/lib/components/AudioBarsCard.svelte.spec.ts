@@ -64,13 +64,7 @@ describe('AudioBarsCard', () => {
 			'a ring exception',
 			() => (composition.rings[1].waveConfig = { crests: 5, amplitudeGain: 0.3, phaseSpeed: 2.2 })
 		],
-		[
-			'an animated input',
-			() => {
-				keyframes.ensureTrack('audioBars.inputGain');
-				keyframes.setTrackEnabled('audioBars.inputGain', true);
-			}
-		]
+		['an animated input', () => keyframes.setTrackEnabled('audioBars.inputGain', true)]
 	])('starts with Advanced open because of %s', async (_, change) => {
 		change();
 		render(AudioBarsCard);

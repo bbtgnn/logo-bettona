@@ -5,7 +5,6 @@ import {
 	audioSource,
 	clearAudioFile,
 	getExportAudioStream,
-	handleCompositionChanged,
 	leaveAnimation,
 	loadAudioFile,
 	pauseAnimation,
@@ -229,14 +228,6 @@ describe('the song goes silent however playback ends', () => {
 		deleteWithUndo('x', () => removeRing(0));
 		expect(composition.rings).toHaveLength(1);
 		expect(pause).toHaveBeenCalled();
-	});
-
-	it('a change of rings that stops playback', async () => {
-		composition.rings = [newRing('builtin-0')];
-		await playingSong();
-		composition.rings = [];
-		handleCompositionChanged();
-		expect(stop).toHaveBeenCalled();
 	});
 
 	it('the song removed', async () => {

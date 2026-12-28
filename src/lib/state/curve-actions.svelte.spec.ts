@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Path } from '$lib/types';
-import { animationState, stopAnimation, togglePlay } from './animation';
+import { animationState, applyRingArrival, stopAnimation, togglePlay } from './animation';
 import { BUILTIN_CURVES } from './builtin-curves';
 import { composition, renameRing } from './composition';
 import {
@@ -49,7 +49,7 @@ describe('applying a curve', () => {
 	it('applying a curve that breaks the morph says so and can be undone', () => {
 		project([ring('a', 'u1', 'u2'), ring('b', 'u1', 'u2')], library(), ['a', 'b']);
 		renameRing(1, 'Corona');
-		expect(applyCurveToRing(1, 'shape', 'u3')).toBeNull();
+		expect(applyCurveToRing(1, 'u3')).toBeNull();
 		expect(composition.rings[1].arrivalCurveId).toBeNull();
 		expect(keyframes.tracks[track('b')]).toBeUndefined();
 		expect(messages()).toEqual(['Forma di arrivo tolta: aveva un altro numero di punti (Corona)']);
@@ -66,8 +66,8 @@ describe('applying a curve', () => {
 
 	it('applying a compatible curve shows no notice', () => {
 		project([ring('a', 'u1', 'u2')], library(), ['a']);
-		expect(applyCurveToRing(0, 'shape', 'u2')).toBeNull();
-		expect(applyCurveToRing(0, 'arrival', 'u1')).toBeNull();
+		expect(applyCurveToRing(0, 'u2')).toBeNull();
+		expect(applyRingArrival(0, 'u1')).toBeNull();
 		expect(composition.rings[0]).toMatchObject({ curveId: 'u2', arrivalCurveId: 'u1' });
 		expect(toasts.items).toEqual([]);
 	});
@@ -76,9 +76,9 @@ describe('applying a curve', () => {
 		project([ring('a', 'u1', 'u2')], library(), ['a']);
 		togglePlay();
 		flushSync();
-		expect(applyCurveToRing(0, 'arrival', 'u1')).toBeNull();
+		expect(applyRingArrival(0, 'u1')).toBeNull();
 		expect(composition.rings[0].arrivalCurveId).toBe('u1');
-		expect(applyCurveToRing(0, 'arrival', 'u3')).toBe('commands-mismatch');
+		expect(applyRingArrival(0, 'u3')).toBe('commands-mismatch');
 		expect(animationState.isPlaying).toBe(true);
 		expect(toasts.items).toEqual([]);
 	});
@@ -87,7 +87,7 @@ describe('applying a curve', () => {
 		project([ring('a', 'u1', 'u2')], library(), ['a']);
 		togglePlay();
 		flushSync();
-		expect(applyCurveToRing(0, 'shape', 'u3')).toBeNull();
+		expect(applyCurveToRing(0, 'u3')).toBeNull();
 		expect(composition.rings[0].arrivalCurveId).toBeNull();
 		expect(animationState.isPlaying).toBe(false);
 		expect(animationState.isPaused).toBe(true);
@@ -98,8 +98,8 @@ describe('applying a curve', () => {
 
 	it('a refused curve gives the reason, without a notice or a step', () => {
 		project([ring('a', 'u1', 'u2')], library());
-		expect(applyCurveToRing(0, 'arrival', 'u3')).toBe('commands-mismatch');
-		expect(applyCurveToRing(4, 'shape', 'u3')).toBe('ring-not-found');
+		expect(applyRingArrival(0, 'u3')).toBe('commands-mismatch');
+		expect(applyCurveToRing(4, 'u3')).toBe('ring-not-found');
 		expect(toasts.items).toEqual([]);
 		expect(history.canUndo).toBe(false);
 	});

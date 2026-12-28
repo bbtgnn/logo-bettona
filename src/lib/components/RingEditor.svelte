@@ -67,7 +67,7 @@
 	}
 
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
-		libraryApplyError = applyCurveToRing(index, 'shape', entry.id);
+		libraryApplyError = applyCurveToRing(index, entry.id);
 	}
 
 	$effect(() => {

@@ -75,7 +75,7 @@ function operation(random: () => number): [name: string, run: () => unknown] {
 	const any = pick(pathLibrary.entries);
 	const mine = pick(pathLibrary.entries.filter((e) => !e.builtin)) ?? any;
 	const operations: Record<string, () => unknown> = {
-		'apply a curve': () => applyCurveToRing(index, slot, any.id),
+		'apply a curve': () => applyCurveToRing(index, any.id),
 		'add a curve': () => addRingCurve(index, slot, { name: 'petalo', path: shape }),
 		'edit from a ring': () => editRingCurveWithNotice(index, slot, shape),
 		'edit in the library': () => editLibraryCurve(mine.id, shape),

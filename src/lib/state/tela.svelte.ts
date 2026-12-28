@@ -75,7 +75,7 @@ export function normalizeTela(data: unknown): TelaState {
  * ratio (as the matching screen format, else as free proportions) or the old print format.
  */
 export function legacyTela(
-	aspectRatio: AspectRatio,
+	aspectRatio: AspectRatio | undefined,
 	printFormat: PrintFormatId | null,
 	orientation: Orientation
 ): TelaState {

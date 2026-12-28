@@ -12,7 +12,6 @@ import {
 } from '$lib/animation/keyframes';
 import { createPersisted } from './persisted.svelte';
 import { isRecord } from './persisted-codec';
-import { withoutHistory } from './history.svelte';
 
 export const KALEIDO_GLOBAL_ROTATION = 'kaleidoscope.globalRotation';
 
@@ -59,11 +58,6 @@ function keyframeAt(paramId: string, time: number): Keyframe | undefined {
 export const keyframes = {
 	get tracks() {
 		return state.tracks;
-	},
-	ensureTrack(paramId: string) {
-		// Not an undo step. Only the specs need an empty track: made while a step is open, it
-		// would take the place of the one the step deletes.
-		if (!state.tracks[paramId]) withoutHistory(() => track(paramId));
 	},
 	setTrackEnabled(paramId: string, on: boolean) {
 		track(paramId).enabled = on;

@@ -6,7 +6,6 @@ const initialComposition: Composition = {
 	ringIncrement: 50,
 	copies: 8,
 	ringHeight: 0.12,
-	aspectRatio: '1:1',
 	rings: [],
 	monochromePalettes: [{ primary: '#000000', secondary: '#ffffff', background: '#ffffff' }],
 	fullPalettes: [{ colors: ['#1a1a2e', '#16213e', '#0f3460', '#e94560'] }]

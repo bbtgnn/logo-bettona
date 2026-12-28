@@ -7,7 +7,6 @@
 		baseRadius: 5,
 		ringIncrement: 2,
 		copies: 8,
-		aspectRatio: '1:1',
 		rings: [
 			{
 				id: 'about-hero-ring-0',

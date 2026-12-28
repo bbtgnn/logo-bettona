@@ -15,8 +15,3 @@ export type AudioBarsConfig = {
 	wavePhaseSpeed: number; // rad/sec, travel speed of the wave
 	inputGain: number; // multiplies raw band magnitudes before clamp (boost quiet recordings)
 };
-
-export type DriverConfigByType = {
-	audioBars: AudioBarsConfig;
-	dataSeries: DataSeriesConfig;
-};

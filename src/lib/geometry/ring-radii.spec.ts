@@ -19,7 +19,6 @@ function comp(rings: DrawableRing[]): DrawableComposition {
 		baseRadius: 5,
 		ringIncrement: 2,
 		copies: 8,
-		aspectRatio: '1:1',
 		rings,
 		monochromePalettes: [],
 		fullPalettes: []

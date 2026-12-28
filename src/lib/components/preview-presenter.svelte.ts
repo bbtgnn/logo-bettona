@@ -31,7 +31,7 @@ import { exportStatus } from '$lib/state/export-status.svelte';
 // Offscreen square tile rendered as the kaleidoscope source, on screen and for the SVG.
 const TILE_PX = 600;
 const TILE_PADDING = 32;
-// Safari's largest canvas is 4096 px a side.
+// However large the export: a square of 4096 px a side already takes 64 MB.
 const TILE_MAX_PX = 4096;
 // Rest mark fills this fraction of the frame, leaving headroom for petals to open
 // toward the edge. Coupled with ZONE_BASS_REACH (bend.ts), the polar-space zone push.
@@ -427,8 +427,8 @@ export function createPreviewPresenter() {
 				highlightRing(ringItems, highlighted);
 			}
 
-			// Paint the palette background behind the rings. pipeline.render() cleared the
-			// scope, so re-add it every render.
+			// Behind the rings, the background chosen in Composizione. pipeline.render() cleared
+			// the scope, so it is added again at every render.
 			paintBackground(scope!);
 			scope!.view.update();
 		});

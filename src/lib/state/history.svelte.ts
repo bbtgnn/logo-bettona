@@ -195,7 +195,7 @@ export const history = {
 
 /**
  * Runs `fn`, then makes every store's current value its baseline: changes the app makes
- * on its own (curves added by a conversion, lazily created tracks, the playhead, Stop) never
+ * on its own (curves added by a conversion, the playhead, Stop) never
  * become steps. A pending step stays open, without them. One may run inside another.
  */
 export function withoutHistory(fn: () => void): void {

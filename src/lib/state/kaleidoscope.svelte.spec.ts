@@ -70,6 +70,13 @@ describe('kaleidoscope persistence', () => {
 		expect(old.followAudio).toBe(true);
 		expect(old).not.toHaveProperty('liveTile');
 	});
+	it('keeps the old layout switch only when the save has it', () => {
+		expect(DEFAULT_KALEIDOSCOPE).not.toHaveProperty('enabled');
+		expect(normalizeKaleidoscope({ sectors: 12 })).not.toHaveProperty('enabled');
+		expect(normalizeKaleidoscope({ enabled: 'yes' })).not.toHaveProperty('enabled');
+		expect(normalizeKaleidoscope({ enabled: true }).enabled).toBe(true);
+		expect(normalizeKaleidoscope({ enabled: false }).enabled).toBe(false);
+	});
 	it('returns the defaults for non-object data', () => {
 		expect(normalizeKaleidoscope(null)).toEqual(DEFAULT_KALEIDOSCOPE);
 	});

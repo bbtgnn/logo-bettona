@@ -80,14 +80,15 @@ export type Composition = {
 	ringIncrement: number;
 	copies: number; // globale: numero di copie della curva attorno al cerchio (default 8)
 	ringHeight: number; // the mark's ring height; a ring may make an exception
-	aspectRatio: AspectRatio;
+	/** Only in saves older than the tela, whose first value comes from here (tela.svelte.ts). */
+	aspectRatio?: AspectRatio;
 	rings: Ring[];
 	monochromePalettes: MonochromePalette[];
 	fullPalettes: FullPalette[];
 };
 
 /** The rings carry their own resolved height, so the mark's height is not needed here. */
-export type DrawableComposition = Omit<Composition, 'rings' | 'ringHeight'> & {
+export type DrawableComposition = Omit<Composition, 'rings' | 'ringHeight' | 'aspectRatio'> & {
 	rings: DrawableRing[];
 };
 

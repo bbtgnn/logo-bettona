@@ -39,7 +39,7 @@ const plain = (l: LayoutState): LayoutState => ({
 describe('layout store', () => {
 	let saved: LayoutState;
 	let savedTela: TelaState;
-	let enabled: boolean;
+	let enabled: boolean | undefined;
 
 	beforeEach(() => {
 		saved = plain(layout);
