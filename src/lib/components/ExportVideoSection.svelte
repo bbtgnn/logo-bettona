@@ -71,7 +71,7 @@
 				<label class="flex items-center justify-between gap-2 text-xs">
 					{m.export_video_format()}
 					<select
-						class="h-7 rounded border bg-background px-1 text-xs"
+						class="h-7 rounded border bg-background py-1 text-xs"
 						data-testid="export-video-format"
 						disabled={exportStatus.rendering}
 						value={chosenVideoFormat()}

@@ -168,6 +168,23 @@ describe('recordCanvas', () => {
 		await audio.close();
 	});
 
+	it('writes no wrong length in the header of an MP4, which Apple players add to the video', async () => {
+		if (!supportedVideoFormats().includes('mp4')) return;
+		const { canvas, show } = numbered();
+		const recorder = await recordCanvas({ canvas, format: 'mp4', fps: 30, audio: null });
+		for (let n = 1; n < 10; n++) {
+			show(n);
+			recorder.capture();
+			await sleep(FRAME_MS);
+		}
+		const bytes = await (await recorder.finish()).arrayBuffer();
+		const at = new TextDecoder('latin1').decode(bytes).indexOf('mdhd') + 4;
+		expect(at).toBeGreaterThan(4);
+		const view = new DataView(bytes);
+		const length = view.getUint8(at) ? view.getBigUint64(at + 24) : view.getUint32(at + 16);
+		expect(Number(length)).toBe(0);
+	});
+
 	it('says so when the recorder stops by itself', async () => {
 		const inner = watchRecorder();
 		const { canvas, show } = numbered();

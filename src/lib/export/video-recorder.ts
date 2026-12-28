@@ -1,3 +1,5 @@
+import { fixTrackDurations } from './mp4-header';
+
 /** The files a video can be saved as, the first one being the one to prefer. */
 export type VideoFormat = 'mp4' | 'webm';
 export const VIDEO_FORMATS: VideoFormat[] = ['mp4', 'webm'];
@@ -97,7 +99,7 @@ export async function recordCanvas(options: {
 		finish: () => {
 			finishing = isOn();
 			end();
-			return file;
+			return format === 'mp4' ? file.then(fixTrackDurations) : file;
 		},
 		cancel: end
 	};
