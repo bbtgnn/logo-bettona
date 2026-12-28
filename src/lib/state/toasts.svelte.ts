@@ -40,7 +40,8 @@ export function showToast(input: {
 	message: string;
 	action?: ToastAction;
 	secondaryAction?: ToastAction;
-	durationMs?: number;
+	/** Null: until it is closed. */
+	durationMs?: number | null;
 }): number {
 	const id = nextId++;
 	const next = [
@@ -55,6 +56,7 @@ export function showToast(input: {
 	for (const dropped of next.slice(0, Math.max(0, next.length - TOAST_LIMIT)))
 		clearTimer(dropped.id);
 	items = next.slice(-TOAST_LIMIT);
-	timers[id] = setTimeout(() => dismissToast(id), input.durationMs ?? TOAST_DURATION_MS);
+	const { durationMs = TOAST_DURATION_MS } = input;
+	if (durationMs !== null) timers[id] = setTimeout(() => dismissToast(id), durationMs);
 	return id;
 }

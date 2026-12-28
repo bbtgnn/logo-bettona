@@ -112,10 +112,10 @@ test('a PNG has the size written above the button', async ({ page }) => {
 });
 
 test('a recording cannot be interrupted by changing section', async ({ page }) => {
-	await seed(page, { animation: { durationSec: 2 } });
+	await seed(page, { animation: { ...WITH_WAVE, durationSec: 2 } });
 	await page.getByTestId('nav-animate').click();
 	const download = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Export animation' }).click();
+	await page.getByTestId('export-video').click();
 	await expect(page.getByRole('progressbar')).toBeVisible();
 	await page.getByTestId('nav-composition').click();
 	await expect(page.getByTestId('toast').filter({ hasText: 'Recording the video' })).toBeVisible();

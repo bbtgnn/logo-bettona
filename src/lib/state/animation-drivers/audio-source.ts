@@ -487,7 +487,13 @@ export function createAudioSource(deps: CreateAudioSourceDeps): AudioSource {
 		analyser.connect(dest);
 		return {
 			stream: dest.stream,
-			dispose: () => analyser?.disconnect(dest)
+			dispose: () => {
+				try {
+					analyser?.disconnect(dest);
+				} catch {
+					// Already off: the source went away, or changed, meanwhile.
+				}
+			}
 		};
 	}
 

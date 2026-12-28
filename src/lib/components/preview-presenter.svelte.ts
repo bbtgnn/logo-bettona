@@ -2,12 +2,7 @@ import paper from 'paper';
 import { telaPixelSize, telaProportion, telaSvgSize } from '$lib/state/tela.svelte';
 import { setSvgSize } from '$lib/geometry/svg-size';
 import { background as compositionBackground } from '$lib/state/background.svelte';
-import {
-	animationState,
-	audioShows,
-	getExportAudioStream,
-	morphStatus
-} from '$lib/state/animation';
+import { animationState, audioShows, morphStatus } from '$lib/state/animation';
 import { composition } from '$lib/state/composition';
 import { drawableComposition } from '$lib/state/curve-links';
 import {
@@ -31,11 +26,13 @@ import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
 import { layout, layoutPlacement } from '$lib/state/layout.svelte';
 import { renderKaleidoscopeToCanvas, generateKaleidoscopeSVG } from '$lib/geometry/kaleidoscope';
 import { composeTileWithBackground } from '$lib/geometry/kaleidoscope-tile';
-import { exportCanvasAnimation, isAnimationExportSupported } from '$lib/export/canvas-export';
 import { exportStatus } from '$lib/state/export-status.svelte';
 
-// Offscreen square tile rendered as the kaleidoscope source.
+// Offscreen square tile rendered as the kaleidoscope source, on screen and for the SVG.
 const TILE_PX = 600;
+const TILE_PADDING = 32;
+// Safari's largest canvas is 4096 px a side.
+const TILE_MAX_PX = 4096;
 // Rest mark fills this fraction of the frame, leaving headroom for petals to open
 // toward the edge. Coupled with ZONE_BASS_REACH (bend.ts), the polar-space zone push.
 const REST_FRACTION = 0.45;
@@ -112,6 +109,21 @@ function paintBackground(scope: paper.PaperScope) {
 	background.sendToBack();
 }
 
+type PixelSize = { width: number; height: number };
+
+/** The kaleidoscope's source for an output of this size: big enough not to be enlarged much. */
+function tilePixels({ width, height }: PixelSize): number {
+	return Math.min(TILE_MAX_PX, Math.max(TILE_PX, Math.min(width, height)));
+}
+
+/** What a video is recorded from: a canvas of the video's size, drawn on request. */
+export type VideoSurface = {
+	canvas: HTMLCanvasElement;
+	/** Paints Animazione as it is now. */
+	draw(): void;
+	dispose(): void;
+};
+
 /**
  * Owns the visible preview canvas: the paper.js composition render, the offscreen
  * kaleidoscope tile, the rAF kaleidoscope loop, and SVG export. The canvas has exactly
@@ -132,11 +144,27 @@ export function createPreviewPresenter() {
 	let tileCanvas: HTMLCanvasElement | undefined;
 	let currentTile: HTMLCanvasElement | undefined;
 	let kaleidoFrame: number | null = null;
-	let exportProgress = $state(0);
 
 	function baseCanvasSize() {
 		const p = telaProportion();
 		return proportionToCanvasSize(p.width, p.height, CANVAS_LONG_SIDE);
+	}
+
+	/** A canvas of exactly this size, whatever the screen's pixel ratio, to draw on with paper. */
+	function createPaperCanvas({ width, height }: PixelSize) {
+		const visible = scope;
+		const canvas = document.createElement('canvas');
+		canvas.width = width;
+		canvas.height = height;
+		canvas.setAttribute('hidpi', 'off');
+		const own = new paper.PaperScope();
+		own.setup(canvas);
+		const dispose = () => {
+			own.project.remove();
+			// Drawing left it the active one, and new paper items need a project.
+			visible?.activate();
+		};
+		return { canvas, scope: own, dispose };
 	}
 
 	function ensureTileScope() {
@@ -148,16 +176,20 @@ export function createPreviewPresenter() {
 		tileScope.setup(tileCanvas);
 	}
 
-	function renderTile(view: PreviewView): HTMLCanvasElement {
-		ensureTileScope();
-		const viewport = { width: TILE_PX, height: TILE_PX, padding: 32 };
+	/** Draws the kaleidoscope's source, a square of `px`: the same picture at any size. */
+	function drawTile(target: paper.PaperScope, px: number, view: PreviewView) {
 		pipeline!.render({
-			scope: tileScope!,
-			viewport,
+			scope: target,
+			viewport: { width: px, height: px, padding: (TILE_PADDING * px) / TILE_PX },
 			...sceneFor(view),
 			// The tile is the kaleidoscope's source: the mark fills it, the Singolo placement does not apply.
 			placement: undefined
 		});
+	}
+
+	function renderTile(view: PreviewView): HTMLCanvasElement {
+		ensureTileScope();
+		drawTile(tileScope!, TILE_PX, view);
 		// The tile stays transparent; the kaleidoscope paints the background itself.
 		return composeTileWithBackground(tileCanvas!, null);
 	}
@@ -213,28 +245,6 @@ export function createPreviewPresenter() {
 		downloadSvg(setSvgSize(svg, telaSvgSize()), 'kaleidoscope.svg');
 	}
 
-	// Records the live canvas to a WebM video for the configured duration/fps, taps the
-	// audio source when one is live, and surfaces 0..1 progress while exportStatus.rendering
-	// gates other controls.
-	async function exportAnimation() {
-		if (!canvasEl || exportStatus.rendering) return;
-		const audio = getExportAudioStream();
-		exportStatus.rendering = true;
-		exportProgress = 0;
-		try {
-			await exportCanvasAnimation({
-				canvas: canvasEl,
-				durationSec: animationState.durationSec,
-				fps: animationState.fps,
-				audioStream: audio?.stream ?? null,
-				onProgress: (p) => (exportProgress = p)
-			});
-		} finally {
-			audio?.dispose();
-			exportStatus.rendering = false;
-		}
-	}
-
 	/** Draws a flat view: the mark, repeated over the tela when the layout is Pattern. */
 	function drawFlat(
 		target: paper.PaperScope,
@@ -281,35 +291,77 @@ export function createPreviewPresenter() {
 	function exportPng(opts: { includeBackground: boolean }) {
 		const { includeBackground } = opts;
 		const { width, height } = telaPixelSize();
-		const off = document.createElement('canvas');
-		off.width = width;
-		off.height = height;
 
 		if (layout.mode === 'kaleidoscope') {
+			const off = Object.assign(document.createElement('canvas'), { width, height });
 			const ctx = off.getContext('2d');
 			if (!ctx) return;
-			const tile = renderTile('layout');
+			const px = tilePixels({ width, height });
+			const tile = createPaperCanvas({ width: px, height: px });
+			drawTile(tile.scope, px, 'layout');
 			const params = kaleidoParams({
 				drawBackground: includeBackground ? kaleidoscope.drawBackground : false
 			});
-			renderKaleidoscopeToCanvas(ctx, tile, tile.width, tile.height, params, { width, height });
+			renderKaleidoscopeToCanvas(ctx, tile.canvas, px, px, params, { width, height });
+			tile.dispose();
 			downloadDataUrl(off.toDataURL('image/png'), 'kaleidoscope.png');
 			return;
 		}
 
-		// Flat: render the composition into an offscreen paper scope at the scaled size so
-		// the PNG is independent of the visible canvas (no flicker, free resolution scaling).
-		// The offscreen canvas starts transparent → background off yields a transparent PNG.
-		const tempScope = new paper.PaperScope();
-		// Without this, paper multiplies the canvas by the screen's pixel ratio: a 600 px PNG
-		// would come out at 1200 px on a Retina screen.
-		off.setAttribute('hidpi', 'off');
-		tempScope.setup(off);
-		drawFlat(tempScope, { width, height }, 'layout');
-		if (includeBackground) paintBackground(tempScope);
-		tempScope.view.update();
-		downloadDataUrl(off.toDataURL('image/png'), `${flatName()}.png`);
-		tempScope.project.clear();
+		// Flat: render the composition off screen at the scaled size, so the PNG is independent
+		// of the visible canvas (no flicker, free resolution scaling). The canvas starts
+		// transparent → background off yields a transparent PNG.
+		const off = createPaperCanvas({ width, height });
+		drawFlat(off.scope, { width, height }, 'layout');
+		if (includeBackground) paintBackground(off.scope);
+		off.scope.view.update();
+		downloadDataUrl(off.canvas.toDataURL('image/png'), `${flatName()}.png`);
+		off.dispose();
+	}
+
+	/**
+	 * For a video: Animazione as it is at each `draw`, off screen, at the size of the video. A
+	 * video has no transparency: where nothing is drawn there is the background colour.
+	 */
+	function videoSurface(size: PixelSize): VideoSurface {
+		const canvas = document.createElement('canvas');
+		canvas.width = size.width;
+		canvas.height = size.height;
+		const ctx = canvas.getContext('2d')!;
+		const px = tilePixels(size);
+		// Made when they are needed: the layout can change meanwhile, from another tab.
+		let flat: ReturnType<typeof createPaperCanvas> | undefined;
+		let tile: ReturnType<typeof createPaperCanvas> | undefined;
+		let disc: CanvasRenderingContext2D | undefined;
+
+		/** The view alone, on a canvas of its own. */
+		function drawView(): HTMLCanvasElement {
+			if (layout.mode !== 'kaleidoscope') {
+				flat ??= createPaperCanvas(size);
+				drawFlat(flat.scope, size, 'animation');
+				flat.scope.view.update();
+				return flat.canvas;
+			}
+			tile ??= createPaperCanvas({ width: px, height: px });
+			drawTile(tile.scope, px, 'animation');
+			disc ??= Object.assign(document.createElement('canvas'), size).getContext('2d')!;
+			renderKaleidoscopeToCanvas(disc, tile.canvas, px, px, kaleidoParams(), size);
+			return disc.canvas;
+		}
+
+		return {
+			canvas,
+			draw() {
+				const view = drawView();
+				ctx.fillStyle = compositionBackground.color;
+				ctx.fillRect(0, 0, size.width, size.height);
+				ctx.drawImage(view, 0, 0);
+			},
+			dispose() {
+				flat?.dispose();
+				tile?.dispose();
+			}
+		};
 	}
 
 	function attach(canvas: HTMLCanvasElement, getView: () => PreviewView = () => 'layout') {
@@ -376,7 +428,7 @@ export function createPreviewPresenter() {
 			}
 
 			// Paint the palette background behind the rings. pipeline.render() cleared the
-			// scope, so re-add it every render. The WebM export captures this canvas.
+			// scope, so re-add it every render.
 			paintBackground(scope!);
 			scope!.view.update();
 		});
@@ -451,11 +503,7 @@ export function createPreviewPresenter() {
 		attach,
 		exportSvg,
 		exportPng,
-		exportAnimation,
-		get exportProgress() {
-			return exportProgress;
-		},
-		animationExportSupported: isAnimationExportSupported()
+		videoSurface
 	};
 }
 

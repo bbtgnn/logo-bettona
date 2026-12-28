@@ -1,5 +1,5 @@
 import { page, userEvent } from 'vitest/browser';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import AudioBarsCard from './AudioBarsCard.svelte';
@@ -21,6 +21,7 @@ import {
 import { closeStep, project, ring } from '$lib/state/fixtures/curve-project';
 import { history, withoutHistory } from '$lib/state/history.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
+import { exportStatus } from '$lib/state/export-status.svelte';
 
 describe('TimelinePanel', () => {
 	beforeEach(() => {
@@ -42,6 +43,29 @@ describe('TimelinePanel', () => {
 	it('is expanded by default (timeline body visible without clicking the chevron)', async () => {
 		render(TimelinePanel);
 		await expect.element(page.getByTestId('timeline-body')).toBeInTheDocument();
+	});
+
+	it('is locked while a video is recorded: also Space is for whoever has the focus', async () => {
+		setLayerEnabled('audioBars', true);
+		render(TimelinePanel);
+		const button = document.createElement('button');
+		const pressed = vi.fn();
+		button.onclick = pressed;
+		document.body.append(button);
+		try {
+			exportStatus.rendering = true;
+			await expect.element(page.getByTestId('timeline-panel')).toHaveAttribute('inert');
+			button.focus();
+			await userEvent.keyboard(' ');
+			expect(pressed).toHaveBeenCalledOnce();
+			expect(animationState.isPlaying).toBe(false);
+			exportStatus.rendering = false;
+			await expect.element(page.getByTestId('timeline-panel')).not.toHaveAttribute('inert');
+		} finally {
+			exportStatus.rendering = false;
+			setLayerEnabled('audioBars', false);
+			button.remove();
+		}
 	});
 
 	it('chevron collapses the open panel and re-expands it', async () => {

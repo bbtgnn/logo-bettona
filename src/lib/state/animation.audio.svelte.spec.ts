@@ -10,6 +10,7 @@ import {
 	loadAudioFile,
 	pauseAnimation,
 	playProblem,
+	playTurn,
 	removeRing,
 	scrubTo,
 	setAnimationAlternate,
@@ -70,6 +71,41 @@ it('a loaded song is something to play, also with nothing that moves', async () 
 	expect(playProblem()).toBe('nothing');
 	await loadAudioFile(song());
 	expect(playProblem()).toBeNull();
+});
+
+describe('a turn for a video', () => {
+	beforeEach(async () => {
+		setAnimationDurationSec(0.4);
+		await setAudioSource('file');
+		await loadAudioFile(song());
+		setLayerEnabled('audioBars', true);
+	});
+
+	it('starts mark and song from their first instant', async () => {
+		audioSource.setRegion(0.2, 0.9);
+		audioSource.seek(0.7);
+		const at: number[] = [];
+		play.mockImplementation(async () => void at.push(audioSource.getCurrentTime()));
+		const over = playTurn(() => {});
+		flushSync();
+		expect(at).toEqual([expect.closeTo(0.2, 2)]);
+		expect(await over).toBe(true);
+	});
+
+	it('goes on to its end after the song has ended', async () => {
+		vi.spyOn(audioSource, 'hasEnded').mockReturnValue(true);
+		let last = 0;
+		expect(await playTurn((ms) => (last = ms))).toBe(true);
+		expect(last).toBeGreaterThan(300);
+	});
+
+	it('is no undo step', async () => {
+		flushSync();
+		history.commit();
+		await playTurn(() => {});
+		flushSync();
+		expect(history.commit()).toBeNull();
+	});
 });
 
 describe('one Play', () => {

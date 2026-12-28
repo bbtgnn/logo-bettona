@@ -20,6 +20,7 @@ import type {
 	AudioBarsConfig,
 	DataSeriesConfig
 } from './animation-drivers/types';
+import type { VideoFormat } from '$lib/export/video-recorder';
 import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
 import { createArrivalCurve, setRingCurve, type RingCurveError } from './curve-links';
 import { restoreCitedCurves } from './curve-recovery.svelte';
@@ -96,6 +97,8 @@ export type AnimationState = {
 	fps: number;
 	loop: boolean;
 	alternate: boolean;
+	/** The one asked for: a browser may not record it (see `chosenVideoFormat`). */
+	videoFormat: VideoFormat;
 	elapsedMs: number;
 };
 
@@ -524,6 +527,45 @@ const durationMs = () => Math.max(0.1, animationState.durationSec) * 1000;
 /** A whole turn: the way there, and the way back when there is one. */
 const turnMs = () => durationMs() * (animationState.alternate ? 2 : 1);
 
+/** How long a whole turn takes, in seconds: a video lasts this much. */
+export function turnSec(): number {
+	return turnMs() / 1000;
+}
+
+/** The turn being played for a video, if any: whom each frame is for, and who waits for the end. */
+let turn: { onFrame: (elapsedMs: number) => void; end: (whole: boolean) => void } | null = null;
+
+/**
+ * Plays one whole turn from the first instant, mark and song, whatever Loop and the length of
+ * the song say, and gives every frame of it to `onFrame` once its state is applied. It shows
+ * the first instant at once, and waits there for `getReady`. Answers true at the end of the
+ * turn, false if something stopped it before; a pause does not. After it nothing plays, and
+ * the playhead is where it was.
+ */
+export async function playTurn(
+	onFrame: (elapsedMs: number) => void,
+	getReady?: () => Promise<void>
+): Promise<boolean> {
+	const playhead = animationState.progress;
+	stopAnimation();
+	let mine: typeof turn = null;
+	const over = new Promise<boolean>((resolve) => {
+		const end = (whole: boolean) => {
+			scrubTo(playhead);
+			resolve(whole);
+		};
+		turn = mine = { onFrame, end };
+	});
+	try {
+		if (getReady) await getReady();
+		if (turn === mine) startNewAnimation();
+	} catch (e) {
+		if (turn === mine) stopAnimation();
+		throw e;
+	}
+	return over;
+}
+
 function setElapsed(ms: number): void {
 	logicalElapsedMs = ms;
 	animationState.elapsedMs = ms;
@@ -556,6 +598,13 @@ function tick(nowMs: number) {
 		logicalElapsedMs += Math.max(0, nowMs - lastTickNowMs);
 	}
 	lastTickNowMs = nowMs;
+	if (turn && logicalElapsedMs >= turnMs()) {
+		const { end } = turn;
+		turn = null;
+		stopAnimation();
+		end(true);
+		return;
+	}
 	// While the audio shows, the clock runs on past the end. When it no longer does, the
 	// timeline starts over instead of ending there at once.
 	const openEnded = audioShows();
@@ -572,8 +621,8 @@ function tick(nowMs: number) {
 
 	if (songIsSource()) {
 		audioSource.keepInRegion();
-		// While the audio shows, the song decides when playback ends.
-		if (audioSource.hasEnded() && openEnded) {
+		// While the audio shows, the song decides when playback ends; not that of a video.
+		if (audioSource.hasEnded() && openEnded && !turn) {
 			stopAnimation();
 			return;
 		}
@@ -588,6 +637,8 @@ function tick(nowMs: number) {
 		frameRequestId = null;
 		return;
 	}
+	turn?.onFrame(logicalElapsedMs);
+	if (!animationState.isPlaying) return; // stopped by its own frame
 	frameRequestId = requestAnimationFrame(tick);
 }
 
@@ -647,6 +698,10 @@ export function setAnimationAlternate(value: boolean) {
 	animationState.alternate = value;
 }
 
+export function setVideoFormat(format: VideoFormat) {
+	animationState.videoFormat = format;
+}
+
 export function setLayerEnabled(layer: AnimationLayer, on: boolean): void {
 	if (animationState.layers[layer] === on) return;
 
@@ -674,6 +729,25 @@ export function setAudioZonesDefaultIntensity(next: Partial<ZoneIntensity>): voi
 	};
 }
 
+// The answer an audio source is waited for: the latest choice only, one before it is ignored.
+let pendingAudio = $state<'song' | 'mic' | null>(null);
+let latestAudioWait = 0;
+
+async function waitForAudio<T>(kind: 'song' | 'mic' | null, answer: Promise<T>): Promise<T> {
+	const wait = ++latestAudioWait;
+	pendingAudio = kind;
+	try {
+		return await answer;
+	} finally {
+		if (wait === latestAudioWait) pendingAudio = null;
+	}
+}
+
+/** Reactive: a song being loaded, or a microphone the browser is asking about; null if none. */
+export function audioPending(): 'song' | 'mic' | null {
+	return pendingAudio;
+}
+
 /**
  * Chooses the audio source. The state changes only once the source works: a microphone that
  * cannot be opened gives back the reason, and the source in use stays. File is accepted
@@ -684,7 +758,8 @@ export async function setAudioSource(
 ): Promise<MicProblem | null> {
 	try {
 		// False: something else was chosen while the browser was asking for the permission.
-		if (!(await audioSource.setMode(source === 'demo' ? 'off' : source))) return null;
+		const opened = audioSource.setMode(source === 'demo' ? 'off' : source);
+		if (!(await waitForAudio(source === 'mic' ? 'mic' : null, opened))) return null;
 	} catch (e) {
 		if (source === 'mic') return micProblem(e);
 		// No Web Audio here: loading the song says so.
@@ -696,7 +771,7 @@ export async function setAudioSource(
 
 /** Loads a song. One that does not decode throws, and changes nothing. */
 export async function loadAudioFile(file: File): Promise<void> {
-	await audioSource.loadFile(file);
+	await waitForAudio('song', audioSource.loadFile(file));
 	const name = audioSource.getFileName();
 	if (name === null) return; // removed, or replaced by another choice, while decoding
 	animationState.audioFileName = name;
@@ -709,6 +784,8 @@ export async function loadAudioFile(file: File): Promise<void> {
 /** Forgets the song and its name, and pauses the timeline. */
 export function clearAudioFile(): void {
 	audioSource.clearFile();
+	latestAudioWait++;
+	pendingAudio = null;
 	animationState.audioFileName = null;
 	if (animationState.audioSource === 'file') animationState.audioReady = false;
 	pauseAnimation();
@@ -757,6 +834,9 @@ export function togglePlay() {
 // Stop, and the morph blend it resets, are not undo steps.
 export function stopAnimation(resetProgress = true) {
 	withoutHistory(() => stopInternal(resetProgress));
+	const stopped = turn;
+	turn = null;
+	stopped?.end(false);
 }
 
 /**
