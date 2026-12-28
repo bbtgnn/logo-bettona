@@ -9,6 +9,7 @@ import {
 	leaveAnimation,
 	loadAudioFile,
 	pauseAnimation,
+	playProblem,
 	removeRing,
 	scrubTo,
 	setAnimationAlternate,
@@ -63,6 +64,13 @@ async function playingSong() {
 	pause.mockClear();
 	stop.mockClear();
 }
+
+it('a loaded song is something to play, also with nothing that moves', async () => {
+	await setAudioSource('file');
+	expect(playProblem()).toBe('nothing');
+	await loadAudioFile(song());
+	expect(playProblem()).toBeNull();
+});
 
 describe('one Play', () => {
 	it('Play, Pausa and Stop drive the song', async () => {

@@ -1,20 +1,31 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { keyframes } from '$lib/state/keyframes.svelte';
-	import { addKeyframeAt, animationState, refreshPreview } from '$lib/state/animation';
+	import {
+		addKeyframeAt,
+		animationState,
+		refreshPreview,
+		type HiddenReason
+	} from '$lib/state/animation';
 	import { timeFromX, xFromTime, formatSeconds } from '$lib/animation/timeline-geometry';
 	import { m } from '$lib/paraglide/messages';
 	import { draggable } from '$lib/actions/draggable';
 	import type { AnimatableParam } from '$lib/state/animatable-params';
+	import { hiddenText } from './animatable-group-text';
 
 	let {
 		param,
+		hidden = null,
 		selectedId = null,
-		onselect
+		onselect,
+		onremove
 	}: {
 		param: AnimatableParam;
+		/** Why what it animates does not show now, if so. */
+		hidden?: HiddenReason | null;
 		selectedId?: string | null;
 		onselect?: (keyframeId: string | null) => void;
+		onremove?: () => void;
 	} = $props();
 
 	const paramId = $derived(param.id);
@@ -45,8 +56,8 @@
 </script>
 
 <div class="flex items-center gap-2">
-	<div class="flex w-28 shrink-0 items-center gap-1">
-		<span class="min-w-0 flex-1 text-muted-foreground" title={label}>
+	<div class="flex w-40 shrink-0 items-center gap-1">
+		<span class="min-w-0 flex-1 text-muted-foreground {hidden ? 'opacity-50' : ''}" title={label}>
 			<!-- The owner on its own line: a long name never hides the param. -->
 			{#if ownerName && paramName}
 				<span class="block truncate text-[11px] leading-tight">{ownerName}</span>
@@ -64,6 +75,17 @@
 		>
 			+
 		</Button>
+		<Button
+			variant="ghost"
+			size="sm"
+			class="h-6 w-6 shrink-0 p-0"
+			aria-label="{m.timeline_remove_track()}: {label}"
+			title={m.timeline_remove_track()}
+			data-testid="track-remove-{paramId}"
+			onclick={() => onremove?.()}
+		>
+			×
+		</Button>
 	</div>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
@@ -72,6 +94,13 @@
 		class="relative h-8 flex-1 rounded-md bg-muted/40"
 		ondblclick={onDblClick}
 	>
+		{#if hidden}
+			<span
+				class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[10px] whitespace-nowrap text-muted-foreground"
+			>
+				{hiddenText(hidden)}
+			</span>
+		{/if}
 		{#each kfs as kf (kf.id)}
 			<button
 				type="button"
@@ -80,7 +109,7 @@
 				class="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border bg-foreground {kf.id ===
 				selectedId
 					? 'ring-2 ring-sky-400'
-					: ''}"
+					: ''} {hidden ? 'opacity-40' : ''}"
 				style="left: {xFromTime(kf.time, rowWidth())}px"
 				use:draggable={{
 					onStart: (e) => {

@@ -114,6 +114,23 @@ describe('TimelineTrack', () => {
 		expect(onselect).toHaveBeenLastCalledWith(middle.id);
 	});
 
+	it('is removed with its button, which says of what', async () => {
+		const onremove = vi.fn();
+		render(TimelineTrack, { param: rotation, onremove });
+		const remove = page.getByTestId(`track-remove-${ROT}`);
+		await expect.element(remove).toHaveAccessibleName(/^Remove from the timeline.*Global rotation/);
+		await userEvent.click(remove);
+		expect(onremove).toHaveBeenCalledOnce();
+	});
+
+	it('says why what it animates does not show', async () => {
+		const { rerender } = await render(TimelineTrack, { param: rotation, hidden: 'layout' });
+		const reason = page.getByText('only with the Kaleidoscope layout');
+		await expect.element(reason).toBeInTheDocument();
+		await rerender({ param: rotation, hidden: null });
+		await expect.element(reason).not.toBeInTheDocument();
+	});
+
 	it('renders In and Out trim handles for the track', async () => {
 		keyframes.ensureTrack('trim.param');
 		keyframes.setTrackEnabled('trim.param', true);

@@ -8,6 +8,7 @@ import {
 	animationState,
 	changeParam,
 	getAllAnimatableParams,
+	playProblem,
 	scrubTo,
 	setLayerEnabled,
 	stopAnimation
@@ -207,5 +208,42 @@ describe('changeParam', () => {
 		changeParam(param(ROTATION), 90);
 		expect(kaleidoscope.globalRotation).toBe(90);
 		expect(values(ROTATION) ?? []).toEqual([]);
+	});
+});
+
+describe('playProblem', () => {
+	function animated(id: string, count: number) {
+		for (let i = 0; i < count; i++) keyframes.addKeyframe(id, { time: i, value: i });
+		keyframes.setTrackEnabled(id, true);
+	}
+
+	it('is that nothing moves, when no parameter and no audio effect does', () => {
+		expect(playProblem()).toBe('nothing');
+	});
+
+	it('is that one keyframe does not move, until there is another', () => {
+		animated('ring.a.morphT', 1);
+		expect(playProblem()).toBe('one-keyframe');
+		keyframes.addKeyframe('ring.a.morphT', { time: 1, value: 1 });
+		expect(playProblem()).toBeNull();
+	});
+
+	it('does not count a track that is off, or that would not show', () => {
+		animated('ring.a.morphT', 2);
+		animated(ROTATION, 2);
+		setLayerEnabled('morph', false);
+		expect(playProblem()).toBe('nothing');
+		setLayoutMode('kaleidoscope');
+		expect(playProblem()).toBeNull();
+		keyframes.setTrackEnabled(ROTATION, false);
+		expect(playProblem()).toBe('nothing');
+	});
+
+	it('is none while an audio effect shows', () => {
+		setLayerEnabled('audioBars', true);
+		expect(playProblem()).toBeNull();
+		setLayoutMode('kaleidoscope');
+		setFollowAudio(false);
+		expect(playProblem()).toBe('nothing');
 	});
 });

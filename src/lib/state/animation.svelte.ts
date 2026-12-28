@@ -427,6 +427,21 @@ export function animatableGroups(): AnimatableGroup[] {
 }
 
 /**
+ * Why Play would move nothing, if so: there is nothing that does, or one keyframe, which is a
+ * value that stays. A song is something to play by itself.
+ */
+export function playProblem(): 'nothing' | 'one-keyframe' | null {
+	if (audioShows() || songIsSource()) return null;
+	const counts = animatableGroups()
+		.filter((group) => group.hidden === null)
+		.flatMap((group) => group.params.map((p) => keyframes.tracks[p.id]))
+		.map((t) => (t?.enabled ? t.keyframes.length : 0));
+	const most = Math.max(0, ...counts);
+	if (most > 1) return null;
+	return most === 1 ? 'one-keyframe' : 'nothing';
+}
+
+/**
  * A keyframe of `param` at `time`, on the curve it has; the id of the one that is already
  * there, if any. An empty track takes the param as it is now.
  */
