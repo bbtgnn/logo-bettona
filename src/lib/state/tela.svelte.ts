@@ -1,5 +1,9 @@
 import type { AspectRatio } from '$lib/types';
-import { ASPECT_RATIOS, ratioToCanvasSize } from '$lib/geometry/aspect-ratio';
+import {
+	ASPECT_RATIOS,
+	proportionToCanvasSize,
+	ratioToCanvasSize
+} from '$lib/geometry/aspect-ratio';
 import {
 	PRINT_FORMATS,
 	orientedDimensionsMm,
@@ -139,6 +143,17 @@ export function telaPixelSize(): { width: number; height: number } {
 	return tela.destination === 'print'
 		? printFormatPixelSize(tela.printFormat, tela.orientation, tela.dpi)
 		: screenSize();
+}
+
+/** Long side, in pixels, of the video of a sheet: a video has no DPI. */
+const PRINT_VIDEO_LONG_SIDE = 1920;
+
+/** The video size, in pixels: even on both sides, as MP4 wants. */
+export function telaVideoSize(): { width: number; height: number } {
+	if (tela.destination !== 'print') return screenSize();
+	const { widthMm, heightMm } = orientedDimensionsMm(tela.printFormat, tela.orientation);
+	const half = proportionToCanvasSize(widthMm, heightMm, PRINT_VIDEO_LONG_SIDE / 2);
+	return { width: half.width * 2, height: half.height * 2 };
 }
 
 /** The SVG root size: pixels for the screen, millimetres for print. */

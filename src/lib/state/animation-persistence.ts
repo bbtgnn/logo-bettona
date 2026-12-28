@@ -1,6 +1,7 @@
 import type { AnimationState } from './animation.svelte';
 import type { AudioBarsConfig, DataSeriesConfig } from './animation-drivers/types';
 import type { AudioZonesConfig } from '$lib/types';
+import { VIDEO_FORMATS, type VideoFormat } from '$lib/export/video-recorder';
 import { isRecord } from './persisted-codec';
 
 /**
@@ -53,6 +54,7 @@ export const DEFAULT_ANIMATION_STATE: AnimationState = {
 	fps: 30,
 	loop: true,
 	alternate: false,
+	videoFormat: VIDEO_FORMATS[0],
 	elapsedMs: 0
 };
 
@@ -69,6 +71,7 @@ export type PersistedAnimationState = Pick<
 	| 'fps'
 	| 'loop'
 	| 'alternate'
+	| 'videoFormat'
 >;
 
 export function sanitizeDurationSec(value: number): number {
@@ -99,7 +102,8 @@ export function serializeAnimationState(state: AnimationState): PersistedAnimati
 		durationSec: state.durationSec,
 		fps: state.fps,
 		loop: state.loop,
-		alternate: state.alternate
+		alternate: state.alternate,
+		videoFormat: state.videoFormat
 	};
 }
 
@@ -119,7 +123,8 @@ export function historyAnimationState(
 		durationSec: state.durationSec,
 		fps: state.fps,
 		loop: state.loop,
-		alternate: state.alternate
+		alternate: state.alternate,
+		videoFormat: state.videoFormat
 	};
 }
 
@@ -163,6 +168,10 @@ function normalizeDataSeries(value: unknown): DataSeriesConfig {
 	};
 }
 
+function normalizeVideoFormat(value: unknown): VideoFormat {
+	return VIDEO_FORMATS.find((f) => f === value) ?? DEFAULT_ANIMATION_STATE.videoFormat;
+}
+
 function normalizeAudioSource(value: unknown): AnimationState['audioSource'] {
 	return value === 'mic' || value === 'file' ? value : 'demo';
 }
@@ -195,6 +204,7 @@ export function normalizeAnimationState(data: unknown): AnimationState {
 		// Not the default: a project saved before Loop had a control played once.
 		loop: booleanOr(d.loop, isRecord(data) ? false : DEFAULT_ANIMATION_STATE.loop),
 		alternate: booleanOr(d.alternate, false),
+		videoFormat: normalizeVideoFormat(d.videoFormat),
 		elapsedMs: 0
 	};
 }

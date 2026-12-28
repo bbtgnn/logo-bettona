@@ -20,6 +20,7 @@ import type {
 	AudioBarsConfig,
 	DataSeriesConfig
 } from './animation-drivers/types';
+import type { VideoFormat } from '$lib/export/video-recorder';
 import type { AudioZonesConfig, ZoneIntensity } from '$lib/types';
 import { createArrivalCurve, setRingCurve, type RingCurveError } from './curve-links';
 import { restoreCitedCurves } from './curve-recovery.svelte';
@@ -96,6 +97,8 @@ export type AnimationState = {
 	fps: number;
 	loop: boolean;
 	alternate: boolean;
+	/** The one asked for: a browser may not record it (see `chosenVideoFormat`). */
+	videoFormat: VideoFormat;
 	elapsedMs: number;
 };
 
@@ -645,6 +648,10 @@ export function setAnimationLoop(value: boolean) {
 export function setAnimationAlternate(value: boolean) {
 	countFromPlayhead();
 	animationState.alternate = value;
+}
+
+export function setVideoFormat(format: VideoFormat) {
+	animationState.videoFormat = format;
 }
 
 export function setLayerEnabled(layer: AnimationLayer, on: boolean): void {

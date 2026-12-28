@@ -14,6 +14,7 @@ import {
 	telaPixelSize,
 	telaProportion,
 	telaSvgSize,
+	telaVideoSize,
 	type Dpi,
 	type TelaState
 } from './tela.svelte';
@@ -153,6 +154,28 @@ describe('tela store', () => {
 		setPrintFormat('letter');
 		setOrientation('portrait');
 		expect(telaSvgSize()).toEqual({ width: '215.9mm', height: '279.4mm' });
+	});
+
+	it('sizes a video: the screen format, or the sheet on a 1920 px long side', () => {
+		setDestination('screen');
+		setScreenFormat('story');
+		expect(telaVideoSize()).toEqual({ width: 1080, height: 1920 });
+		setFreeRatio('5:4');
+		expect(telaVideoSize()).toEqual({ width: 1920, height: 1536 });
+
+		setDestination('print');
+		setOrientation('portrait');
+		// Whatever the DPI, and even on both sides: MP4 takes no odd size.
+		for (const dpi of [150, 600] as Dpi[]) {
+			setDpi(dpi);
+			setPrintFormat('a4');
+			expect(telaVideoSize()).toEqual({ width: 1358, height: 1920 });
+			setPrintFormat('a5');
+			expect(telaVideoSize()).toEqual({ width: 1354, height: 1920 });
+		}
+		setPrintFormat('letter');
+		setOrientation('landscape');
+		expect(telaVideoSize()).toEqual({ width: 1920, height: 1484 });
 	});
 
 	it('ignores values outside the lists', () => {

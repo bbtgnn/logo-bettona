@@ -17,9 +17,19 @@ describe('animation persistence', () => {
 			fps: 25,
 			loop: true,
 			alternate: true,
-			audioFileName: 'brano.mp3'
+			audioFileName: 'brano.mp3',
+			videoFormat: 'webm' as const
 		};
 		expect(normalizeAnimationState(serializeAnimationState(s))).toEqual(s);
+	});
+	it('exports MP4 until another format is chosen', () => {
+		for (const data of [undefined, {}, { videoFormat: 'gif' }]) {
+			expect(normalizeAnimationState(data).videoFormat).toBe('mp4');
+		}
+		expect(historyAnimationState({ ...structuredClone(D), videoFormat: 'webm' })).toHaveProperty(
+			'videoFormat',
+			'webm'
+		);
 	});
 	it('never saves playback state', () => {
 		const saved = serializeAnimationState({
