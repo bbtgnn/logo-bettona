@@ -38,11 +38,10 @@ function numberIn(rgba: number[]): number {
 	return line.indexOf(Math.min(...line));
 }
 
-const read = (file: Blob, frames: number) =>
+const read = (file: Blob, looks: number, every = FRAME_MS) =>
 	readVideo({
 		src: URL.createObjectURL(file),
-		// The middle of each frame.
-		times: Array.from({ length: frames }, (_, n) => ((n + 0.5) * FRAME_MS) / 1000),
+		times: Array.from({ length: looks }, (_, n) => ((n + 0.5) * every) / 1000),
 		sampleWidth: WIDTH / BAR
 	});
 
@@ -107,11 +106,12 @@ describe('recordCanvas', () => {
 			await play(recorder, show, 15);
 			const file = await recorder.finish();
 			expect(file.type).toBe(`video/${format}`);
-			const video = await read(file, 6);
+			// Four looks at each frame: on a busy computer one comes late, and stays less.
+			const video = await read(file, 24, FRAME_MS / 4);
 			expect([video.width, video.height]).toEqual([WIDTH, HEIGHT]);
-			// A timer is never early: the frames may come a little late, never go missing.
 			const shown = video.frames.map(numberIn);
 			expect(shown[0]).toBe(0);
+			expect(shown.at(-1)).toBeGreaterThan(2);
 			expect(Math.max(...shown.slice(1).map((n, i) => n - shown[i]))).toBe(1);
 			expect(video.duration).toBeGreaterThan(0.45);
 			expect(video.duration).toBeLessThan(0.75);
