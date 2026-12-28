@@ -51,6 +51,11 @@ function resort(paramId: string) {
 	state.tracks[paramId].keyframes = sortKeyframes(state.tracks[paramId].keyframes);
 }
 
+function keyframeAt(paramId: string, time: number): Keyframe | undefined {
+	const t = clamp01(time);
+	return state.tracks[paramId]?.keyframes.find((k) => Math.abs(k.time - t) <= SAME_TIME_EPS);
+}
+
 export const keyframes = {
 	get tracks() {
 		return state.tracks;
@@ -98,13 +103,29 @@ export const keyframes = {
 		return kf.id;
 	},
 	upsertKeyframeAtTime(paramId: string, time: number, value: number) {
-		const t = track(paramId);
-		const existing = t.keyframes.find((k) => Math.abs(k.time - clamp01(time)) <= SAME_TIME_EPS);
+		const existing = keyframeAt(paramId, time);
 		if (existing) {
 			existing.value = value;
 			return;
 		}
 		this.addKeyframe(paramId, { time, value });
+	},
+	/**
+	 * A keyframe on the curve at `time`: the value the track has there, trimmed or not, and
+	 * the interpolation of the keyframe before. `fallback` is the value of an empty track. An
+	 * instant that already has a keyframe gives that one back.
+	 */
+	addKeyframeOnCurve(paramId: string, time: number, fallback: number): string {
+		const existing = keyframeAt(paramId, time);
+		if (existing) return existing.id;
+		const t = track(paramId);
+		const curve = { ...t, inPoint: undefined, outPoint: undefined };
+		const before = t.keyframes.findLast((k) => k.time < time);
+		return this.addKeyframe(paramId, {
+			time,
+			value: sampleTrack(curve, clamp01(time)) ?? fallback,
+			interp: before?.interp
+		});
 	},
 	moveKeyframe(paramId: string, id: string, next: { time?: number; value?: number }) {
 		const kf = track(paramId).keyframes.find((k) => k.id === id);

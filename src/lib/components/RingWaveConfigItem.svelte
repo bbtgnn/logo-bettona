@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { changeParam, findParam } from '$lib/state/animation';
 	import { composition, updateRing } from '$lib/state/composition';
 	import { findCurve } from '$lib/state/curve-links';
 	import { resolveRingHeight } from '$lib/geometry/ring-height';
 	import { resolveWaveConfig } from '$lib/geometry/wave';
 	import { m } from '$lib/paraglide/messages';
 	import WavePreview from './WavePreview.svelte';
+	import { keyframes } from '$lib/state/keyframes.svelte';
 	import { ringLabel } from '$lib/state/ring-label';
 	import RingOverrideConfigItem from './RingOverrideConfigItem.svelte';
 	import type { Ring, WaveConfig } from '$lib/types';
@@ -26,41 +28,28 @@
 		updateRing(index, { waveConfig: enabled ? { ...globalDefault } : null });
 	}
 
+	/** `key` is the last part of the param's id. */
+	function slider(key: string, id: string, label: string) {
+		const param = findParam(`ring.${ring.id}.wave.${key}`);
+		if (!param) return [];
+		return {
+			id: `${id}-${index}`,
+			label,
+			min: param.min,
+			max: param.max,
+			step: param.step,
+			value: param.get(),
+			animated: keyframes.tracks[param.id]?.enabled ?? false,
+			oninput: (value: number) => changeParam(param, value)
+		};
+	}
+
 	const sliders = $derived(
-		hasOverride
-			? [
-					{
-						id: `ring-crests-${index}`,
-						label: m.animate_wave_crests(),
-						min: 1,
-						max: 8,
-						step: 1,
-						value: ring.waveConfig!.crests,
-						oninput: (v: number) =>
-							updateRing(index, { waveConfig: { ...ring.waveConfig!, crests: v } })
-					},
-					{
-						id: `ring-amplitude-${index}`,
-						label: m.animate_amplitude_gain(),
-						min: 0,
-						max: 1,
-						step: 0.01,
-						value: ring.waveConfig!.amplitudeGain,
-						oninput: (v: number) =>
-							updateRing(index, { waveConfig: { ...ring.waveConfig!, amplitudeGain: v } })
-					},
-					{
-						id: `ring-phase-speed-${index}`,
-						label: m.animate_phase_speed(),
-						min: 0,
-						max: 6,
-						step: 0.1,
-						value: ring.waveConfig!.phaseSpeed,
-						oninput: (v: number) =>
-							updateRing(index, { waveConfig: { ...ring.waveConfig!, phaseSpeed: v } })
-					}
-				]
-			: []
+		[
+			slider('crests', 'ring-crests', m.animate_wave_crests()),
+			slider('amplitudeGain', 'ring-amplitude', m.animate_amplitude_gain()),
+			slider('phaseSpeed', 'ring-phase-speed', m.animate_phase_speed())
+		].flat()
 	);
 </script>
 

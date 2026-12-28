@@ -331,5 +331,7 @@
 	"tela_png_size": "→ PNG {width} × {height} px",
 	"tela_resolution": "Resolution",
 	"tela_print_px": "→ {width} × {height} px",
-	"tela_svg_mm": "SVG in mm: {width} × {height} (print-ready)"
+	"tela_svg_mm": "SVG in mm: {width} × {height} (print-ready)",
+	"param_animated": "animated",
+	"param_animated_hint": "It is in the timeline: here you change its value at the playhead."
 }

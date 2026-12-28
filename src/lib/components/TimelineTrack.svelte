@@ -1,27 +1,24 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { keyframes } from '$lib/state/keyframes.svelte';
-	import { animationState, refreshPreview } from '$lib/state/animation';
+	import { addKeyframeAt, animationState, refreshPreview } from '$lib/state/animation';
 	import { timeFromX, xFromTime, formatSeconds } from '$lib/animation/timeline-geometry';
 	import { m } from '$lib/paraglide/messages';
 	import { draggable } from '$lib/actions/draggable';
+	import type { AnimatableParam } from '$lib/state/animatable-params';
 
 	let {
-		paramId,
-		label,
-		ownerName,
-		paramName,
+		param,
 		selectedId = null,
 		onselect
 	}: {
-		paramId: string;
-		label: string;
-		/** The ring or effect, shown on its own line: a long name never hides the param. */
-		ownerName?: string;
-		paramName?: string;
+		param: AnimatableParam;
 		selectedId?: string | null;
 		onselect?: (keyframeId: string | null) => void;
 	} = $props();
+
+	const paramId = $derived(param.id);
+	const { label, ownerName, paramName } = $derived(param);
 
 	let rowEl = $state<HTMLDivElement>();
 
@@ -35,26 +32,22 @@
 		return rowEl?.clientWidth ?? 0;
 	}
 
+	function add(time: number) {
+		const id = addKeyframeAt(param, time);
+		onselect?.(id);
+	}
+
 	function onDblClick(e: MouseEvent) {
 		if (!rowEl) return;
 		const rect = rowEl.getBoundingClientRect();
-		const time = timeFromX(e.clientX - rect.left, rect.width);
-		const id = keyframes.addKeyframe(paramId, { time, value: 0 });
-		onselect?.(id);
-		refreshPreview();
-	}
-
-	// Discoverable alternative to double-clicking the row: add a keyframe at the playhead.
-	function addAtPlayhead() {
-		const id = keyframes.addKeyframe(paramId, { time: animationState.progress, value: 0 });
-		onselect?.(id);
-		refreshPreview();
+		add(timeFromX(e.clientX - rect.left, rect.width));
 	}
 </script>
 
 <div class="flex items-center gap-2">
 	<div class="flex w-28 shrink-0 items-center gap-1">
 		<span class="min-w-0 flex-1 text-muted-foreground" title={label}>
+			<!-- The owner on its own line: a long name never hides the param. -->
 			{#if ownerName && paramName}
 				<span class="block truncate text-[11px] leading-tight">{ownerName}</span>
 				<span class="block truncate text-[10px] leading-tight">{paramName}</span>
@@ -67,7 +60,7 @@
 			size="sm"
 			class="h-6 w-6 shrink-0 p-0"
 			aria-label={m.timeline_add_keyframe()}
-			onclick={addAtPlayhead}
+			onclick={() => add(animationState.progress)}
 		>
 			+
 		</Button>

@@ -43,7 +43,9 @@ import {
 	buildAudioZonesParams,
 	buildRingWaveParams,
 	buildRingMorphParams,
-	type AnimatableParam
+	PARAM_GROUPS,
+	type AnimatableParam,
+	type ParamGroup
 } from './animatable-params';
 import { m } from '$lib/paraglide/messages';
 
@@ -354,13 +356,7 @@ export function getAudioZonesParams(): AnimatableParam[] {
 
 /** The morph blend of a ring, for its slider; null while it has no arrival shape. */
 export function getRingMorphParam(index: number): AnimatableParam | null {
-	const id = `ring.${composition.rings[index]?.id}.morphT`;
-	const params = buildRingMorphParams(composition.rings, {
-		setMorphT: setRingMorphT,
-		ringLabel,
-		labels: { morph: m.animate_morph_blend() }
-	});
-	return params.find((p) => p.id === id) ?? null;
+	return findParam(`ring.${composition.rings[index]?.id}.morphT`);
 }
 
 /**
@@ -375,6 +371,11 @@ export function getAllAnimatableParams(): AnimatableParam[] {
 		phaseSpeed: animationState.audioBars.wavePhaseSpeed
 	};
 	return [
+		...buildRingMorphParams(composition.rings, {
+			setMorphT: setRingMorphT,
+			ringLabel,
+			labels: { morph: m.animate_morph_blend() }
+		}),
 		...KALEIDO_PARAMS,
 		...AUDIO_BARS_PARAMS,
 		...AUDIO_ZONES_PARAMS,
@@ -387,13 +388,79 @@ export function getAllAnimatableParams(): AnimatableParam[] {
 				amplitude: m.animate_amplitude_gain(),
 				phase: m.animate_phase_speed()
 			}
-		}),
-		...buildRingMorphParams(composition.rings, {
-			setMorphT: setRingMorphT,
-			ringLabel,
-			labels: { morph: m.animate_layer_morph() }
 		})
 	];
+}
+
+export function findParam(id: string): AnimatableParam | null {
+	return getAllAnimatableParams().find((p) => p.id === id) ?? null;
+}
+
+/** Why what a param changes does not show now: no shape to arrive at, its effect is off, … */
+export type HiddenReason = 'no-arrival' | 'effect-off' | 'audio-left-out' | 'layout';
+
+export type AnimatableGroup = {
+	id: ParamGroup;
+	params: AnimatableParam[];
+	hidden: HiddenReason | null;
+};
+
+function hiddenReason(group: ParamGroup): HiddenReason | null {
+	const { layers } = animationState;
+	if (group === 'kaleidoscope') return layout.mode === 'kaleidoscope' ? null : 'layout';
+	if (group === 'morph') {
+		if (composition.rings.every((ring) => ring.arrivalCurveId == null)) return 'no-arrival';
+		return layers.morph ? null : 'effect-off';
+	}
+	if (!layers[group === 'audioZones' ? 'audioZones' : 'audioBars']) return 'effect-off';
+	return audioShows() ? null : 'audio-left-out';
+}
+
+/** Every keyframable param by group, in the order of the timeline. */
+export function animatableGroups(): AnimatableGroup[] {
+	const all = getAllAnimatableParams();
+	return PARAM_GROUPS.map((id) => ({
+		id,
+		params: all.filter((p) => p.group === id),
+		hidden: hiddenReason(id)
+	})).filter((group) => group.id !== 'ringWave' || group.params.length > 0);
+}
+
+/**
+ * A keyframe of `param` at `time`, on the curve it has; the id of the one that is already
+ * there, if any. An empty track takes the param as it is now.
+ */
+export function addKeyframeAt(param: AnimatableParam, time: number): string {
+	const id = keyframes.addKeyframeOnCurve(param.id, time, param.get());
+	const kf = keyframes.tracks[param.id].keyframes.find((k) => k.id === id);
+	if (kf && param.snap) kf.value = param.snap(kf.value);
+	refreshPreview();
+	return id;
+}
+
+/**
+ * Puts a param in the timeline. A track without keyframes gets its first one, where the
+ * playhead is, and its id is returned; one that has keyframes only goes on again.
+ */
+export function animateParam(param: AnimatableParam): string | null {
+	const isEmpty = !keyframes.tracks[param.id]?.keyframes.length;
+	keyframes.setTrackEnabled(param.id, true);
+	if (isEmpty) return addKeyframeAt(param, animationState.progress);
+	refreshPreview();
+	return null;
+}
+
+/**
+ * What every slider of a param does, in any section: an animated one gets the value as a
+ * keyframe at the playhead, or its track would take the change back at the next frame.
+ */
+export function changeParam(param: AnimatableParam, value: number): void {
+	if (!keyframes.tracks[param.id]?.enabled) {
+		param.set(value);
+		return;
+	}
+	keyframes.upsertKeyframeAtTime(param.id, animationState.progress, value);
+	refreshPreview();
 }
 
 /**

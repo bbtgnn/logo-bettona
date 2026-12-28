@@ -2,11 +2,22 @@ import type { AudioBarsConfig } from './animation-drivers/types';
 import type { Ring, WaveConfig, ZoneIntensity } from '$lib/types';
 import { resolveWaveConfig } from '$lib/geometry/wave';
 
+/** Where a param is listed. In the order of the timeline. */
+export const PARAM_GROUPS = [
+	'morph',
+	'kaleidoscope',
+	'audioBars',
+	'audioZones',
+	'ringWave'
+] as const;
+export type ParamGroup = (typeof PARAM_GROUPS)[number];
+
 // Everything a caller must know to drive one keyframable slider: a stable track id,
 // a label, the slider bounds, and a get/set pair. Structurally identical to the old
 // KaleidoParam — the kaleidoscope registry is now one consumer of this shape, not its owner.
 export type AnimatableParam = {
 	id: string;
+	group: ParamGroup;
 	label: string;
 	/** The two halves of `label`, shown apart where space is short: the ring or effect, and the param. */
 	ownerName?: string;
@@ -16,6 +27,8 @@ export type AnimatableParam = {
 	step: number;
 	get(): number;
 	set(v: number): void;
+	/** The value `set` keeps, for the params that take only some values. */
+	snap?(v: number): number;
 };
 
 export type AudioBarsParamLabels = {
@@ -71,6 +84,7 @@ export function buildAudioBarsParams(deps: {
 			() => labels[key],
 			{
 				id: `audioBars.${key}`,
+				group: 'audioBars',
 				min,
 				max,
 				step,
@@ -99,6 +113,7 @@ export function buildAudioZonesParams(deps: {
 			() => labels[key],
 			{
 				id: `audioZones.${key}`,
+				group: 'audioZones',
 				min: 0,
 				max: 1,
 				step: 0.01,
@@ -132,6 +147,7 @@ export function buildRingWaveParams(
 		params.push(
 			{
 				id: `ring.${ring.id}.wave.crests`,
+				group: 'ringWave',
 				label: `${label} · ${deps.labels.crests}`,
 				ownerName: label,
 				paramName: deps.labels.crests,
@@ -143,6 +159,7 @@ export function buildRingWaveParams(
 			},
 			{
 				id: `ring.${ring.id}.wave.amplitudeGain`,
+				group: 'ringWave',
 				label: `${label} · ${deps.labels.amplitude}`,
 				ownerName: label,
 				paramName: deps.labels.amplitude,
@@ -154,6 +171,7 @@ export function buildRingWaveParams(
 			},
 			{
 				id: `ring.${ring.id}.wave.phaseSpeed`,
+				group: 'ringWave',
 				label: `${label} · ${deps.labels.phase}`,
 				ownerName: label,
 				paramName: deps.labels.phase,
@@ -186,6 +204,7 @@ export function buildRingMorphParams(
 		const ownerName = deps.ringLabel(ring, index);
 		params.push({
 			id: `ring.${ring.id}.morphT`,
+			group: 'morph',
 			label: `${ownerName} · ${deps.labels.morph}`,
 			ownerName,
 			paramName: deps.labels.morph,

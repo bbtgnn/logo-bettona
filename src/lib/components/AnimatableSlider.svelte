@@ -1,24 +1,21 @@
 <script lang="ts">
 	import { keyframes } from '$lib/state/keyframes.svelte';
-	import { animationState, refreshPreview } from '$lib/state/animation';
+	import { animateParam, changeParam } from '$lib/state/animation';
 	import { m } from '$lib/paraglide/messages';
+	import AnimatedTag from './AnimatedTag.svelte';
 	import type { AnimatableParam } from '$lib/state/animatable-params';
 
+	/** Without `animatable` there is no stopwatch: the param is animated from the timeline. */
 	let { param, animatable = true }: { param: AnimatableParam; animatable?: boolean } = $props();
 
 	$effect(() => {
 		if (animatable) keyframes.ensureTrack(param.id);
 	});
-	const armed = $derived(animatable && (keyframes.tracks[param.id]?.enabled ?? false));
+	const armed = $derived(keyframes.tracks[param.id]?.enabled ?? false);
 
-	function onInput(e: Event) {
-		const value = Number((e.target as HTMLInputElement).value);
-		if (armed) {
-			keyframes.upsertKeyframeAtTime(param.id, animationState.progress, value);
-			refreshPreview();
-		} else {
-			param.set(value);
-		}
+	function toggle() {
+		if (armed) keyframes.setTrackEnabled(param.id, false);
+		else animateParam(param);
 	}
 </script>
 
@@ -33,7 +30,7 @@
 				class="grid h-5 w-5 shrink-0 place-items-center rounded text-xs {armed
 					? 'bg-primary text-primary-foreground'
 					: 'bg-muted text-muted-foreground'}"
-				onclick={() => keyframes.setTrackEnabled(param.id, !armed)}
+				onclick={toggle}
 			>
 				⏱
 			</button>
@@ -44,6 +41,9 @@
 		<span class="text-xs">
 			{param.paramName ?? param.label} ({Number(param.get().toFixed(2))})
 		</span>
+		{#if armed && !animatable}
+			<AnimatedTag />
+		{/if}
 	</div>
 	<input
 		id="k-{param.id}"
@@ -53,6 +53,6 @@
 		max={param.max}
 		step={param.step}
 		value={param.get()}
-		oninput={onInput}
+		oninput={(e) => changeParam(param, Number((e.target as HTMLInputElement).value))}
 	/>
 </div>

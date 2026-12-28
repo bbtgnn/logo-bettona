@@ -2,12 +2,15 @@ import { page } from 'vitest/browser';
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import AnimatableSlider from './AnimatableSlider.svelte';
+import type { AnimatableParam } from '$lib/state/animatable-params';
 import { keyframes } from '$lib/state/keyframes.svelte';
+import { scrubTo } from '$lib/state/animation';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 
-const param = {
+const param: AnimatableParam = {
 	id: 'kaleidoscope.scale',
+	group: 'kaleidoscope',
 	label: 'Scala globale',
 	min: 0.3,
 	max: 3,
@@ -21,6 +24,7 @@ describe('AnimatableSlider', () => {
 		switchLocale('en');
 		keyframes.tracks[param.id] = { paramId: param.id, enabled: false, keyframes: [] };
 		kaleidoscope.scale = 1;
+		scrubTo(0);
 	});
 
 	// The keyframes store is a shared singleton across the browser test project; disarm any
@@ -29,11 +33,16 @@ describe('AnimatableSlider', () => {
 		for (const id of Object.keys(keyframes.tracks)) keyframes.setTrackEnabled(id, false);
 	});
 
-	it('arms the track when the stopwatch is toggled on', async () => {
+	it('the stopwatch starts the track with a keyframe of the current value, and turns it off', async () => {
+		kaleidoscope.scale = 1.4;
 		render(AnimatableSlider, { param });
 		const stopwatch = page.getByLabelText('Animate Scala globale');
 		await stopwatch.click();
 		expect(keyframes.tracks[param.id].enabled).toBe(true);
+		expect(keyframes.tracks[param.id].keyframes.map((k) => k.value)).toEqual([1.4]);
+		await stopwatch.click();
+		expect(keyframes.tracks[param.id].enabled).toBe(false);
+		expect(keyframes.tracks[param.id].keyframes).toHaveLength(1);
 	});
 
 	it('unarmed slider input sets the value directly (no keyframe)', async () => {
@@ -52,15 +61,31 @@ describe('AnimatableSlider', () => {
 		expect(keyframes.tracks[param.id].keyframes.length).toBeGreaterThan(0);
 	});
 
-	it('when not animatable: no stopwatch, slider always sets the value directly', async () => {
-		// Even with the track armed, a non-animatable slider must ignore arming.
-		keyframes.tracks[param.id].enabled = true;
+	it('when not animatable: no stopwatch, and the slider sets the value', async () => {
 		render(AnimatableSlider, { param, animatable: false });
 		expect(page.getByLabelText('Animate Scala globale').query()).toBeNull();
+		expect(page.getByText('animated').query()).toBeNull();
 		const slider = page.getByLabelText('Scala globale', { exact: true });
 		await slider.fill('2');
 		expect(kaleidoscope.scale).toBe(2);
 		expect(keyframes.tracks[param.id].keyframes).toHaveLength(0);
+	});
+
+	it('when not animatable, but in the timeline: it says so and writes a keyframe', async () => {
+		keyframes.addKeyframe(param.id, { time: 0, value: 1 });
+		keyframes.addKeyframe(param.id, { time: 1, value: 1 });
+		keyframes.tracks[param.id].enabled = true;
+		scrubTo(0.4);
+		render(AnimatableSlider, { param, animatable: false });
+		expect(page.getByLabelText('Animate Scala globale').query()).toBeNull();
+		await expect.element(page.getByText('animated')).toBeInTheDocument();
+		await page.getByLabelText('Scala globale', { exact: true }).fill('2');
+		expect(keyframes.tracks[param.id].keyframes.map((k) => [k.time, k.value])).toEqual([
+			[0, 1],
+			[0.4, 2],
+			[1, 1]
+		]);
+		expect(kaleidoscope.scale).toBe(2);
 	});
 
 	it('shows the short name and value, and keeps the full name for screen readers', async () => {

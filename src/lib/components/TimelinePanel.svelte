@@ -322,10 +322,7 @@
 						</div>
 						{#each armedParams as p (p.id)}
 							<TimelineTrack
-								paramId={p.id}
-								label={p.label}
-								ownerName={p.ownerName}
-								paramName={p.paramName}
+								param={p}
 								selectedId={selection?.paramId === p.id ? selection.keyframeId : null}
 								onselect={(id) => selectKeyframe(p.id, id)}
 							/>
