@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import paper from 'paper';
 import { createPreviewPresenter, type PreviewView } from './preview-presenter.svelte';
 import { colorMode, composition } from '$lib/state/composition';
 import {
@@ -590,6 +591,136 @@ describe('preview-presenter export', () => {
 			} finally {
 				cleanup();
 			}
+		});
+	});
+
+	it('the kaleidoscope PNG of a sheet is as sharp as its SVG', async () => {
+		setDestination('print');
+		setPrintFormat('a4');
+		setOrientation('portrait');
+		setDpi(300);
+		setLayoutMode('kaleidoscope');
+		const { presenter, cleanup } = mountPresenter();
+		try {
+			await withCapturedDownloads(async (caught, blobs) => {
+				presenter.exportPng({ includeBackground: true });
+				presenter.exportSvg({ includeBackground: true });
+				const svg = `data:image/svg+xml,${encodeURIComponent(await blobs[0].text())}`;
+				const [png, vector] = [await pixelsOf(caught[0].href), await pixelsOf(svg, 2480)];
+				// Greys between the black ring and the white background: only along its edges.
+				const greys = ({ data }: ImageData) => {
+					let count = 0;
+					for (let i = 0; i < data.length; i += 4) {
+						if (data[i + 3] === 255 && data[i] > 40 && data[i] < 215) count++;
+					}
+					return count;
+				};
+				expect(greys(vector)).toBeGreaterThan(1000);
+				expect(greys(png) / greys(vector)).toBeLessThan(1.6);
+			});
+		} finally {
+			cleanup();
+		}
+	});
+
+	describe('the surface of a video', () => {
+		const SIZE = { width: 1080, height: 1350 };
+		beforeEach(() => {
+			setScreenFormat('post-portrait');
+			composition.rings = [
+				{ ...composition.rings[0], curveId: 'builtin-1', arrivalCurveId: 'builtin-0' }
+			];
+			setBackgroundColor('#ffcc00');
+		});
+		afterEach(() => setBackgroundColor('#ffffff'));
+
+		/** How far apart two pictures are, on average, for each channel of a pixel. */
+		function difference(a: ImageData, b: ImageData): number {
+			expect([a.width, a.height]).toEqual([b.width, b.height]);
+			let sum = 0;
+			// Over the background colour: outside the kaleidoscope's circle the screen has none.
+			const channel = ({ data }: ImageData, i: number, c: number) =>
+				data[i + c] * (data[i + 3] / 255) + [255, 204, 0][c] * (1 - data[i + 3] / 255);
+			for (let i = 0; i < a.data.length; i += 4) {
+				for (const c of [0, 1, 2]) sum += Math.abs(channel(a, i, c) - channel(b, i, c));
+			}
+			return sum / ((a.data.length / 4) * 3);
+		}
+
+		async function withSurface(
+			fn: (surface: ReturnType<typeof presenterSurface>, screen: HTMLCanvasElement) => Promise<void>
+		) {
+			const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')!;
+			Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+			const { presenter, canvas, cleanup } = mountPresenter('animation');
+			const surface = presenterSurface(presenter);
+			try {
+				await frames();
+				await fn(surface, canvas);
+			} finally {
+				surface.dispose();
+				cleanup();
+				Object.defineProperty(window, 'devicePixelRatio', ratio);
+			}
+		}
+		const presenterSurface = (p: ReturnType<typeof createPreviewPresenter>) => p.videoSurface(SIZE);
+		const frames = async () => {
+			for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+		};
+
+		it.each([['single'], ['pattern'], ['kaleidoscope']] as const)(
+			'%s: what is on screen, at the size of the video, and the screen does not change',
+			async (mode) => {
+				setLayoutMode(mode);
+				await withSurface(async ({ canvas, draw }, screen) => {
+					const before = await pixelsOf(screen, 480);
+					draw();
+					expect([canvas.width, canvas.height]).toEqual([1080, 1350]);
+					expect(difference(await pixelsOf(canvas, 480), before)).toBeLessThan(4);
+					await frames();
+					expect(await pixelsOf(screen, 480)).toEqual(before);
+				});
+			}
+		);
+
+		it('has the background colour everywhere else, whatever PNG and SVG do with it', async () => {
+			background.include = false;
+			setLayoutMode('kaleidoscope');
+			try {
+				await withSurface(async ({ canvas, draw }) => {
+					draw();
+					const { data } = await pixelsOf(canvas);
+					expect([...data.slice(0, 4)]).toEqual([255, 204, 0, 255]);
+				});
+			} finally {
+				background.include = true;
+			}
+		});
+
+		it('leaves paper ready for whoever draws next', async () => {
+			const { presenter, cleanup } = mountPresenter('animation');
+			const surface = presenter.videoSurface(SIZE);
+			surface.draw();
+			surface.dispose();
+			expect(() => new paper.Path.Circle([0, 0], 10).remove()).not.toThrow();
+			cleanup();
+		});
+
+		it('follows the animation, and a layout that changes', async () => {
+			await withSurface(async ({ canvas, draw }) => {
+				draw();
+				const start = await pixelsOf(canvas);
+				composition.rings[0].morphT = 1;
+				draw();
+				const arrival = await pixelsOf(canvas);
+				expect(samePicture(start, arrival)).toBe(false);
+				for (const mode of ['kaleidoscope', 'single'] as const) {
+					setLayoutMode(mode);
+					draw();
+					expect([canvas.width, canvas.height]).toEqual([1080, 1350]);
+					expect(samePicture(await pixelsOf(canvas), arrival)).toBe(mode === 'single');
+				}
+			});
 		});
 	});
 });
