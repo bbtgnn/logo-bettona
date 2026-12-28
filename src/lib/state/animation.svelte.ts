@@ -282,7 +282,9 @@ function stopInternal(resetProgress = true) {
 	for (const l of DRIVER_LAYERS) runtime.setActive(l, false);
 	if (resetProgress) {
 		resetMorphT();
+		// Not `scrubTo`: its `withoutHistory`, inside the one of Stop, would record this reset.
 		animationState.progress = 0;
+		applyKeyframes(0);
 	}
 	lastTickNowMs = null;
 	setElapsed(0);
@@ -475,6 +477,8 @@ export function changeParam(param: AnimatableParam, value: number): void {
 		return;
 	}
 	keyframes.upsertKeyframeAtTime(param.id, animationState.progress, value);
+	// Where the track is cut it drives nothing: without this the slider would seem dead.
+	if (keyframes.sampleParam(param.id, animationState.progress) === null) param.set(value);
 	refreshPreview();
 }
 
@@ -614,7 +618,7 @@ function startOver() {
 
 	// The timeline starts over, and the song with it: a song that is playing goes on from there.
 	audioSource.seek(audioSource.getRegion().start);
-	animationState.progress = 0;
+	scrubTo(0);
 	startNewAnimation();
 
 	if (wasPaused || !wasPlaying) {
@@ -736,6 +740,12 @@ export function togglePlay() {
 		pauseAnimation();
 		return;
 	}
+
+	// It goes on from the playhead that is seen: an undo in pause puts Loop, the return trip or
+	// the duration back without the clock, which would jump. From the end it starts over.
+	const { progress } = animationState;
+	if (Math.abs(getProgressFromElapsed(logicalElapsedMs) - progress) > 1e-6) countFromPlayhead();
+	if (hasCompleted(logicalElapsedMs)) setElapsed(0);
 
 	// Resume is unconditional — the clock always runs (Play is always activatable).
 	syncActiveDrivers();

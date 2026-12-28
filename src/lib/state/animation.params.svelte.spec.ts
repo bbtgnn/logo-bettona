@@ -191,6 +191,17 @@ describe('addKeyframeAt', () => {
 	});
 });
 
+it('a keyframe of the crests, of every ring or of one, is a whole number', () => {
+	composition.rings[1].waveConfig = { crests: 2, amplitudeGain: 0.4, phaseSpeed: 1 };
+	for (const id of ['audioBars.waveCrests', 'ring.b.wave.crests']) {
+		keyframes.addKeyframe(id, { time: 0, value: 2 });
+		keyframes.addKeyframe(id, { time: 1, value: 5 });
+		keyframes.setTrackEnabled(id, true);
+		addKeyframeAt(param(id), 0.5);
+		expect(values(id)![1]).toEqual([0.5, 4]);
+	}
+});
+
 describe('changeParam', () => {
 	it('writes the keyframe at the playhead when the parameter is animated', () => {
 		animateParam(param(ROTATION));
@@ -202,6 +213,16 @@ describe('changeParam', () => {
 		]);
 		expect(kaleidoscope.globalRotation).toBe(90);
 		expect(animationState.progress).toBe(0.4);
+	});
+
+	it('changes the parameter too, where the track is cut and does not drive it', () => {
+		keyframes.addKeyframe(ROTATION, { time: 0, value: 10 });
+		keyframes.addKeyframe(ROTATION, { time: 1, value: 20 });
+		keyframes.setTrackEnabled(ROTATION, true);
+		keyframes.setTrackInPoint(ROTATION, 0.5);
+		scrubTo(0.2);
+		changeParam(param(ROTATION), 90);
+		expect(kaleidoscope.globalRotation).toBe(90);
 	});
 
 	it('changes the parameter itself when it is not', () => {

@@ -61,7 +61,8 @@ export const keyframes = {
 		return state.tracks;
 	},
 	ensureTrack(paramId: string) {
-		// Every animatable slider creates its track lazily when it appears: not an undo step.
+		// Not an undo step. Only the specs need an empty track: made while a step is open, it
+		// would take the place of the one the step deletes.
 		if (!state.tracks[paramId]) withoutHistory(() => track(paramId));
 	},
 	setTrackEnabled(paramId: string, on: boolean) {

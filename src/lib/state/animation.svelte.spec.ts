@@ -412,6 +412,83 @@ describe('the clock', () => {
 		scrubTo(0.2);
 		expect(at(5.2)).toBe(0.3);
 	});
+
+	it('from a pause with the playhead moved to the end, starts over', async () => {
+		for (const loop of [false, true]) {
+			const { togglePlay, scrubTo, stopAnimation, at, state } = await clock({ loop });
+			togglePlay();
+			at(0);
+			at(0.3);
+			togglePlay();
+			scrubTo(1);
+			rafCallbacks.length = 0;
+			togglePlay();
+			expect(at(5)).toBe(0);
+			expect(at(5.4)).toBe(0.4);
+			expect(state.isPlaying).toBe(true);
+			stopAnimation();
+			rafCallbacks.length = 0;
+		}
+	});
+
+	// Undo puts the settings back by itself, without the functions that change them.
+	it.each([
+		['Loop', { loop: true }, 2.3, 0.3, { loop: false }],
+		['the return trip', { loop: true, alternate: true }, 1.3, 0.7, { alternate: false }],
+		['the duration', { loop: false }, 0.4, 0.4, { durationSec: 0.2 }]
+	])(
+		'from a pause goes on from the playhead after an undo of %s',
+		async (_, set, sec, at0, undone) => {
+			const { togglePlay, at, state } = await clock(set);
+			togglePlay();
+			at(0);
+			expect(at(sec)).toBe(at0);
+			togglePlay();
+			Object.assign(state, undone);
+			rafCallbacks.length = 0;
+			togglePlay();
+			expect(at(5)).toBe(at0);
+			expect(state.isPlaying).toBe(true);
+		}
+	);
+
+	it('from a pause on the way back goes on back', async () => {
+		const { togglePlay, at } = await clock({ loop: false, alternate: true });
+		togglePlay();
+		at(0);
+		expect(at(1.4)).toBe(0.6);
+		togglePlay();
+		rafCallbacks.length = 0;
+		togglePlay();
+		expect(at(5)).toBe(0.6);
+		expect(at(5.1)).toBe(0.5);
+	});
+
+	it('Stop, and a new duration in pause, show the first instant', async () => {
+		const { togglePlay, stopAnimation, setAnimationDurationSec, at, state } = await clock({
+			loop: false
+		});
+		const { keyframes, KALEIDO_GLOBAL_ROTATION: ROT } = await import('./keyframes.svelte');
+		const { kaleidoscope } = await import('./kaleidoscope.svelte');
+		keyframes.addKeyframe(ROT, { time: 0, value: 10 });
+		keyframes.addKeyframe(ROT, { time: 1, value: 110 });
+		keyframes.setTrackEnabled(ROT, true);
+		const half = () => {
+			rafCallbacks.length = 0;
+			togglePlay();
+			at(0);
+			at(0.5);
+			expect(kaleidoscope.globalRotation).toBeCloseTo(60, 4);
+		};
+		half();
+		stopAnimation();
+		expect([state.progress, kaleidoscope.globalRotation]).toEqual([0, 10]);
+		half();
+		togglePlay();
+		setAnimationDurationSec(2);
+		expect(state).toMatchObject({ progress: 0, isPlaying: false, isPaused: true });
+		expect(kaleidoscope.globalRotation).toBe(10);
+	});
 });
 
 describe('kaleidoscope keyframe application', () => {

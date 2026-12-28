@@ -77,7 +77,8 @@ export function buildAudioBarsParams(deps: {
 		key: Exclude<keyof AudioBarsParamLabels, 'effect'>,
 		min: number,
 		max: number,
-		step: number
+		step: number,
+		snap?: AnimatableParam['snap']
 	) =>
 		effectParam(
 			() => labels.effect,
@@ -88,13 +89,14 @@ export function buildAudioBarsParams(deps: {
 				min,
 				max,
 				step,
+				snap,
 				get: () => getConfig()[key],
 				set: (v) => setConfig({ [key]: v })
 			}
 		);
 	return [
 		field('inputGain', 0.5, 4, 0.1),
-		field('waveCrests', 1, 8, 1),
+		field('waveCrests', 1, 8, 1, Math.round),
 		field('waveAmplitudeGain', 0, 1, 0.01),
 		field('wavePhaseSpeed', 0, 6, 0.1),
 		field('smoothing', 0, 0.95, 0.05)
@@ -154,6 +156,7 @@ export function buildRingWaveParams(
 				min: 1,
 				max: 8,
 				step: 1,
+				snap: Math.round,
 				get: () => resolved().crests,
 				set: (v) => patchWave({ crests: v })
 			},

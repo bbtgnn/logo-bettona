@@ -2,6 +2,9 @@ import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
+import AudioBarsCard from './AudioBarsCard.svelte';
+import AudioZonesCard from './AudioZonesCard.svelte';
+import MorphCard from './MorphCard.svelte';
 import TimelinePanel from './TimelinePanel.svelte';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { setLayoutMode } from '$lib/state/layout.svelte';
@@ -391,6 +394,54 @@ describe('TimelinePanel', () => {
 			expect(keyframes.tracks[SECTORS].keyframes).toHaveLength(2);
 			await expect.element(page.getByTestId(`track-${SECTORS}`)).toBeInTheDocument();
 			dismissToast(notice.id);
+		});
+
+		// The cards have a slider for them, which must not touch the track that goes away.
+		it.each(['ring.a.morphT', 'audioBars.waveAmplitudeGain', 'audioZones.bass'])(
+			'with a stopwatch in the sidebar comes back with Undo too (%s)',
+			async (id) => {
+				project([ring('a', 'builtin-0', 'builtin-1')]);
+				render(MorphCard);
+				render(AudioBarsCard);
+				render(AudioZonesCard);
+				render(TimelinePanel);
+				keyframes.addKeyframe(id, { time: 0, value: 0.2 });
+				keyframes.addKeyframe(id, { time: 1, value: 0.8 });
+				keyframes.setTrackEnabled(id, true);
+				closeStep();
+				await userEvent.click(page.getByTestId(`track-remove-${id}`));
+				expect(keyframes.tracks[id]?.keyframes ?? []).toEqual([]);
+				const notice = toasts.items.at(-1)!;
+				notice.action!.run();
+				flushSync();
+				expect(keyframes.tracks[id]).toMatchObject({ enabled: true });
+				expect(keyframes.tracks[id].keyframes.map((k) => k.value)).toEqual([0.2, 0.8]);
+				dismissToast(notice.id);
+			}
+		);
+
+		it('keeps the value typed for a keyframe when another one is clicked', async () => {
+			const ROTATION = 'kaleidoscope.globalRotation';
+			const a = keyframes.addKeyframe(ROTATION, { time: 0, value: 10 });
+			const b = keyframes.addKeyframe(ROTATION, { time: 1, value: 200 });
+			keyframes.setTrackEnabled(ROTATION, true);
+			render(TimelinePanel);
+			await userEvent.click(page.getByTestId(`kf-${a}`));
+			await userEvent.fill(value(), '45');
+			await userEvent.click(page.getByTestId(`kf-${b}`));
+			await expect.element(value()).toHaveValue(200);
+			expect(keyframes.tracks[ROTATION].keyframes.map((k) => k.value)).toEqual([45, 200]);
+		});
+
+		it('loses a keyframe without losing the focus', async () => {
+			const id = keyframes.addKeyframe(SECTORS, { time: 0, value: 8 });
+			keyframes.setTrackEnabled(SECTORS, true);
+			render(TimelinePanel);
+			await userEvent.click(page.getByTestId(`kf-${id}`));
+			(page.getByRole('button', { name: 'Delete keyframe' }).element() as HTMLElement).focus();
+			await userEvent.keyboard('{Enter}');
+			expect(keyframes.tracks[SECTORS].keyframes).toEqual([]);
+			expect(document.activeElement).toBe(page.getByTestId('timeline-animate').element());
 		});
 
 		it('of a ring that is deleted goes with it, also while selected, and comes back with Undo', async () => {

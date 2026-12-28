@@ -8,9 +8,6 @@
 	/** Without `animatable` there is no stopwatch: the param is animated from the timeline. */
 	let { param, animatable = true }: { param: AnimatableParam; animatable?: boolean } = $props();
 
-	$effect(() => {
-		if (animatable) keyframes.ensureTrack(param.id);
-	});
 	const armed = $derived(keyframes.tracks[param.id]?.enabled ?? false);
 
 	function toggle() {

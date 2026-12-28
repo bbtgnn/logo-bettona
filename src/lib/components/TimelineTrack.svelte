@@ -49,7 +49,8 @@
 	}
 
 	function onDblClick(e: MouseEvent) {
-		if (!rowEl) return;
+		// On a keyframe or a trim handle it is not for the row.
+		if (!rowEl || e.target !== rowEl) return;
 		const rect = rowEl.getBoundingClientRect();
 		add(timeFromX(e.clientX - rect.left, rect.width));
 	}

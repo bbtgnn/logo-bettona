@@ -176,6 +176,26 @@ test('an animated parameter changed in Composizione keeps the change', async ({ 
 	await expect(slider).toHaveValue('300');
 });
 
+test('a parameter with a stopwatch in the sidebar leaves the timeline, and Annulla brings it back', async ({
+	page
+}) => {
+	await open(page);
+	await page.getByTestId('layer-toggle-audioBars').check();
+	const stopwatch = page.getByRole('button', { name: 'Anima Onda audio · Intensità' });
+	await stopwatch.click();
+	const track = page.getByTestId('track-audioBars.waveAmplitudeGain');
+	const keyframe = track.getByRole('button', { name: 'Keyframe', exact: true });
+	await expect(keyframe).toHaveCount(1);
+	await stepCloses(page);
+
+	await page.getByTestId('track-remove-audioBars.waveAmplitudeGain').click();
+	await expect(track).toHaveCount(0);
+	await expect(stopwatch).toHaveAttribute('aria-pressed', 'false');
+	await page.getByTestId('toast-action').click();
+	await expect(keyframe).toHaveCount(1);
+	await expect(stopwatch).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('Play with nothing that moves says what to do, until something does', async ({ page }) => {
 	await open(page);
 	const notice = page.getByTestId('timeline-notice');

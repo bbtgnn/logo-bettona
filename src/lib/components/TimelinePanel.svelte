@@ -139,13 +139,12 @@
 		animateMenu?.focus();
 	}
 
-	function setSelectedValue(value: number) {
-		if (!selected) return;
-		const { param, kf } = selected;
+	// For one keyframe: a value typed for it is confirmed by a click that selects another.
+	const setValueOf = (param: AnimatableParam, keyframeId: string) => (value: number) => {
 		const inRange = Math.min(param.max, Math.max(param.min, value));
-		keyframes.moveKeyframe(param.id, kf.id, { value: param.snap?.(inRange) ?? inRange });
+		keyframes.moveKeyframe(param.id, keyframeId, { value: param.snap?.(inRange) ?? inRange });
 		refreshPreview();
-	}
+	};
 
 	function setSelectedInterp(value: string) {
 		if (!selection) return;
@@ -158,6 +157,7 @@
 		keyframes.deleteKeyframe(selection.paramId, selection.keyframeId);
 		selection = null;
 		refreshPreview();
+		animateMenu?.focus();
 	}
 
 	// One continuous playhead overlaid across ruler + lanes: the lane column is
@@ -469,7 +469,7 @@
 								min={selected.param.min}
 								max={selected.param.max}
 								step={selected.param.step}
-								onchange={setSelectedValue}
+								onchange={setValueOf(selected.param, selected.kf.id)}
 								testid="timeline-value"
 							/>
 						</div>

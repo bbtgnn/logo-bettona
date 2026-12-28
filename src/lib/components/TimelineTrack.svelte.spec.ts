@@ -114,6 +114,18 @@ describe('TimelineTrack', () => {
 		expect(onselect).toHaveBeenLastCalledWith(middle.id);
 	});
 
+	it('a double click on a keyframe, or on a trim handle, adds nothing', async () => {
+		const id = keyframes.addKeyframe(ROT, { time: 0.2, value: 10 });
+		render(TimelineTrack, { param: rotation });
+		for (const testid of [`kf-${id}`, `trim-in-${ROT}`]) {
+			const { left, right } = page.getByTestId(testid).element().getBoundingClientRect();
+			const clientX = (left + right) / 2 + 4;
+			const event = new MouseEvent('dblclick', { bubbles: true, clientX });
+			page.getByTestId(testid).element().dispatchEvent(event);
+		}
+		expect(keyframes.tracks[ROT].keyframes.map((k) => k.id)).toEqual([id]);
+	});
+
 	it('is removed with its button, which says of what', async () => {
 		const onremove = vi.fn();
 		render(TimelineTrack, { param: rotation, onremove });
