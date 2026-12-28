@@ -9,12 +9,13 @@ import { kaleidoscope, setFollowAudio, setSectors } from '$lib/state/kaleidoscop
 import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 import {
 	animationState,
+	removeRing,
 	setAnimationAlternate,
 	setAnimationDurationSec,
 	setLayerEnabled,
 	stopAnimation
 } from '$lib/state/animation';
-import { closeStep, project } from '$lib/state/fixtures/curve-project';
+import { closeStep, project, ring } from '$lib/state/fixtures/curve-project';
 import { history, withoutHistory } from '$lib/state/history.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 
@@ -390,6 +391,20 @@ describe('TimelinePanel', () => {
 			expect(keyframes.tracks[SECTORS].keyframes).toHaveLength(2);
 			await expect.element(page.getByTestId(`track-${SECTORS}`)).toBeInTheDocument();
 			dismissToast(notice.id);
+		});
+
+		it('of a ring that is deleted goes with it, also while selected, and comes back with Undo', async () => {
+			project([ring('a', 'builtin-0', 'builtin-1')], [], ['a']);
+			render(TimelinePanel);
+			const row = page.getByTestId('track-ring.a.morphT');
+			await userEvent.click(row.getByRole('button', { name: 'Keyframe', exact: true }));
+			await expect.element(value()).toBeInTheDocument();
+			removeRing(0);
+			await expect.element(page.getByTestId('timeline-empty')).toBeInTheDocument();
+			expect(page.getByTestId('timeline-inspector').query()).toBeNull();
+			closeStep();
+			history.undo();
+			await expect.element(row).toBeInTheDocument();
 		});
 
 		it('that would not show says why on its track', async () => {

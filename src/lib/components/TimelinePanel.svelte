@@ -410,9 +410,10 @@
 				</div>
 			{:else}
 				<div class="overflow-x-auto">
+					<!-- The room on the right is for the half of the last keyframe past the end. -->
 					<div
 						data-testid="timeline-tracks"
-						class="relative flex flex-col gap-1.5"
+						class="relative flex flex-col gap-1.5 pr-3"
 						style="width: {zoom * 100}%"
 					>
 						<div class="flex items-center gap-2">

@@ -75,7 +75,9 @@ const picture = (page: Page) =>
 
 async function expectMarkMoves(page: Page) {
 	const before = await picture(page);
-	await expect.poll(() => picture(page)).not.toBe(before);
+	// The microphone of the tests beeps twice a second, and the mark rests in between: looking
+	// once a second, as `poll` ends up doing, can find it at rest every time.
+	await expect.poll(() => picture(page), { intervals: [130] }).not.toBe(before);
 }
 
 async function expectMarkStill(page: Page) {
@@ -105,6 +107,40 @@ test('the timeline plays song and mark together', async ({ page }) => {
 	await stop(page).click();
 	expect((await song(page)).time).toBe(0);
 	await play(page).click();
+	await expectSongRuns(page);
+});
+
+test('Loop, the return trip and the playhead leave the song alone, a new duration starts it over', async ({
+	page
+}) => {
+	await open(page, { audioBars: true });
+	await chooseSong(page, 8);
+	await play(page).click();
+	await expect.poll(async () => (await song(page)).time).toBeGreaterThan(0.8);
+
+	let { time } = await song(page);
+	const goesOn = async () => {
+		const now = await song(page);
+		expect(now.paused).toBe(false);
+		expect(now.time).toBeGreaterThanOrEqual(time);
+		time = now.time;
+	};
+	await page.getByTestId('timeline-loop').check();
+	await goesOn();
+	await page.getByTestId('timeline-alternate').check();
+	await goesOn();
+	const position = page.getByLabel('Tempo corrente (digita per saltare)');
+	await position.fill('0:59:00');
+	await position.press('Enter');
+	await goesOn();
+	await page.getByTestId('timeline-loop').uncheck();
+	await page.waitForTimeout(300);
+	await goesOn();
+	await expectMarkMoves(page);
+
+	await page.getByTestId('timeline-duration').fill('5');
+	await page.getByTestId('timeline-duration').press('Enter');
+	await expect.poll(async () => (await song(page)).time).toBeLessThan(time);
 	await expectSongRuns(page);
 });
 

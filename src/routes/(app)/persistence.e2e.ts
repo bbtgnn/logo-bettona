@@ -71,6 +71,9 @@ test('playing writes nothing until pause, and an old save keeps its backup', asy
 	await page.evaluate((raw) => {
 		localStorage.clear();
 		localStorage.setItem('bettona-keyframes', raw);
+		// Where the rotation shows: Play does not start for what would not.
+		const layout = { $version: 3, data: { mode: 'kaleidoscope' } };
+		localStorage.setItem('bettona-layout', JSON.stringify(layout));
 	}, legacyKeyframes);
 	await page.reload();
 	await expect(page.getByTestId('timeline-play')).toBeVisible();

@@ -30,6 +30,9 @@ const composition = {
 	fullPalettes: [{ colors: ['#1a1a2e', '#16213e', '#0f3460', '#e94560'] }]
 };
 
+/** Something to play. */
+const WITH_WAVE = { durationSec: 60, layers: { audioBars: true } };
+
 async function seed(page: Page, stores: { animation?: object; kaleidoscope?: object } = {}) {
 	await page.goto('/editor');
 	await expect(page.getByTestId('nav-editor')).toBeVisible();
@@ -54,7 +57,7 @@ const picture = (page: Page) =>
 
 for (const section of ['nav-composition', 'nav-paths']) {
 	test(`leaving Animate pauses playback (${section})`, async ({ page }) => {
-		await seed(page);
+		await seed(page, { animation: WITH_WAVE });
 		await page.getByTestId('nav-animate').click();
 		const play = page.getByTestId('timeline-play');
 		const time = page.getByLabel(/^Current time/);
@@ -75,7 +78,7 @@ for (const section of ['nav-composition', 'nav-paths']) {
 }
 
 test('switching language keeps playing', async ({ page }) => {
-	await seed(page);
+	await seed(page, { animation: WITH_WAVE });
 	await page.getByTestId('nav-animate').click();
 	await page.getByTestId('timeline-play').click();
 	await page.getByTestId('language-switcher').selectOption('it');

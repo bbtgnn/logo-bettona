@@ -101,12 +101,13 @@
 				{hiddenText(hidden)}
 			</span>
 		{/if}
+		<!-- Over the trim handles: at either end of the track they are in the same place. -->
 		{#each kfs as kf (kf.id)}
 			<button
 				type="button"
 				data-testid="kf-{kf.id}"
 				aria-label={m.timeline_keyframe()}
-				class="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border bg-foreground {kf.id ===
+				class="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border bg-foreground {kf.id ===
 				selectedId
 					? 'ring-2 ring-sky-400'
 					: ''} {hidden ? 'opacity-40' : ''}"
