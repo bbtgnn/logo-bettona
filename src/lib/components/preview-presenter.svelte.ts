@@ -2,12 +2,7 @@ import paper from 'paper';
 import { telaPixelSize, telaProportion, telaSvgSize } from '$lib/state/tela.svelte';
 import { setSvgSize } from '$lib/geometry/svg-size';
 import { background as compositionBackground } from '$lib/state/background.svelte';
-import {
-	animationState,
-	audioShows,
-	getExportAudioStream,
-	morphStatus
-} from '$lib/state/animation';
+import { animationState, audioShows, morphStatus } from '$lib/state/animation';
 import { composition } from '$lib/state/composition';
 import { drawableComposition } from '$lib/state/curve-links';
 import {
@@ -31,7 +26,6 @@ import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
 import { layout, layoutPlacement } from '$lib/state/layout.svelte';
 import { renderKaleidoscopeToCanvas, generateKaleidoscopeSVG } from '$lib/geometry/kaleidoscope';
 import { composeTileWithBackground } from '$lib/geometry/kaleidoscope-tile';
-import { exportCanvasAnimation, isAnimationExportSupported } from '$lib/export/canvas-export';
 import { exportStatus } from '$lib/state/export-status.svelte';
 
 // Offscreen square tile rendered as the kaleidoscope source, on screen and for the SVG.
@@ -150,7 +144,6 @@ export function createPreviewPresenter() {
 	let tileCanvas: HTMLCanvasElement | undefined;
 	let currentTile: HTMLCanvasElement | undefined;
 	let kaleidoFrame: number | null = null;
-	let exportProgress = $state(0);
 
 	function baseCanvasSize() {
 		const p = telaProportion();
@@ -250,28 +243,6 @@ export function createPreviewPresenter() {
 		});
 		const svg = generateKaleidoscopeSVG(tileSvg, params, frame);
 		downloadSvg(setSvgSize(svg, telaSvgSize()), 'kaleidoscope.svg');
-	}
-
-	// Records the live canvas to a WebM video for the configured duration/fps, taps the
-	// audio source when one is live, and surfaces 0..1 progress while exportStatus.rendering
-	// gates other controls.
-	async function exportAnimation() {
-		if (!canvasEl || exportStatus.rendering) return;
-		const audio = getExportAudioStream();
-		exportStatus.rendering = true;
-		exportProgress = 0;
-		try {
-			await exportCanvasAnimation({
-				canvas: canvasEl,
-				durationSec: animationState.durationSec,
-				fps: animationState.fps,
-				audioStream: audio?.stream ?? null,
-				onProgress: (p) => (exportProgress = p)
-			});
-		} finally {
-			audio?.dispose();
-			exportStatus.rendering = false;
-		}
 	}
 
 	/** Draws a flat view: the mark, repeated over the tela when the layout is Pattern. */
@@ -457,7 +428,7 @@ export function createPreviewPresenter() {
 			}
 
 			// Paint the palette background behind the rings. pipeline.render() cleared the
-			// scope, so re-add it every render. The WebM export captures this canvas.
+			// scope, so re-add it every render.
 			paintBackground(scope!);
 			scope!.view.update();
 		});
@@ -532,12 +503,7 @@ export function createPreviewPresenter() {
 		attach,
 		exportSvg,
 		exportPng,
-		videoSurface,
-		exportAnimation,
-		get exportProgress() {
-			return exportProgress;
-		},
-		animationExportSupported: isAnimationExportSupported()
+		videoSurface
 	};
 }
 

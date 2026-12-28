@@ -7,7 +7,6 @@ import type { RenderInput } from '$lib/geometry/render-pipeline';
 import { composition, colorMode } from '$lib/state/composition';
 import { setFreeRatio } from '$lib/state/tela.svelte';
 import { background, setBackgroundColor } from '$lib/state/background.svelte';
-import { animationState, setAnimationDurationSec } from '$lib/state/animation';
 import { setLayoutMode } from '$lib/state/layout.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
@@ -138,21 +137,9 @@ describe('PreviewCanvas.svelte', () => {
 		expect(disposeCallCount).toBe(1);
 	});
 
-	it('shows the Export animation button only on the animate surface', async () => {
-		const { rerender } = render(PreviewCanvas);
-		expect(page.getByRole('button', { name: 'Export animation' }).query()).toBeNull();
-
-		await rerender({ view: 'animation' });
-		await expect
-			.element(page.getByRole('button', { name: 'Export animation' }))
-			.toBeInTheDocument();
-	});
-
-	it('export reads the shared animation duration (no separate export-duration field)', async () => {
-		setAnimationDurationSec(7);
-		render(PreviewCanvas);
-		expect(page.getByLabelText('Durata (s)', { exact: true }).query()).toBeNull();
-		expect(animationState.durationSec).toBe(7);
+	it('is only the canvas: every export is in the sidebar', async () => {
+		render(PreviewCanvas, { view: 'animation' });
+		expect(page.getByRole('button').query()).toBeNull();
 	});
 
 	it('paints the composition background rect behind the rings in flat mode', async () => {

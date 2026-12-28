@@ -27,6 +27,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import type { Interp } from '$lib/animation/keyframes';
 	import { draggable } from '$lib/actions/draggable';
+	import { exportStatus } from '$lib/state/export-status.svelte';
 	import type { AnimatableParam } from '$lib/state/animatable-params';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import AnimateParamMenu from './AnimateParamMenu.svelte';
@@ -86,7 +87,7 @@
 	// Elsewhere it is Play, also after a click on a button. Window-level so the timeline
 	// panel owns the shortcut without needing canvas focus.
 	function onKeydown(e: KeyboardEvent) {
-		if (e.key !== ' ' && e.code !== 'Space') return;
+		if ((e.key !== ' ' && e.code !== 'Space') || exportStatus.rendering) return;
 		if (e.defaultPrevented || takesSpace(e.target)) return;
 		e.preventDefault();
 		play();
@@ -219,7 +220,12 @@
 	);
 </script>
 
-<section data-testid="timeline-panel" class="w-full border-t bg-background">
+<!-- Locked while a video is recorded: a pause or another duration would end up in it. -->
+<section
+	data-testid="timeline-panel"
+	inert={exportStatus.rendering}
+	class={['w-full border-t bg-background', exportStatus.rendering && 'opacity-50']}
+>
 	<!-- Both rows wrap: the bar never decides how wide the page is. -->
 	<div class="flex flex-col gap-2 p-3">
 		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">

@@ -537,21 +537,33 @@ let turn: { onFrame: (elapsedMs: number) => void; end: (whole: boolean) => void 
 
 /**
  * Plays one whole turn from the first instant, mark and song, whatever Loop and the length of
- * the song say, and gives every frame of it to `onFrame` once its state is applied. Answers
- * true at the end of the turn, false if something stopped it before; a pause does not. After
- * it nothing plays, and the playhead is where it was.
+ * the song say, and gives every frame of it to `onFrame` once its state is applied. It shows
+ * the first instant at once, and waits there for `getReady`. Answers true at the end of the
+ * turn, false if something stopped it before; a pause does not. After it nothing plays, and
+ * the playhead is where it was.
  */
-export function playTurn(onFrame: (elapsedMs: number) => void): Promise<boolean> {
+export async function playTurn(
+	onFrame: (elapsedMs: number) => void,
+	getReady?: () => Promise<void>
+): Promise<boolean> {
 	const playhead = animationState.progress;
 	stopAnimation();
-	startNewAnimation();
-	return new Promise((resolve) => {
+	let mine: typeof turn = null;
+	const over = new Promise<boolean>((resolve) => {
 		const end = (whole: boolean) => {
 			scrubTo(playhead);
 			resolve(whole);
 		};
-		turn = { onFrame, end };
+		turn = mine = { onFrame, end };
 	});
+	try {
+		if (getReady) await getReady();
+		if (turn === mine) startNewAnimation();
+	} catch (e) {
+		if (turn === mine) stopAnimation();
+		throw e;
+	}
+	return over;
 }
 
 function setElapsed(ms: number): void {

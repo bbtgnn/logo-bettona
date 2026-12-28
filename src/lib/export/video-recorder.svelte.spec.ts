@@ -162,7 +162,6 @@ describe('recordCanvas', () => {
 		await play(recorder, show, 2);
 		recorder.cancel();
 		recorder.cancel();
-		recorder.capture();
 		recorder.pause();
 		recorder.resume();
 		expect(audio.stream.getAudioTracks()[0].readyState).toBe('live');
@@ -176,6 +175,7 @@ describe('recordCanvas', () => {
 		await play(recorder, show, 2);
 		inner()!.stop();
 		await sleep(50);
+		expect(() => recorder.capture()).toThrow();
 		await expect(recorder.finish()).rejects.toThrow();
 	});
 

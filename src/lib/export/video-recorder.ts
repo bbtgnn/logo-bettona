@@ -30,7 +30,7 @@ export function videoBitrate(size: { width: number; height: number }, fps: numbe
 }
 
 export type VideoRecorder = {
-	/** Adds what the canvas shows now, at this moment of the video. */
+	/** Adds what the canvas shows now, at this moment of the video. Throws if it is over. */
 	capture(): void;
 	/** The time until `resume` is not in the video. */
 	pause(): void;
@@ -84,7 +84,10 @@ export async function recordCanvas(options: {
 		track.stop(); // the audio is not ours
 	};
 	const recording: VideoRecorder = {
-		capture: () => source.requestFrame(),
+		capture: () => {
+			if (!isOn()) throw new Error('The recording stopped by itself');
+			source.requestFrame();
+		},
 		pause: () => {
 			if (isOn()) recorder.pause();
 		},

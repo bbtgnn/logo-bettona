@@ -567,6 +567,36 @@ describe('the clock', () => {
 			expect(seen.map(([, progress]) => progress)).toEqual([0, 0.4, 0.4, 0.9]);
 		});
 
+		it('shows the first instant, and waits there until the recorder is ready', async () => {
+			const { playTurn, scrubTo, stopAnimation, at, state } = await turn({ loop: true });
+			scrubTo(0.6);
+			rafCallbacks.length = 0;
+			const seen: number[] = [];
+			let ready!: () => void;
+			const waiting = () => new Promise<void>((resolve) => (ready = resolve));
+			const over = playTurn((ms) => seen.push(ms), waiting);
+			expect(state).toMatchObject({ isPlaying: false, progress: 0 });
+			expect(rafCallbacks).toHaveLength(0);
+			ready();
+			await vi.waitFor(() => expect(state.isPlaying).toBe(true));
+			[0, 0.5, 1].forEach(at);
+			expect(await over).toBe(true);
+			expect(seen).toEqual([0, 500]);
+			expect(state.progress).toBe(0.6);
+
+			// Stopped, or failed, before it was ready.
+			const stopped = playTurn(() => {}, waiting);
+			stopAnimation();
+			ready();
+			expect(await stopped).toBe(false);
+			const failed = playTurn(
+				() => {},
+				() => Promise.reject(new Error('no recorder'))
+			);
+			await expect(failed).rejects.toThrow('no recorder');
+			expect(state).toMatchObject({ isPlaying: false, progress: 0.6 });
+		});
+
 		it('says when it was stopped before, also from its own frame', async () => {
 			const { start, stopAnimation, scrubTo, at, state, seen } = await turn({ loop: true });
 			scrubTo(0.3);
