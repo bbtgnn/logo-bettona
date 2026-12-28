@@ -52,5 +52,5 @@ src/
 - **A text:** in both files of `messages/`, same key, same place. A key nobody uses fails a test.
 - **A saved setting:** a field in its store plus a line in that store's `normalize`. A change of meaning needs a new `version` and a migration.
 - **An animatable setting:** an entry in `kaleidoscope-params.ts` or a builder in `animatable-params.ts`. The timeline shows it by itself.
-- **An audio effect:** a driver in `animation-drivers/`, a line in `LAYER_KIND`, a card in `EffectsSection`.
+- **An audio effect:** a driver in `animation-drivers/`; in `animation.svelte.ts` a line in `LAYER_KIND` and `runtime.registerDriver` (without it the effect does nothing, and nothing says so); what each view shows of it in `poseFor` (presenter); a card in `EffectsSection`.
 - **A test:** beside the file it tests (see [TESTING](TESTING.md)).

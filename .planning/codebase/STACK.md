@@ -19,16 +19,16 @@ Everything but paper.js is a development dependency: the build bundles what the 
 
 ## Commands
 
-| Command             | Does                                      |
-| ------------------- | ----------------------------------------- |
-| `bun run dev`       | the app, with live reload                 |
-| `bun run build`     | the site in `build/`                      |
-| `bun run preview`   | serves `build/` on port 4173              |
-| `bun run check`     | compiles the texts, then checks the types |
-| `bun run test:unit` | vitest, watching; `--run` for once        |
-| `bun run test:e2e`  | Playwright, on the built app              |
-| `bun run lint`      | Prettier and ESLint                       |
-| `bun run format`    | Prettier, on **every** file               |
+| Command             | Does                                                                         |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `bun run dev`       | the app, with live reload                                                    |
+| `bun run build`     | the site in `build/`                                                         |
+| `bun run preview`   | serves the last build on port 4173 (from `.svelte-kit/output`, not `build/`) |
+| `bun run check`     | compiles the texts, then checks the types                                    |
+| `bun run test:unit` | vitest, watching; `--run` for once                                           |
+| `bun run test:e2e`  | Playwright, on the built app                                                 |
+| `bun run lint`      | Prettier and ESLint                                                          |
+| `bun run format`    | Prettier, on **every** file                                                  |
 
 `src/lib/paraglide/` is generated at install, build and check. If texts look missing in the editor, run `bun run paraglide`.
 

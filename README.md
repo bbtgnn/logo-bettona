@@ -64,7 +64,7 @@ un solo "presentatore"               preview-presenter     disegna canvas, PNG, 
 
 - **Lo stato** è fatto di oggetti reattivi, uno per argomento (composizione, libreria, tela, layout, sfondo…). Tutti si salvano con lo stesso strumento, `createPersisted`: versioni, conversione dei salvataggi vecchi con copia di riserva, più schede aperte insieme, cronologia di Annulla.
 - **La geometria** non conosce né la libreria né l'interfaccia: riceve anelli con le loro forme e disegna.
-- **Il tempo** è uno solo, in `animation.svelte.ts`: timeline, effetti, canzone e video seguono lo stesso orologio.
+- **Il tempo** è in `animation.svelte.ts`: un solo orologio per timeline, effetti e fotogrammi del video. La canzone ha un tempo suo: parte, si ferma e ricomincia con l'animazione, ma spostare la testina non la sposta.
 
 ## Dove leggere di più
 

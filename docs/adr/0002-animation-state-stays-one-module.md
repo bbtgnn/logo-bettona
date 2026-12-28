@@ -28,7 +28,7 @@ The decision stands; one of its reasons is gone. `animatedIndices`, `lastRingCou
 
 What couples the core today, read from the code:
 
-- **One clock.** `logicalElapsedMs` and `lastTickNowMs` are written by play, pause, Stop, start over, scrub, a change of duration or Loop, and every `tick`. Playhead, effects and song all follow it.
+- **One clock.** `logicalElapsedMs` and `lastTickNowMs` are written by play, pause, Stop, start over, scrub, a change of duration or Loop, and every `tick`. The playhead, the keyframes, the audio wave and the frames of a video follow it. The song does not: it keeps its own time, and playback only starts it, pauses it or sends it back to its start.
 - **`runtime` and `audioSource`** are switched on and off by the transport, by the effect cards and by the choice of the source, and read at every frame.
 - **`turn`**, the turn played for a video (`playTurn`), starts and ends inside `tick` and Stop, and hands each frame to the recorder.
 

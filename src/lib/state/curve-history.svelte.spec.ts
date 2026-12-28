@@ -39,7 +39,7 @@ function seededRandom(seed: number): () => number {
 	};
 }
 
-/** The tracks that animate something. An empty one is created by just showing a slider. */
+/** The tracks that animate something: one switched off without keyframes does not. */
 const usedTracks = () =>
 	Object.fromEntries(
 		Object.entries(keyframes.tracks).filter(([, t]) => t.enabled || t.keyframes.length > 0)

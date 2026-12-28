@@ -406,8 +406,8 @@ export function createPreviewPresenter() {
 		// keep the two writers from racing (flicker) on shared canvas pixels.
 		$effect(() => {
 			if (showsKaleidoscope()) return;
-			// Canvas pixel size comes from the persisted aspect ratio; the render pipeline
-			// applies this as the paper view size, so changing the ratio reshapes the canvas.
+			// The canvas has the proportions of the tela; the render pipeline applies this as
+			// the paper view size, so changing the format reshapes the canvas.
 			const { width, height } = baseCanvasSize();
 			// The kaleidoscope sizes the canvas itself, behind paper's back: on a hi-DPI screen
 			// paper would keep drawing at half resolution, because its own size did not change.

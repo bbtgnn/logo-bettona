@@ -6,14 +6,14 @@ A client-only SvelteKit app. State lives in reactive objects saved in the browse
 
 ## Layers
 
-| Layer      | Where                                                       | Knows about                                                      |
-| ---------- | ----------------------------------------------------------- | ---------------------------------------------------------------- |
-| Pages      | `src/routes/`                                               | components, state                                                |
-| Components | `src/lib/components/`                                       | state, their own previews                                        |
-| Presenter  | `src/lib/components/preview-presenter.svelte.ts`            | state and geometry: the only place where the two meet for output |
-| Export     | `src/lib/export/`                                           | presenter, animation, recorder                                   |
-| State      | `src/lib/state/`                                            | geometry's pure functions, never components                      |
-| Geometry   | `src/lib/geometry/`, `src/lib/animation/`, `src/lib/color/` | types only: no library, no saved data, no interface              |
+| Layer      | Where                                                       | Uses                                                                       |
+| ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Pages      | `src/routes/`                                               | components, state; Tracciati also imports SVG files itself                 |
+| Components | `src/lib/components/`                                       | state, and geometry for their own previews and limits                      |
+| Presenter  | `src/lib/components/preview-presenter.svelte.ts`            | state and geometry: the canvas and every exported picture come from here   |
+| Export     | `src/lib/export/`                                           | presenter, animation, recorder                                             |
+| State      | `src/lib/state/`                                            | geometry's pure functions, and the list of video formats; never components |
+| Geometry   | `src/lib/geometry/`, `src/lib/animation/`, `src/lib/color/` | types only: no library, no saved data, no interface                        |
 
 ## Saved state
 
@@ -23,7 +23,7 @@ Every store that survives a reload is made by `createPersisted` (`persisted.svel
 - **Writing:** an effect writes on change. `holdWritesWhile` pauses all writes during playback; hidden or closed pages flush.
 - **Order:** `savedAfter` makes `composition` always written after `path-library` ([ADR 0006](../../docs/adr/0006-shapes-live-in-the-library.md)).
 - **Other tabs:** their writes are applied live, except for `bettona-animation`. Data from a newer version stops this tab from saving that store (`savedData.outdated`, shown by `OutdatedTabNotice.svelte`).
-- **Undo:** each store joins `history.svelte.ts`, which compares JSON snapshots. Changes settle into a step after 400 ms or at the end of a drag. `withoutHistory` is for changes the app makes on its own; `suspendHistoryWhile` covers playback and video recording.
+- **Undo:** stores join `history.svelte.ts`, which compares JSON snapshots. Left out: the open cards (`composition-ui`), and in `bettona-animation` the audio source and the song's name. Changes settle into a step after 400 ms or at the end of a drag. `withoutHistory` is for changes the app makes on its own; `suspendHistoryWhile` covers playback and video recording.
 
 ## From state to picture
 
@@ -52,6 +52,8 @@ One clock, in `animation.svelte.ts` ([ADR 0002](../../docs/adr/0002-animation-st
 3. applies every keyframe **Track** at `progress` (`applyKeyframes`), which writes the real settings;
 4. keeps the song inside its region and stops at the end, or hands the frame to the video.
 
+**The song keeps its own time,** on an `<audio>` element. Playback starts it, pauses it and sends it back to the start of its region; moving the playhead leaves it where it is. Demo reads `performance.now()`.
+
 Every slider that can be animated is an `AnimatableParam` with a stable id (`kaleidoscope.scale`, `ring.<id>.morphT`): the same `get`/`set` pair serves slider, keyframes and timeline.
 
 ## Audio
@@ -60,4 +62,4 @@ Every slider that can be animated is an `AnimatableParam` with a stable id (`kal
 
 ## Pages
 
-`/` goes to `/paths`. `/paths` has its own layout; `/editor`, `/composition` and `/animate` share `(app)/+layout.svelte`: sidebar, canvas, and the timeline on `/animate`. `/about` stands alone. Changing language redraws the page (`{#key currentLocale()}`) and keeps the state.
+`/` goes to `/paths`. `/paths` builds its own sidebar and header; `/editor`, `/composition` and `/animate` share `(app)/+layout.svelte`: sidebar, canvas, and the timeline on `/animate`. `/about` stands alone. Changing language redraws the page (`{#key currentLocale()}`) and keeps the state.

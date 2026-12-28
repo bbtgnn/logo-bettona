@@ -144,7 +144,6 @@ describe('TimelineTrack', () => {
 	});
 
 	it('renders In and Out trim handles for the track', async () => {
-		keyframes.setTrackEnabled('trim.param', false);
 		keyframes.setTrackEnabled('trim.param', true);
 		render(TimelineTrack, { param: { ...rotation, id: 'trim.param' } });
 		await expect.element(page.getByTestId('trim-in-trim.param')).toBeInTheDocument();
@@ -153,7 +152,6 @@ describe('TimelineTrack', () => {
 
 	it('dragging the In handle calls setTrackInPoint', async () => {
 		const spy = vi.spyOn(keyframes, 'setTrackInPoint');
-		keyframes.setTrackEnabled('trim.drag', false);
 		keyframes.setTrackEnabled('trim.drag', true);
 		render(TimelineTrack, { param: { ...rotation, id: 'trim.drag' } });
 		const handle = page.getByTestId('trim-in-trim.drag').element() as HTMLElement;
