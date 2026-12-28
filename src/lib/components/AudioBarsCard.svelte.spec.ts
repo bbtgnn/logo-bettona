@@ -88,4 +88,17 @@ describe('AudioBarsCard', () => {
 		await userEvent.click(page.getByLabelText('Animate Audio wave · Crests'));
 		expect(keyframes.tracks['audioBars.waveCrests'].enabled).toBe(true);
 	});
+
+	it('the slider of an animated ring exception writes its keyframe', async () => {
+		composition.rings[1].waveConfig = { crests: 5, amplitudeGain: 0.3, phaseSpeed: 2.2 };
+		const id = `ring.${composition.rings[1].id}.wave.crests`;
+		keyframes.addKeyframe(id, { time: 0, value: 5 });
+		keyframes.setTrackEnabled(id, true);
+		render(AudioBarsCard);
+		await userEvent.click(page.getByRole('button', { name: /^Ring 2/ }));
+		await expect.element(page.getByText('animated')).toBeVisible();
+		await page.getByLabelText('Crests', { exact: true }).fill('7');
+		expect(keyframes.tracks[id].keyframes.map((k) => [k.time, k.value])).toEqual([[0, 7]]);
+		expect(composition.rings[1].waveConfig).toMatchObject({ crests: 7, amplitudeGain: 0.3 });
+	});
 });

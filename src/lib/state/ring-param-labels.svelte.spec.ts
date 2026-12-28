@@ -26,11 +26,11 @@ describe('per-ring parameter labels', () => {
 	});
 
 	it('carry the ring name and the translated parameter name', () => {
-		expect(labelOf('ring.a.morphT')).toBe('Petali · Morph');
+		expect(labelOf('ring.a.morphT')).toBe('Petali · Miscela');
 		expect(labelOf('ring.a.wave.crests')).toBe('Petali · Creste');
 		expect(labelOf('ring.a.wave.amplitudeGain')).toBe('Petali · Intensità');
 		expect(labelOf('ring.a.wave.phaseSpeed')).toBe('Petali · Velocità');
-		expect(labelOf('ring.b.morphT')).toBe('Anello 2 · Morph');
+		expect(labelOf('ring.b.morphT')).toBe('Anello 2 · Miscela');
 	});
 
 	it('of an audio effect start with its name', () => {
@@ -43,9 +43,9 @@ describe('per-ring parameter labels', () => {
 
 	it('follow a rename and a reorder: names move with the ring, positions renumber', () => {
 		reorderRings(0, 1);
-		expect(labelOf('ring.a.morphT')).toBe('Petali · Morph');
-		expect(labelOf('ring.b.morphT')).toBe('Anello 1 · Morph');
+		expect(labelOf('ring.a.morphT')).toBe('Petali · Miscela');
+		expect(labelOf('ring.b.morphT')).toBe('Anello 1 · Miscela');
 		renameRing(1, '  ');
-		expect(labelOf('ring.a.morphT')).toBe('Anello 2 · Morph');
+		expect(labelOf('ring.a.morphT')).toBe('Anello 2 · Miscela');
 	});
 });

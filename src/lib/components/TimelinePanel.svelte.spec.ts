@@ -1,11 +1,25 @@
 import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
+import AudioBarsCard from './AudioBarsCard.svelte';
+import AudioZonesCard from './AudioZonesCard.svelte';
+import MorphCard from './MorphCard.svelte';
 import TimelinePanel from './TimelinePanel.svelte';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { setLayoutMode } from '$lib/state/layout.svelte';
-import { setFollowAudio } from '$lib/state/kaleidoscope.svelte';
-import { animationState, setLayerEnabled, stopAnimation } from '$lib/state/animation';
+import { kaleidoscope, setFollowAudio, setSectors } from '$lib/state/kaleidoscope.svelte';
+import { dismissToast, toasts } from '$lib/state/toasts.svelte';
+import {
+	animationState,
+	removeRing,
+	setAnimationAlternate,
+	setAnimationDurationSec,
+	setLayerEnabled,
+	stopAnimation
+} from '$lib/state/animation';
+import { closeStep, project, ring } from '$lib/state/fixtures/curve-project';
+import { history, withoutHistory } from '$lib/state/history.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 
 describe('TimelinePanel', () => {
@@ -39,9 +53,13 @@ describe('TimelinePanel', () => {
 		await expect.element(page.getByTestId('timeline-body')).toBeInTheDocument();
 	});
 
-	it('shows the empty-state hint when no param is armed', async () => {
+	it('says what to do while nothing moves, and only that no parameter is animated while the audio does', async () => {
 		render(TimelinePanel);
-		await expect.element(page.getByTestId('timeline-empty')).toBeInTheDocument();
+		const empty = page.getByTestId('timeline-empty');
+		await expect.element(empty).toHaveTextContent('Nothing to animate');
+		setLayerEnabled('audioBars', true);
+		await expect.element(empty).toHaveTextContent('No animated parameter.');
+		setLayerEnabled('audioBars', false);
 	});
 
 	it('renders a track row for an armed param', async () => {
@@ -107,7 +125,7 @@ describe('TimelinePanel', () => {
 		keyframes.setTrackEnabled('kaleidoscope.sectors', true);
 		keyframes.addKeyframe('kaleidoscope.sectors', { time: 0.5, value: 10 });
 		render(TimelinePanel);
-		await userEvent.click(page.getByRole('button', { name: 'Graph Editor' }));
+		await userEvent.click(page.getByRole('button', { name: 'Graph', exact: true }));
 		// scale comes first in the registry, but the graph should skip it for the
 		// param that actually has a curve.
 		await expect
@@ -119,10 +137,10 @@ describe('TimelinePanel', () => {
 		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		render(TimelinePanel);
-		await userEvent.click(page.getByRole('button', { name: 'Graph Editor' }));
+		await userEvent.click(page.getByRole('button', { name: 'Graph', exact: true }));
 		await expect.element(page.getByTestId('timeline-graph')).toBeInTheDocument();
 		// The bug: pressing Timeline used to close the panel. It must return to tracks instead.
-		await userEvent.click(page.getByRole('button', { name: 'Timeline', exact: true }));
+		await userEvent.click(page.getByRole('button', { name: 'Tracks', exact: true }));
 		await expect.element(page.getByTestId('timeline-tracks')).toBeInTheDocument();
 		await expect.element(page.getByTestId('timeline-body')).toBeInTheDocument();
 	});
@@ -155,14 +173,6 @@ describe('TimelinePanel', () => {
 		render(TimelinePanel);
 		const play = page.getByRole('button', { name: /Play|Pause/ });
 		await expect.element(play).not.toBeDisabled();
-	});
-
-	it('toggles play on spacebar unconditionally', async () => {
-		animationState.isPlaying = false;
-		render(TimelinePanel);
-		window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-		expect(animationState.isPlaying).toBe(true);
-		stopAnimation(true);
 	});
 
 	it('aligns the track lane with the ruler lane (the "+" button no longer offsets it)', async () => {
@@ -264,19 +274,334 @@ describe('TimelinePanel', () => {
 		await expect.element(page.getByText('1:05:13')).toBeInTheDocument();
 	});
 
-	it('has no fixed end while the audio shows, and has one while the kaleidoscope leaves it out', async () => {
+	it('has the duration and the current time always, and the elapsed time while the audio shows', async () => {
 		setLayerEnabled('audioBars', true);
 		setLayoutMode('kaleidoscope');
 		try {
 			render(TimelinePanel);
-			await expect.element(page.getByTestId('timeline-play')).toBeInTheDocument();
-			expect(page.getByTestId('timeline-duration').query()).toBeNull();
-			setFollowAudio(false);
+			const currentTime = page.getByLabelText('Current time (type to jump)');
+			await expect.element(page.getByTestId('timeline-elapsed')).toBeInTheDocument();
 			await expect.element(page.getByTestId('timeline-duration')).toBeInTheDocument();
+			await expect.element(currentTime).toBeInTheDocument();
+			setFollowAudio(false);
+			await expect.element(page.getByTestId('timeline-elapsed')).not.toBeInTheDocument();
+			await expect.element(page.getByTestId('timeline-duration')).toBeInTheDocument();
+			await expect.element(currentTime).toBeInTheDocument();
 		} finally {
 			setFollowAudio(true);
 			setLayoutMode('single');
 			setLayerEnabled('audioBars', false);
 		}
+	});
+
+	it.each([
+		['Loop', 'timeline-loop', 'loop', true],
+		['Back and forth', 'timeline-alternate', 'alternate', false]
+	] as const)(
+		'%s is a checkbox, and its change one undo step',
+		async (name, testid, key, start) => {
+			project([]);
+			render(TimelinePanel);
+			const box = page.getByTestId(testid);
+			await expect.element(page.getByRole('checkbox', { name, exact: true })).toBeInTheDocument();
+			expect((box.element() as HTMLInputElement).checked).toBe(start);
+			await userEvent.click(box);
+			expect(animationState[key]).toBe(!start);
+			closeStep();
+			expect(history.undo()).toBe(true);
+			flushSync();
+			expect(animationState[key]).toBe(start);
+			expect((box.element() as HTMLInputElement).checked).toBe(start);
+			expect(history.canUndo).toBe(false);
+		}
+	);
+
+	describe('a parameter', () => {
+		const SECTORS = 'kaleidoscope.sectors';
+		const value = () => page.getByTestId('timeline-value-input');
+		const reset = () => {
+			project([]);
+			withoutHistory(() => {
+				setSectors(8);
+				setLayoutMode('kaleidoscope');
+			});
+		};
+		beforeEach(reset);
+		afterEach(() => setLayoutMode('single'));
+
+		async function add(id: string) {
+			await userEvent.click(page.getByTestId('timeline-animate'));
+			await userEvent.click(page.getByTestId('timeline-group-kaleidoscope'));
+			await userEvent.click(page.getByTestId(`timeline-param-${id}`));
+		}
+
+		it('added at the playhead has its keyframe selected, with its value', async () => {
+			animationState.progress = 0.4;
+			render(TimelinePanel);
+			await add(SECTORS);
+			const [kf] = keyframes.tracks[SECTORS].keyframes;
+			expect([kf.time, kf.value]).toEqual([0.4, 8]);
+			await expect.element(page.getByTestId(`kf-${kf.id}`)).toHaveClass(/ring-sky-400/);
+			await expect.element(value()).toHaveValue(8);
+		});
+
+		it('added in the graph view is the one the graph shows', async () => {
+			keyframes.addKeyframe('kaleidoscope.scale', { time: 0, value: 1 });
+			keyframes.setTrackEnabled('kaleidoscope.scale', true);
+			render(TimelinePanel);
+			await userEvent.click(page.getByRole('button', { name: 'Graph', exact: true }));
+			await add(SECTORS);
+			await expect.element(page.getByLabelText('Graph parameter')).toHaveValue(SECTORS);
+		});
+
+		it('takes the value typed for its keyframe, within its limits, in one undo step', async () => {
+			const id = keyframes.addKeyframe(SECTORS, { time: 0, value: 8 });
+			keyframes.setTrackEnabled(SECTORS, true);
+			closeStep();
+			render(TimelinePanel);
+			await userEvent.click(page.getByTestId(`kf-${id}`));
+			await userEvent.fill(value(), '40');
+			await userEvent.keyboard('{Enter}');
+			expect(keyframes.tracks[SECTORS].keyframes[0].value).toBe(24);
+			expect(kaleidoscope.sectors).toBe(24);
+			await expect.element(value()).toHaveValue(24);
+			closeStep();
+			history.undo();
+			flushSync();
+			expect(keyframes.tracks[SECTORS].keyframes[0].value).toBe(8);
+			await userEvent.fill(value(), '11.4');
+			await userEvent.keyboard('{Enter}');
+			expect(keyframes.tracks[SECTORS].keyframes[0].value).toBe(10);
+		});
+
+		it('leaves the timeline with "×", and comes back with Undo', async () => {
+			for (const { id } of toasts.items) dismissToast(id);
+			const id = keyframes.addKeyframe(SECTORS, { time: 0, value: 8 });
+			keyframes.addKeyframe(SECTORS, { time: 1, value: 20 });
+			keyframes.setTrackEnabled(SECTORS, true);
+			closeStep();
+			render(TimelinePanel);
+			await userEvent.click(page.getByTestId(`kf-${id}`));
+			await userEvent.click(page.getByTestId(`track-remove-${SECTORS}`));
+			expect(keyframes.tracks[SECTORS]).toBeUndefined();
+			expect(page.getByTestId('timeline-inspector').query()).toBeNull();
+			expect(document.activeElement).toBe(page.getByTestId('timeline-animate').element());
+			const notice = toasts.items.at(-1)!;
+			expect(notice.message).toBe('Removed from the timeline: Sectors');
+			notice.action!.run();
+			flushSync();
+			expect(keyframes.tracks[SECTORS]).toMatchObject({ enabled: true });
+			expect(keyframes.tracks[SECTORS].keyframes).toHaveLength(2);
+			await expect.element(page.getByTestId(`track-${SECTORS}`)).toBeInTheDocument();
+			dismissToast(notice.id);
+		});
+
+		// The cards have a slider for them, which must not touch the track that goes away.
+		it.each(['ring.a.morphT', 'audioBars.waveAmplitudeGain', 'audioZones.bass'])(
+			'with a stopwatch in the sidebar comes back with Undo too (%s)',
+			async (id) => {
+				project([ring('a', 'builtin-0', 'builtin-1')]);
+				render(MorphCard);
+				render(AudioBarsCard);
+				render(AudioZonesCard);
+				render(TimelinePanel);
+				keyframes.addKeyframe(id, { time: 0, value: 0.2 });
+				keyframes.addKeyframe(id, { time: 1, value: 0.8 });
+				keyframes.setTrackEnabled(id, true);
+				closeStep();
+				await userEvent.click(page.getByTestId(`track-remove-${id}`));
+				expect(keyframes.tracks[id]?.keyframes ?? []).toEqual([]);
+				const notice = toasts.items.at(-1)!;
+				notice.action!.run();
+				flushSync();
+				expect(keyframes.tracks[id]).toMatchObject({ enabled: true });
+				expect(keyframes.tracks[id].keyframes.map((k) => k.value)).toEqual([0.2, 0.8]);
+				dismissToast(notice.id);
+			}
+		);
+
+		it('keeps the value typed for a keyframe when another one is clicked', async () => {
+			const ROTATION = 'kaleidoscope.globalRotation';
+			const a = keyframes.addKeyframe(ROTATION, { time: 0, value: 10 });
+			const b = keyframes.addKeyframe(ROTATION, { time: 1, value: 200 });
+			keyframes.setTrackEnabled(ROTATION, true);
+			render(TimelinePanel);
+			await userEvent.click(page.getByTestId(`kf-${a}`));
+			await userEvent.fill(value(), '45');
+			await userEvent.click(page.getByTestId(`kf-${b}`));
+			await expect.element(value()).toHaveValue(200);
+			expect(keyframes.tracks[ROTATION].keyframes.map((k) => k.value)).toEqual([45, 200]);
+		});
+
+		it('loses a keyframe without losing the focus', async () => {
+			const id = keyframes.addKeyframe(SECTORS, { time: 0, value: 8 });
+			keyframes.setTrackEnabled(SECTORS, true);
+			render(TimelinePanel);
+			await userEvent.click(page.getByTestId(`kf-${id}`));
+			(page.getByRole('button', { name: 'Delete keyframe' }).element() as HTMLElement).focus();
+			await userEvent.keyboard('{Enter}');
+			expect(keyframes.tracks[SECTORS].keyframes).toEqual([]);
+			expect(document.activeElement).toBe(page.getByTestId('timeline-animate').element());
+		});
+
+		it('of a ring that is deleted goes with it, also while selected, and comes back with Undo', async () => {
+			project([ring('a', 'builtin-0', 'builtin-1')], [], ['a']);
+			render(TimelinePanel);
+			const row = page.getByTestId('track-ring.a.morphT');
+			await userEvent.click(row.getByRole('button', { name: 'Keyframe', exact: true }));
+			await expect.element(value()).toBeInTheDocument();
+			removeRing(0);
+			await expect.element(page.getByTestId('timeline-empty')).toBeInTheDocument();
+			expect(page.getByTestId('timeline-inspector').query()).toBeNull();
+			closeStep();
+			history.undo();
+			await expect.element(row).toBeInTheDocument();
+		});
+
+		it('that would not show says why on its track', async () => {
+			keyframes.addKeyframe(SECTORS, { time: 0, value: 8 });
+			keyframes.setTrackEnabled(SECTORS, true);
+			render(TimelinePanel);
+			const reason = page.getByTestId(`track-${SECTORS}`).getByText(/Kaleidoscope layout/);
+			await expect.element(page.getByTestId(`track-${SECTORS}`)).toBeInTheDocument();
+			expect(reason.query()).toBeNull();
+			setLayoutMode('single');
+			await expect.element(reason).toBeInTheDocument();
+		});
+	});
+
+	describe('Play', () => {
+		const SCALE = 'kaleidoscope.scale';
+		const notice = () => page.getByRole('status');
+		const play = () => page.getByTestId('timeline-play');
+		beforeEach(() => {
+			project([]);
+			setLayoutMode('kaleidoscope');
+		});
+		afterEach(() => {
+			stopAnimation(true);
+			setLayoutMode('single');
+			setLayerEnabled('audioBars', false);
+		});
+
+		function moving() {
+			keyframes.addKeyframe(SCALE, { time: 0, value: 1 });
+			keyframes.addKeyframe(SCALE, { time: 1, value: 2 });
+			keyframes.setTrackEnabled(SCALE, true);
+		}
+
+		it('with nothing that moves does not start, and says what to do until something does', async () => {
+			render(TimelinePanel);
+			await expect.element(notice()).toBeInTheDocument();
+			expect(notice().element().textContent!.trim()).toBe('');
+			await userEvent.click(play());
+			expect(animationState.isPlaying).toBe(false);
+			await expect.element(notice()).toHaveTextContent(/^Nothing to animate\./);
+
+			keyframes.addKeyframe(SCALE, { time: 0, value: 1 });
+			keyframes.setTrackEnabled(SCALE, true);
+			await expect.element(notice()).toHaveTextContent(/^A single keyframe does not move/);
+			keyframes.addKeyframe(SCALE, { time: 1, value: 2 });
+			await expect.element(notice()).toHaveTextContent(/^$/);
+			// Gone for good: it answers a Play, it does not comment on the project.
+			keyframes.setTrackEnabled(SCALE, false);
+			flushSync();
+			expect(notice().element().textContent!.trim()).toBe('');
+		});
+
+		it('from the keyboard does the same, also with the timeline closed', async () => {
+			render(TimelinePanel);
+			await userEvent.click(page.getByRole('button', { name: 'Show/hide timeline' }));
+			await userEvent.keyboard(' ');
+			expect(animationState.isPlaying).toBe(false);
+			await expect.element(notice()).toHaveTextContent(/^Nothing to animate\./);
+		});
+
+		it('can always be paused', async () => {
+			moving();
+			render(TimelinePanel);
+			await userEvent.click(play());
+			expect(animationState.isPlaying).toBe(true);
+			keyframes.setTrackEnabled(SCALE, false);
+			await userEvent.click(play());
+			expect(animationState.isPlaying).toBe(false);
+			expect(notice().element().textContent!.trim()).toBe('');
+		});
+
+		it('is what Space does after a click, on a button or on a checkbox', async () => {
+			moving();
+			render(TimelinePanel);
+			await userEvent.click(page.getByRole('button', { name: 'Graph', exact: true }));
+			await userEvent.keyboard(' ');
+			expect(animationState.isPlaying).toBe(true);
+			await userEvent.keyboard(' ');
+			expect(animationState.isPlaying).toBe(false);
+			await userEvent.click(page.getByTestId('timeline-loop'));
+			const { loop } = animationState;
+			await userEvent.keyboard(' ');
+			expect(animationState.isPlaying).toBe(true);
+			expect(animationState.loop).toBe(loop);
+		});
+
+		it('is not what Space does on a button reached from the keyboard, or in a field', async () => {
+			moving();
+			render(TimelinePanel);
+			await userEvent.click(page.getByTestId('timeline-loop'));
+			await userEvent.keyboard('{Tab}');
+			const { alternate } = animationState;
+			await userEvent.keyboard(' ');
+			expect(animationState.alternate).toBe(!alternate);
+			await userEvent.keyboard('{Tab}{Tab} ');
+			await expect.element(page.getByTestId('timeline-graph')).toBeInTheDocument();
+			await userEvent.click(page.getByLabelText('Current time (type to jump)'));
+			await userEvent.keyboard(' ');
+			expect(animationState.isPlaying).toBe(false);
+			setAnimationAlternate(false);
+		});
+
+		it('is not what Space does in the menu of the parameters', async () => {
+			render(TimelinePanel);
+			await userEvent.click(page.getByTestId('timeline-animate'));
+			await userEvent.click(page.getByTestId('timeline-group-kaleidoscope'));
+			await expect.element(page.getByTestId(`timeline-param-${SCALE}`)).toBeInTheDocument();
+			(page.getByTestId(`timeline-param-${SCALE}`).element() as HTMLElement).focus();
+			await userEvent.keyboard(' ');
+			expect(keyframes.tracks[SCALE]?.enabled).toBe(true);
+			expect(animationState.isPlaying).toBe(false);
+			expect(notice().element().textContent!.trim()).toBe('');
+		});
+	});
+
+	describe('the duration', () => {
+		const field = () => page.getByTestId('timeline-duration');
+		beforeEach(() => setAnimationDurationSec(8));
+
+		it('changes when confirmed, not at every key', async () => {
+			render(TimelinePanel);
+			await userEvent.fill(field(), '');
+			expect(animationState.durationSec).toBe(8);
+			await userEvent.type(field(), '12');
+			expect(animationState.durationSec).toBe(8);
+			await userEvent.keyboard('{Enter}');
+			expect(animationState.durationSec).toBe(12);
+		});
+
+		it('comes back when the field is left empty', async () => {
+			render(TimelinePanel);
+			await userEvent.fill(field(), '');
+			await userEvent.tab();
+			expect(animationState.durationSec).toBe(8);
+			await expect.element(field()).toHaveValue(8);
+		});
+
+		it('stays above zero, and the field says so', async () => {
+			render(TimelinePanel);
+			for (const typed of ['-5', '-3']) {
+				await userEvent.fill(field(), typed);
+				await userEvent.keyboard('{Enter}');
+				expect(animationState.durationSec).toBe(0.1);
+				await expect.element(field()).toHaveValue(0.1);
+			}
+		});
 	});
 });

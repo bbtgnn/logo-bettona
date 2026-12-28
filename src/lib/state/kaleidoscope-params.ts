@@ -10,105 +10,103 @@ import {
 	setRepeat
 } from './kaleidoscope.svelte';
 import { KALEIDO_GLOBAL_ROTATION } from './keyframes.svelte';
+import { clampRepeat, clampSectors } from '$lib/geometry/kaleidoscope';
 import { m } from '$lib/paraglide/messages';
 import type { AnimatableParam } from './animatable-params';
 
 // Kaleidoscope params are one registry of the generic animatable shape.
 export type KaleidoParam = AnimatableParam;
 
+// Labels are read lazily, so they follow the current language.
+function kaleidoParam(
+	name: () => string,
+	rest: Omit<KaleidoParam, 'group' | 'label' | 'ownerName' | 'paramName'>
+): KaleidoParam {
+	return {
+		group: 'kaleidoscope',
+		// Without the owner: in Composizione the sliders are already inside its panel.
+		get label() {
+			return name();
+		},
+		get ownerName() {
+			return m.composition_layout_kaleidoscope();
+		},
+		get paramName() {
+			return name();
+		},
+		...rest
+	};
+}
+
 // Single source of truth for every animatable kaleidoscope slider. Order = sidebar order.
 // Booleans (masks, live tile) and the background color are intentionally absent: not animatable.
-// `label` is a getter so it resolves the current locale lazily; the {#key currentLocale()}
-// root re-render makes consumers re-read it on a language switch.
 export const KALEIDO_PARAMS: KaleidoParam[] = [
-	{
+	kaleidoParam(m.editor_kaleido_global_rotation, {
 		id: KALEIDO_GLOBAL_ROTATION,
-		get label() {
-			return m.editor_kaleido_global_rotation();
-		},
 		min: 0,
 		max: 360,
 		step: 1,
 		get: () => kaleidoscope.globalRotation,
 		set: setGlobalRotation
-	},
-	{
+	}),
+	kaleidoParam(m.editor_kaleido_tile_rotation, {
 		id: 'kaleidoscope.tileRotation',
-		get label() {
-			return m.editor_kaleido_tile_rotation();
-		},
 		min: 0,
 		max: 360,
 		step: 1,
 		get: () => kaleidoscope.tileRotation,
 		set: setTileRotation
-	},
-	{
+	}),
+	kaleidoParam(m.editor_kaleido_carpet_rotation, {
 		id: 'kaleidoscope.carpetRotation',
-		get label() {
-			return m.editor_kaleido_carpet_rotation();
-		},
 		min: 0,
 		max: 360,
 		step: 1,
 		get: () => kaleidoscope.carpetRotation,
 		set: setCarpetRotation
-	},
-	{
+	}),
+	kaleidoParam(m.editor_kaleido_scale, {
 		id: 'kaleidoscope.scale',
-		get label() {
-			return m.editor_kaleido_scale();
-		},
 		min: 0.3,
 		max: 3,
 		step: 0.05,
 		get: () => kaleidoscope.scale,
 		set: setScale
-	},
-	{
+	}),
+	kaleidoParam(m.editor_kaleido_offset_distance, {
 		id: 'kaleidoscope.offsetDistance',
-		get label() {
-			return m.editor_kaleido_offset_distance();
-		},
 		min: 0,
 		max: 1,
 		step: 0.01,
 		get: () => kaleidoscope.offsetDistance,
 		set: setOffsetDistance
-	},
-	{
+	}),
+	kaleidoParam(m.editor_kaleido_tile_size, {
 		id: 'kaleidoscope.tileSize',
-		get label() {
-			return m.editor_kaleido_tile_size();
-		},
 		min: 0.1,
 		max: 2,
 		step: 0.05,
 		get: () => kaleidoscope.tileSize,
 		set: setTileSize
-	},
-	{
+	}),
+	kaleidoParam(m.editor_kaleido_sectors, {
 		id: 'kaleidoscope.sectors',
-		get label() {
-			return m.editor_kaleido_sectors();
-		},
 		min: 4,
 		max: 24,
 		step: 2,
 		get: () => kaleidoscope.sectors,
-		set: setSectors
-	},
-	{
+		set: setSectors,
+		snap: clampSectors
+	}),
+	kaleidoParam(m.editor_kaleido_repeat, {
 		id: 'kaleidoscope.repeat',
-		get label() {
-			return m.editor_kaleido_repeat();
-		},
 		min: 1,
 		max: 10,
 		step: 1,
 		get: () => kaleidoscope.repeat,
-		set: setRepeat
-	}
+		set: setRepeat,
+		snap: clampRepeat
+	})
 ];
 
 export const KALEIDO_PARAM_BY_ID: Record<string, KaleidoParam> = Object.fromEntries(

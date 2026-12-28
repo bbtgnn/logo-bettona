@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import type { Snippet } from 'svelte';
+	import AnimatedTag from './AnimatedTag.svelte';
 	import RingConfigShell from './RingConfigShell.svelte';
 
 	type SliderSpec = {
@@ -10,6 +11,8 @@
 		max: number;
 		step: number;
 		value: number;
+		/** Its value comes from the timeline. */
+		animated?: boolean;
 		oninput: (value: number) => void;
 	};
 
@@ -52,7 +55,12 @@
 		{#if hasOverride}
 			{#each sliders as slider (slider.id)}
 				<div class="flex flex-col gap-1">
-					<Label for={slider.id} class="text-xs">{slider.label}</Label>
+					<div class="flex items-center gap-2">
+						<Label for={slider.id} class="text-xs">{slider.label}</Label>
+						{#if slider.animated}
+							<AnimatedTag />
+						{/if}
+					</div>
 					<input
 						id={slider.id}
 						type="range"

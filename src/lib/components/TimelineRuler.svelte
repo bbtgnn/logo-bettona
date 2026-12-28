@@ -4,6 +4,7 @@
 		timeFromX,
 		xFromTime,
 		formatSeconds,
+		rulerMarks,
 		snapProgressToFps
 	} from '$lib/animation/timeline-geometry';
 	import { draggable } from '$lib/actions/draggable';
@@ -16,14 +17,7 @@
 	// the timeline widens the ruler, lifting spacing back over the threshold.
 	const MIN_FRAME_PX = 6;
 
-	// One tick + label per integer second across the duration (always include the end).
-	const secondMarks = $derived.by(() => {
-		const dur = Math.max(0.1, animationState.durationSec);
-		const marks: number[] = [];
-		for (let s = 0; s <= Math.floor(dur); s++) marks.push(s);
-		if (marks[marks.length - 1] !== dur) marks.push(dur);
-		return marks;
-	});
+	const secondMarks = $derived(rulerMarks(Math.max(0.1, animationState.durationSec), rulerWidth));
 
 	// Total frames spanning the duration; a minor tick sits at each frame boundary.
 	const totalFrames = $derived(

@@ -78,9 +78,9 @@ describe('animation controller', () => {
 		expect(requestAnimationFrameMock).toHaveBeenCalled();
 	});
 
-	it('defaults to kaleidoscope layer on, others off', async () => {
+	it('defaults to the morph on and the audio effects off', async () => {
 		const animation = await import('./animation');
-		expect(animation.animationState.layers.kaleidoscope).toBe(true);
+		expect(animation.animationState.layers.morph).toBe(true);
 		expect(animation.animationState.layers.audioBars).toBe(false);
 		expect(animation.animationState.layers.audioZones).toBe(false);
 		expect(animation.animationState.layers.dataSeries).toBe(false);
@@ -90,10 +90,10 @@ describe('animation controller', () => {
 		const animation = await import('./animation');
 		animation.setLayerEnabled('audioBars', true);
 		expect(animation.animationState.layers.audioBars).toBe(true);
-		expect(animation.animationState.layers.kaleidoscope).toBe(true);
+		expect(animation.animationState.layers.morph).toBe(true);
 		animation.setLayerEnabled('audioBars', false);
 		expect(animation.animationState.layers.audioBars).toBe(false);
-		expect(animation.animationState.layers.kaleidoscope).toBe(true);
+		expect(animation.animationState.layers.morph).toBe(true);
 	});
 
 	it('pauses when togglePlay is invoked while playing', async () => {
@@ -266,6 +266,7 @@ describe('animation runtime integration', () => {
 		const { requestAnimationFrameMock, cancelAnimationFrameMock } = installRafMock();
 		const animation = await import('./animation');
 		// no driver layer enabled; default durationSec = 3
+		animation.setAnimationLoop(false);
 		animation.togglePlay();
 		flushNextAnimationFrame(0);
 		flushNextAnimationFrame(1000);
@@ -299,6 +300,194 @@ describe('animation runtime integration', () => {
 		void requestAnimationFrameMock;
 		void cancelAnimationFrameMock;
 		vi.unstubAllGlobals();
+	});
+});
+
+describe('the clock', () => {
+	beforeEach(() => {
+		vi.resetModules();
+		rafCallbacks.length = 0;
+		installRafMock();
+		mockComposition.rings = [];
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	/** One second long; every frame is given in seconds. */
+	async function clock(set: { loop: boolean; alternate?: boolean; audio?: boolean }) {
+		const animation = await import('./animation');
+		animation.setAnimationDurationSec(1);
+		animation.setAnimationLoop(set.loop);
+		animation.setAnimationAlternate(set.alternate ?? false);
+		animation.setLayerEnabled('audioBars', set.audio ?? false);
+		const state = animation.animationState;
+		const at = (sec: number) => {
+			flushNextAnimationFrame(sec * 1000);
+			return Number(state.progress.toFixed(3));
+		};
+		return { ...animation, state, at };
+	}
+
+	it('starts new projects with Loop on and the return trip off', async () => {
+		const { animationState } = await import('./animation');
+		expect(animationState).toMatchObject({ loop: true, alternate: false });
+	});
+
+	it('without Loop the return trip goes and comes back once, also while the audio goes on', async () => {
+		const { togglePlay, at, state } = await clock({ loop: false, alternate: true, audio: true });
+		togglePlay();
+		at(0);
+		expect([0.5, 1, 1.5, 2, 2.5].map(at)).toEqual([0.5, 1, 0.5, 0, 0]);
+		expect(state.isPlaying).toBe(true);
+	});
+
+	it('the return trip ends exactly at the start', async () => {
+		const { togglePlay, at, state } = await clock({ loop: false, alternate: true });
+		togglePlay();
+		at(0);
+		at(1.9);
+		at(2.04);
+		expect(state).toMatchObject({ isPlaying: false, progress: 0 });
+	});
+
+	it('turning Loop off lets the current turn finish', async () => {
+		const { togglePlay, setAnimationLoop, at, state } = await clock({ loop: true });
+		togglePlay();
+		at(0);
+		expect(at(2.3)).toBe(0.3);
+		setAnimationLoop(false);
+		expect(state.progress).toBeCloseTo(0.3, 5);
+		expect(at(2.8)).toBe(0.8);
+		expect(state.isPlaying).toBe(true);
+		expect(at(3.1)).toBe(1);
+		expect(state.isPlaying).toBe(false);
+	});
+
+	it('turning Loop on past the end starts over', async () => {
+		const { togglePlay, setAnimationLoop, at } = await clock({ loop: false, audio: true });
+		togglePlay();
+		at(0);
+		expect(at(2.3)).toBe(1);
+		setAnimationLoop(true);
+		expect(at(2.4)).toBe(0.1);
+	});
+
+	it('the return trip goes on or off from where the playhead is', async () => {
+		const { togglePlay, setAnimationAlternate, at } = await clock({ loop: true });
+		togglePlay();
+		at(0);
+		expect(at(1.4)).toBe(0.4);
+		setAnimationAlternate(true);
+		expect(at(1.5)).toBe(0.5);
+		expect(at(2.2)).toBe(0.8);
+		setAnimationAlternate(false);
+		expect(at(2.3)).toBe(0.9);
+	});
+
+	it('Play starts from the playhead, and from 0 when it is at the end', async () => {
+		const { togglePlay, scrubTo, stopAnimation, at } = await clock({ loop: false });
+		scrubTo(0.7);
+		togglePlay();
+		expect(at(0)).toBe(0.7);
+		expect(at(0.2)).toBe(0.9);
+		expect(at(0.5)).toBe(1);
+		togglePlay();
+		expect(at(1)).toBe(0);
+		stopAnimation();
+		rafCallbacks.length = 0;
+		togglePlay();
+		expect(at(2)).toBe(0);
+	});
+
+	it('goes on from where the playhead was moved, in pause and while playing', async () => {
+		const { togglePlay, scrubTo, at } = await clock({ loop: false });
+		togglePlay();
+		at(0);
+		at(0.1);
+		togglePlay();
+		scrubTo(0.6);
+		rafCallbacks.length = 0;
+		togglePlay();
+		expect(at(5)).toBe(0.6);
+		expect(at(5.1)).toBe(0.7);
+		scrubTo(0.2);
+		expect(at(5.2)).toBe(0.3);
+	});
+
+	it('from a pause with the playhead moved to the end, starts over', async () => {
+		for (const loop of [false, true]) {
+			const { togglePlay, scrubTo, stopAnimation, at, state } = await clock({ loop });
+			togglePlay();
+			at(0);
+			at(0.3);
+			togglePlay();
+			scrubTo(1);
+			rafCallbacks.length = 0;
+			togglePlay();
+			expect(at(5)).toBe(0);
+			expect(at(5.4)).toBe(0.4);
+			expect(state.isPlaying).toBe(true);
+			stopAnimation();
+			rafCallbacks.length = 0;
+		}
+	});
+
+	// Undo puts the settings back by itself, without the functions that change them.
+	it.each([
+		['Loop', { loop: true }, 2.3, 0.3, { loop: false }],
+		['the return trip', { loop: true, alternate: true }, 1.3, 0.7, { alternate: false }],
+		['the duration', { loop: false }, 0.4, 0.4, { durationSec: 0.2 }]
+	])(
+		'from a pause goes on from the playhead after an undo of %s',
+		async (_, set, sec, at0, undone) => {
+			const { togglePlay, at, state } = await clock(set);
+			togglePlay();
+			at(0);
+			expect(at(sec)).toBe(at0);
+			togglePlay();
+			Object.assign(state, undone);
+			rafCallbacks.length = 0;
+			togglePlay();
+			expect(at(5)).toBe(at0);
+			expect(state.isPlaying).toBe(true);
+		}
+	);
+
+	it('from a pause on the way back goes on back', async () => {
+		const { togglePlay, at } = await clock({ loop: false, alternate: true });
+		togglePlay();
+		at(0);
+		expect(at(1.4)).toBe(0.6);
+		togglePlay();
+		rafCallbacks.length = 0;
+		togglePlay();
+		expect(at(5)).toBe(0.6);
+		expect(at(5.1)).toBe(0.5);
+	});
+
+	it('Stop, and a new duration in pause, show the first instant', async () => {
+		const { togglePlay, stopAnimation, setAnimationDurationSec, at, state } = await clock({
+			loop: false
+		});
+		const { keyframes, KALEIDO_GLOBAL_ROTATION: ROT } = await import('./keyframes.svelte');
+		const { kaleidoscope } = await import('./kaleidoscope.svelte');
+		keyframes.addKeyframe(ROT, { time: 0, value: 10 });
+		keyframes.addKeyframe(ROT, { time: 1, value: 110 });
+		keyframes.setTrackEnabled(ROT, true);
+		const half = () => {
+			rafCallbacks.length = 0;
+			togglePlay();
+			at(0);
+			at(0.5);
+			expect(kaleidoscope.globalRotation).toBeCloseTo(60, 4);
+		};
+		half();
+		stopAnimation();
+		expect([state.progress, kaleidoscope.globalRotation]).toEqual([0, 10]);
+		half();
+		togglePlay();
+		setAnimationDurationSec(2);
+		expect(state).toMatchObject({ progress: 0, isPlaying: false, isPaused: true });
+		expect(kaleidoscope.globalRotation).toBe(10);
 	});
 });
 
@@ -392,27 +581,6 @@ describe('kaleidoscope keyframe application', () => {
 		expect(keyframes.sampleParam(SCALE, 0.5)).toBeCloseTo(2, 5);
 		// ...and the sampled value was applied to the live kaleidoscope param.
 		expect(kaleidoscope.scale).toBeCloseTo(2, 5);
-	});
-
-	// The kaleidoscope layer gates its own keyframe application: off → params hold
-	// their static slider value; on → they sample again.
-	it('layers.kaleidoscope=false skips kaleidoscope keyframe application', async () => {
-		const animation = await import('./animation');
-		const { keyframes } = await import('./keyframes.svelte');
-		const { kaleidoscope, setGlobalRotation } = await import('./kaleidoscope.svelte');
-		const ROT = 'kaleidoscope.globalRotation';
-		setGlobalRotation(42);
-		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
-		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
-		keyframes.setTrackEnabled(ROT, true);
-
-		animation.setLayerEnabled('kaleidoscope', false);
-		animation.applyKeyframes(0.5);
-		expect(kaleidoscope.globalRotation).toBe(42); // gated → static value stands
-
-		animation.setLayerEnabled('kaleidoscope', true);
-		animation.applyKeyframes(0.5);
-		expect(kaleidoscope.globalRotation).toBeCloseTo(180, 4);
 	});
 
 	// applyKeyframes now walks every registry, not just the kaleidoscope one: an

@@ -184,12 +184,12 @@ test('an arrival shape made with the morph off: undo takes back everything', asy
 	await page.getByTestId('effect-advanced-morph').click();
 	await expect(item.getByRole('button', { name: 'Rimuovi forma di arrivo' })).toBeVisible();
 	await expect(toggle(page, 'morph')).toBeChecked();
-	await expect(page.getByTestId('timeline-panel').getByTitle('Petali · Morph')).toBeVisible();
+	await expect(page.getByTestId('timeline-panel').getByTitle('Petali · Miscela')).toBeVisible();
 
 	await page.getByTestId('history-undo').click();
 	await expect(item).toHaveCount(0);
 	await expect(toggle(page, 'morph')).not.toBeChecked();
-	await expect(page.getByTestId('timeline-panel').getByTitle('Petali · Morph')).toHaveCount(0);
+	await expect(page.getByTestId('timeline-panel').getByTitle('Petali · Miscela')).toHaveCount(0);
 
 	await page.getByTestId('history-redo').click();
 	await expect(item).toBeVisible();

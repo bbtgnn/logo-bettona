@@ -33,6 +33,8 @@
 
 	// What the designer is typing, kept apart from the value until it is committed.
 	let draft = $state<string | null>(null);
+	// Whom it is typed for: the field can pass to another value before it is left.
+	let report: ((value: number) => void) | null = null;
 	// Float noise from steps (0.30000000000000004) is dropped; the stored value is not rounded.
 	const shown = $derived(draft ?? String(Number(value.toPrecision(12))));
 
@@ -40,7 +42,12 @@
 		if (draft === null) return;
 		const next = draft.trim() === '' ? Number.NaN : Number(draft);
 		draft = null;
-		if (Number.isFinite(next)) onchange(next);
+		if (Number.isFinite(next)) report?.(next);
+	}
+
+	function oninput(e: Event) {
+		if (draft === null) report = onchange;
+		draft = (e.target as HTMLInputElement).value;
 	}
 
 	function onkeydown(e: KeyboardEvent) {
@@ -64,7 +71,7 @@
 			type="number"
 			{step}
 			value={shown}
-			oninput={(e) => (draft = (e.target as HTMLInputElement).value)}
+			{oninput}
 			onblur={commit}
 			{onkeydown}
 			class="h-7 w-20 text-xs"

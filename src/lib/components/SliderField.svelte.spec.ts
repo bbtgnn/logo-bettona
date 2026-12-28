@@ -55,6 +55,20 @@ describe('SliderField', () => {
 		expect(onchange).toHaveBeenCalledExactlyOnceWith(40);
 	});
 
+	it('reports what was typed to whom it was typed for, when another value takes the field', async () => {
+		const [first, second] = [vi.fn(), vi.fn()];
+		const { rerender } = await render(SliderField, props(first));
+		await userEvent.clear(input());
+		await userEvent.type(input(), '40');
+		await rerender(props(second));
+		await userEvent.tab();
+		expect(first).toHaveBeenCalledExactlyOnceWith(40);
+		expect(second).not.toHaveBeenCalled();
+		await userEvent.fill(input(), '12');
+		await userEvent.tab();
+		expect(second).toHaveBeenCalledExactlyOnceWith(12);
+	});
+
 	it('an empty field reports nothing, and shows the value again', async () => {
 		const onchange = vi.fn();
 		render(SliderField, props(onchange));

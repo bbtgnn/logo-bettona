@@ -206,7 +206,7 @@ describe('MorphCard', () => {
 		render(MorphCard);
 		await blend('Petals').fill('0.4');
 		expect(composition.rings[0].morphT).toBe(0.4);
-		expect(keyframes.tracks['ring.a.morphT'].keyframes).toHaveLength(0);
+		expect(keyframes.tracks['ring.a.morphT']).toBeUndefined();
 	});
 
 	it('after a reorder Blend moves the ring its row is named after', async () => {

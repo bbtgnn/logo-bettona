@@ -7,6 +7,7 @@ import {
 	morphStatus,
 	scrubTo,
 	setAnimationDurationSec,
+	setAnimationLoop,
 	setCombineMorph,
 	setLayerEnabled,
 	stopAnimation,
@@ -115,7 +116,10 @@ describe('Stop', () => {
 
 describe('the end of the timeline', () => {
 	const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-	beforeEach(() => setAnimationDurationSec(0.4));
+	beforeEach(() => {
+		setAnimationLoop(false);
+		setAnimationDurationSec(0.4);
+	});
 	afterEach(() => setAnimationDurationSec(3));
 
 	it('starts over, then comes, when the last audio effect goes off past it', async () => {

@@ -4,7 +4,10 @@ import { render } from 'vitest-browser-svelte';
 import TimelineTrack from './TimelineTrack.svelte';
 import { keyframes, KALEIDO_GLOBAL_ROTATION as ROT } from '$lib/state/keyframes.svelte';
 import { animationState } from '$lib/state/animation';
+import { KALEIDO_PARAM_BY_ID } from '$lib/state/kaleidoscope-params';
 import { kaleidoscope, setGlobalRotation } from '$lib/state/kaleidoscope.svelte';
+
+const rotation = KALEIDO_PARAM_BY_ID[ROT];
 
 function reset() {
 	keyframes.ensureTrack(ROT);
@@ -21,10 +24,7 @@ describe('TimelineTrack', () => {
 	it('shows the owner and the parameter on separate lines, so a long name never hides the parameter', async () => {
 		const ownerName = 'Petali esterni della corona';
 		render(TimelineTrack, {
-			paramId: ROT,
-			label: `${ownerName} · Morph`,
-			ownerName,
-			paramName: 'Morph'
+			param: { ...rotation, label: `${ownerName} · Morph`, ownerName, paramName: 'Morph' }
 		});
 		await expect.element(page.getByText('Morph', { exact: true })).toBeInTheDocument();
 		await expect.element(page.getByText(ownerName, { exact: true })).toBeInTheDocument();
@@ -33,13 +33,13 @@ describe('TimelineTrack', () => {
 
 	it('renders a diamond per keyframe', async () => {
 		const id = keyframes.addKeyframe(ROT, { time: 0.5, value: 10 });
-		render(TimelineTrack, { paramId: ROT, label: 'Rotazione' });
+		render(TimelineTrack, { param: rotation });
 		await expect.element(page.getByTestId(`kf-${id}`)).toBeInTheDocument();
 	});
 
 	it('adds a keyframe at the playhead via the "Add keyframe" button', async () => {
 		animationState.progress = 0.4;
-		render(TimelineTrack, { paramId: ROT, label: 'Rotazione' });
+		render(TimelineTrack, { param: rotation });
 		await userEvent.click(page.getByRole('button', { name: 'Add keyframe' }));
 		expect(keyframes.tracks[ROT].keyframes).toHaveLength(1);
 		expect(keyframes.tracks[ROT].keyframes[0].time).toBeCloseTo(0.4, 6);
@@ -47,7 +47,7 @@ describe('TimelineTrack', () => {
 
 	it('marks the selected diamond with a blue ring', async () => {
 		const id = keyframes.addKeyframe(ROT, { time: 0.5, value: 10 });
-		render(TimelineTrack, { paramId: ROT, label: 'Rotazione', selectedId: id });
+		render(TimelineTrack, { param: rotation, selectedId: id });
 		const diamond = page.getByTestId(`kf-${id}`).element() as HTMLElement;
 		expect(diamond.className).toContain('ring-sky-400');
 	});
@@ -55,7 +55,7 @@ describe('TimelineTrack', () => {
 	it('shows the selected keyframe time in seconds', async () => {
 		animationState.durationSec = 4;
 		const id = keyframes.addKeyframe(ROT, { time: 0.5, value: 10 }); // 0.5 * 4 = 2s
-		render(TimelineTrack, { paramId: ROT, label: 'Rotazione', selectedId: id });
+		render(TimelineTrack, { param: rotation, selectedId: id });
 		await expect.element(page.getByTestId('kf-time')).toHaveTextContent('2s');
 	});
 
@@ -63,8 +63,7 @@ describe('TimelineTrack', () => {
 		const id = keyframes.addKeyframe(ROT, { time: 0.5, value: 10 });
 		let picked: string | null = null;
 		render(TimelineTrack, {
-			paramId: ROT,
-			label: 'Rotazione',
+			param: rotation,
 			onselect: (kid: string | null) => (picked = kid)
 		});
 		await userEvent.click(page.getByTestId(`kf-${id}`));
@@ -72,7 +71,7 @@ describe('TimelineTrack', () => {
 	});
 
 	it('adds a keyframe on double-click of the empty row', async () => {
-		render(TimelineTrack, { paramId: ROT, label: 'Rotazione' });
+		render(TimelineTrack, { param: rotation });
 		const row = page.getByTestId(`track-${ROT}`).element() as HTMLElement;
 		const rect = row.getBoundingClientRect();
 		row.dispatchEvent(
@@ -84,21 +83,70 @@ describe('TimelineTrack', () => {
 
 	it('refreshes the paused preview when adding a keyframe on an enabled track', async () => {
 		keyframes.setTrackEnabled(ROT, true);
+		keyframes.addKeyframe(ROT, { time: 0, value: 20 });
 		setGlobalRotation(99);
-		render(TimelineTrack, { paramId: ROT, label: 'Rotazione' });
+		render(TimelineTrack, { param: rotation });
 		const row = page.getByTestId(`track-${ROT}`).element() as HTMLElement;
 		const rect = row.getBoundingClientRect();
 		row.dispatchEvent(
 			new MouseEvent('dblclick', { bubbles: true, clientX: rect.left + rect.width / 2 })
 		);
-		// Single keyframe (value 0) now drives the param everywhere → preview updates from 99.
-		expect(kaleidoscope.globalRotation).toBe(0);
+		// The track drives the param again → the preview leaves 99.
+		expect(kaleidoscope.globalRotation).toBe(20);
+	});
+
+	it('"+" and double click take the value of the curve there, and never double a keyframe', async () => {
+		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
+		keyframes.addKeyframe(ROT, { time: 1, value: 200 });
+		const onselect = vi.fn();
+		render(TimelineTrack, { param: rotation, onselect });
+		await userEvent.click(page.getByRole('button', { name: 'Add keyframe' }));
+		expect(keyframes.tracks[ROT].keyframes).toHaveLength(2);
+		expect(onselect).toHaveBeenLastCalledWith(keyframes.tracks[ROT].keyframes[0].id);
+
+		const row = page.getByTestId(`track-${ROT}`).element() as HTMLElement;
+		const rect = row.getBoundingClientRect();
+		row.dispatchEvent(
+			new MouseEvent('dblclick', { bubbles: true, clientX: rect.left + rect.width / 2 })
+		);
+		const [, middle] = keyframes.tracks[ROT].keyframes;
+		expect(middle.value).toBeCloseTo(200 * middle.time, 6);
+		expect(onselect).toHaveBeenLastCalledWith(middle.id);
+	});
+
+	it('a double click on a keyframe, or on a trim handle, adds nothing', async () => {
+		const id = keyframes.addKeyframe(ROT, { time: 0.2, value: 10 });
+		render(TimelineTrack, { param: rotation });
+		for (const testid of [`kf-${id}`, `trim-in-${ROT}`]) {
+			const { left, right } = page.getByTestId(testid).element().getBoundingClientRect();
+			const clientX = (left + right) / 2 + 4;
+			const event = new MouseEvent('dblclick', { bubbles: true, clientX });
+			page.getByTestId(testid).element().dispatchEvent(event);
+		}
+		expect(keyframes.tracks[ROT].keyframes.map((k) => k.id)).toEqual([id]);
+	});
+
+	it('is removed with its button, which says of what', async () => {
+		const onremove = vi.fn();
+		render(TimelineTrack, { param: rotation, onremove });
+		const remove = page.getByTestId(`track-remove-${ROT}`);
+		await expect.element(remove).toHaveAccessibleName(/^Remove from the timeline.*Global rotation/);
+		await userEvent.click(remove);
+		expect(onremove).toHaveBeenCalledOnce();
+	});
+
+	it('says why what it animates does not show', async () => {
+		const { rerender } = await render(TimelineTrack, { param: rotation, hidden: 'layout' });
+		const reason = page.getByText('only with the Kaleidoscope layout');
+		await expect.element(reason).toBeInTheDocument();
+		await rerender({ param: rotation, hidden: null });
+		await expect.element(reason).not.toBeInTheDocument();
 	});
 
 	it('renders In and Out trim handles for the track', async () => {
 		keyframes.ensureTrack('trim.param');
 		keyframes.setTrackEnabled('trim.param', true);
-		render(TimelineTrack, { paramId: 'trim.param', label: 'Trim' });
+		render(TimelineTrack, { param: { ...rotation, id: 'trim.param' } });
 		await expect.element(page.getByTestId('trim-in-trim.param')).toBeInTheDocument();
 		await expect.element(page.getByTestId('trim-out-trim.param')).toBeInTheDocument();
 	});
@@ -107,7 +155,7 @@ describe('TimelineTrack', () => {
 		const spy = vi.spyOn(keyframes, 'setTrackInPoint');
 		keyframes.ensureTrack('trim.drag');
 		keyframes.setTrackEnabled('trim.drag', true);
-		render(TimelineTrack, { paramId: 'trim.drag', label: 'Trim' });
+		render(TimelineTrack, { param: { ...rotation, id: 'trim.drag' } });
 		const handle = page.getByTestId('trim-in-trim.drag').element() as HTMLElement;
 		handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 10 }));
 		handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 40 }));

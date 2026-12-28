@@ -9,7 +9,10 @@ import {
 	leaveAnimation,
 	loadAudioFile,
 	pauseAnimation,
+	playProblem,
 	removeRing,
+	scrubTo,
+	setAnimationAlternate,
 	setAnimationDurationSec,
 	setAnimationLoop,
 	setAudioSource,
@@ -47,6 +50,7 @@ afterEach(async () => {
 	setLayerEnabled('audioZones', false);
 	setAnimationDurationSec(3);
 	setAnimationLoop(false);
+	setAnimationAlternate(false);
 	composition.rings = [];
 	flushSync();
 });
@@ -60,6 +64,13 @@ async function playingSong() {
 	pause.mockClear();
 	stop.mockClear();
 }
+
+it('a loaded song is something to play, also with nothing that moves', async () => {
+	await setAudioSource('file');
+	expect(playProblem()).toBe('nothing');
+	await loadAudioFile(song());
+	expect(playProblem()).toBeNull();
+});
 
 describe('one Play', () => {
 	it('Play, Pausa and Stop drive the song', async () => {
@@ -110,6 +121,20 @@ describe('one Play', () => {
 			expect(animationState.isPlaying).toBe(playback === 'playing');
 		}
 	);
+
+	it('Loop, the return trip and the playhead leave the song alone', async () => {
+		await playingSong();
+		const seek = vi.spyOn(audioSource, 'seek');
+		setAnimationLoop(true);
+		setAnimationAlternate(true);
+		scrubTo(0.5);
+		setAnimationLoop(false);
+		flushSync();
+		expect(seek).not.toHaveBeenCalled();
+		expect(pause).not.toHaveBeenCalled();
+		expect(stop).not.toHaveBeenCalled();
+		expect(animationState.isPlaying).toBe(true);
+	});
 
 	it('Play starts from the point chosen on the waveform', async () => {
 		await setAudioSource('file');

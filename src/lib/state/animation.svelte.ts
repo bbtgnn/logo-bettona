@@ -43,26 +43,26 @@ import {
 	buildAudioZonesParams,
 	buildRingWaveParams,
 	buildRingMorphParams,
-	type AnimatableParam
+	PARAM_GROUPS,
+	type AnimatableParam,
+	type ParamGroup
 } from './animatable-params';
 import { m } from '$lib/paraglide/messages';
 
-export type AnimationLayer = 'morph' | 'audioBars' | 'audioZones' | 'dataSeries' | 'kaleidoscope';
+export type AnimationLayer = 'morph' | 'audioBars' | 'audioZones' | 'dataSeries';
 export type AnimationLayers = Record<AnimationLayer, boolean>;
 
-// What each layer IS — the single source for the three behaviours that used to be
-// scattered string special-cases across setLayerEnabled / syncActiveDrivers / applyKeyframes:
+// What each layer IS — the single source for the behaviours that used to be scattered
+// string special-cases across setLayerEnabled / syncActiveDrivers:
 //  - 'driver' → registers + activates a runtime driver (today: the effects that follow the audio)
 //  - 'drawn'  → not a driver; its flag only decides what is drawn (see morphStatus)
-//  - 'gate'   → not a driver; its flag gates whether its `<layer>.*` keyframe params apply
 //  - 'inert'  → placeholder, never runs (dataSeries — the UI shows it as unavailable)
-export type LayerKind = 'driver' | 'drawn' | 'gate' | 'inert';
+export type LayerKind = 'driver' | 'drawn' | 'inert';
 
 const LAYER_KIND: Record<AnimationLayer, LayerKind> = {
 	morph: 'drawn',
 	audioBars: 'driver',
 	audioZones: 'driver',
-	kaleidoscope: 'gate',
 	dataSeries: 'inert'
 };
 
@@ -70,7 +70,6 @@ const ALL_LAYERS = Object.keys(LAYER_KIND) as AnimationLayer[];
 // Driver layers are the only ones the runtime activates. The cast is sound: a
 // 'driver'-kind layer is by construction a runtime AnimationDriverType.
 const DRIVER_LAYERS = ALL_LAYERS.filter((l) => LAYER_KIND[l] === 'driver') as AnimationDriverType[];
-const GATE_LAYERS = ALL_LAYERS.filter((l) => LAYER_KIND[l] === 'gate');
 
 // Narrowing predicate: a 'driver'-kind layer is a runtime AnimationDriverType, so
 // guarding on this lets `runtime.setActive(layer, …)` type-check without a cast.
@@ -272,7 +271,7 @@ function cleanupCurrentAnimation() {
 }
 
 // Mirror the runtime's active set onto the current layer flags. Only driver layers
-// are activated; gate (kaleidoscope) and inert (dataSeries) layers never are.
+// are activated; drawn (morph) and inert (dataSeries) layers never are.
 function syncActiveDrivers(): void {
 	for (const l of DRIVER_LAYERS) runtime.setActive(l, animationState.layers[l]);
 }
@@ -283,11 +282,12 @@ function stopInternal(resetProgress = true) {
 	for (const l of DRIVER_LAYERS) runtime.setActive(l, false);
 	if (resetProgress) {
 		resetMorphT();
+		// Not `scrubTo`: its `withoutHistory`, inside the one of Stop, would record this reset.
 		animationState.progress = 0;
+		applyKeyframes(0);
 	}
 	lastTickNowMs = null;
-	logicalElapsedMs = 0;
-	animationState.elapsedMs = 0;
+	setElapsed(0);
 	animationState.isPlaying = false;
 	animationState.isPaused = false;
 }
@@ -358,13 +358,7 @@ export function getAudioZonesParams(): AnimatableParam[] {
 
 /** The morph blend of a ring, for its slider; null while it has no arrival shape. */
 export function getRingMorphParam(index: number): AnimatableParam | null {
-	const id = `ring.${composition.rings[index]?.id}.morphT`;
-	const params = buildRingMorphParams(composition.rings, {
-		setMorphT: setRingMorphT,
-		ringLabel,
-		labels: { morph: m.animate_morph_blend() }
-	});
-	return params.find((p) => p.id === id) ?? null;
+	return findParam(`ring.${composition.rings[index]?.id}.morphT`);
 }
 
 /**
@@ -379,6 +373,11 @@ export function getAllAnimatableParams(): AnimatableParam[] {
 		phaseSpeed: animationState.audioBars.wavePhaseSpeed
 	};
 	return [
+		...buildRingMorphParams(composition.rings, {
+			setMorphT: setRingMorphT,
+			ringLabel,
+			labels: { morph: m.animate_morph_blend() }
+		}),
 		...KALEIDO_PARAMS,
 		...AUDIO_BARS_PARAMS,
 		...AUDIO_ZONES_PARAMS,
@@ -391,13 +390,96 @@ export function getAllAnimatableParams(): AnimatableParam[] {
 				amplitude: m.animate_amplitude_gain(),
 				phase: m.animate_phase_speed()
 			}
-		}),
-		...buildRingMorphParams(composition.rings, {
-			setMorphT: setRingMorphT,
-			ringLabel,
-			labels: { morph: m.animate_layer_morph() }
 		})
 	];
+}
+
+export function findParam(id: string): AnimatableParam | null {
+	return getAllAnimatableParams().find((p) => p.id === id) ?? null;
+}
+
+/** Why what a param changes does not show now: no shape to arrive at, its effect is off, … */
+export type HiddenReason = 'no-arrival' | 'effect-off' | 'audio-left-out' | 'layout';
+
+export type AnimatableGroup = {
+	id: ParamGroup;
+	params: AnimatableParam[];
+	hidden: HiddenReason | null;
+};
+
+function hiddenReason(group: ParamGroup): HiddenReason | null {
+	const { layers } = animationState;
+	if (group === 'kaleidoscope') return layout.mode === 'kaleidoscope' ? null : 'layout';
+	if (group === 'morph') {
+		if (composition.rings.every((ring) => ring.arrivalCurveId == null)) return 'no-arrival';
+		return layers.morph ? null : 'effect-off';
+	}
+	if (!layers[group === 'audioZones' ? 'audioZones' : 'audioBars']) return 'effect-off';
+	return audioShows() ? null : 'audio-left-out';
+}
+
+/** Every keyframable param by group, in the order of the timeline. */
+export function animatableGroups(): AnimatableGroup[] {
+	const all = getAllAnimatableParams();
+	return PARAM_GROUPS.map((id) => ({
+		id,
+		params: all.filter((p) => p.group === id),
+		hidden: hiddenReason(id)
+	})).filter((group) => group.id !== 'ringWave' || group.params.length > 0);
+}
+
+/**
+ * Why Play would move nothing, if so: there is nothing that does, or one keyframe, which is a
+ * value that stays. A song is something to play by itself.
+ */
+export function playProblem(): 'nothing' | 'one-keyframe' | null {
+	if (audioShows() || songIsSource()) return null;
+	const counts = animatableGroups()
+		.filter((group) => group.hidden === null)
+		.flatMap((group) => group.params.map((p) => keyframes.tracks[p.id]))
+		.map((t) => (t?.enabled ? t.keyframes.length : 0));
+	const most = Math.max(0, ...counts);
+	if (most > 1) return null;
+	return most === 1 ? 'one-keyframe' : 'nothing';
+}
+
+/**
+ * A keyframe of `param` at `time`, on the curve it has; the id of the one that is already
+ * there, if any. An empty track takes the param as it is now.
+ */
+export function addKeyframeAt(param: AnimatableParam, time: number): string {
+	const id = keyframes.addKeyframeOnCurve(param.id, time, param.get());
+	const kf = keyframes.tracks[param.id].keyframes.find((k) => k.id === id);
+	if (kf && param.snap) kf.value = param.snap(kf.value);
+	refreshPreview();
+	return id;
+}
+
+/**
+ * Puts a param in the timeline. A track without keyframes gets its first one, where the
+ * playhead is, and its id is returned; one that has keyframes only goes on again.
+ */
+export function animateParam(param: AnimatableParam): string | null {
+	const isEmpty = !keyframes.tracks[param.id]?.keyframes.length;
+	keyframes.setTrackEnabled(param.id, true);
+	if (isEmpty) return addKeyframeAt(param, animationState.progress);
+	refreshPreview();
+	return null;
+}
+
+/**
+ * What every slider of a param does, in any section: an animated one gets the value as a
+ * keyframe at the playhead, or its track would take the change back at the next frame.
+ */
+export function changeParam(param: AnimatableParam, value: number): void {
+	if (!keyframes.tracks[param.id]?.enabled) {
+		param.set(value);
+		return;
+	}
+	keyframes.upsertKeyframeAtTime(param.id, animationState.progress, value);
+	// Where the track is cut it drives nothing: without this the slider would seem dead.
+	if (keyframes.sampleParam(param.id, animationState.progress) === null) param.set(value);
+	refreshPreview();
 }
 
 /**
@@ -408,9 +490,6 @@ export function getAllAnimatableParams(): AnimatableParam[] {
  */
 export function applyKeyframes(progress: number): void {
 	for (const p of getAllAnimatableParams()) {
-		// A gate layer's `<layer>.*` params apply only while that layer is on.
-		const gate = GATE_LAYERS.find((l) => p.id.startsWith(`${l}.`));
-		if (gate && !animationState.layers[gate]) continue;
 		const v = keyframes.sampleParam(p.id, progress);
 		if (v !== null) p.set(v);
 	}
@@ -418,12 +497,13 @@ export function applyKeyframes(progress: number): void {
 
 /**
  * Move the playhead to a normalized position and drive the preview to it. This is the
- * scrubbing entry point; tick() does the same continuously while playing. Neither the
- * playhead nor the values its keyframes apply are undo steps.
+ * scrubbing entry point; tick() does the same continuously while playing. Playback goes on
+ * from there. Neither the playhead nor the values its keyframes apply are undo steps.
  */
 export function scrubTo(progress: number): void {
 	withoutHistory(() => {
 		animationState.progress = clamp01(progress);
+		countFromPlayhead();
 		applyKeyframes(animationState.progress);
 	});
 }
@@ -439,25 +519,30 @@ export function refreshPreview(): void {
 	applyKeyframes(animationState.progress);
 }
 
+const durationMs = () => Math.max(0.1, animationState.durationSec) * 1000;
+
+/** A whole turn: the way there, and the way back when there is one. */
+const turnMs = () => durationMs() * (animationState.alternate ? 2 : 1);
+
+function setElapsed(ms: number): void {
+	logicalElapsedMs = ms;
+	animationState.elapsedMs = ms;
+}
+
+/** The clock goes on from the playhead, on the way there. */
+function countFromPlayhead(): void {
+	setElapsed(animationState.progress * durationMs());
+}
+
+/** With Loop the turns follow each other; without, the last instant of the first one stays. */
 function getProgressFromElapsed(elapsedMs: number): number {
-	const durationMs = Math.max(0.1, animationState.durationSec) * 1000;
-	const cycles = Math.max(0, elapsedMs / durationMs);
-
-	if (!animationState.alternate) {
-		return animationState.loop && cycles > 0 ? cycles - Math.floor(cycles) : clamp01(cycles);
-	}
-
-	const cyclePosition = cycles % 2;
-	const triangle = cyclePosition <= 1 ? cyclePosition : 2 - cyclePosition;
-	return clamp01(triangle);
+	const inTurn = animationState.loop ? elapsedMs % turnMs() : Math.min(elapsedMs, turnMs());
+	const position = Math.max(0, inTurn) / durationMs();
+	return clamp01(position <= 1 ? position : 2 - position);
 }
 
 function hasCompleted(elapsedMs: number): boolean {
-	if (audioShows()) return false;
-	if (animationState.loop) return false;
-	const durationMs = Math.max(0.1, animationState.durationSec) * 1000;
-	const cycles = Math.max(0, elapsedMs / durationMs);
-	return cycles >= (animationState.alternate ? 2 : 1);
+	return !audioShows() && !animationState.loop && elapsedMs >= turnMs();
 }
 
 function tick(nowMs: number) {
@@ -476,7 +561,7 @@ function tick(nowMs: number) {
 	const openEnded = audioShows();
 	if (wasOpenEnded && !openEnded && hasCompleted(logicalElapsedMs)) logicalElapsedMs = 0;
 	wasOpenEnded = openEnded;
-	animationState.elapsedMs = logicalElapsedMs;
+	setElapsed(logicalElapsedMs);
 	const progress = getProgressFromElapsed(logicalElapsedMs);
 
 	runtime.tick(logicalElapsedMs);
@@ -499,8 +584,7 @@ function tick(nowMs: number) {
 		animationState.isPlaying = false;
 		animationState.isPaused = false;
 		lastTickNowMs = null;
-		logicalElapsedMs = 0;
-		animationState.elapsedMs = 0;
+		setElapsed(0);
 		frameRequestId = null;
 		return;
 	}
@@ -511,18 +595,19 @@ function startNewAnimation() {
 	lastRingCount = composition.rings.length;
 	hasMorphTargets();
 	// Play is always activatable: the timeline always runs the clock, regardless of
-	// whether any layer drives or any keyframe track is armed.
-	animationState.progress = 0;
+	// whether any layer drives or any keyframe track is armed. It starts from the playhead,
+	// or over again when that is at the end.
+	if (animationState.progress >= 1) animationState.progress = 0;
 	lastTickNowMs = null;
-	logicalElapsedMs = 0;
-	animationState.elapsedMs = 0;
+	countFromPlayhead();
 	syncActiveDrivers();
 	animationState.isPlaying = true;
 	animationState.isPaused = false;
 	frameRequestId = requestAnimationFrame(tick);
 }
 
-function reconfigureCurrentAnimation() {
+/** Mark and song start over together, playing or paused as they were. */
+function startOver() {
 	if (!animationState.isPlaying && !animationState.isPaused) return;
 
 	const wasPlaying = animationState.isPlaying;
@@ -533,6 +618,7 @@ function reconfigureCurrentAnimation() {
 
 	// The timeline starts over, and the song with it: a song that is playing goes on from there.
 	audioSource.seek(audioSource.getRegion().start);
+	scrubTo(0);
 	startNewAnimation();
 
 	if (wasPaused || !wasPlaying) {
@@ -542,21 +628,23 @@ function reconfigureCurrentAnimation() {
 
 export function setAnimationDurationSec(value: number) {
 	animationState.durationSec = sanitizeDurationSec(value);
-	reconfigureCurrentAnimation();
+	startOver();
 }
 
 export function setAnimationFps(value: number) {
 	animationState.fps = sanitizeFps(value);
 }
 
+/** Turned off, the current turn finishes; turned on past the end, the timeline starts over. */
 export function setAnimationLoop(value: boolean) {
+	if (logicalElapsedMs >= turnMs()) setElapsed(value ? 0 : logicalElapsedMs % turnMs());
 	animationState.loop = value;
-	reconfigureCurrentAnimation();
 }
 
+/** The playhead stays where it is, on the way there. */
 export function setAnimationAlternate(value: boolean) {
+	countFromPlayhead();
 	animationState.alternate = value;
-	reconfigureCurrentAnimation();
 }
 
 export function setLayerEnabled(layer: AnimationLayer, on: boolean): void {
@@ -564,8 +652,8 @@ export function setLayerEnabled(layer: AnimationLayer, on: boolean): void {
 
 	animationState.layers = { ...animationState.layers, [layer]: on };
 
-	// Only driver layers touch the runtime; drawn (morph), gate (kaleidoscope) and
-	// inert (dataSeries) layers don't. The shared clock keeps running across toggles.
+	// Only driver layers touch the runtime; drawn (morph) and inert (dataSeries) layers
+	// don't. The shared clock keeps running across toggles.
 	if (isDriverLayer(layer) && animationState.isPlaying) {
 		runtime.setActive(layer, on);
 	}
@@ -652,6 +740,12 @@ export function togglePlay() {
 		pauseAnimation();
 		return;
 	}
+
+	// It goes on from the playhead that is seen: an undo in pause puts Loop, the return trip or
+	// the duration back without the clock, which would jump. From the end it starts over.
+	const { progress } = animationState;
+	if (Math.abs(getProgressFromElapsed(logicalElapsedMs) - progress) > 1e-6) countFromPlayhead();
+	if (hasCompleted(logicalElapsedMs)) setElapsed(0);
 
 	// Resume is unconditional — the clock always runs (Play is always activatable).
 	syncActiveDrivers();

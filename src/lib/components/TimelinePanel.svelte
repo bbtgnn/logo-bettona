@@ -9,9 +9,12 @@
 		togglePlay,
 		stopAnimation,
 		scrubTo,
+		setAnimationAlternate,
 		setAnimationDurationSec,
 		setAnimationFps,
-		getAllAnimatableParams
+		setAnimationLoop,
+		animatableGroups,
+		playProblem
 	} from '$lib/state/animation';
 	import {
 		xFromTime,
@@ -24,6 +27,10 @@
 	import { m } from '$lib/paraglide/messages';
 	import type { Interp } from '$lib/animation/keyframes';
 	import { draggable } from '$lib/actions/draggable';
+	import type { AnimatableParam } from '$lib/state/animatable-params';
+	import { deleteWithUndo } from '$lib/state/undo-toast';
+	import AnimateParamMenu from './AnimateParamMenu.svelte';
+	import SliderField from './SliderField.svelte';
 	import TimelineRuler from './TimelineRuler.svelte';
 	import TimelineTrack from './TimelineTrack.svelte';
 	import KeyframeGraphEditor from './KeyframeGraphEditor.svelte';
@@ -33,10 +40,6 @@
 	let graphParamId = $state<string | null>(null);
 
 	const FPS_OPTIONS = [25, 30, 50, 60];
-
-	// While the audio shows, a live clock runs with no fixed duration → show elapsed
-	// instead of a duration field. Play itself is always available (the clock always runs).
-	const isAudioMode = $derived(audioShows());
 
 	// Horizontal zoom of the tracks stage. The stage width is zoom×100% inside a scroll
 	// container, so the ruler, keyframes and playhead all scale (they measure their own
@@ -52,41 +55,96 @@
 		zoom = Math.max(ZOOM_MIN, zoom / 1.5);
 	}
 
-	// Spacebar toggles play, except while typing in a field. Window-level so the
-	// timeline panel owns the shortcut without needing canvas focus.
+	// A Play that would move nothing does not start: it says what to do, until something moves.
+	let refused = $state(false);
+	const problem = $derived(refused ? playProblem() : null);
+	$effect(() => {
+		if (refused && playProblem() === null) refused = false;
+	});
+	function play() {
+		refused = !animationState.isPlaying && playProblem() !== null;
+		if (!refused) togglePlay();
+	}
+
+	// Not `:focus-visible`: any key turns it on, also after a click, before Space gets here.
+	let movedByTab = false;
+	const onPointerDown = () => (movedByTab = false);
+	const onTab = (e: KeyboardEvent) => {
+		if (e.key === 'Tab') movedByTab = true;
+	};
+
+	/** Space is for a field, for a menu, and for a control the designer reached with Tab. */
+	function takesSpace(target: EventTarget | null): boolean {
+		if (!(target instanceof HTMLElement)) return false;
+		if (target.isContentEditable || target.closest('select, textarea, [role="menu"]')) return true;
+		if (target instanceof HTMLInputElement && !['checkbox', 'range'].includes(target.type)) {
+			return true;
+		}
+		return movedByTab && target.matches('button, a, input, [role]');
+	}
+
+	// Elsewhere it is Play, also after a click on a button. Window-level so the timeline
+	// panel owns the shortcut without needing canvas focus.
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key !== ' ' && e.code !== 'Space') return;
-		const t = e.target as HTMLElement | null;
-		const tag = t?.tagName;
-		if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || t?.isContentEditable) return;
+		if (e.defaultPrevented || takesSpace(e.target)) return;
 		e.preventDefault();
-		togglePlay();
+		play();
 	}
 
 	$effect(() => {
 		window.addEventListener('keydown', onKeydown);
-		return () => window.removeEventListener('keydown', onKeydown);
+		window.addEventListener('keydown', onTab, { capture: true });
+		window.addEventListener('pointerdown', onPointerDown, { capture: true });
+		return () => {
+			window.removeEventListener('keydown', onKeydown);
+			window.removeEventListener('keydown', onTab, { capture: true });
+			window.removeEventListener('pointerdown', onPointerDown, { capture: true });
+		};
 	});
 
 	let laneColEl = $state<HTMLDivElement>();
 	let selection = $state<{ paramId: string; keyframeId: string } | null>(null);
 
-	const armedParams = $derived(
-		getAllAnimatableParams().filter((p) => keyframes.tracks[p.id]?.enabled)
+	const rows = $derived(
+		animatableGroups().flatMap(({ params, hidden }) =>
+			params.filter((p) => keyframes.tracks[p.id]?.enabled).map((param) => ({ param, hidden }))
+		)
 	);
+	const armedParams = $derived(rows.map((row) => row.param));
 
-	// The selected keyframe, resolved against live state (null once it's deleted).
-	const selectedKf = $derived(
-		selection
-			? (keyframes.tracks[selection.paramId]?.keyframes.find(
-					(k) => k.id === selection!.keyframeId
-				) ?? null)
-			: null
-	);
+	// The selected keyframe, resolved against live state (null once it or its track is gone).
+	const selected = $derived.by(() => {
+		const param = armedParams.find((p) => p.id === selection?.paramId);
+		const kf =
+			param && keyframes.tracks[param.id].keyframes.find((k) => k.id === selection?.keyframeId);
+		return kf ? { param, kf } : null;
+	});
 
 	function selectKeyframe(paramId: string, keyframeId: string | null) {
 		selection = keyframeId ? { paramId, keyframeId } : null;
 	}
+
+	function onAdded(param: AnimatableParam, keyframeId: string | null) {
+		selectKeyframe(param.id, keyframeId);
+		graphParamId = param.id;
+	}
+
+	let animateMenu = $state<ReturnType<typeof AnimateParamMenu>>();
+	function removeTrack(param: AnimatableParam) {
+		deleteWithUndo(m.timeline_track_removed({ label: param.label }), () =>
+			keyframes.deleteTrack(param.id)
+		);
+		// Its button is gone with it.
+		animateMenu?.focus();
+	}
+
+	// For one keyframe: a value typed for it is confirmed by a click that selects another.
+	const setValueOf = (param: AnimatableParam, keyframeId: string) => (value: number) => {
+		const inRange = Math.min(param.max, Math.max(param.min, value));
+		keyframes.moveKeyframe(param.id, keyframeId, { value: param.snap?.(inRange) ?? inRange });
+		refreshPreview();
+	};
 
 	function setSelectedInterp(value: string) {
 		if (!selection) return;
@@ -99,6 +157,7 @@
 		keyframes.deleteKeyframe(selection.paramId, selection.keyframeId);
 		selection = null;
 		refreshPreview();
+		animateMenu?.focus();
 	}
 
 	// One continuous playhead overlaid across ruler + lanes: the lane column is
@@ -117,7 +176,15 @@
 		return shiftKey ? snapProgressToFps(p, animationState.durationSec, animationState.fps) : p;
 	}
 
-	// Editable current-time field (non-audio mode). While not focused it mirrors the live
+	// Read when confirmed: a new duration starts mark and song over, and a number halfway
+	// through typing is not one. The field then shows what was kept.
+	function commitDuration(e: Event) {
+		const field = e.target as HTMLInputElement;
+		if (field.value !== '') setAnimationDurationSec(Number(field.value));
+		field.value = String(animationState.durationSec);
+	}
+
+	// Editable current-time field. While not focused it mirrors the live
 	// playhead time; on focus it switches to an edit buffer; committing jumps via scrubTo.
 	let editingTime = $state(false);
 	let timeBuffer = $state('');
@@ -153,71 +220,63 @@
 </script>
 
 <section data-testid="timeline-panel" class="w-full border-t bg-background">
-	<div class="flex items-center gap-3 p-3">
-		<button
-			type="button"
-			aria-label={m.timeline_toggle()}
-			class="flex items-center gap-1.5 text-sm font-medium text-foreground"
-			onclick={() => (open = !open)}
-		>
-			<span
-				class="inline-block text-muted-foreground transition-transform {open ? 'rotate-90' : ''}"
+	<!-- Both rows wrap: the bar never decides how wide the page is. -->
+	<div class="flex flex-col gap-2 p-3">
+		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+			<button
+				type="button"
+				aria-label={m.timeline_toggle()}
+				class="flex items-center gap-1.5 text-sm font-medium text-foreground"
+				onclick={() => (open = !open)}
 			>
-				▸
-			</span>
-			{m.timeline_title()}
-		</button>
-		{#if open}
-			<div class="flex items-center gap-2">
-				<Button
-					onclick={togglePlay}
-					aria-pressed={animationState.isPlaying}
-					size="sm"
-					data-testid="timeline-play"
+				<span
+					class="inline-block text-muted-foreground transition-transform {open ? 'rotate-90' : ''}"
 				>
-					{animationState.isPlaying ? m.common_pause() : m.common_play()}
-				</Button>
-				<Button onclick={() => stopAnimation(true)} variant="ghost" size="sm"
-					>{m.timeline_stop()}</Button
-				>
-
-				{#if isAudioMode}
-					<span
-						class="text-xs text-muted-foreground tabular-nums"
-						aria-label={m.timeline_elapsed_aria()}
+					▸
+				</span>
+				{m.timeline_title()}
+			</button>
+			{#if open}
+				<div class="flex items-center gap-2">
+					<Button
+						onclick={play}
+						aria-pressed={animationState.isPlaying}
+						size="sm"
+						data-testid="timeline-play"
 					>
-						{formatMinutes(animationState.elapsedMs / 1000)}
-					</span>
-				{:else}
-					<span class="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-						<input
-							type="text"
-							aria-label={m.timeline_current_time()}
-							class="h-7 w-20 rounded border bg-background px-1 text-center text-xs tabular-nums"
-							value={editingTime ? timeBuffer : formatTimecode(currentSec, animationState.fps)}
-							onfocus={onTimeFocus}
-							oninput={(e) => (timeBuffer = (e.target as HTMLInputElement).value)}
-							onkeydown={onTimeKeydown}
-							onblur={commitTime}
-						/>
-						/ {formatTimecode(animationState.durationSec, animationState.fps)}
-					</span>
-					<label class="flex items-center gap-1 text-xs text-muted-foreground">
-						{m.timeline_duration_label()}
-						<Input
-							type="number"
-							min="0.1"
-							step="0.1"
-							aria-label={m.timeline_duration_aria()}
-							data-testid="timeline-duration"
-							value={animationState.durationSec}
-							oninput={(e) => setAnimationDurationSec(Number((e.target as HTMLInputElement).value))}
-							class="h-7 w-16 text-xs"
-						/>
-						{m.timeline_seconds_unit()}
-					</label>
-				{/if}
-
+						{animationState.isPlaying ? m.common_pause() : m.common_play()}
+					</Button>
+					<Button onclick={() => stopAnimation(true)} variant="ghost" size="sm"
+						>{m.timeline_stop()}</Button
+					>
+				</div>
+				<span class="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+					<input
+						type="text"
+						aria-label={m.timeline_current_time()}
+						class="h-7 w-20 rounded border bg-background px-1 text-center text-xs tabular-nums"
+						value={editingTime ? timeBuffer : formatTimecode(currentSec, animationState.fps)}
+						onfocus={onTimeFocus}
+						oninput={(e) => (timeBuffer = (e.target as HTMLInputElement).value)}
+						onkeydown={onTimeKeydown}
+						onblur={commitTime}
+					/>
+					/ {formatTimecode(animationState.durationSec, animationState.fps)}
+				</span>
+				<label class="flex items-center gap-1 text-xs text-muted-foreground">
+					{m.timeline_duration_label()}
+					<Input
+						type="number"
+						min="0.1"
+						step="0.1"
+						aria-label={m.timeline_duration_aria()}
+						data-testid="timeline-duration"
+						value={animationState.durationSec}
+						onchange={commitDuration}
+						class="h-7 w-16 text-xs"
+					/>
+					{m.timeline_seconds_unit()}
+				</label>
 				<label class="flex items-center gap-1 text-xs text-muted-foreground">
 					{m.timeline_fps()}
 					<select
@@ -232,52 +291,94 @@
 						{/each}
 					</select>
 				</label>
-			</div>
-			<div class="flex items-center gap-0.5 rounded-md bg-muted/40 p-0.5">
-				<Button
-					variant={view === 'tracks' ? 'default' : 'ghost'}
-					size="sm"
-					onclick={() => (view = 'tracks')}
-				>
-					{m.timeline_title()}
-				</Button>
-				<Button
-					variant={view === 'graph' ? 'default' : 'ghost'}
-					size="sm"
-					onclick={() => (view = 'graph')}
-				>
-					{m.timeline_view_graph()}
-				</Button>
-			</div>
-
-			{#if view === 'tracks' && armedParams.length > 0}
-				<div class="flex items-center gap-1">
-					<Button
-						variant="ghost"
-						size="sm"
-						aria-label={m.timeline_zoom_out()}
-						onclick={zoomOut}
-						disabled={zoom <= ZOOM_MIN}
-					>
-						−
-					</Button>
+				<!-- The audio has no end: its clock goes on past the duration. -->
+				{#if audioShows()}
 					<span
-						data-testid="timeline-zoom"
-						class="w-10 text-center text-xs text-muted-foreground tabular-nums"
+						data-testid="timeline-elapsed"
+						class="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
 					>
-						{zoomPercent}%
+						{m.timeline_elapsed()}
+						{formatMinutes(animationState.elapsedMs / 1000)}
 					</span>
+				{/if}
+			{/if}
+			<!-- Always there, for a screen reader to notice what appears in it; also with the
+			     timeline closed, where Space still plays. -->
+			<p role="status" data-testid="timeline-notice" class="text-xs font-medium">
+				{#if problem}
+					{problem === 'nothing' ? m.timeline_nothing() : m.timeline_one_keyframe()}
+				{/if}
+			</p>
+		</div>
+		{#if open}
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+				<AnimateParamMenu bind:this={animateMenu} onadded={onAdded} />
+				<label class="flex items-center gap-1.5 text-xs">
+					<input
+						type="checkbox"
+						data-testid="timeline-loop"
+						checked={animationState.loop}
+						onchange={(e) => setAnimationLoop((e.target as HTMLInputElement).checked)}
+						class="h-4 w-4"
+					/>
+					{m.timeline_loop()}
+				</label>
+				<label class="flex items-center gap-1.5 text-xs">
+					<input
+						type="checkbox"
+						data-testid="timeline-alternate"
+						checked={animationState.alternate}
+						onchange={(e) => setAnimationAlternate((e.target as HTMLInputElement).checked)}
+						class="h-4 w-4"
+					/>
+					{m.timeline_alternate()}
+				</label>
+				<div class="flex items-center gap-0.5 rounded-md bg-muted/40 p-0.5">
 					<Button
-						variant="ghost"
+						variant={view === 'tracks' ? 'default' : 'ghost'}
 						size="sm"
-						aria-label={m.timeline_zoom_in()}
-						onclick={zoomIn}
-						disabled={zoom >= ZOOM_MAX}
+						onclick={() => (view = 'tracks')}
 					>
-						+
+						{m.timeline_view_tracks()}
+					</Button>
+					<Button
+						variant={view === 'graph' ? 'default' : 'ghost'}
+						size="sm"
+						onclick={() => (view = 'graph')}
+					>
+						{m.timeline_view_graph()}
 					</Button>
 				</div>
-			{/if}
+
+				{#if view === 'tracks' && armedParams.length > 0}
+					<div class="flex items-center gap-1">
+						<Button
+							variant="ghost"
+							size="sm"
+							aria-label={m.timeline_zoom_out()}
+							onclick={zoomOut}
+							disabled={zoom <= ZOOM_MIN}
+						>
+							−
+						</Button>
+						<span
+							data-testid="timeline-zoom"
+							class="w-10 text-center text-xs text-muted-foreground tabular-nums"
+						>
+							{zoomPercent}%
+						</span>
+						<Button
+							variant="ghost"
+							size="sm"
+							aria-label={m.timeline_zoom_in()}
+							onclick={zoomIn}
+							disabled={zoom >= ZOOM_MAX}
+						>
+							+
+						</Button>
+					</div>
+				{/if}
+			</div>
 		{/if}
 	</div>
 
@@ -285,7 +386,7 @@
 		<div data-testid="timeline-body" class="flex min-h-[220px] flex-col gap-2 px-3 pb-3">
 			{#if armedParams.length === 0}
 				<p data-testid="timeline-empty" class="p-2 text-xs text-muted-foreground">
-					{m.timeline_empty_hint()}
+					{playProblem() && !problem ? m.timeline_nothing() : m.timeline_no_tracks()}
 				</p>
 			{:else if view === 'graph'}
 				<div data-testid="timeline-graph" class="flex flex-col gap-2">
@@ -309,25 +410,25 @@
 				</div>
 			{:else}
 				<div class="overflow-x-auto">
+					<!-- The room on the right is for the half of the last keyframe past the end. -->
 					<div
 						data-testid="timeline-tracks"
-						class="relative flex flex-col gap-1.5"
+						class="relative flex flex-col gap-1.5 pr-3"
 						style="width: {zoom * 100}%"
 					>
 						<div class="flex items-center gap-2">
-							<span class="w-28 shrink-0"></span>
+							<span class="w-40 shrink-0"></span>
 							<div bind:this={laneColEl} class="flex-1">
 								<TimelineRuler />
 							</div>
 						</div>
-						{#each armedParams as p (p.id)}
+						{#each rows as { param, hidden } (param.id)}
 							<TimelineTrack
-								paramId={p.id}
-								label={p.label}
-								ownerName={p.ownerName}
-								paramName={p.paramName}
-								selectedId={selection?.paramId === p.id ? selection.keyframeId : null}
-								onselect={(id) => selectKeyframe(p.id, id)}
+								{param}
+								{hidden}
+								selectedId={selection?.paramId === param.id ? selection.keyframeId : null}
+								onselect={(id) => selectKeyframe(param.id, id)}
+								onremove={() => removeTrack(param)}
 							/>
 						{/each}
 						<div
@@ -356,25 +457,37 @@
 								></span>
 							</button>
 						</div>
-						{#if selectedKf}
-							<div data-testid="timeline-inspector" class="flex items-center gap-2 pt-2">
-								<select
-									aria-label={m.timeline_interp_aria()}
-									class="h-7 rounded border bg-background py-1 text-xs"
-									value={selectedKf.interp}
-									onchange={(e) => setSelectedInterp((e.target as HTMLSelectElement).value)}
-								>
-									<option value="linear">{m.timeline_interp_linear()}</option>
-									<option value="bezier">{m.timeline_interp_bezier()}</option>
-									<option value="hold">{m.timeline_interp_hold()}</option>
-								</select>
-								<Button variant="ghost" size="sm" onclick={deleteSelected}
-									>{m.timeline_delete_keyframe()}</Button
-								>
-							</div>
-						{/if}
 					</div>
 				</div>
+				<!-- Out of the zoomed stage, so it stays in sight. -->
+				{#if selected}
+					<div data-testid="timeline-inspector" class="flex flex-wrap items-end gap-3">
+						<div class="w-56">
+							<SliderField
+								label={m.timeline_value()}
+								value={selected.kf.value}
+								min={selected.param.min}
+								max={selected.param.max}
+								step={selected.param.step}
+								onchange={setValueOf(selected.param, selected.kf.id)}
+								testid="timeline-value"
+							/>
+						</div>
+						<select
+							aria-label={m.timeline_interp_aria()}
+							class="h-7 rounded border bg-background py-1 text-xs"
+							value={selected.kf.interp}
+							onchange={(e) => setSelectedInterp((e.target as HTMLSelectElement).value)}
+						>
+							<option value="linear">{m.timeline_interp_linear()}</option>
+							<option value="bezier">{m.timeline_interp_bezier()}</option>
+							<option value="hold">{m.timeline_interp_hold()}</option>
+						</select>
+						<Button variant="ghost" size="sm" onclick={deleteSelected}
+							>{m.timeline_delete_keyframe()}</Button
+						>
+					</div>
+				{/if}
 			{/if}
 		</div>
 	{/if}

@@ -16,6 +16,7 @@ test('the project comes back identical after a reload', async ({ page }) => {
 	await page.getByTestId('layout-kaleidoscope').click();
 	await page.getByTestId('nav-animate').click();
 	await page.getByTestId('timeline-duration').fill('8');
+	await page.getByTestId('timeline-duration').press('Enter');
 	await page.getByTestId('timeline-fps').selectOption('25');
 	await page.getByTestId('layer-toggle-audioBars').check();
 
@@ -23,8 +24,6 @@ test('the project comes back identical after a reload', async ({ page }) => {
 
 	await expect(page.getByTestId('layer-toggle-audioBars')).toBeChecked();
 	await expect(page.getByTestId('timeline-fps')).toHaveValue('25');
-	// The duration field is hidden while an audio layer runs.
-	await page.getByTestId('layer-toggle-audioBars').uncheck();
 	await expect(page.getByTestId('timeline-duration')).toHaveValue('8');
 	await page.getByTestId('nav-composition').click();
 	await expect(page.getByTestId('layout-kaleidoscope')).toHaveAttribute('aria-pressed', 'true');
@@ -72,6 +71,9 @@ test('playing writes nothing until pause, and an old save keeps its backup', asy
 	await page.evaluate((raw) => {
 		localStorage.clear();
 		localStorage.setItem('bettona-keyframes', raw);
+		// Where the rotation shows: Play does not start for what would not.
+		const layout = { $version: 3, data: { mode: 'kaleidoscope' } };
+		localStorage.setItem('bettona-layout', JSON.stringify(layout));
 	}, legacyKeyframes);
 	await page.reload();
 	await expect(page.getByTestId('timeline-play')).toBeVisible();
