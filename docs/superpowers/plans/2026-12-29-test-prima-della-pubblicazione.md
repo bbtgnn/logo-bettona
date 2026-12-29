@@ -48,6 +48,13 @@
 - The public API allows 60 requests an hour: one for all the jobs of a run, annotations only where needed.
 - Code, plan and commits in English; PR text and `README.md` in Italian.
 
+## Changed while doing it
+
+- **The app does change, in one point:** the tests on GitHub found that a WebM loses its last frames on a busy computer (26 recordings of 100, up to 9 frames of 15). The user chose to fix it here: `finish` in `video-recorder.ts` waits 0.4 s before it stops. "Interrompi" during that wait drops the file (`export-video.ts`).
+- **The test jobs run on `ubuntu-24.04`:** `ubuntu-latest` is 26.04 by now, and Playwright 1.58 does not install its Chromium there.
+- **On GitHub an e2e has 60 s,** not 30: the longest took 26.
+- **Numbers:** client 1043 on the Mac, and 1040 passed + 1 skipped on GitHub.
+
 ## Review Focus
 
 1. **Two merges a minute apart:** the older one must not finish last and put the old site back online. On `main` runs wait for each other. This cannot be tried on a branch: the final reviewer reads those lines with this case in mind.
