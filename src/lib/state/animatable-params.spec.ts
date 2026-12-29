@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	allowedValue,
 	buildAudioBarsParams,
 	buildAudioZonesParams,
 	buildRingWaveParams,
@@ -7,6 +8,7 @@ import {
 } from './animatable-params';
 import type { AudioBarsConfig } from './animation-drivers/types';
 import type { Ring, WaveConfig } from '$lib/types';
+import { clampSectors } from '$lib/geometry/kaleidoscope';
 
 const barsLabels = {
 	effect: 'Wave',
@@ -220,5 +222,13 @@ describe('per-ring param ids carry the ring id, not the index', () => {
 			labels: { morph: 'Morph' }
 		});
 		expect(params.map((p) => p.id)).toEqual(['ring.r-abc.morphT']);
+	});
+});
+
+describe('allowedValue', () => {
+	it('keeps the limits, and what the param itself would keep', () => {
+		const sectors = { min: 4, max: 24, snap: clampSectors };
+		expect([11.4, 99, -1].map((v) => allowedValue(sectors, v))).toEqual([10, 24, 4]);
+		expect([0.123, 2, -1].map((v) => allowedValue({ min: 0, max: 1 }, v))).toEqual([0.123, 1, 0]);
 	});
 });

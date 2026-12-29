@@ -5,6 +5,8 @@ import {
 	sampleTrack,
 	sampleBezierSegment,
 	normalizeTracks,
+	handlePoint,
+	handleTowards,
 	EASY_EASE_OUT,
 	EASY_EASE_IN,
 	type Track,
@@ -235,5 +237,41 @@ describe('normalizeTracks', () => {
 		expect(out.p).toMatchObject({ inPoint: 0.8, outPoint: 0.8 });
 		expect(out.q).not.toHaveProperty('inPoint');
 		expect(out.q.outPoint).toBe(1);
+	});
+});
+
+describe('the outgoing handle', () => {
+	const a = { ...kf(0.2, 10, 'bezier'), handleOut: { dx: 0.5, dy: 0.25 } };
+	const b = kf(0.6, 30);
+
+	it('is where it pulls the curve, and goes where it is put', () => {
+		const at = handlePoint(a, b);
+		expect(at.time).toBeCloseTo(0.4, 12);
+		expect(at.value).toBeCloseTo(15, 12);
+		const back = handleTowards(a, b, at);
+		expect(back.dx).toBeCloseTo(0.5, 12);
+		expect(back.dy).toBeCloseTo(0.25, 12);
+	});
+
+	// A curve with its two handles on one line, a third of the way each, is that line.
+	it('is the control point of the curve that is played', () => {
+		const from = { ...a, handleOut: handleTowards(a, b, { time: 1 / 3, value: 50 / 3 }) };
+		const to = { ...b, handleIn: { dx: -1 / 3, dy: -1 / 3 } };
+		expect(sampleBezierSegment(from, to, 0.3)).toBeCloseTo(15, 6);
+	});
+
+	it('stays between the two keyframes', () => {
+		expect(handleTowards(a, b, { time: 0.1, value: 15 }).dx).toBe(0);
+		expect(handleTowards(a, b, { time: 0.9, value: 15 }).dx).toBe(1);
+	});
+
+	it('between two equal values keeps its height: there it has no effect', () => {
+		const level = { ...b, value: 10 };
+		expect(handlePoint(a, level).value).toBe(10);
+		expect(handleTowards(a, level, { time: 0.4, value: 99 }).dy).toBe(0.25);
+	});
+
+	it('towards a keyframe at the same instant stays as it is', () => {
+		expect(handleTowards(a, { ...b, time: 0.2 }, { time: 0.4, value: 12 })).toEqual(a.handleOut);
 	});
 });

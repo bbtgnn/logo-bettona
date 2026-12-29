@@ -28,7 +28,7 @@
 	import type { Interp } from '$lib/animation/keyframes';
 	import { draggable } from '$lib/actions/draggable';
 	import { exportStatus } from '$lib/state/export-status.svelte';
-	import type { AnimatableParam } from '$lib/state/animatable-params';
+	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import AnimateParamMenu from './AnimateParamMenu.svelte';
 	import SliderField from './SliderField.svelte';
@@ -142,8 +142,7 @@
 
 	// For one keyframe: a value typed for it is confirmed by a click that selects another.
 	const setValueOf = (param: AnimatableParam, keyframeId: string) => (value: number) => {
-		const inRange = Math.min(param.max, Math.max(param.min, value));
-		keyframes.moveKeyframe(param.id, keyframeId, { value: param.snap?.(inRange) ?? inRange });
+		keyframes.moveKeyframe(param.id, keyframeId, { value: allowedValue(param, value) });
 		refreshPreview();
 	};
 
@@ -401,11 +400,7 @@
 						{/each}
 					</select>
 					{#if graphParam}
-						<KeyframeGraphEditor
-							paramId={graphParam.id}
-							min={graphParam.min}
-							max={graphParam.max}
-						/>
+						<KeyframeGraphEditor param={graphParam} />
 					{/if}
 				</div>
 			{:else}

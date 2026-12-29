@@ -31,6 +31,15 @@ export type AnimatableParam = {
 	snap?(v: number): number;
 };
 
+/** The nearest value the param can have: within its limits, and one it keeps. */
+export function allowedValue(
+	param: Pick<AnimatableParam, 'min' | 'max' | 'snap'>,
+	value: number
+): number {
+	const inRange = Math.min(param.max, Math.max(param.min, value));
+	return param.snap?.(inRange) ?? inRange;
+}
+
 export type AudioBarsParamLabels = {
 	effect: string;
 	inputGain: string;

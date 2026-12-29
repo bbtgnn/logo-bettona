@@ -1,33 +1,99 @@
 <script lang="ts">
 	import { keyframes } from '$lib/state/keyframes.svelte';
 	import { refreshPreview } from '$lib/state/animation';
-	import { sampleTrack, type Track } from '$lib/animation/keyframes';
+	import {
+		handlePoint,
+		handleTowards,
+		sampleTrack,
+		type Keyframe,
+		type Track
+	} from '$lib/animation/keyframes';
 	import { xFromTime, timeFromX, yFromValue, valueFromY } from '$lib/animation/timeline-geometry';
+	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
 	import { draggable } from '$lib/actions/draggable';
 
-	let { paramId, min, max }: { paramId: string; min: number; max: number } = $props();
+	let { param }: { param: AnimatableParam } = $props();
 
-	const W = 600;
-	const H = 160;
+	const HEIGHT = 160;
+	// Room for a whole point at the highest and at the lowest value.
+	const EDGE = 8;
+	const PLOT_HEIGHT = HEIGHT - 2 * EDGE;
+	/** Pixels between two samples of the line. */
+	const LINE_STEP = 4;
 
 	let svgEl = $state<SVGSVGElement>();
+	// Drawn in the pixels it has on screen: a drawing scaled to fit would not be where the
+	// pointer is.
+	let width = $state(0);
 
 	const track = $derived<Track>(
-		keyframes.tracks[paramId] ?? { paramId, enabled: false, keyframes: [] }
+		keyframes.tracks[param.id] ?? { paramId: param.id, enabled: false, keyframes: [] }
 	);
 	const kfs = $derived(track.keyframes);
 
-	const curve = $derived.by(() => {
-		if (kfs.length === 0) return '';
-		const pts: string[] = [];
-		for (let i = 0; i <= 60; i++) {
-			const t = i / 60;
-			const v = sampleTrack(track, t);
-			if (v === null) continue;
-			pts.push(`${xFromTime(t, W)},${yFromValue(v, min, max, H)}`);
+	const xOf = (time: number) => xFromTime(time, width);
+	const yOf = (value: number) => EDGE + yFromValue(value, param.min, param.max, PLOT_HEIGHT);
+
+	/** Time and value under the pointer. */
+	function underPointer(e: PointerEvent): { time: number; value: number } {
+		const rect = svgEl!.getBoundingClientRect();
+		return {
+			time: timeFromX(e.clientX - rect.left, rect.width),
+			value: valueFromY(e.clientY - rect.top - EDGE, param.min, param.max, PLOT_HEIGHT)
+		};
+	}
+
+	/**
+	 * The value a dragged point takes: one of the slider's where the param has only some,
+	 * otherwise a short number less than a pixel away.
+	 */
+	function draggedValue(value: number): number {
+		const grain = param.snap ? param.step : param.step / 10;
+		const rounded = param.min + Math.round((value - param.min) / grain) * grain;
+		return allowedValue(param, Number(rounded.toPrecision(12)));
+	}
+
+	const line = $derived.by(() => {
+		const { inPoint = 0, outPoint = 1 } = track;
+		const steps = Math.ceil(width / LINE_STEP);
+		const times = Array.from({ length: steps + 1 }, (_, i) => i / Math.max(1, steps));
+		times.push(inPoint, outPoint, ...kfs.map((k) => k.time));
+		const points: string[] = [];
+		const draw = (time: number, value: number) => points.push(`${xOf(time)},${yOf(value)}`);
+		for (const time of [...new Set(times)].sort((a, b) => a - b)) {
+			const value = sampleTrack(track, time);
+			if (value === null) continue;
+			const here = kfs.filter((k) => k.time === time);
+			const before = kfs.findLast((k) => k.time < time);
+			// A Hold keeps its value up to the instant of the next keyframe.
+			if (here.length > 0 && before?.interp === 'hold') draw(time, before.value);
+			for (const k of here) draw(time, k.value);
+			if (here.length === 0) draw(time, value);
 		}
-		return pts.join(' ');
+		return points.join(' ');
 	});
+
+	/** The keyframes whose outgoing handle shapes the curve, with the one they go towards. */
+	const curved = $derived(
+		kfs.flatMap((from, i): { from: Keyframe; to: Keyframe }[] => {
+			const to = kfs[i + 1];
+			return from.interp === 'bezier' && to && to.time > from.time ? [{ from, to }] : [];
+		})
+	);
+
+	function movePoint(id: string, e: PointerEvent) {
+		const { time, value } = underPointer(e);
+		keyframes.moveKeyframe(param.id, id, { time, value: draggedValue(value) });
+		refreshPreview();
+	}
+
+	function moveHandle(id: string, e: PointerEvent) {
+		const pair = curved.find(({ from }) => from.id === id);
+		if (!pair) return;
+		const handle = handleTowards(pair.from, pair.to, underPointer(e));
+		keyframes.setKeyframeHandle(param.id, id, 'out', handle);
+		refreshPreview();
+	}
 </script>
 
 <div class="flex flex-col gap-1">
@@ -42,84 +108,63 @@
 			Nessun keyframe su questo parametro. Aggiungine dalla vista Timeline per modellarne la curva.
 		</p>
 	{:else}
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<svg
-			bind:this={svgEl}
-			data-testid="graph-{paramId}"
-			viewBox="0 0 {W} {H}"
-			class="h-40 w-full rounded bg-muted/40 text-foreground"
-		>
-			<polyline
-				data-testid="graph-curve"
-				points={curve}
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.5"
-			/>
+		<div bind:clientWidth={width}>
+			<svg
+				bind:this={svgEl}
+				data-testid="graph-{param.id}"
+				{width}
+				height={HEIGHT}
+				class="block overflow-visible rounded bg-muted/40 text-foreground"
+			>
+				<polyline
+					data-testid="graph-curve"
+					points={line}
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+				/>
 
-			{#each kfs as kf (kf.id)}
-				{@const px = xFromTime(kf.time, W)}
-				{@const py = yFromValue(kf.value, min, max, H)}
-				{#if kf.interp === 'bezier'}
-					{@const hx = xFromTime(kf.time + kf.handleOut.dx * 0.15, W)}
-					{@const hy = yFromValue(kf.value + kf.handleOut.dy * (max - min), min, max, H)}
+				{#each kfs as kf (kf.id)}
+					<rect
+						data-testid="graph-pt-{kf.id}"
+						x={xOf(kf.time) - 4}
+						y={yOf(kf.value) - 4}
+						width="8"
+						height="8"
+						class="cursor-pointer fill-foreground"
+						use:draggable={{
+							onStart: (e) => e.stopPropagation(),
+							onMove: (e) => movePoint(kf.id, e)
+						}}
+					/>
+				{/each}
+
+				<!-- Over the points: a handle left on its own point can be taken again. -->
+				{#each curved as { from, to } (from.id)}
+					{@const at = handlePoint(from, to)}
 					<line
-						x1={px}
-						y1={py}
-						x2={hx}
-						y2={hy}
+						x1={xOf(from.time)}
+						y1={yOf(from.value)}
+						x2={xOf(at.time)}
+						y2={yOf(at.value)}
 						stroke="currentColor"
 						stroke-width="1"
 						opacity="0.5"
+						pointer-events="none"
 					/>
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<circle
-						data-testid="graph-handle-{kf.id}"
-						cx={hx}
-						cy={hy}
+						data-testid="graph-handle-{from.id}"
+						cx={xOf(at.time)}
+						cy={yOf(at.value)}
 						r="4"
 						class="cursor-pointer fill-primary"
 						use:draggable={{
 							onStart: (e) => e.stopPropagation(),
-							onMove: (e) => {
-								if (!svgEl) return;
-								const kf2 = kfs.find((k) => k.id === kf.id);
-								if (!kf2) return;
-								const rect = svgEl.getBoundingClientRect();
-								const dx = Math.max(
-									0,
-									Math.min(1, timeFromX(e.clientX - rect.left, rect.width) - kf2.time)
-								);
-								const span = max - min || 1;
-								const dy = (valueFromY(e.clientY - rect.top, min, max, rect.height) - kf2.value) / span;
-								keyframes.setKeyframeHandle(paramId, kf.id, 'out', { dx, dy });
-								refreshPreview();
-							}
+							onMove: (e) => moveHandle(from.id, e)
 						}}
 					/>
-				{/if}
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<rect
-					data-testid="graph-pt-{kf.id}"
-					x={px - 4}
-					y={py - 4}
-					width="8"
-					height="8"
-					class="cursor-pointer fill-foreground"
-					use:draggable={{
-						onStart: (e) => e.stopPropagation(),
-						onMove: (e) => {
-							if (!svgEl) return;
-							const rect = svgEl.getBoundingClientRect();
-							keyframes.moveKeyframe(paramId, kf.id, {
-								time: timeFromX(e.clientX - rect.left, rect.width),
-								value: valueFromY(e.clientY - rect.top, min, max, rect.height)
-							});
-							refreshPreview();
-						}
-					}}
-				/>
-			{/each}
-		</svg>
+				{/each}
+			</svg>
+		</div>
 	{/if}
 </div>

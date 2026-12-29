@@ -365,6 +365,34 @@ test('keyframes, trims and playhead stay on their time at any width', async ({ p
 	}
 });
 
+for (const width of [1440, 1280]) {
+	test(`a point and a handle of the graph go where they are left (${width} px)`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 1200 });
+		const saved = rotation([0, 0], [1, 360]);
+		saved.tracks[ROTATION].keyframes[0].interp = 'bezier';
+		await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': saved });
+		await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+		for (const [testid, dx, dy] of [
+			['graph-handle-k0', 150, -40],
+			['graph-pt-k1', -200, 40]
+		] as const) {
+			const item = page.getByTestId(testid);
+			await item.hover();
+			const before = (await item.boundingBox())!;
+			const x = before.x + before.width / 2 + dx;
+			const y = before.y + before.height / 2 + dy;
+			await page.mouse.down();
+			await page.mouse.move(x, y, { steps: 4 });
+			await page.mouse.up();
+			const after = (await item.boundingBox())!;
+			expect(Math.abs(after.x + after.width / 2 - x), testid).toBeLessThan(1.5);
+			expect(Math.abs(after.y + after.height / 2 - y), testid).toBeLessThan(1.5);
+		}
+	});
+}
+
 test('a keyframe dragged past another one stays with the pointer', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1200 });
 	await open(page, {
