@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 type Stores = Record<string, unknown>;
 
@@ -28,16 +28,13 @@ const ONE_RING = {
 const KALEIDOSCOPE = { $version: 3, data: { mode: 'kaleidoscope' } };
 const ROTATION = 'kaleidoscope.globalRotation';
 
-/** The global rotation from 0 to `to` degrees, in the timeline. */
-const rotating = (to: number) => ({
+/** The global rotation in the timeline, with these keyframes: time from 0 to 1, and degrees. */
+const rotation = (...keyframes: [time: number, value: number][]) => ({
 	tracks: {
 		[ROTATION]: {
 			paramId: ROTATION,
 			enabled: true,
-			keyframes: [
-				[0, 0],
-				[1, to]
-			].map(([time, value]) => ({
+			keyframes: keyframes.map(([time, value]) => ({
 				id: `k${time}`,
 				time,
 				value,
@@ -48,6 +45,8 @@ const rotating = (to: number) => ({
 		}
 	}
 });
+/** From 0 to `to` degrees. */
+const rotating = (to: number) => rotation([0, 0], [1, to]);
 
 let errors: string[] = [];
 test.beforeEach(({ page }) => {
@@ -86,6 +85,13 @@ async function goTo(page: Page, timecode: string) {
 	const time = page.getByLabel('Tempo corrente (digita per saltare)');
 	await time.fill(timecode);
 	await time.press('Enter');
+}
+
+/** Where the centre of something is along the lane of the rotation, in percent. */
+async function percentIn(page: Page, item: Locator): Promise<number> {
+	const lane = (await page.getByTestId(`track-${ROTATION}`).boundingBox())!;
+	const box = (await item.boundingBox())!;
+	return ((box.x + box.width / 2 - lane.x) / lane.width) * 100;
 }
 
 /** An undo step closes when nothing changes for a while. */
@@ -331,4 +337,66 @@ test('from the keyboard: a parameter enters the timeline, takes a value, and lea
 
 	await page.getByTestId('toast-action').click();
 	await expect(diamonds(page)).toHaveCount(1);
+});
+
+test('a keyframe dragged past another one stays with the pointer', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1200 });
+	await open(page, {
+		'bettona-layout': KALEIDOSCOPE,
+		'bettona-keyframes': rotation([0, 0], [0.3, 30], [0.6, 60], [1, 100])
+	});
+	const lane = (await page.getByTestId(`track-${ROTATION}`).boundingBox())!;
+	const y = lane.y + lane.height / 2;
+	const at = (percent: number) => lane.x + (lane.width * percent) / 100;
+	const second = page.getByTestId('kf-k0.3');
+	await second.hover(); // the pages cross-fade: until then nothing can be pressed
+	// Quickly, and released far from the row.
+	await page.mouse.move(at(30), y);
+	await page.mouse.down();
+	await page.mouse.move(at(65), y);
+	await page.mouse.move(at(80), y - 120);
+	await page.mouse.up();
+	expect(Math.abs((await percentIn(page, second)) - 80)).toBeLessThan(1);
+	await page.mouse.move(at(80), y);
+	await page.mouse.down();
+	await page.mouse.move(at(50), y);
+	await page.mouse.up();
+	expect(Math.abs((await percentIn(page, second)) - 50)).toBeLessThan(1);
+});
+
+test.describe('on a touch screen', () => {
+	test.use({ hasTouch: true });
+
+	test('a touch the browser takes over does not block a handle', async ({ page, context }) => {
+		await page.setViewportSize({ width: 1440, height: 1200 });
+		await open(page, {
+			'bettona-layout': KALEIDOSCOPE,
+			'bettona-keyframes': rotation([0.4, 0], [1, 100])
+		});
+		await goTo(page, '0:00:15');
+		const cdp = await context.newCDPSession(page);
+		const centre = async (item: Locator) => {
+			const box = (await item.boundingBox())!;
+			return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+		};
+		for (const testid of ['kf-k0.4', 'playhead-handle', `trim-in-${ROTATION}`]) {
+			const handle = page.getByTestId(testid);
+			expect(await handle.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
+			await handle.hover();
+			const { x, y } = await centre(handle);
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+			await cdp.send('Input.dispatchTouchEvent', {
+				type: 'touchMove',
+				touchPoints: [{ x: x + 40, y }]
+			});
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+			// What was moved stays.
+			await expect.poll(async () => Math.abs((await centre(handle)).x - x - 40)).toBeLessThan(2);
+			await page.mouse.move(x + 40, y);
+			await page.mouse.down();
+			await page.mouse.move(x + 140, y);
+			await page.mouse.up();
+			expect(Math.abs((await centre(handle)).x - x - 140), testid).toBeLessThan(2);
+		}
+	});
 });

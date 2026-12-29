@@ -3,30 +3,40 @@ import type { Action } from 'svelte/action';
 export type DraggableHandlers = {
 	onStart?: (e: PointerEvent) => void;
 	onMove: (e: PointerEvent) => void;
+	/** The end of the drag, also when the browser cuts it short: what was moved stays. */
 	onEnd?: (e: PointerEvent) => void;
 };
 
 /**
- * Owns a drag's pointer lifecycle for one element: records the active pointer id,
- * best-effort setPointerCapture on down, routes pointermove to onMove only for that
- * pointer, releases + onEnd on up. Secondary pointers are ignored while a drag is
- * active (pointer-id awareness). The call site supplies the semantic move via the
- * handler closures; the action holds no app logic. Used as an action (not an
- * attachment) so `update` swaps the closures without re-adding listeners.
+ * Owns a drag's pointer lifecycle for one element: records the active pointer id on
+ * down, routes pointermove to onMove only for that pointer, and calls onEnd on up or
+ * cancel. Secondary pointers are ignored while a drag is active (pointer-id awareness).
+ * The call site supplies the semantic move via the handler closures; the action holds no
+ * app logic. Used as an action (not an attachment) so `update` swaps the closures without
+ * re-adding listeners.
+ *
+ * During a drag it listens on the window: a node that is moved in the page meanwhile, like a
+ * keyframe dragged past another one, loses its pointer capture and would never see the end.
  */
 export const draggable: Action<Element, DraggableHandlers> = (node, initial) => {
 	let handlers = initial;
 	let activePointer: number | null = null;
 
-	function onDown(e: PointerEvent) {
-		if (activePointer !== null) return; // a drag is already in progress
+	function onDown(event: Event) {
+		const e = event as PointerEvent;
+		// The same pointer pressing again: its release was never seen.
+		if (activePointer !== null && activePointer !== e.pointerId) return;
 		activePointer = e.pointerId;
 		try {
+			// Keeps the cursor of the handle, and hover off everything else.
 			node.setPointerCapture(e.pointerId);
 		} catch {
 			// Best-effort: synthetic events (and some pointer types) have no active
 			// pointer to capture. The drag still works via the activePointer guard.
 		}
+		window.addEventListener('pointermove', onMove, { capture: true });
+		window.addEventListener('pointerup', onEnd, { capture: true });
+		window.addEventListener('pointercancel', onEnd, { capture: true });
 		handlers.onStart?.(e);
 	}
 
@@ -35,25 +45,34 @@ export const draggable: Action<Element, DraggableHandlers> = (node, initial) => 
 		handlers.onMove(e);
 	}
 
-	function onUp(e: PointerEvent) {
+	function onEnd(e: PointerEvent) {
 		if (activePointer !== e.pointerId) return;
-		activePointer = null;
-		if (node.hasPointerCapture(e.pointerId)) node.releasePointerCapture(e.pointerId);
+		stop();
 		handlers.onEnd?.(e);
 	}
 
-	node.addEventListener('pointerdown', onDown as EventListener);
-	node.addEventListener('pointermove', onMove as EventListener);
-	node.addEventListener('pointerup', onUp as EventListener);
+	function stop() {
+		if (activePointer !== null && node.hasPointerCapture(activePointer)) {
+			node.releasePointerCapture(activePointer);
+		}
+		activePointer = null;
+		window.removeEventListener('pointermove', onMove, { capture: true });
+		window.removeEventListener('pointerup', onEnd, { capture: true });
+		window.removeEventListener('pointercancel', onEnd, { capture: true });
+	}
+
+	// layout.css takes touch scrolling off it. Not an inline style: Svelte writes `style`
+	// anew when a handle moves.
+	node.setAttribute('data-drag', '');
+	node.addEventListener('pointerdown', onDown);
 
 	return {
 		update(next: DraggableHandlers) {
 			handlers = next;
 		},
 		destroy() {
-			node.removeEventListener('pointerdown', onDown as EventListener);
-			node.removeEventListener('pointermove', onMove as EventListener);
-			node.removeEventListener('pointerup', onUp as EventListener);
+			stop();
+			node.removeEventListener('pointerdown', onDown);
 		}
 	};
 };

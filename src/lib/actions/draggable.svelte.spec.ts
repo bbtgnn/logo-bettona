@@ -66,6 +66,61 @@ describe('draggable action', () => {
 		expect(onMove).not.toHaveBeenCalled();
 	});
 
+	it('an interrupted drag ends, and the next one starts', () => {
+		const node = mount();
+		const onStart = vi.fn();
+		const onMove = vi.fn();
+		const onEnd = vi.fn();
+		draggable(node, { onStart, onMove, onEnd });
+		down(node, 1);
+		node.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 }));
+		expect(onEnd).toHaveBeenCalledTimes(1);
+		move(node, 1);
+		expect(onMove).not.toHaveBeenCalled();
+		down(node, 2);
+		move(node, 2);
+		expect(onStart).toHaveBeenCalledTimes(2);
+		expect(onMove).toHaveBeenCalledTimes(1);
+	});
+
+	// A list that sorts itself during the drag moves the node, which loses the pointer.
+	it('goes on when its node is moved in the page', () => {
+		const node = mount();
+		const onMove = vi.fn();
+		const onEnd = vi.fn();
+		draggable(node, { onMove, onEnd });
+		down(node, 1);
+		document.body.append(node);
+		move(document.body, 1);
+		up(document.body, 1);
+		expect(onMove).toHaveBeenCalledTimes(1);
+		expect(onEnd).toHaveBeenCalledTimes(1);
+	});
+
+	it('a release never seen does not block the next press', () => {
+		const node = mount();
+		const onStart = vi.fn();
+		const onMove = vi.fn();
+		draggable(node, { onStart, onMove });
+		down(node, 1);
+		down(node, 1);
+		move(node, 1);
+		expect(onStart).toHaveBeenCalledTimes(2);
+		expect(onMove).toHaveBeenCalledTimes(1);
+	});
+
+	it('destroy in the middle of a drag leaves nothing listening', () => {
+		const node = mount();
+		const onMove = vi.fn();
+		const handle = draggable(node, { onMove });
+		down(node, 1);
+		move(document.body, 1);
+		expect(onMove).toHaveBeenCalledTimes(1);
+		handle?.destroy?.();
+		move(document.body, 1);
+		expect(onMove).toHaveBeenCalledTimes(1);
+	});
+
 	it('destroy removes the listeners', () => {
 		const node = mount();
 		const onStart = vi.fn();
