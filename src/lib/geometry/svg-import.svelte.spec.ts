@@ -141,6 +141,41 @@ describe('which shape is imported', () => {
 		expect(importSvgFromString(svg(body), scope)).toEqual({ ok: true, path: C_PATH, found });
 	});
 
+	describe('on a background', () => {
+		const FULL = '<rect width="100%" height="100%"/>';
+		const BOX = 'viewBox="0 0 100 100"';
+		const file = (root: string, body: string) =>
+			`<svg xmlns="http://www.w3.org/2000/svg" ${root}>${body}</svg>`;
+
+		it.each([
+			['in a file with a size and no viewBox', 'width="100px" height="100px"', PAGE],
+			['in percentages', 'viewBox="0 0 200 100"', FULL],
+			['in percentages, with a size and no viewBox', 'width="200" height="100"', FULL],
+			['in percentages, with a size in percentages', 'width="50%" height="50%"', FULL],
+			['in percentages, with no size at all', '', FULL],
+			['with an overflow attribute', `${BOX} overflow="visible"`, PAGE],
+			['with an overflow style', `${BOX} style="overflow:visible"`, PAGE],
+			['with an overflow rule', BOX, `<style>svg{overflow:visible}</style>${PAGE}`]
+		])('takes the shape: %s', (_, root, background) => {
+			const result = importSvgFromString(file(root, background + C), scope);
+			expect(result).toEqual({ ok: true, path: C_PATH, found: 1 });
+		});
+
+		it('takes the shape at the size of the file, not of its viewBox', () => {
+			const root = `width="50" height="50" ${BOX}`;
+			const result = importSvgFromString(file(root, FULL + C), scope);
+			const crds = C_PATH.crds.map((n) => n / 2);
+			expect(result).toEqual({ ok: true, path: { cmds: C_PATH.cmds, crds }, found: 1 });
+		});
+
+		it('reads the percentages of a page that does not start from zero', () => {
+			const full = '<rect x="-50%" y="-50%" width="100%" height="100%"/>';
+			const result = importSvgFromString(file('viewBox="-50 -50 100 100"', full + C), scope);
+			const crds = C_PATH.crds.map((n) => n + 50);
+			expect(result).toEqual({ ok: true, path: { cmds: C_PATH.cmds, crds }, found: 1 });
+		});
+	});
+
 	it('takes a circle with a crop mask of its own', () => {
 		const circle = '<circle cx="50" cy="50" r="40" clip-path="url(#crop)"/>';
 		const result = importSvgFromString(svg(MASK + circle), scope);

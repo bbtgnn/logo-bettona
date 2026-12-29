@@ -32,6 +32,7 @@ export function importSvgFromString(svgText: string, scope: paper.PaperScope): S
 	if (!svg) return refused('unreadable');
 	// Colours are not imported, and paper stops at a gradient that takes its own from a later one.
 	svg.querySelectorAll('linearGradient, radialGradient').forEach((gradient) => gradient.remove());
+	writePage(svg);
 
 	scope.activate();
 	const { applyMatrix, insertItems } = scope.settings;
@@ -79,6 +80,40 @@ function parseSvg(text: string): SVGElement | null {
 	if (root.nodeName !== 'svg' || document.querySelector('parsererror')) return null;
 	return root as unknown as SVGElement;
 }
+
+/**
+ * Writes the page out as paper needs it to be, or a background would not look as large.
+ * Paper marks the page, with a crop mask, only for a `viewBox` that hides what is outside it;
+ * and it takes percentages from the size of the file, not from its `viewBox`.
+ */
+function writePage(svg: SVGElement): void {
+	svg.setAttribute('overflow', 'hidden');
+	if (!svg.getAttribute('viewBox')) {
+		const size = [svg.getAttribute('width') ?? '', svg.getAttribute('height') ?? ''];
+		if (size.every((side) => parseFloat(side) > 0 && !isPercentage(side))) {
+			svg.setAttribute('viewBox', `0 0 ${size.map(parseFloat).join(' ')}`);
+		} else {
+			// Any page will do, since only percentages can fill it. Without a size it scales nothing.
+			svg.removeAttribute('width');
+			svg.removeAttribute('height');
+			svg.setAttribute('viewBox', '0 0 1 1');
+		}
+	}
+	for (const rect of svg.querySelectorAll('rect')) {
+		const box = rect.closest('[viewBox]')?.getAttribute('viewBox') ?? '';
+		const [, , width, height] = box
+			.trim()
+			.split(/[\s,]+/)
+			.map(parseFloat);
+		const sides = { x: width, width, y: height, height };
+		for (const [name, side] of Object.entries(sides)) {
+			const value = rect.getAttribute(name) ?? '';
+			if (isPercentage(value)) rect.setAttribute(name, `${(parseFloat(value) / 100) * side}`);
+		}
+	}
+}
+
+const isPercentage = (length: string) => length.trim().endsWith('%');
 
 /**
  * Paper reads `visibility`, then `display`, which shows the item again wherever the page's
