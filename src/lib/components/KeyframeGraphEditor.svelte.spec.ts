@@ -105,6 +105,41 @@ describe('KeyframeGraphEditor', () => {
 		expect(stored(id).time).toBeCloseTo((968 - 200) / 968, 1);
 	});
 
+	it('a press that slips a little, off the centre, chooses and moves nothing', () => {
+		const id = add(0.5, 180, 'bezier');
+		add(1, 360);
+		const onselect = vi.fn();
+		render(KeyframeGraphEditor, { param: rotation, onselect });
+		const before = $state.snapshot(stored(id));
+		for (const testid of [`graph-pt-${id}`, `graph-handle-${id}`]) {
+			const [x, y] = centre(testid);
+			const send = (type: string, clientX: number, clientY: number) =>
+				element(testid).dispatchEvent(
+					new PointerEvent(type, { bubbles: true, pointerId: 1, clientX, clientY })
+				);
+			send('pointerdown', x + 3, y + 3);
+			send('pointermove', x + 4, y + 4);
+			send('pointerup', x + 4, y + 4);
+		}
+		expect(onselect).toHaveBeenCalledTimes(2);
+		expect(stored(id)).toEqual(before);
+	});
+
+	it('a point taken off its centre moves as much as the pointer', async () => {
+		const id = add(0.5, 180);
+		render(KeyframeGraphEditor, { param: rotation });
+		const testid = `graph-pt-${id}`;
+		const [x, y] = centre(testid);
+		const send = (type: string, clientX: number, clientY: number) =>
+			element(testid).dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, clientX, clientY })
+			);
+		send('pointerdown', x + 3, y - 3);
+		send('pointermove', x + 103, y - 33);
+		send('pointerup', x + 103, y - 33);
+		await expectAt(testid, [x + 100, y - 30]);
+	});
+
 	it('a point dragged to an edge takes the limit of the param', () => {
 		const id = add(0.2, 90);
 		render(KeyframeGraphEditor, { param: rotation });
@@ -124,7 +159,8 @@ describe('KeyframeGraphEditor', () => {
 		const [px, py] = centre(`graph-pt-${id}`);
 		const [hx, hy] = centre(handle);
 		await expectAt(handle, drag(handle, px - hx, py - hy));
-		expect(stored(id).handleOut).toEqual({ dx: 0, dy: 0 });
+		expect(stored(id).handleOut.dx).toBeCloseTo(0, 6);
+		expect(stored(id).handleOut.dy).toBeCloseTo(0, 6);
 		expect(document.elementFromPoint(...centre(handle))).toBe(element(handle));
 		await expectAt(handle, drag(handle, 100, -50));
 	});

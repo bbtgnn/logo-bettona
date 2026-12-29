@@ -45,12 +45,32 @@
 	const xOf = (time: number) => xFromTime(time, width);
 	const yOf = (value: number) => EDGE + yFromValue(value, param.min, param.max, PLOT_HEIGHT);
 
-	/** Time and value under the pointer. */
-	function underPointer(e: PointerEvent): { time: number; value: number } {
+	function inDrawing(e: PointerEvent) {
 		const rect = svgEl!.getBoundingClientRect();
+		return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+	}
+
+	// Pressing also chooses: nothing moves until the pointer has gone this many pixels, and then
+	// what was taken off its centre stays as far from the pointer as it was.
+	const SLIP = 3;
+	let taken = { x: 0, y: 0, dx: 0, dy: 0, moves: false };
+
+	/** Chooses a keyframe by its point, or by its handle: what is pressed is at `x`, `y`. */
+	function take(e: PointerEvent, id: string, x: number, y: number) {
+		e.stopPropagation();
+		onselect?.(id);
+		const at = inDrawing(e);
+		taken = { ...at, dx: x - at.x, dy: y - at.y, moves: false };
+	}
+
+	/** Time and value where the pointer has brought what was taken; null if it only slipped. */
+	function broughtTo(e: PointerEvent): { time: number; value: number } | null {
+		const { x, y } = inDrawing(e);
+		taken.moves ||= Math.hypot(x - taken.x, y - taken.y) >= SLIP;
+		if (!taken.moves) return null;
 		return {
-			time: timeFromX(e.clientX - rect.left, rect.width),
-			value: valueFromY(e.clientY - rect.top - EDGE, param.min, param.max, PLOT_HEIGHT)
+			time: timeFromX(x + taken.dx, width),
+			value: valueFromY(y + taken.dy - EDGE, param.min, param.max, PLOT_HEIGHT)
 		};
 	}
 
@@ -112,15 +132,17 @@
 	});
 
 	function movePoint(id: string, e: PointerEvent) {
-		const { time, value } = underPointer(e);
-		keyframes.moveKeyframe(param.id, id, { time, value: draggedValue(value) });
+		const at = broughtTo(e);
+		if (!at) return;
+		keyframes.moveKeyframe(param.id, id, { time: at.time, value: draggedValue(at.value) });
 		refreshPreview();
 	}
 
 	function moveHandle(id: string, e: PointerEvent) {
+		const at = broughtTo(e);
 		const pair = curved.find(({ from }) => from.id === id);
-		if (!pair) return;
-		const handle = handleTowards(pair.from, pair.to, underPointer(e));
+		if (!at || !pair) return;
+		const handle = handleTowards(pair.from, pair.to, at);
 		keyframes.setKeyframeHandle(param.id, id, 'out', handle);
 		refreshPreview();
 	}
@@ -188,10 +210,7 @@
 							kf.id === selectedId && 'stroke-sky-400 stroke-2'
 						]}
 						use:draggable={{
-							onStart: (e) => {
-								e.stopPropagation();
-								onselect?.(kf.id);
-							},
+							onStart: (e) => take(e, kf.id, xOf(kf.time), yOf(kf.value)),
 							onMove: (e) => movePoint(kf.id, e)
 						}}
 					/>
@@ -217,10 +236,7 @@
 						r="4"
 						class="cursor-pointer fill-primary"
 						use:draggable={{
-							onStart: (e) => {
-								e.stopPropagation();
-								onselect?.(from.id);
-							},
+							onStart: (e) => take(e, from.id, xOf(at.time), yOf(at.value)),
 							onMove: (e) => moveHandle(from.id, e)
 						}}
 					/>
