@@ -143,6 +143,29 @@ test('importing an SVG adds a curve', async ({ page }) => {
 	await expect(page.locator('[data-testid^="custom-curve-"]')).toHaveCount(1);
 });
 
+test('importing a circle leaves the page working', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await seed(page, []);
+	await page.getByTestId('tracciati-import-input').setInputFiles({
+		name: 'cerchio.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40"/></svg>'
+		)
+	});
+	await expect(header(page)).toContainText('cerchio');
+	await page.getByTestId('base-curve-builtin-9').click();
+	await expect(header(page)).toContainText(/^Curva 10 /);
+
+	await page.reload();
+	await page.locator('[data-testid^="custom-name-"]').click();
+	await expect(header(page)).toContainText('cerchio');
+	await page.getByTestId('base-curve-builtin-8').click();
+	await expect(header(page)).toContainText(/^Curva 9 /);
+	expect(errors).toEqual([]);
+});
+
 test('editor and mark sit side by side on a 1280 × 720 screen, without scrolling', async ({
 	page
 }) => {

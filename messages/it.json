@@ -230,6 +230,7 @@
 	"tracciati_grid_snap": "Aggancia",
 	"tracciati_grid_constrain_hint": "Premi SHIFT per vincolare a 45°",
 	"curve_editor_empty": "Nessuna forma",
+	"curve_editor_failed": "Questa curva non si può disegnare",
 	"curve_editor_advanced": "Avanzate",
 	"tracciati_apply": "Usa questa curva",
 	"tracciati_becomes_first_ring": "Diventa Anello 1",

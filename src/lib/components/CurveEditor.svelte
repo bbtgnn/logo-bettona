@@ -40,6 +40,8 @@
 	} = $props();
 
 	let advancedOpen = $state(false);
+	// Whether the last shape could not be drawn: the editor says so and waits for the next one.
+	let failed = $state(false);
 
 	// --- Point transform helpers ---
 
@@ -52,21 +54,6 @@
 				Math.max(bounds.top, Math.min(point.y, bounds.bottom))
 			);
 		};
-	}
-
-	// --- Helpers ---
-
-	function getAnchorSegments(cmds: Path['cmds']): { segIdx: number; cmd: string }[] {
-		const result: { segIdx: number; cmd: string }[] = [];
-		let segIdx = -1;
-		for (const cmd of cmds) {
-			if (cmd === 'M' || cmd === 'L' || cmd === 'C' || cmd === 'Q') {
-				segIdx++;
-				result.push({ segIdx, cmd });
-			}
-			// Z: no segment
-		}
-		return result;
 	}
 
 	// --- Smooth node detection ---
@@ -101,8 +88,17 @@
 			const opts = gridOptions; // visible/density/snap — redraw when any change
 			const editable = !readonly;
 			if (isDragging) return;
-			// `onchange` is looked up at each edit, so it needs no redraw and is never stale.
-			draw(scope, path, (edited) => onchange?.(edited), setDragging, opts, editable);
+			// An error left to go up would stop the whole page, not this drawing alone.
+			try {
+				// `onchange` is looked up at each edit, so it needs no redraw and is never stale.
+				draw(scope, path, (edited) => onchange?.(edited), setDragging, opts, editable);
+				failed = false;
+			} catch (error) {
+				console.error('CurveEditor: the curve cannot be drawn', error);
+				scope.project.clear();
+				scope.view.update();
+				failed = true;
+			}
 		});
 
 		return () => {
@@ -216,15 +212,12 @@
 		);
 		const clamp = clampPoint(clampBounds);
 
-		const anchorSegments = getAnchorSegments(path.cmds);
+		// The anchors are paper's segments, not the commands: a closed path writes its last
+		// edge out, and that command ends on the first point.
+		const segments = paperPath.segments;
 
-		// Build smooth-node map at draw time
-		const smoothMap = new Map<number, boolean>();
-		for (const { segIdx, cmd } of anchorSegments) {
-			if (cmd === 'C') {
-				smoothMap.set(segIdx, isSmooth(paperPath.segments[segIdx]));
-			}
-		}
+		// Taken at draw time: a drag can flatten a handle halfway.
+		const smoothNodes = segments.map(isSmooth);
 
 		// Handle items per segment — used by anchor drag to sync handle visuals
 		type HandleItems = {
@@ -239,7 +232,7 @@
 		function syncHandleItems(segIdx: number) {
 			const items = handleItems.get(segIdx);
 			if (!items) return;
-			const seg = paperPath.segments[segIdx];
+			const seg = segments[segIdx];
 			const anchorVP = group.localToGlobal(seg.point);
 			if (items.outCircle && items.outLine) {
 				const hvp = group.localToGlobal(seg.point.add(seg.handleOut));
@@ -256,11 +249,8 @@
 		}
 
 		// 1. Render handle lines and handle circles for any segment with non-zero handles (behind anchors)
-		for (const { segIdx } of anchorSegments) {
-			const seg = paperPath.segments[segIdx];
-			if (!seg) continue;
-
-			const smooth = smoothMap.get(segIdx) ?? false;
+		for (const [segIdx, seg] of segments.entries()) {
+			const smooth = smoothNodes[segIdx];
 			const anchorViewPos = group.localToGlobal(seg.point);
 
 			// Build items first so drag handlers can cross-reference each other
@@ -370,19 +360,13 @@
 		}
 
 		// 2. Render anchor circles on top (all segments)
-		for (const { segIdx } of anchorSegments) {
-			const seg = paperPath.segments[segIdx];
-			if (!seg) continue;
-
+		for (const [segIdx, seg] of segments.entries()) {
 			// Get view-space position of this anchor
 			const viewPos = group.localToGlobal(seg.point);
 			const circle = new paper.Path.Circle(viewPos, anchor.radius);
 			circle.fillColor = new paper.Color(anchor.fillColor);
 			circle.strokeColor = new paper.Color(anchor.strokeColor);
 			circle.strokeWidth = anchor.strokeWidth;
-
-			// Capture segIdx in closure
-			const capturedSegIdx = segIdx;
 
 			let anchorGrab = new paper.Point(0, 0);
 			let anchorStart = circle.position.clone();
@@ -399,10 +383,10 @@
 
 				// Convert back to path's local coordinate space and update segment
 				const origPos = group.globalToLocal(newViewPos);
-				paperPath.segments[capturedSegIdx].point = origPos;
+				seg.point = origPos;
 
 				// Sync handle circles and lines for this anchor (handles are relative, but view positions are stale)
-				syncHandleItems(capturedSegIdx);
+				syncHandleItems(segIdx);
 
 				// Emit updated path
 				onchangeCb(fromPaperPath(paperPath));
@@ -426,8 +410,10 @@
 		class="relative flex aspect-square max-w-full items-center justify-center overflow-hidden rounded border bg-muted/50"
 		style:width="{size}px"
 	>
-		{#if !templatePath}
-			<span class="absolute text-xs text-muted-foreground">{m.curve_editor_empty()}</span>
+		{#if failed || !templatePath}
+			<span class="absolute text-xs text-muted-foreground">
+				{failed ? m.curve_editor_failed() : m.curve_editor_empty()}
+			</span>
 		{/if}
 		<canvas {@attach setupCanvas} width={size} height={size}></canvas>
 	</div>

@@ -58,6 +58,14 @@ describe('CurveEditor after a drag', () => {
 	// (16, 232) in either, the top of the triangle at (160, 88).
 	const TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 100, 0, 200, 100] };
 	const TRAPEZE: Path = { cmds: ['M', 'L', 'L', 'L'], crds: [0, 100, 60, 0, 140, 0, 200, 100] };
+	// 80 × 80, drawn at 3.6: its top point sits at (160, 16).
+	const CIRCLE: Path = {
+		cmds: ['M', 'C', 'C', 'C', 'C', 'Z'],
+		crds: [
+			10, 50, 10, 27.9, 27.9, 10, 50, 10, 72.1, 10, 90, 27.9, 90, 50, 90, 72.1, 72.1, 90, 50, 90,
+			27.9, 90, 10, 72.1, 10, 50
+		]
+	};
 	type Point = { x: number; y: number };
 
 	async function drag(container: HTMLElement, from: Point, to: Point) {
@@ -70,11 +78,11 @@ describe('CurveEditor after a drag', () => {
 		crds.map((c, i) => expect.closeTo((i % 2 ? 88 : 16) + c * 1.44, 3));
 
 	/** An editor whose edits come back as its shape at once, as they do in the app. */
-	function mount() {
+	function mount(templatePath: Path = TRIANGLE) {
 		const onchange = vi.fn((path: Path) => {
 			props.templatePath = path;
 		});
-		const props = $state({ templatePath: TRIANGLE, gridOptions: DEFAULT_GRID_OPTIONS, onchange });
+		const props = $state({ templatePath, gridOptions: DEFAULT_GRID_OPTIONS, onchange });
 		const { container } = render(CurveEditor, props);
 		return { container, props, onchange };
 	}
@@ -102,6 +110,28 @@ describe('CurveEditor after a drag', () => {
 		await drag(container, { x: 16, y: 232 }, { x: 60, y: 200 });
 		expect(next).toHaveBeenCalled();
 		expect(onchange).not.toHaveBeenCalled();
+	});
+
+	it('a closed shape can be edited and stays closed', async () => {
+		const { container, onchange } = mount(CIRCLE);
+		await drag(container, { x: 160, y: 16 }, { x: 160, y: 60 });
+		expect(onchange).toHaveBeenCalled();
+		const { cmds, crds } = onchange.mock.lastCall![0];
+		expect(cmds).toEqual(CIRCLE.cmds);
+		expect(crds.slice(-2)).toEqual(crds.slice(0, 2));
+	});
+
+	it('a shape that cannot be drawn does not stop the next one', async () => {
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { container, props, onchange } = mount({ cmds: ['M', 'C'], crds: null as never });
+		await expect.element(page.getByText(m.curve_editor_failed())).toBeInTheDocument();
+		expect(logged).toHaveBeenCalled();
+		logged.mockRestore();
+
+		props.templatePath = TRIANGLE;
+		await expect.element(page.getByText(m.curve_editor_failed())).not.toBeInTheDocument();
+		await drag(container, { x: 160, y: 88 }, { x: 200, y: 120 });
+		expect(onchange).toHaveBeenCalled();
 	});
 });
 
