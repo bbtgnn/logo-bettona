@@ -54,6 +54,24 @@ describe('draggable action', () => {
 		expect(onMove).toHaveBeenCalledTimes(1);
 	});
 
+	it('ends when the mouse moves with no button held: its release was never seen', () => {
+		const node = mount();
+		const onMove = vi.fn();
+		const onEnd = vi.fn();
+		draggable(node, { onMove, onEnd });
+		const mouse = (type: string, buttons: number) =>
+			node.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', buttons })
+			);
+		mouse('pointerdown', 1);
+		mouse('pointermove', 1);
+		expect(onMove).toHaveBeenCalledTimes(1);
+		mouse('pointermove', 0);
+		mouse('pointermove', 0);
+		expect(onMove).toHaveBeenCalledTimes(1);
+		expect(onEnd).toHaveBeenCalledTimes(1);
+	});
+
 	it('calls onEnd on pointerup and stops moving afterwards', () => {
 		const node = mount();
 		const onMove = vi.fn();

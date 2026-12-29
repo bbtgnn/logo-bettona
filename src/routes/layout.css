@@ -131,6 +131,10 @@
 	[data-drag] {
 		touch-action: none;
 	}
+	/* It has no effect on what is inline, as the shapes of a drawing are. */
+	svg [data-drag] {
+		display: block;
+	}
 }
 
 @custom-variant data-open {

@@ -42,6 +42,8 @@ export const draggable: Action<Element, DraggableHandlers> = (node, initial) => 
 
 	function onMove(e: PointerEvent) {
 		if (activePointer !== e.pointerId) return;
+		// A mouse with no button held: the release went elsewhere, as to a context menu.
+		if (e.pointerType === 'mouse' && e.buttons === 0) return onEnd(e);
 		handlers.onMove(e);
 	}
 
