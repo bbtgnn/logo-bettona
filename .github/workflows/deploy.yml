@@ -14,10 +14,6 @@ jobs:
   unit:
     runs-on: ubuntu-24.04 # the newest that this Playwright can install Chromium on
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        repeat: [1, 2, 3, 4, 5]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -38,24 +34,7 @@ jobs:
         run: bunx playwright install --with-deps chromium
 
       - name: Client tests
-        shell: bash
-        env:
-          NO_COLOR: 1
-        run: |
-          code=0
-          bunx vitest --run --project client 2>&1 | tee client.log || code=$?
-          echo "::notice title=client count::$(grep -aE '^ *(Tests|Test Files|Duration) ' client.log | tr -s ' ' | tr '\n' ';')"
-          exit $code
-
-      - name: MP4
-        if: ${{ !cancelled() }}
-        run: |
-          node --input-type=module -e "
-          import { chromium } from 'playwright';
-          const b = await chromium.launch();
-          const p = await b.newPage();
-          console.log('::notice title=formats::' + JSON.stringify(await p.evaluate(() => Object.fromEntries(['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/webm;codecs=vp9,opus'].map((t) => [t, MediaRecorder.isTypeSupported(t)])))) + ' ' + b.version() + ' cpus ' + (await import('node:os')).cpus().length);
-          await b.close();"
+        run: bunx vitest --run --project client
 
   e2e:
     runs-on: ubuntu-24.04 # the newest that this Playwright can install Chromium on
@@ -64,7 +43,6 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2, 3]
-        repeat: [1, 2, 3, 4, 5]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -79,14 +57,7 @@ jobs:
         run: bunx playwright install --with-deps chromium
 
       - name: e2e tests
-        shell: bash
-        env:
-          NO_COLOR: 1
-        run: |
-          code=0
-          bunx playwright test --shard=${{ matrix.part }}/3 --retries=0 2>&1 | tee e2e.log || code=$?
-          echo "::notice title=slowest::$(grep -aoE '› .* \([0-9.]+(s|m)\)$' e2e.log | sed -E 's/(.*)\(([0-9.]+)(s|m)\)$/\2\3 \1/' | sort -t' ' -rn | head -5 | cut -c1-90 | tr '\n' ';')"
-          exit $code
+        run: bunx playwright test --shard=${{ matrix.part }}/3
 
   build_site:
     runs-on: ubuntu-latest
