@@ -4,6 +4,11 @@ export function xFromTime(t: number, width: number): number {
 	return clamp01(t) * width;
 }
 
+/** A normalized time as a share of its lane, for CSS: 0.25 → `25%`. Kept inside the lane. */
+export function percentOf(t: number): string {
+	return `${clamp01(t) * 100}%`;
+}
+
 export function timeFromX(x: number, width: number): number {
 	if (!Number.isFinite(width) || width <= 0) return 0;
 	return clamp01(x / width);

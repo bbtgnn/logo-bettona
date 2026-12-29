@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 type Stores = Record<string, unknown>;
 
@@ -28,16 +28,13 @@ const ONE_RING = {
 const KALEIDOSCOPE = { $version: 3, data: { mode: 'kaleidoscope' } };
 const ROTATION = 'kaleidoscope.globalRotation';
 
-/** The global rotation from 0 to `to` degrees, in the timeline. */
-const rotating = (to: number) => ({
+/** The global rotation in the timeline, with these keyframes: time from 0 to 1, and degrees. */
+const rotation = (...keyframes: [time: number, value: number][]) => ({
 	tracks: {
 		[ROTATION]: {
 			paramId: ROTATION,
 			enabled: true,
-			keyframes: [
-				[0, 0],
-				[1, to]
-			].map(([time, value]) => ({
+			keyframes: keyframes.map(([time, value]) => ({
 				id: `k${time}`,
 				time,
 				value,
@@ -48,6 +45,8 @@ const rotating = (to: number) => ({
 		}
 	}
 });
+/** From 0 to `to` degrees. */
+const rotating = (to: number) => rotation([0, 0], [1, to]);
 
 let errors: string[] = [];
 test.beforeEach(({ page }) => {
@@ -86,6 +85,13 @@ async function goTo(page: Page, timecode: string) {
 	const time = page.getByLabel('Tempo corrente (digita per saltare)');
 	await time.fill(timecode);
 	await time.press('Enter');
+}
+
+/** Where the centre of something is along the lane of the rotation, in percent. */
+async function percentIn(page: Page, item: Locator): Promise<number> {
+	const lane = (await page.getByTestId(`track-${ROTATION}`).boundingBox())!;
+	const box = (await item.boundingBox())!;
+	return ((box.x + box.width / 2 - lane.x) / lane.width) * 100;
 }
 
 /** An undo step closes when nothing changes for a while. */
@@ -331,4 +337,414 @@ test('from the keyboard: a parameter enters the timeline, takes a value, and lea
 
 	await page.getByTestId('toast-action').click();
 	await expect(diamonds(page)).toHaveCount(1);
+});
+
+test('keyframes, trims and playhead stay on their time at any width', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1200 });
+	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });
+	await goTo(page, '0:01:15');
+	const places = async () => {
+		const items = ['kf-k0', 'kf-k1', `trim-out-${ROTATION}`, 'playhead'];
+		const found = [];
+		for (const testid of items) found.push(await percentIn(page, page.getByTestId(testid)));
+		return found.map((percent) => Math.round(percent));
+	};
+	const width = async () => (await page.getByTestId(`track-${ROTATION}`).boundingBox())!.width;
+	const steps: [string, () => Promise<unknown>][] = [
+		['zoom in', () => page.getByRole('button', { name: 'Zoom avanti' }).click()],
+		['zoom out', () => page.getByRole('button', { name: 'Zoom indietro' }).click()],
+		['1280 px', () => page.setViewportSize({ width: 1280, height: 1200 })],
+		['no sidebar', () => page.locator('[data-slot="sidebar-trigger"]').click()]
+	];
+	expect(await places()).toEqual([0, 100, 100, 50]);
+	for (const [name, change] of steps) {
+		const before = await width();
+		await change();
+		await expect.poll(async () => Math.abs((await width()) - before), name).toBeGreaterThan(50);
+		await expect.poll(places, name).toEqual([0, 100, 100, 50]);
+	}
+});
+
+for (const width of [1440, 1280]) {
+	test(`a point and a handle of the graph go where they are left (${width} px)`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 1200 });
+		const saved = rotation([0, 0], [1, 360]);
+		saved.tracks[ROTATION].keyframes[0].interp = 'bezier';
+		await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': saved });
+		await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+		for (const [testid, dx, dy] of [
+			['graph-handle-k0', 150, -40],
+			['graph-pt-k1', -200, 40]
+		] as const) {
+			const item = page.getByTestId(testid);
+			await item.hover();
+			const before = (await item.boundingBox())!;
+			const x = before.x + before.width / 2 + dx;
+			const y = before.y + before.height / 2 + dy;
+			await page.mouse.down();
+			await page.mouse.move(x, y, { steps: 4 });
+			await page.mouse.up();
+			const after = (await item.boundingBox())!;
+			expect(Math.abs(after.x + after.width / 2 - x), testid).toBeLessThan(1.5);
+			expect(Math.abs(after.y + after.height / 2 - y), testid).toBeLessThan(1.5);
+		}
+	});
+}
+
+test('the graph is under the same ruler as the tracks, at any width', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1200 });
+	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(360) });
+	await goTo(page, '0:03:00');
+	await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+	const point = page.getByTestId('graph-pt-k1');
+	const lastMark = page.getByTestId('timeline-ruler').getByText('3s', { exact: true });
+	const centre = async (item: Locator) => {
+		const box = (await item.boundingBox())!;
+		return box.x + box.width / 2;
+	};
+	/** How far the playhead and the last mark of the ruler are from the last point. */
+	const apart = async () => {
+		const x = await centre(point);
+		const others = [await centre(page.getByTestId('playhead')), await centre(lastMark)];
+		return Math.max(...others.map((other) => Math.abs(other - x)));
+	};
+	await expect.poll(apart).toBeLessThanOrEqual(1);
+	await page.getByRole('button', { name: 'Zoom avanti' }).click();
+	await expect(page.getByTestId('timeline-zoom')).toHaveText('150%');
+	await expect.poll(apart).toBeLessThanOrEqual(1);
+	// A drawing with a width of its own must not hold the page open.
+	await page.getByRole('button', { name: 'Zoom indietro' }).click();
+	await page.setViewportSize({ width: 1280, height: 1200 });
+	await expect.poll(apart).toBeLessThanOrEqual(1);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+	const graph = (await page.getByTestId(`graph-${ROTATION}`).boundingBox())!;
+	const ruler = (await page.getByTestId('timeline-ruler').boundingBox())!;
+	expect(Math.abs(graph.width - ruler.width)).toBeLessThanOrEqual(1);
+	expect(Math.abs(graph.x - ruler.x)).toBeLessThanOrEqual(1);
+});
+
+test('Canc deletes the chosen keyframe, and Annulla brings it back', async ({ page }) => {
+	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });
+	for (const [view, keyframe, key] of [
+		['Tracce', 'kf-k1', 'Delete'],
+		['Grafico', 'graph-pt-k1', 'Backspace']
+	]) {
+		await page.getByRole('button', { name: view, exact: true }).click();
+		await page.getByTestId(keyframe).click();
+		await expect(value(page)).toHaveValue('180');
+		await page.keyboard.press(key);
+		await expect(page.getByTestId(keyframe)).toHaveCount(0);
+		await expect(page.getByTestId('toast').last()).toContainText(
+			'Keyframe eliminato: Rotazione globale'
+		);
+		await page.getByTestId('toast-action').last().click();
+		await expect(page.getByTestId(keyframe)).toBeVisible();
+	}
+});
+
+const canvas = (page: Page) => page.getByTestId('app-canvas').locator('canvas').first();
+const boxOf = async (item: Locator) => (await item.boundingBox())!;
+
+/** Animazione with the Bettona mark: four rings, each with its track. */
+async function openBettona(page: Page) {
+	await page.goto('/paths');
+	await page.evaluate(() => {
+		localStorage.clear();
+		localStorage.setItem('PARAGLIDE_LOCALE', 'it');
+	});
+	await page.reload();
+	await page.getByTestId('empty-mark-bettona').click();
+	await expect(page.getByTestId('toast')).toContainText('Marchio Bettona caricato');
+	await page.getByTestId('nav-animate').click();
+	await expect(play(page)).toBeVisible();
+}
+const tracks = (page: Page) =>
+	page.getByTestId('timeline-tracks').locator('[data-testid^="track-ring"]');
+const inspector = (page: Page) => page.getByTestId('timeline-inspector');
+async function chooseKeyframe(page: Page) {
+	await page.locator('[data-testid^="kf-"]').first().click();
+	await expect(inspector(page)).toBeVisible();
+}
+
+for (const [width, height, side] of [
+	[1280, 720, 260],
+	[1440, 900, 440],
+	[1920, 1080, 600]
+]) {
+	test(`mark and timeline are in sight together (${width} × ${height})`, async ({ page }) => {
+		await page.setViewportSize({ width, height });
+		await openBettona(page);
+		await chooseKeyframe(page);
+		const scroll = await page.evaluate(() => {
+			const { scrollWidth, scrollHeight } = document.documentElement;
+			return [scrollWidth, scrollHeight];
+		});
+		expect(scroll).toEqual([width, height]);
+		const mark = await boxOf(canvas(page));
+		const header = await boxOf(page.locator('header'));
+		const timeline = await boxOf(page.getByTestId('timeline-panel'));
+		expect(mark.width).toBeGreaterThanOrEqual(side);
+		expect(Math.abs(mark.width - mark.height)).toBeLessThanOrEqual(1);
+		expect(mark.y).toBeGreaterThan(header.y + header.height);
+		expect(mark.y + mark.height).toBeLessThan(timeline.y);
+		await expect(tracks(page)).toHaveCount(4);
+		await expect(tracks(page).last()).toBeInViewport({ ratio: 1 });
+		await expect(inspector(page)).toBeInViewport({ ratio: 1 });
+	});
+}
+
+test('the preview does not change size while working', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await openBettona(page);
+	const { width } = await boxOf(canvas(page));
+	const same = async (after: string) =>
+		expect((await boxOf(canvas(page))).width, after).toBe(width);
+	await chooseKeyframe(page);
+	await same('a keyframe chosen');
+	await page.getByRole('button', { name: 'Zoom avanti' }).click();
+	await same('the zoom');
+	await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+	await same('the graph');
+	await page.getByRole('button', { name: 'Tracce', exact: true }).click();
+	await page.getByRole('button', { name: 'Anima Onda audio · Intensità' }).click();
+	await expect(
+		page.getByTestId('timeline-tracks').locator('[data-testid^="track-remove-"]')
+	).toHaveCount(5);
+	await same('one more track');
+});
+
+/** Animazione with a track, from 0 to 1, for the first `count` parameters of the kaleidoscope. */
+async function openTracks(page: Page, count: number) {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	const names = [
+		'globalRotation',
+		'tileRotation',
+		'carpetRotation',
+		'scale',
+		'offsetDistance',
+		'tileSize',
+		'sectors',
+		'repeat'
+	];
+	const track = rotation([0, 0], [1, 1]).tracks[ROTATION];
+	const all = names.slice(0, count).map((name) => `kaleidoscope.${name}`);
+	await open(page, {
+		'bettona-layout': KALEIDOSCOPE,
+		'bettona-keyframes': {
+			tracks: Object.fromEntries(
+				all.map((paramId) => [
+					paramId,
+					{
+						paramId,
+						enabled: true,
+						keyframes: track.keyframes.map((kf) => ({ ...kf, id: `${paramId}-${kf.time}` }))
+					}
+				])
+			)
+		}
+	});
+}
+const keyframeOf = (page: Page, name: string) => page.getByTestId(`kf-kaleidoscope.${name}-1`);
+
+test('many tracks scroll under the ruler', async ({ page }) => {
+	await openTracks(page, 8);
+	const removes = page.locator('[data-testid^="track-remove-"]');
+	await expect(removes).toHaveCount(8);
+	const top = async () => [
+		(await boxOf(page.getByTestId('timeline-ruler'))).y,
+		(await boxOf(page.getByTestId('playhead-handle'))).y
+	];
+	const before = await top();
+	await expect(removes.last()).not.toBeInViewport();
+	await page.getByTestId('timeline-ruler').hover();
+	await page.mouse.wheel(0, 1000);
+	await expect(removes.last()).toBeInViewport({ ratio: 1 });
+	expect(await top()).toEqual(before);
+	expect(await page.evaluate(() => window.scrollY)).toBe(0);
+	// Nothing that goes under them can be taken in their place.
+	const { x, y, width } = await boxOf(page.getByTestId('timeline-ruler'));
+	await page.mouse.click(x + width / 2, y + 14);
+	await expect(page.getByLabel('Tempo corrente (digita per saltare)')).toHaveValue('0:01:15');
+});
+
+for (const [width, height] of [
+	[820, 1180],
+	[390, 844]
+]) {
+	test(`the mark is whole on a tablet and on a phone (${width} px)`, async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await openBettona(page);
+		for (const path of ['/animate', '/editor']) {
+			await page.goto(path);
+			await page.setViewportSize({ width, height });
+			await expect(canvas(page)).toBeInViewport({ ratio: 1 });
+			const mark = await boxOf(canvas(page));
+			expect(mark.width, path).toBeGreaterThan(150);
+			expect(Math.abs(mark.width - mark.height), path).toBeLessThanOrEqual(1);
+		}
+	});
+}
+
+test('a chosen keyframe is never out of sight', async ({ page }) => {
+	await openTracks(page, 8);
+	const stage = page.getByTestId('timeline-tracks').locator('..');
+	await page.getByTestId('timeline-ruler').hover(); // the pages have cross-faded
+	const { height } = await boxOf(stage);
+	// In a low row, partly out: nothing covers it when it is chosen.
+	await stage.evaluate((el) => (el.scrollTop = 50));
+	const low = keyframeOf(page, 'tileSize');
+	await expect(low).toBeInViewport({ ratio: 1 });
+	const before = await boxOf(low);
+	// Not `click()`, which scrolls by itself.
+	await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+	await page.mouse.down();
+	await page.mouse.up();
+	await expect(inspector(page)).toBeVisible();
+	expect((await boxOf(stage)).height).toBe(height);
+	expect(await boxOf(low)).toEqual(before);
+
+	// Chosen in the graph, then back to the tracks.
+	await stage.evaluate((el) => (el.scrollTop = 0));
+	await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+	await page.getByLabel('Parametro grafico').selectOption('kaleidoscope.repeat');
+	await page.getByTestId('graph-pt-kaleidoscope.repeat-1').click();
+	await page.getByRole('button', { name: 'Tracce', exact: true }).click();
+	await expect(keyframeOf(page, 'repeat')).toBeInViewport({ ratio: 1 });
+});
+
+test('a parameter added under the others is shown', async ({ page }) => {
+	await openTracks(page, 7);
+	await page.getByTestId('timeline-animate').click();
+	await page.getByTestId('timeline-group-kaleidoscope').click();
+	await page.getByTestId('timeline-param-kaleidoscope.repeat').click();
+	await expect(inspector(page)).toBeVisible();
+	await expect(page.getByTestId('track-kaleidoscope.repeat')).toBeInViewport({ ratio: 1 });
+});
+
+test('a keyframe reached with the keyboard is not under the ruler', async ({ page }) => {
+	await openTracks(page, 8);
+	await page.getByTestId('track-remove-kaleidoscope.repeat').focus();
+	const ruler = await boxOf(page.getByTestId('timeline-ruler'));
+	for (let i = 0; i < 28; i++) {
+		await page.keyboard.press('Shift+Tab');
+		const focused = page.locator('[data-testid="timeline-tracks"] [data-testid^="kf-"]:focus');
+		if ((await focused.count()) === 0) continue;
+		expect((await boxOf(focused)).y).toBeGreaterThanOrEqual(ruler.y + ruler.height);
+	}
+});
+
+for (const [width, height] of [
+	[820, 1180],
+	[390, 844]
+]) {
+	test(`the whole graph is in sight with a point chosen (${width} px)`, async ({ page }) => {
+		await openBettona(page);
+		await page.setViewportSize({ width, height });
+		await page.goto('/animate');
+		await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+		await page.locator('[data-testid^="graph-pt-"]').last().click();
+		await expect(inspector(page)).toBeVisible();
+		await expect(page.getByTestId('graph-min')).toBeInViewport({ ratio: 1 });
+		await expect(page.locator('[data-testid^="graph-ring"]')).toBeInViewport({ ratio: 1 });
+		for (const item of [
+			value(page),
+			page.getByLabel('Interpolazione keyframe'),
+			page.getByRole('button', { name: 'Elimina keyframe' })
+		]) {
+			await expect(item).toBeInViewport({ ratio: 1 });
+		}
+	});
+}
+
+test('a keyframe dragged past another one stays with the pointer', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1200 });
+	await open(page, {
+		'bettona-layout': KALEIDOSCOPE,
+		'bettona-keyframes': rotation([0, 0], [0.3, 30], [0.6, 60], [1, 100])
+	});
+	const lane = (await page.getByTestId(`track-${ROTATION}`).boundingBox())!;
+	const y = lane.y + lane.height / 2;
+	const at = (percent: number) => lane.x + (lane.width * percent) / 100;
+	const second = page.getByTestId('kf-k0.3');
+	await second.hover(); // the pages cross-fade: until then nothing can be pressed
+	// Quickly, and released far from the row.
+	await page.mouse.move(at(30), y);
+	await page.mouse.down();
+	await page.mouse.move(at(65), y);
+	await page.mouse.move(at(80), y - 120);
+	await page.mouse.up();
+	expect(Math.abs((await percentIn(page, second)) - 80)).toBeLessThan(1);
+	await page.mouse.move(at(80), y);
+	await page.mouse.down();
+	await page.mouse.move(at(50), y);
+	await page.mouse.up();
+	expect(Math.abs((await percentIn(page, second)) - 50)).toBeLessThan(1);
+});
+
+test.describe('on a touch screen', () => {
+	test.use({ hasTouch: true });
+
+	test('a touch the browser takes over does not block a handle', async ({ page, context }) => {
+		await page.setViewportSize({ width: 1440, height: 1200 });
+		await open(page, {
+			'bettona-layout': KALEIDOSCOPE,
+			'bettona-keyframes': rotation([0.4, 0], [1, 100])
+		});
+		await goTo(page, '0:00:15');
+		const cdp = await context.newCDPSession(page);
+		const centre = async (item: Locator) => {
+			const box = (await item.boundingBox())!;
+			return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+		};
+		for (const testid of ['kf-k0.4', 'playhead-handle', `trim-in-${ROTATION}`]) {
+			const handle = page.getByTestId(testid);
+			expect(await handle.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
+			await handle.hover();
+			const { x, y } = await centre(handle);
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+			await cdp.send('Input.dispatchTouchEvent', {
+				type: 'touchMove',
+				touchPoints: [{ x: x + 40, y }]
+			});
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+			// What was moved stays.
+			await expect.poll(async () => Math.abs((await centre(handle)).x - x - 40)).toBeLessThan(2);
+			await page.mouse.move(x + 40, y);
+			await page.mouse.down();
+			await page.mouse.move(x + 140, y);
+			await page.mouse.up();
+			expect(Math.abs((await centre(handle)).x - x - 140), testid).toBeLessThan(2);
+		}
+	});
+
+	test('a finger moves the points and the handles of the graph all the way', async ({
+		page,
+		context
+	}) => {
+		await page.setViewportSize({ width: 820, height: 1180 });
+		const saved = rotation([0, 180], [0.9, 90]);
+		saved.tracks[ROTATION].keyframes[0].interp = 'bezier';
+		await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': saved });
+		await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+		const cdp = await context.newCDPSession(page);
+		for (const testid of ['graph-pt-k0.9', 'graph-handle-k0']) {
+			const item = page.getByTestId(testid);
+			await item.hover();
+			const from = await boxOf(item);
+			const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+			for (let i = 1; i <= 10; i++) {
+				await cdp.send('Input.dispatchTouchEvent', {
+					type: 'touchMove',
+					touchPoints: [{ x: x - i * 2, y: y - i * 3 }]
+				});
+			}
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+			const to = await boxOf(item);
+			expect(Math.abs(to.x - from.x + 20), testid).toBeLessThan(1.5);
+			expect(Math.abs(to.y - from.y + 30), testid).toBeLessThan(1.5);
+		}
+	});
 });

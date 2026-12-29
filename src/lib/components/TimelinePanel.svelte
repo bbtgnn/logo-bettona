@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { Trash } from 'phosphor-svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import { keyframes } from '$lib/state/keyframes.svelte';
@@ -17,7 +19,7 @@
 		playProblem
 	} from '$lib/state/animation';
 	import {
-		xFromTime,
+		percentOf,
 		timeFromX,
 		snapProgressToFps,
 		formatMinutes,
@@ -28,7 +30,10 @@
 	import type { Interp } from '$lib/animation/keyframes';
 	import { draggable } from '$lib/actions/draggable';
 	import { exportStatus } from '$lib/state/export-status.svelte';
-	import type { AnimatableParam } from '$lib/state/animatable-params';
+	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
+	import { selection as marked } from '$lib/state/selection.svelte';
+	import { MAX_DURATION_SEC } from '$lib/state/animation-persistence';
+	import { showToast } from '$lib/state/toasts.svelte';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import AnimateParamMenu from './AnimateParamMenu.svelte';
 	import SliderField from './SliderField.svelte';
@@ -42,9 +47,9 @@
 
 	const FPS_OPTIONS = [25, 30, 50, 60];
 
-	// Horizontal zoom of the tracks stage. The stage width is zoom×100% inside a scroll
-	// container, so the ruler, keyframes and playhead all scale (they measure their own
-	// width) and frame ticks pass their density threshold as zoom grows.
+	// Horizontal zoom of the stage, tracks or graph. The stage width is zoom×100% inside a scroll
+	// container, so the ruler, keyframes and playhead all scale (each is placed in its own
+	// lane) and frame ticks pass their density threshold as zoom grows.
 	const ZOOM_MIN = 1;
 	const ZOOM_MAX = 8;
 	let zoom = $state(1);
@@ -74,23 +79,40 @@
 		if (e.key === 'Tab') movedByTab = true;
 	};
 
-	/** Space is for a field, for a menu, and for a control the designer reached with Tab. */
-	function takesSpace(target: EventTarget | null): boolean {
+	/** A field or a menu: the keys typed there are its own. */
+	function takesKeys(target: EventTarget | null): boolean {
 		if (!(target instanceof HTMLElement)) return false;
 		if (target.isContentEditable || target.closest('select, textarea, [role="menu"]')) return true;
-		if (target instanceof HTMLInputElement && !['checkbox', 'range'].includes(target.type)) {
-			return true;
-		}
-		return movedByTab && target.matches('button, a, input, [role]');
+		return target instanceof HTMLInputElement && !['checkbox', 'range'].includes(target.type);
 	}
 
-	// Elsewhere it is Play, also after a click on a button. Window-level so the timeline
-	// panel owns the shortcut without needing canvas focus.
+	/** Space is also for a control the designer reached with Tab. */
+	const takesSpace = (target: EventTarget | null) =>
+		takesKeys(target) ||
+		(movedByTab && target instanceof HTMLElement && target.matches('button, a, input, [role]'));
+
+	let panelEl = $state<HTMLElement>();
+	/** Delete is for the chosen keyframe only from here, or with the focus on nothing. */
+	function deletesKeyframe(e: KeyboardEvent): boolean {
+		if (!open || !selected || e.metaKey || e.ctrlKey || e.altKey) return false;
+		// The points editor leaves the focus on the page: there the points chosen are its own.
+		if (marked.editedArrivalId !== null) return false;
+		const onPage = e.target === document.body || e.target === document.documentElement;
+		return (onPage || !!panelEl?.contains(e.target as Node)) && !takesKeys(e.target);
+	}
+
+	// Elsewhere Space is Play, also after a click on a button. Window-level so the timeline
+	// panel owns the shortcuts without needing canvas focus.
 	function onKeydown(e: KeyboardEvent) {
-		if ((e.key !== ' ' && e.code !== 'Space') || exportStatus.rendering) return;
-		if (e.defaultPrevented || takesSpace(e.target)) return;
-		e.preventDefault();
-		play();
+		if (exportStatus.rendering || e.defaultPrevented) return;
+		if (e.key === ' ' || e.code === 'Space') {
+			if (takesSpace(e.target)) return;
+			e.preventDefault();
+			play();
+		} else if ((e.key === 'Delete' || e.key === 'Backspace') && deletesKeyframe(e)) {
+			e.preventDefault();
+			deleteSelected();
+		}
 	}
 
 	$effect(() => {
@@ -122,13 +144,34 @@
 		return kf ? { param, kf } : null;
 	});
 
+	// The graph shows the parameter of the chosen keyframe, so that the choice is in sight in
+	// both views.
 	function selectKeyframe(paramId: string, keyframeId: string | null) {
 		selection = keyframeId ? { paramId, keyframeId } : null;
+		if (keyframeId) graphParamId = paramId;
+	}
+
+	function showInGraph(paramId: string) {
+		graphParamId = paramId;
+		if (selection?.paramId !== paramId) selection = null;
 	}
 
 	function onAdded(param: AnimatableParam, keyframeId: string | null) {
 		selectKeyframe(param.id, keyframeId);
 		graphParamId = param.id;
+		void showTrack(param.id);
+	}
+
+	function showTracks() {
+		view = 'tracks';
+		if (selection) void showTrack(selection.paramId);
+	}
+
+	const trackEls = $state<Record<string, HTMLElement | null>>({});
+	/** Many tracks do not fit: what was chosen elsewhere than on its row is brought into sight. */
+	async function showTrack(paramId: string) {
+		await tick();
+		trackEls[paramId]?.scrollIntoView({ block: 'nearest' });
 	}
 
 	let animateMenu = $state<ReturnType<typeof AnimateParamMenu>>();
@@ -142,8 +185,7 @@
 
 	// For one keyframe: a value typed for it is confirmed by a click that selects another.
 	const setValueOf = (param: AnimatableParam, keyframeId: string) => (value: number) => {
-		const inRange = Math.min(param.max, Math.max(param.min, value));
-		keyframes.moveKeyframe(param.id, keyframeId, { value: param.snap?.(inRange) ?? inRange });
+		keyframes.moveKeyframe(param.id, keyframeId, { value: allowedValue(param, value) });
 		refreshPreview();
 	};
 
@@ -154,18 +196,15 @@
 	}
 
 	function deleteSelected() {
-		if (!selection) return;
-		keyframes.deleteKeyframe(selection.paramId, selection.keyframeId);
+		if (!selected) return;
+		const { param, kf } = selected;
+		deleteWithUndo(m.timeline_keyframe_deleted({ label: param.label }), () => {
+			keyframes.deleteKeyframe(param.id, kf.id);
+			refreshPreview();
+		});
 		selection = null;
-		refreshPreview();
 		animateMenu?.focus();
 	}
-
-	// One continuous playhead overlaid across ruler + lanes: the lane column is
-	// measured at runtime so the line needs no hardcoded gutter width.
-	const playheadLeft = $derived(
-		(laneColEl?.offsetLeft ?? 0) + xFromTime(animationState.progress, laneColEl?.clientWidth ?? 0)
-	);
 
 	// Dragging the playhead handle scrubs against the lane column (same column the ruler
 	// and tracks measure, so the playhead, ticks and keyframes stay in register). Shift
@@ -182,6 +221,7 @@
 	function commitDuration(e: Event) {
 		const field = e.target as HTMLInputElement;
 		if (field.value !== '') setAnimationDurationSec(Number(field.value));
+		if (Number(field.value) > MAX_DURATION_SEC) showToast({ message: m.timeline_duration_max() });
 		field.value = String(animationState.durationSec);
 	}
 
@@ -222,6 +262,7 @@
 
 <!-- Locked while a video is recorded: a pause or another duration would end up in it. -->
 <section
+	bind:this={panelEl}
 	data-testid="timeline-panel"
 	inert={exportStatus.rendering}
 	class={['w-full border-t bg-background', exportStatus.rendering && 'opacity-50']}
@@ -274,6 +315,7 @@
 					<Input
 						type="number"
 						min="0.1"
+						max={MAX_DURATION_SEC}
 						step="0.1"
 						aria-label={m.timeline_duration_aria()}
 						data-testid="timeline-duration"
@@ -340,11 +382,7 @@
 					{m.timeline_alternate()}
 				</label>
 				<div class="flex items-center gap-0.5 rounded-md bg-muted/40 p-0.5">
-					<Button
-						variant={view === 'tracks' ? 'default' : 'ghost'}
-						size="sm"
-						onclick={() => (view = 'tracks')}
-					>
+					<Button variant={view === 'tracks' ? 'default' : 'ghost'} size="sm" onclick={showTracks}>
 						{m.timeline_view_tracks()}
 					</Button>
 					<Button
@@ -356,7 +394,7 @@
 					</Button>
 				</div>
 
-				{#if view === 'tracks' && armedParams.length > 0}
+				{#if armedParams.length > 0}
 					<div class="flex items-center gap-1">
 						<Button
 							variant="ghost"
@@ -389,111 +427,136 @@
 	</div>
 
 	{#if open}
-		<div data-testid="timeline-body" class="flex min-h-[220px] flex-col gap-2 px-3 pb-3">
+		<!-- One height whatever it shows: the preview above does not change size while working. -->
+		<div data-testid="timeline-body" class="flex h-[260px] flex-col gap-2 px-3 pb-3">
 			{#if armedParams.length === 0}
 				<p data-testid="timeline-empty" class="p-2 text-xs text-muted-foreground">
 					{playProblem() && !problem ? m.timeline_nothing() : m.timeline_no_tracks()}
 				</p>
-			{:else if view === 'graph'}
-				<div data-testid="timeline-graph" class="flex flex-col gap-2">
-					<select
-						aria-label={m.timeline_graph_param()}
-						class="h-7 w-fit rounded border bg-background py-1 text-xs"
-						value={graphParam?.id ?? ''}
-						onchange={(e) => (graphParamId = (e.target as HTMLSelectElement).value)}
-					>
-						{#each armedParams as p (p.id)}
-							<option value={p.id}>{p.label}</option>
-						{/each}
-					</select>
-					{#if graphParam}
-						<KeyframeGraphEditor
-							paramId={graphParam.id}
-							min={graphParam.min}
-							max={graphParam.max}
-						/>
-					{/if}
-				</div>
 			{:else}
-				<div class="overflow-x-auto">
+				<!-- The padding is the ruler: what is scrolled into sight does not stop under it. -->
+				<div class="min-h-0 flex-1 scroll-pt-9 overflow-auto">
 					<!-- The room on the right is for the half of the last keyframe past the end. -->
 					<div
-						data-testid="timeline-tracks"
+						data-testid={view === 'graph' ? 'timeline-graph' : 'timeline-tracks'}
 						class="relative flex flex-col gap-1.5 pr-3"
 						style="width: {zoom * 100}%"
 					>
-						<div class="flex items-center gap-2">
-							<span class="w-40 shrink-0"></span>
+						<!-- In sight while the tracks scroll, over their keyframes. -->
+						<div class="sticky top-0 z-20 flex items-center gap-2 bg-background">
+							<div class="w-40 shrink-0">
+								<!-- In the place of the names of the tracks: in the bar it would take one
+								     more line, and the preview would change size. -->
+								{#if view === 'graph'}
+									<select
+										aria-label={m.timeline_graph_param()}
+										class="block h-7 w-full rounded border bg-background py-1 pr-6 pl-2 text-[11px]/4"
+										value={graphParam?.id ?? ''}
+										onchange={(e) => showInGraph((e.target as HTMLSelectElement).value)}
+									>
+										{#each armedParams as p (p.id)}
+											<option value={p.id}>{p.label}</option>
+										{/each}
+									</select>
+								{/if}
+							</div>
 							<div bind:this={laneColEl} class="flex-1">
 								<TimelineRuler />
 							</div>
 						</div>
-						{#each rows as { param, hidden } (param.id)}
-							<TimelineTrack
-								{param}
-								{hidden}
-								selectedId={selection?.paramId === param.id ? selection.keyframeId : null}
-								onselect={(id) => selectKeyframe(param.id, id)}
-								onremove={() => removeTrack(param)}
+						{#if view === 'graph' && graphParam}
+							<KeyframeGraphEditor
+								param={graphParam}
+								selectedId={selection?.paramId === graphParam.id ? selection.keyframeId : null}
+								onselect={(id) => selectKeyframe(graphParam.id, id)}
 							/>
-						{/each}
-						<div
-							data-testid="playhead"
-							class="pointer-events-none absolute top-0 bottom-0 w-px bg-primary"
-							style="left: {playheadLeft}px"
-						>
-							<!-- The only grabbable part of the playhead: a handle spanning the ruler
-							band (h-7) so it never covers the keyframe lanes/diamonds below. The
-							1px line itself stays pointer-events-none. -->
-							<button
-								type="button"
-								data-testid="playhead-handle"
-								aria-label={m.timeline_scrub_playhead()}
-								class="pointer-events-auto absolute top-0 left-1/2 h-7 w-3 -translate-x-1/2 cursor-grab"
-								use:draggable={{
-									onStart: (e) => {
-										e.stopPropagation();
-										scrubTo(playheadTimeFromClientX(e.clientX, e.shiftKey));
-									},
-									onMove: (e) => scrubTo(playheadTimeFromClientX(e.clientX, e.shiftKey))
-								}}
-							>
-								<span
-									class="absolute top-0 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 rounded-sm bg-primary"
-								></span>
-							</button>
+						{:else}
+							{#each rows as { param, hidden } (param.id)}
+								<div bind:this={trackEls[param.id]}>
+									<TimelineTrack
+										{param}
+										{hidden}
+										selectedId={selection?.paramId === param.id ? selection.keyframeId : null}
+										onselect={(id) => selectKeyframe(param.id, id)}
+										onremove={() => removeTrack(param)}
+									/>
+								</div>
+							{/each}
+						{/if}
+						<!-- One playhead over ruler and lanes, in a lane of its own laid out like theirs, so
+						that its place is a share of the same width (docs/adr/0004). -->
+						<div class="pointer-events-none absolute inset-0 flex gap-2 pr-3">
+							<span class="w-40 shrink-0"></span>
+							<div class="relative flex-1">
+								<div
+									data-testid="playhead"
+									class="absolute top-0 bottom-0 w-px bg-primary"
+									style="left: {percentOf(animationState.progress)}"
+								>
+									<!-- The only grabbable part of the playhead: a handle spanning the ruler
+									band (h-7), and staying there with it, so it never covers the keyframe
+									lanes/diamonds below. The 1px line itself stays pointer-events-none. -->
+									<button
+										type="button"
+										data-testid="playhead-handle"
+										aria-label={m.timeline_scrub_playhead()}
+										class="pointer-events-auto sticky top-0 z-30 block h-7 w-3 -translate-x-1/2 cursor-grab"
+										use:draggable={{
+											onStart: (e) => {
+												e.stopPropagation();
+												scrubTo(playheadTimeFromClientX(e.clientX, e.shiftKey));
+											},
+											onMove: (e) => scrubTo(playheadTimeFromClientX(e.clientX, e.shiftKey))
+										}}
+									>
+										<span class="absolute top-0 left-1/2 h-full w-px bg-primary"></span>
+										<span
+											class="absolute top-0 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 rounded-sm bg-primary"
+										></span>
+									</button>
+								</div>
+							</div>
 						</div>
 					</div>
 				</div>
-				<!-- Out of the zoomed stage, so it stays in sight. -->
-				{#if selected}
-					<div data-testid="timeline-inspector" class="flex flex-wrap items-end gap-3">
-						<div class="w-56">
-							<SliderField
-								label={m.timeline_value()}
-								value={selected.kf.value}
-								min={selected.param.min}
-								max={selected.param.max}
-								step={selected.param.step}
-								onchange={setValueOf(selected.param, selected.kf.id)}
-								testid="timeline-value"
-							/>
+				<!-- Out of the zoomed stage, so it stays in sight. Its room is there also with nothing
+				chosen: a row must not go under it, nor its buttons under the pointer, at a press. -->
+				<div class="@container h-10 shrink-0">
+					{#if selected}
+						<div data-testid="timeline-inspector" class="flex items-end gap-3">
+							<div class="w-56 min-w-0">
+								<SliderField
+									label={m.timeline_value()}
+									value={selected.kf.value}
+									min={selected.param.min}
+									max={selected.param.max}
+									step={selected.param.step}
+									onchange={setValueOf(selected.param, selected.kf.id)}
+									testid="timeline-value"
+								/>
+							</div>
+							<select
+								aria-label={m.timeline_interp_aria()}
+								class="h-7 shrink-0 rounded border bg-background py-1 text-xs"
+								value={selected.kf.interp}
+								onchange={(e) => setSelectedInterp((e.target as HTMLSelectElement).value)}
+							>
+								<option value="linear">{m.timeline_interp_linear()}</option>
+								<option value="bezier">{m.timeline_interp_bezier()}</option>
+								<option value="hold">{m.timeline_interp_hold()}</option>
+							</select>
+							<Button
+								variant="ghost"
+								size="sm"
+								title={m.timeline_delete_keyframe()}
+								onclick={deleteSelected}
+							>
+								<Trash size={14} aria-hidden="true" />
+								<span class="@max-lg:sr-only">{m.timeline_delete_keyframe()}</span>
+							</Button>
 						</div>
-						<select
-							aria-label={m.timeline_interp_aria()}
-							class="h-7 rounded border bg-background py-1 text-xs"
-							value={selected.kf.interp}
-							onchange={(e) => setSelectedInterp((e.target as HTMLSelectElement).value)}
-						>
-							<option value="linear">{m.timeline_interp_linear()}</option>
-							<option value="bezier">{m.timeline_interp_bezier()}</option>
-							<option value="hold">{m.timeline_interp_hold()}</option>
-						</select>
-						<Button variant="ghost" size="sm" onclick={deleteSelected}
-							>{m.timeline_delete_keyframe()}</Button
-						>
-					</div>
-				{/if}
+					{/if}
+				</div>
 			{/if}
 		</div>
 	{/if}

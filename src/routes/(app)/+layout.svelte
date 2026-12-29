@@ -35,9 +35,10 @@
 			</SidebarUI.SidebarContent>
 		</SidebarUI.Sidebar>
 
-		<SidebarUI.SidebarInset>
+		<!-- As high as the window: the preview takes the room that header and timeline leave. -->
+		<SidebarUI.SidebarInset class="h-svh min-w-0">
 			<AppHeader />
-			<main class="flex flex-1 items-center justify-center p-8" data-testid="app-canvas">
+			<main class="flex flex-1 items-center justify-center p-4" data-testid="app-canvas">
 				{#if composition.rings.length === 0}
 					<EmptyMark
 						firstDoor={{
@@ -48,8 +49,9 @@
 						}}
 					/>
 				{/if}
-				<!-- Hidden, not removed: the canvas keeps its preview while the mark is empty. -->
-				<div hidden={composition.rings.length === 0}>
+				<!-- Hidden, not removed: the canvas keeps its preview while the mark is empty. Under
+				     this height the page scrolls. -->
+				<div class="min-h-42 min-w-0 flex-1 self-stretch" hidden={composition.rings.length === 0}>
 					<PreviewCanvas {view} />
 				</div>
 			</main>

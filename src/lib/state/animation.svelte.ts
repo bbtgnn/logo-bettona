@@ -35,6 +35,7 @@ import {
 	DEFAULT_ANIMATION_STATE,
 	historyAnimationState,
 	normalizeAnimationState,
+	MAX_DURATION_SEC,
 	sanitizeDurationSec,
 	sanitizeFps,
 	serializeAnimationState
@@ -654,7 +655,7 @@ function startOver() {
 }
 
 export function setAnimationDurationSec(value: number) {
-	animationState.durationSec = sanitizeDurationSec(value);
+	animationState.durationSec = Math.min(MAX_DURATION_SEC, sanitizeDurationSec(value));
 	startOver();
 }
 

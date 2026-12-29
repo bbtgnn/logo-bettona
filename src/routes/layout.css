@@ -127,6 +127,14 @@
 	html {
 		@apply font-mono;
 	}
+	/* A handle (lib/actions/draggable.ts): dragging it on a touch screen does not scroll the page. */
+	[data-drag] {
+		touch-action: none;
+	}
+	/* It has no effect on what is inline, as the shapes of a drawing are. */
+	svg [data-drag] {
+		display: block;
+	}
 }
 
 @custom-variant data-open {

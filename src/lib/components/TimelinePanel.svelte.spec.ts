@@ -20,6 +20,7 @@ import {
 } from '$lib/state/animation';
 import { closeStep, project, ring } from '$lib/state/fixtures/curve-project';
 import { history, withoutHistory } from '$lib/state/history.svelte';
+import { showArrivalOf } from '$lib/state/selection.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { exportStatus } from '$lib/state/export-status.svelte';
 
@@ -159,6 +160,28 @@ describe('TimelinePanel', () => {
 		await userEvent.click(page.getByRole('button', { name: 'Tracks', exact: true }));
 		await expect.element(page.getByTestId('timeline-tracks')).toBeInTheDocument();
 		await expect.element(page.getByTestId('timeline-body')).toBeInTheDocument();
+	});
+
+	it('the graph has the ruler, the playhead and the zoom of the tracks', async () => {
+		keyframes.setTrackEnabled('kaleidoscope.scale', true);
+		keyframes.addKeyframe('kaleidoscope.scale', { time: 0, value: 1 });
+		render(TimelinePanel);
+		await userEvent.click(page.getByRole('button', { name: 'Graph', exact: true }));
+		const graph = page.getByTestId('timeline-graph');
+		await expect.element(graph.getByTestId('graph-curve')).toBeInTheDocument();
+		expect(graph.getByTestId('timeline-ruler').all()).toHaveLength(1);
+		expect(graph.getByTestId('playhead').all()).toHaveLength(1);
+
+		const ruler = graph.getByTestId('timeline-ruler').element();
+		const { left, width } = ruler.getBoundingClientRect();
+		const press = { bubbles: true, pointerId: 1, clientX: left + width / 2 };
+		ruler.dispatchEvent(new PointerEvent('pointerdown', press));
+		ruler.dispatchEvent(new PointerEvent('pointerup', press));
+		expect(animationState.progress).toBeCloseTo(0.5, 1);
+
+		await userEvent.click(page.getByRole('button', { name: 'Zoom in' }));
+		await expect.element(page.getByTestId('timeline-zoom')).toHaveTextContent('150%');
+		expect((graph.element() as HTMLElement).style.width).toBe('150%');
 	});
 
 	it('renders the transport play button and fps selector', async () => {
@@ -451,6 +474,138 @@ describe('TimelinePanel', () => {
 			expect(document.activeElement).toBe(page.getByTestId('timeline-animate').element());
 		});
 
+		describe('has a keyframe chosen', () => {
+			const TILE = 'kaleidoscope.tileRotation';
+			const graph = () => page.getByRole('button', { name: 'Graph', exact: true });
+			const inspector = () => page.getByTestId('timeline-inspector');
+			const left = () => keyframes.tracks[SECTORS].keyframes.map((k) => k.value);
+			let id: string;
+
+			beforeEach(async () => {
+				for (const toast of toasts.items) dismissToast(toast.id);
+				id = keyframes.addKeyframe(SECTORS, { time: 0.2, value: 8 });
+				keyframes.addKeyframe(SECTORS, { time: 1, value: 20 });
+				keyframes.setTrackEnabled(SECTORS, true);
+				keyframes.addKeyframe(TILE, { time: 0, value: 0 });
+				keyframes.setTrackEnabled(TILE, true);
+				closeStep();
+				render(TimelinePanel);
+				await userEvent.click(page.getByTestId(`kf-${id}`));
+				await expect.element(inspector()).toBeInTheDocument();
+			});
+			afterEach(() => stopAnimation(true));
+
+			it('in the graph too, which opens on its parameter', async () => {
+				await userEvent.click(graph());
+				await expect.element(page.getByLabelText('Graph parameter')).toHaveValue(SECTORS);
+				await expect.element(page.getByTestId('graph-selected')).toBeInTheDocument();
+				await expect.element(inspector()).toBeInTheDocument();
+				await expect.element(value()).toHaveValue(8);
+			});
+
+			it('until the graph passes to another parameter: what is not in sight is not deleted', async () => {
+				await userEvent.click(graph());
+				await userEvent.selectOptions(page.getByLabelText('Graph parameter'), TILE);
+				await expect.element(inspector()).not.toBeInTheDocument();
+				(document.activeElement as HTMLElement).blur();
+				await userEvent.keyboard('{Delete}');
+				expect(left()).toEqual([8, 20]);
+				expect(keyframes.tracks[TILE].keyframes).toHaveLength(1);
+			});
+
+			it.each([
+				['Tracks', 'Delete'],
+				['Tracks', 'Backspace'],
+				['Graph', 'Delete']
+			])('which the keyboard deletes, with a way back (%s, %s)', async (view, key) => {
+				await userEvent.click(page.getByRole('button', { name: view, exact: true }));
+				await userEvent.keyboard(`{${key}}`);
+				expect(left()).toEqual([20]);
+				expect(inspector().query()).toBeNull();
+				const notice = toasts.items.at(-1)!;
+				expect(notice.message).toBe('Keyframe deleted: Sectors');
+				notice.action!.run();
+				flushSync();
+				expect(left()).toEqual([8, 20]);
+			});
+
+			it.each(['Delete keyframe', '{Delete}'])(
+				'which comes back also when it is deleted while it plays (%s)',
+				async (how) => {
+					await userEvent.click(page.getByTestId('timeline-play'));
+					expect(animationState.isPlaying).toBe(true);
+					if (how === '{Delete}') await userEvent.keyboard(how);
+					else await userEvent.click(page.getByRole('button', { name: how }));
+					expect(left()).toEqual([20]);
+					expect(animationState.isPlaying).toBe(false);
+					const { action } = toasts.items.at(-1)!;
+					expect(action!.available!()).toBe(true);
+					action!.run();
+					flushSync();
+					expect(left()).toEqual([8, 20]);
+				}
+			);
+
+			it('which Delete leaves alone in a field, in a menu, and elsewhere in the page', async () => {
+				const outside = document.body.appendChild(document.createElement('button'));
+				const field = document.body.appendChild(document.createElement('input'));
+				try {
+					const places = [
+						value(),
+						page.getByLabelText('Current time (type to jump)'),
+						page.getByLabelText('Keyframe interpolation'),
+						page.getByTestId('timeline-fps')
+					].map((locator) => locator.element() as HTMLElement);
+					for (const place of [...places, outside, field]) {
+						place.focus();
+						expect(document.activeElement).toBe(place);
+						await userEvent.keyboard('{Delete}{Backspace}');
+						expect(left(), place.outerHTML).toEqual([8, 20]);
+					}
+				} finally {
+					outside.remove();
+					field.remove();
+				}
+				await userEvent.click(page.getByTestId('timeline-animate'));
+				await expect.element(page.getByTestId('timeline-group-kaleidoscope')).toBeInTheDocument();
+				await userEvent.keyboard('{Delete}');
+				expect(left()).toEqual([8, 20]);
+				await userEvent.keyboard('{Escape}');
+			});
+
+			it('which Delete leaves alone with another key, or while the timeline is closed or locked', async () => {
+				(document.activeElement as HTMLElement).blur();
+				for (const held of ['Meta', 'Control', 'Alt']) {
+					await userEvent.keyboard(`{${held}>}{Backspace}{/${held}}`);
+				}
+				expect(left()).toEqual([8, 20]);
+				exportStatus.rendering = true;
+				try {
+					await userEvent.keyboard('{Delete}');
+				} finally {
+					exportStatus.rendering = false;
+				}
+				expect(left()).toEqual([8, 20]);
+				await userEvent.click(page.getByRole('button', { name: 'Show/hide timeline' }));
+				await userEvent.keyboard('{Delete}');
+				expect(left()).toEqual([8, 20]);
+			});
+
+			// Its canvas does not take the focus: the key arrives from the page, as here.
+			it('which Delete leaves alone while the points of an arrival shape are edited', async () => {
+				(document.activeElement as HTMLElement).blur();
+				showArrivalOf('a');
+				try {
+					await userEvent.keyboard('{Delete}');
+					expect(left()).toEqual([8, 20]);
+				} finally {
+					showArrivalOf(null);
+				}
+				await userEvent.keyboard('{Delete}');
+				expect(left()).toEqual([20]);
+			});
+		});
+
 		it('of a ring that is deleted goes with it, also while selected, and comes back with Undo', async () => {
 			project([ring('a', 'builtin-0', 'builtin-1')], [], ['a']);
 			render(TimelinePanel);
@@ -609,6 +764,24 @@ describe('TimelinePanel', () => {
 				expect(animationState.durationSec).toBe(0.1);
 				await expect.element(field()).toHaveValue(0.1);
 			}
+		});
+
+		it('is ten minutes at most, and a longer one says so', async () => {
+			for (const toast of toasts.items) dismissToast(toast.id);
+			render(TimelinePanel);
+			await expect.element(field()).toHaveAttribute('max', '600');
+			const typed = async (value: string) => {
+				await userEvent.fill(field(), value);
+				await userEvent.keyboard('{Enter}');
+				await expect.element(field()).toHaveValue(600);
+				expect(animationState.durationSec).toBe(600);
+			};
+			await typed('600');
+			expect(toasts.items).toHaveLength(0);
+			await typed('100000');
+			expect(toasts.items.map((toast) => toast.message)).toEqual([
+				'The longest duration is 10 minutes.'
+			]);
 		});
 	});
 });

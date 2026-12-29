@@ -97,6 +97,30 @@ function cubic(p0: number, p1: number, p2: number, p3: number, u: number): numbe
 	return v * v * v * p0 + 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * p3;
 }
 
+type Place = { time: number; value: number };
+
+/** Where the outgoing handle of `a` pulls the curve towards `b`: see `sampleBezierSegment`. */
+export function handlePoint(a: Keyframe, b: Keyframe): Place {
+	return {
+		time: lerp(a.time, b.time, clamp01(a.handleOut.dx)),
+		value: lerp(a.value, b.value, a.handleOut.dy)
+	};
+}
+
+/**
+ * The outgoing handle of `a` that pulls the curve there on its way to `b`. Between two equal
+ * values its height has no effect, and stays as it is.
+ */
+export function handleTowards(a: Keyframe, b: Keyframe, at: Place): Handle {
+	const span = b.time - a.time;
+	if (span <= 0) return { ...a.handleOut };
+	const rise = b.value - a.value;
+	return {
+		dx: clamp01((at.time - a.time) / span),
+		dy: rise !== 0 ? (at.value - a.value) / rise : a.handleOut.dy
+	};
+}
+
 export function sampleBezierSegment(a: Keyframe, b: Keyframe, t: number): number {
 	const span = b.time - a.time;
 	if (span <= 0) return b.value;

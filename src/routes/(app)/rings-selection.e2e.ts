@@ -70,6 +70,17 @@ test('clicking a ring in the canvas selects it and opens its card', async ({ pag
 	await expect(selectedRow(page).locator('[data-testid^="ring-name-"]')).toBeVisible();
 });
 
+test('a ring is chosen in a small preview', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 500 });
+	await bettonaOnRings(page);
+	await closeCards(page);
+	await clickBackground(page);
+	await expect(canvas(page)).toBeInViewport({ ratio: 1 });
+	await canvas(page).click({ position: await inkPoint(page) });
+	await expect(selectedRow(page)).toHaveAttribute('data-testid', 'ring-row-3');
+	await expect(page.getByTestId('ring-name-3')).toBeVisible();
+});
+
 test('clicking a row dims the other rings, clicking the background brings them back', async ({
 	page
 }) => {

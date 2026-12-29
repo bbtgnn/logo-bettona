@@ -7,7 +7,7 @@
 		refreshPreview,
 		type HiddenReason
 	} from '$lib/state/animation';
-	import { timeFromX, xFromTime, formatSeconds } from '$lib/animation/timeline-geometry';
+	import { timeFromX, percentOf, formatSeconds } from '$lib/animation/timeline-geometry';
 	import { m } from '$lib/paraglide/messages';
 	import { draggable } from '$lib/actions/draggable';
 	import type { AnimatableParam } from '$lib/state/animatable-params';
@@ -38,10 +38,6 @@
 	const trk = $derived(keyframes.tracks[paramId]);
 	const inPoint = $derived(trk?.inPoint ?? 0);
 	const outPoint = $derived(trk?.outPoint ?? 1);
-
-	function rowWidth(): number {
-		return rowEl?.clientWidth ?? 0;
-	}
 
 	function add(time: number) {
 		const id = addKeyframeAt(param, time);
@@ -112,7 +108,7 @@
 				selectedId
 					? 'ring-2 ring-sky-400'
 					: ''} {hidden ? 'opacity-40' : ''}"
-				style="left: {xFromTime(kf.time, rowWidth())}px"
+				style="left: {percentOf(kf.time)}"
 				use:draggable={{
 					onStart: (e) => {
 						e.stopPropagation();
@@ -131,14 +127,16 @@
 		{/each}
 		{#if inPoint > 0}
 			<div
+				data-testid="trimmed-before"
 				class="pointer-events-none absolute top-0 bottom-0 left-0 rounded-l-md bg-background/60"
-				style="width: {xFromTime(inPoint, rowWidth())}px"
+				style="width: {percentOf(inPoint)}"
 			></div>
 		{/if}
 		{#if outPoint < 1}
 			<div
+				data-testid="trimmed-after"
 				class="pointer-events-none absolute top-0 right-0 bottom-0 rounded-r-md bg-background/60"
-				style="width: {rowWidth() - xFromTime(outPoint, rowWidth())}px"
+				style="width: {percentOf(1 - outPoint)}"
 			></div>
 		{/if}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -151,7 +149,7 @@
 			aria-valuemax={1}
 			aria-valuenow={inPoint}
 			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-amber-400/70"
-			style="left: {xFromTime(inPoint, rowWidth())}px"
+			style="left: {percentOf(inPoint)}"
 			use:draggable={{
 				onStart: (e) => e.stopPropagation(),
 				onMove: (e) => {
@@ -172,7 +170,7 @@
 			aria-valuemax={1}
 			aria-valuenow={outPoint}
 			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-amber-400/70"
-			style="left: {xFromTime(outPoint, rowWidth())}px"
+			style="left: {percentOf(outPoint)}"
 			use:draggable={{
 				onStart: (e) => e.stopPropagation(),
 				onMove: (e) => {
@@ -186,12 +184,12 @@
 		{#if selectedKf}
 			<div
 				class="pointer-events-none absolute top-0 bottom-0 w-px bg-sky-400/60"
-				style="left: {xFromTime(selectedKf.time, rowWidth())}px"
+				style="left: {percentOf(selectedKf.time)}"
 			></div>
 			<span
 				data-testid="kf-time"
-				class="pointer-events-none absolute -top-4 -translate-x-1/2 rounded bg-sky-400 px-1 text-[10px] leading-tight text-white"
-				style="left: {xFromTime(selectedKf.time, rowWidth())}px"
+				class="pointer-events-none absolute -top-4 z-30 -translate-x-1/2 rounded bg-sky-400 px-1 text-[10px] leading-tight text-white"
+				style="left: {percentOf(selectedKf.time)}"
 			>
 				{formatSeconds(selectedKf.time * animationState.durationSec)}
 			</span>
