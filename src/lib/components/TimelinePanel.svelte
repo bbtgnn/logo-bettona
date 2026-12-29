@@ -46,8 +46,8 @@
 	const FPS_OPTIONS = [25, 30, 50, 60];
 
 	// Horizontal zoom of the stage, tracks or graph. The stage width is zoom×100% inside a scroll
-	// container, so the ruler, keyframes and playhead all scale (they measure their own
-	// width) and frame ticks pass their density threshold as zoom grows.
+	// container, so the ruler, keyframes and playhead all scale (each is placed in its own
+	// lane) and frame ticks pass their density threshold as zoom grows.
 	const ZOOM_MIN = 1;
 	const ZOOM_MAX = 8;
 	let zoom = $state(1);
@@ -384,18 +384,6 @@
 				</div>
 
 				{#if armedParams.length > 0}
-					{#if view === 'graph'}
-						<select
-							aria-label={m.timeline_graph_param()}
-							class="h-7 w-fit max-w-56 rounded border bg-background py-1 text-xs"
-							value={graphParam?.id ?? ''}
-							onchange={(e) => showInGraph((e.target as HTMLSelectElement).value)}
-						>
-							{#each armedParams as p (p.id)}
-								<option value={p.id}>{p.label}</option>
-							{/each}
-						</select>
-					{/if}
 					<div class="flex items-center gap-1">
 						<Button
 							variant="ghost"
@@ -428,21 +416,38 @@
 	</div>
 
 	{#if open}
-		<div data-testid="timeline-body" class="flex min-h-[220px] flex-col gap-2 px-3 pb-3">
+		<!-- One height whatever it shows: the preview above does not change size while working. -->
+		<div data-testid="timeline-body" class="flex h-[260px] flex-col gap-2 px-3 pb-3">
 			{#if armedParams.length === 0}
 				<p data-testid="timeline-empty" class="p-2 text-xs text-muted-foreground">
 					{playProblem() && !problem ? m.timeline_nothing() : m.timeline_no_tracks()}
 				</p>
 			{:else}
-				<div class="overflow-x-auto">
+				<div class="min-h-0 flex-1 overflow-auto">
 					<!-- The room on the right is for the half of the last keyframe past the end. -->
 					<div
 						data-testid={view === 'graph' ? 'timeline-graph' : 'timeline-tracks'}
 						class="relative flex flex-col gap-1.5 pr-3"
 						style="width: {zoom * 100}%"
 					>
-						<div class="flex items-center gap-2">
-							<span class="w-40 shrink-0"></span>
+						<!-- In sight while the tracks scroll, over their keyframes. -->
+						<div class="sticky top-0 z-20 flex items-center gap-2 bg-background">
+							<div class="w-40 shrink-0">
+								<!-- In the place of the names of the tracks: in the bar it would take one
+								     more line, and the preview would change size. -->
+								{#if view === 'graph'}
+									<select
+										aria-label={m.timeline_graph_param()}
+										class="block h-7 w-full rounded border bg-background py-1 pr-6 pl-2 text-[11px]/4"
+										value={graphParam?.id ?? ''}
+										onchange={(e) => showInGraph((e.target as HTMLSelectElement).value)}
+									>
+										{#each armedParams as p (p.id)}
+											<option value={p.id}>{p.label}</option>
+										{/each}
+									</select>
+								{/if}
+							</div>
 							<div bind:this={laneColEl} class="flex-1">
 								<TimelineRuler />
 							</div>
@@ -475,13 +480,13 @@
 									style="left: {percentOf(animationState.progress)}"
 								>
 									<!-- The only grabbable part of the playhead: a handle spanning the ruler
-									band (h-7) so it never covers the keyframe lanes/diamonds below. The
-									1px line itself stays pointer-events-none. -->
+									band (h-7), and staying there with it, so it never covers the keyframe
+									lanes/diamonds below. The 1px line itself stays pointer-events-none. -->
 									<button
 										type="button"
 										data-testid="playhead-handle"
 										aria-label={m.timeline_scrub_playhead()}
-										class="pointer-events-auto absolute top-0 left-1/2 h-7 w-3 -translate-x-1/2 cursor-grab"
+										class="pointer-events-auto sticky top-0 z-30 block h-7 w-3 -translate-x-1/2 cursor-grab"
 										use:draggable={{
 											onStart: (e) => {
 												e.stopPropagation();
@@ -490,6 +495,7 @@
 											onMove: (e) => scrubTo(playheadTimeFromClientX(e.clientX, e.shiftKey))
 										}}
 									>
+										<span class="absolute top-0 left-1/2 h-full w-px bg-primary"></span>
 										<span
 											class="absolute top-0 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 rounded-sm bg-primary"
 										></span>

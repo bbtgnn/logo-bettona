@@ -188,7 +188,7 @@
 			></div>
 			<span
 				data-testid="kf-time"
-				class="pointer-events-none absolute -top-4 -translate-x-1/2 rounded bg-sky-400 px-1 text-[10px] leading-tight text-white"
+				class="pointer-events-none absolute -top-4 z-30 -translate-x-1/2 rounded bg-sky-400 px-1 text-[10px] leading-tight text-white"
 				style="left: {percentOf(selectedKf.time)}"
 			>
 				{formatSeconds(selectedKf.time * animationState.durationSec)}

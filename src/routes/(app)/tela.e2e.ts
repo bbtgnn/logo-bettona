@@ -67,6 +67,16 @@ function pngSize(bytes: Buffer): { width: number; height: number } {
 	return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+test('a tall tela keeps its proportions in a low window', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 560 });
+	await open(page, '9:16');
+	const canvas = page.getByTestId('app-canvas').locator('canvas').first();
+	await expect(canvas).toBeInViewport({ ratio: 1 });
+	const { width, height } = (await canvas.boundingBox())!;
+	expect(Math.abs(width / height - 9 / 16)).toBeLessThanOrEqual(0.01);
+	expect(height).toBeGreaterThan(400);
+});
+
 test('an old print format opens in Stampa, converted with a backup', async ({ page }) => {
 	const old = { $version: 1, data: { printFormat: 'a4', orientation: 'landscape' } };
 	await open(page, '1:1', old);

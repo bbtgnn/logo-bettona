@@ -1,15 +1,26 @@
 <script lang="ts">
+	import { telaProportion } from '$lib/state/tela.svelte';
 	import { previewPresenter, type PreviewView } from './preview-presenter.svelte';
 
 	// `view` is set by the (app) layout from the route. The exports are in the sidebars.
 	let { view = 'layout' }: { view?: PreviewView } = $props();
+
+	const proportion = $derived.by(() => {
+		const { width, height } = telaProportion();
+		return width / height;
+	});
 </script>
 
-<div class="flex shrink-0 flex-col items-center gap-3">
+<!-- The presenter gives the canvas the size it is drawn at; here it is shown whole in the room
+     there is, never larger. -->
+<div
+	class="[container-type:size] flex size-full items-center justify-center"
+	style="--proportion: {proportion}"
+>
 	<canvas
 		{@attach (canvas) => previewPresenter.attach(canvas, () => view)}
 		width="600"
 		height="600"
-		class="rounded-lg border"
+		class="h-auto! max-w-[min(100cqw,calc(100cqh*var(--proportion)))] rounded-lg border"
 	></canvas>
 </div>
