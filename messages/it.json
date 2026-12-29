@@ -126,6 +126,8 @@
 	"timeline_one_keyframe": "Un solo keyframe non si muove: sposta il marcatore e aggiungine un altro con +.",
 	"timeline_no_tracks": "Nessun parametro animato.",
 	"timeline_graph_param": "Parametro grafico",
+	"timeline_graph_help": "Trascina i punti per regolare tempo e valore; le maniglie (Bézier) per l'accelerazione.",
+	"timeline_graph_empty": "Nessun keyframe su questo parametro. Aggiungine uno da Tracce per modellarne la curva.",
 	"timeline_interp_aria": "Interpolazione keyframe",
 	"timeline_interp_linear": "Lineare",
 	"timeline_interp_bezier": "Bezier",

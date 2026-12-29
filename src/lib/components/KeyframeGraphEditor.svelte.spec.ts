@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import KeyframeGraphEditor from './KeyframeGraphEditor.svelte';
 import { keyframes, KALEIDO_GLOBAL_ROTATION as ROT } from '$lib/state/keyframes.svelte';
 import { KALEIDO_PARAM_BY_ID } from '$lib/state/kaleidoscope-params';
+import { switchLocale } from '$lib/state/locale.svelte';
 import type { Interp } from '$lib/animation/keyframes';
 
 const SECTORS = 'kaleidoscope.sectors';
@@ -58,6 +59,24 @@ describe('KeyframeGraphEditor', () => {
 	it('always shows a help caption explaining what the graph does', async () => {
 		render(KeyframeGraphEditor, { param: rotation });
 		await expect.element(page.getByTestId('graph-help')).toBeInTheDocument();
+	});
+
+	it('speaks the chosen language, and calls the other view by its name', async () => {
+		const empty = page.getByTestId('graph-empty');
+		const help = page.getByTestId('graph-help');
+		try {
+			switchLocale('en');
+			const { unmount } = await render(KeyframeGraphEditor, { param: rotation });
+			await expect.element(empty).toHaveTextContent('Add one in Tracks');
+			await expect.element(help).toHaveTextContent('Drag the points');
+			await unmount();
+			switchLocale('it');
+			render(KeyframeGraphEditor, { param: rotation });
+			await expect.element(empty).toHaveTextContent('Aggiungine uno da Tracce');
+			await expect.element(help).toHaveTextContent('Trascina i punti');
+		} finally {
+			switchLocale('en');
+		}
 	});
 
 	it('draws the curve and a point per keyframe', async () => {

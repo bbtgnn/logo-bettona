@@ -10,6 +10,7 @@
 	} from '$lib/animation/keyframes';
 	import { xFromTime, timeFromX, yFromValue, valueFromY } from '$lib/animation/timeline-geometry';
 	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
+	import { m } from '$lib/paraglide/messages';
 	import { draggable } from '$lib/actions/draggable';
 
 	let { param }: { param: AnimatableParam } = $props();
@@ -98,14 +99,14 @@
 
 <div class="flex flex-col gap-1">
 	<p data-testid="graph-help" class="text-[10px] text-muted-foreground">
-		Trascina i punti per regolare tempo e valore; le maniglie (Bézier) per l'accelerazione.
+		{m.timeline_graph_help()}
 	</p>
 	{#if kfs.length === 0}
 		<p
 			data-testid="graph-empty"
 			class="flex h-40 w-full items-center justify-center rounded bg-muted/40 px-4 text-center text-xs text-muted-foreground"
 		>
-			Nessun keyframe su questo parametro. Aggiungine dalla vista Timeline per modellarne la curva.
+			{m.timeline_graph_empty()}
 		</p>
 	{:else}
 		<div bind:clientWidth={width}>
