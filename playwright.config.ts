@@ -8,6 +8,8 @@ export default defineConfig({
 	// On GitHub a test that fails by chance must not stop a publication: it is listed as flaky.
 	retries: CI ? 2 : 0,
 	forbidOnly: CI,
+	// The longest test, a whole video, takes up to 26 s there.
+	timeout: CI ? 60_000 : 30_000,
 	// `github` writes the failures where they can be read without logging in.
 	reporter: CI ? [['github'], ['list']] : 'list',
 	// Scoped to src/ so nested git worktrees (.claude/worktrees, .worktrees), which carry
