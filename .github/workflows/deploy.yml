@@ -58,13 +58,12 @@ jobs:
           await b.close();"
 
   e2e:
-    if: false
     runs-on: ubuntu-24.04 # the newest that this Playwright can install Chromium on
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [3]
+        part: [1, 2, 3]
         repeat: [1, 2, 3, 4, 5]
     steps:
       - name: Checkout
