@@ -17,7 +17,7 @@
 		playProblem
 	} from '$lib/state/animation';
 	import {
-		xFromTime,
+		percentOf,
 		timeFromX,
 		snapProgressToFps,
 		formatMinutes,
@@ -160,12 +160,6 @@
 		refreshPreview();
 		animateMenu?.focus();
 	}
-
-	// One continuous playhead overlaid across ruler + lanes: the lane column is
-	// measured at runtime so the line needs no hardcoded gutter width.
-	const playheadLeft = $derived(
-		(laneColEl?.offsetLeft ?? 0) + xFromTime(animationState.progress, laneColEl?.clientWidth ?? 0)
-	);
 
 	// Dragging the playhead handle scrubs against the lane column (same column the ruler
 	// and tracks measure, so the playhead, ticks and keyframes stay in register). Shift
@@ -437,31 +431,38 @@
 								onremove={() => removeTrack(param)}
 							/>
 						{/each}
-						<div
-							data-testid="playhead"
-							class="pointer-events-none absolute top-0 bottom-0 w-px bg-primary"
-							style="left: {playheadLeft}px"
-						>
-							<!-- The only grabbable part of the playhead: a handle spanning the ruler
-							band (h-7) so it never covers the keyframe lanes/diamonds below. The
-							1px line itself stays pointer-events-none. -->
-							<button
-								type="button"
-								data-testid="playhead-handle"
-								aria-label={m.timeline_scrub_playhead()}
-								class="pointer-events-auto absolute top-0 left-1/2 h-7 w-3 -translate-x-1/2 cursor-grab"
-								use:draggable={{
-									onStart: (e) => {
-										e.stopPropagation();
-										scrubTo(playheadTimeFromClientX(e.clientX, e.shiftKey));
-									},
-									onMove: (e) => scrubTo(playheadTimeFromClientX(e.clientX, e.shiftKey))
-								}}
-							>
-								<span
-									class="absolute top-0 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 rounded-sm bg-primary"
-								></span>
-							</button>
+						<!-- One playhead over ruler and lanes, in a lane of its own laid out like theirs, so
+						that its place is a share of the same width (docs/adr/0004). -->
+						<div class="pointer-events-none absolute inset-0 flex gap-2 pr-3">
+							<span class="w-40 shrink-0"></span>
+							<div class="relative flex-1">
+								<div
+									data-testid="playhead"
+									class="absolute top-0 bottom-0 w-px bg-primary"
+									style="left: {percentOf(animationState.progress)}"
+								>
+									<!-- The only grabbable part of the playhead: a handle spanning the ruler
+									band (h-7) so it never covers the keyframe lanes/diamonds below. The
+									1px line itself stays pointer-events-none. -->
+									<button
+										type="button"
+										data-testid="playhead-handle"
+										aria-label={m.timeline_scrub_playhead()}
+										class="pointer-events-auto absolute top-0 left-1/2 h-7 w-3 -translate-x-1/2 cursor-grab"
+										use:draggable={{
+											onStart: (e) => {
+												e.stopPropagation();
+												scrubTo(playheadTimeFromClientX(e.clientX, e.shiftKey));
+											},
+											onMove: (e) => scrubTo(playheadTimeFromClientX(e.clientX, e.shiftKey))
+										}}
+									>
+										<span
+											class="absolute top-0 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 rounded-sm bg-primary"
+										></span>
+									</button>
+								</div>
+							</div>
 						</div>
 					</div>
 				</div>

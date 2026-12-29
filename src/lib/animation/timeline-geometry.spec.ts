@@ -9,7 +9,8 @@ import {
 	snapProgressToFps,
 	formatTimecode,
 	parseTimecode,
-	rulerMarks
+	rulerMarks,
+	percentOf
 } from './timeline-geometry';
 
 describe('timeline geometry', () => {
@@ -160,5 +161,18 @@ describe('rulerMarks', () => {
 		for (let i = 1; i < marks.length; i++) {
 			expect(((marks[i] - marks[i - 1]) / duration) * width).toBeGreaterThanOrEqual(40);
 		}
+	});
+});
+
+describe('percentOf', () => {
+	it('is the share of the lane, kept inside it', () => {
+		expect([0, 0.25, 1, 1.5, -1, NaN].map(percentOf)).toEqual([
+			'0%',
+			'25%',
+			'100%',
+			'100%',
+			'0%',
+			'0%'
+		]);
 	});
 });

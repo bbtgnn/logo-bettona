@@ -339,6 +339,32 @@ test('from the keyboard: a parameter enters the timeline, takes a value, and lea
 	await expect(diamonds(page)).toHaveCount(1);
 });
 
+test('keyframes, trims and playhead stay on their time at any width', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1200 });
+	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });
+	await goTo(page, '0:01:15');
+	const places = async () => {
+		const items = ['kf-k0', 'kf-k1', `trim-out-${ROTATION}`, 'playhead'];
+		const found = [];
+		for (const testid of items) found.push(await percentIn(page, page.getByTestId(testid)));
+		return found.map((percent) => Math.round(percent));
+	};
+	const width = async () => (await page.getByTestId(`track-${ROTATION}`).boundingBox())!.width;
+	const steps: [string, () => Promise<unknown>][] = [
+		['zoom in', () => page.getByRole('button', { name: 'Zoom avanti' }).click()],
+		['zoom out', () => page.getByRole('button', { name: 'Zoom indietro' }).click()],
+		['1280 px', () => page.setViewportSize({ width: 1280, height: 1200 })],
+		['no sidebar', () => page.locator('[data-slot="sidebar-trigger"]').click()]
+	];
+	expect(await places()).toEqual([0, 100, 100, 50]);
+	for (const [name, change] of steps) {
+		const before = await width();
+		await change();
+		await expect.poll(async () => Math.abs((await width()) - before), name).toBeGreaterThan(50);
+		await expect.poll(places, name).toEqual([0, 100, 100, 50]);
+	}
+});
+
 test('a keyframe dragged past another one stays with the pointer', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1200 });
 	await open(page, {

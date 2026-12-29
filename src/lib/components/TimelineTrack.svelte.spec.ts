@@ -150,6 +150,23 @@ describe('TimelineTrack', () => {
 		await expect.element(page.getByTestId('trim-out-trim.param')).toBeInTheDocument();
 	});
 
+	// Pixels would stay behind when the zoom or the window changes the width of the row.
+	it('places everything as a share of the row', async () => {
+		const TRIMMED = 'trim.share';
+		keyframes.setTrackEnabled(TRIMMED, true);
+		const id = keyframes.addKeyframe(TRIMMED, { time: 0.5, value: 10 });
+		keyframes.setTrackInPoint(TRIMMED, 0.25);
+		keyframes.setTrackOutPoint(TRIMMED, 0.75);
+		render(TimelineTrack, { param: { ...rotation, id: TRIMMED }, selectedId: id });
+		const style = (testid: string) => (page.getByTestId(testid).element() as HTMLElement).style;
+		expect(style(`kf-${id}`).left).toBe('50%');
+		expect(style('kf-time').left).toBe('50%');
+		expect(style(`trim-in-${TRIMMED}`).left).toBe('25%');
+		expect(style(`trim-out-${TRIMMED}`).left).toBe('75%');
+		expect(style('trimmed-before').width).toBe('25%');
+		expect(style('trimmed-after').width).toBe('25%');
+	});
+
 	it('dragging the In handle calls setTrackInPoint', async () => {
 		const spy = vi.spyOn(keyframes, 'setTrackInPoint');
 		keyframes.setTrackEnabled('trim.drag', true);
