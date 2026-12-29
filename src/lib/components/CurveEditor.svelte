@@ -72,8 +72,9 @@
 	// --- Canvas setup ---
 
 	function setupCanvas(canvas: HTMLCanvasElement) {
-		// isDragging lives here — per-instance, plain let (not $state, no reactivity needed)
-		let isDragging = false;
+		// State, so that letting go draws again: what was saved meanwhile may not be what the drag
+		// left on the canvas, as after Undo from the keyboard.
+		let isDragging = $state(false);
 		const setDragging = (v: boolean) => {
 			isDragging = v;
 		};
@@ -90,9 +91,9 @@
 		}
 
 		// While dragging, the edits that come back as `templatePath` must not reset Paper
-		// mid-gesture: the redraw is skipped. Everything it needs is read before the check,
-		// because an effect forgets what a run did not read: the editor would stop following
-		// its curve, and the next drag would write the old shape over it.
+		// mid-gesture: the redraw waits for the end of it. Everything it needs is read before
+		// the check, because an effect forgets what a run did not read: the editor would stop
+		// following its curve, and the next drag would write the old shape over it.
 		$effect(() => {
 			const path = templatePath;
 			const opts = gridOptions; // visible/density/snap — redraw when any change

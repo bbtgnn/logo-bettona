@@ -204,6 +204,25 @@ test('a drag that goes on after Undo leaves the curve in place', async ({ page }
 	await expect.poll(async () => (await picture()) === placed).toBe(true);
 });
 
+test('Undo in the middle of a drag shows the curve as it was, once released', async ({ page }) => {
+	await seed(page, [], [{ id: 'u1', name: 'Arco', createdAt: 1, path: ARCH }]);
+	const canvas = editorCanvas(page);
+	const picture = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+	await page.getByTestId('custom-name-u1').click();
+	const { x, y } = await firstAnchor(canvas);
+	const start = await picture();
+
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + 40, y - 20, { steps: 3 });
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(() => storedPath(page, 'u1')).toEqual(ARCH);
+	expect((await picture()) === start).toBe(false);
+	await page.mouse.up();
+	await expect.poll(async () => (await picture()) === start).toBe(true);
+});
+
 test('a library saved without frames is not written by looking at it', async ({ page }) => {
 	const gridOptions = { visible: true, snap: true, density: 6 };
 	await seed(page, [], [{ id: 'u1', name: 'Arco', createdAt: 1, path: ARCH, gridOptions }]);
