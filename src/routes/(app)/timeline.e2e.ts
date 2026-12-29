@@ -425,6 +425,25 @@ test('the graph is under the same ruler as the tracks, at any width', async ({ p
 	expect(Math.abs(graph.x - ruler.x)).toBeLessThanOrEqual(1);
 });
 
+test('Canc deletes the chosen keyframe, and Annulla brings it back', async ({ page }) => {
+	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });
+	for (const [view, keyframe, key] of [
+		['Tracce', 'kf-k1', 'Delete'],
+		['Grafico', 'graph-pt-k1', 'Backspace']
+	]) {
+		await page.getByRole('button', { name: view, exact: true }).click();
+		await page.getByTestId(keyframe).click();
+		await expect(value(page)).toHaveValue('180');
+		await page.keyboard.press(key);
+		await expect(page.getByTestId(keyframe)).toHaveCount(0);
+		await expect(page.getByTestId('toast').last()).toContainText(
+			'Keyframe eliminato: Rotazione globale'
+		);
+		await page.getByTestId('toast-action').last().click();
+		await expect(page.getByTestId(keyframe)).toBeVisible();
+	}
+});
+
 test('a keyframe dragged past another one stays with the pointer', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1200 });
 	await open(page, {

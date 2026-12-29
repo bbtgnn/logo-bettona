@@ -29,6 +29,7 @@
 	import { draggable } from '$lib/actions/draggable';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
+	import { selection as marked } from '$lib/state/selection.svelte';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import AnimateParamMenu from './AnimateParamMenu.svelte';
 	import SliderField from './SliderField.svelte';
@@ -74,23 +75,40 @@
 		if (e.key === 'Tab') movedByTab = true;
 	};
 
-	/** Space is for a field, for a menu, and for a control the designer reached with Tab. */
-	function takesSpace(target: EventTarget | null): boolean {
+	/** A field or a menu: the keys typed there are its own. */
+	function takesKeys(target: EventTarget | null): boolean {
 		if (!(target instanceof HTMLElement)) return false;
 		if (target.isContentEditable || target.closest('select, textarea, [role="menu"]')) return true;
-		if (target instanceof HTMLInputElement && !['checkbox', 'range'].includes(target.type)) {
-			return true;
-		}
-		return movedByTab && target.matches('button, a, input, [role]');
+		return target instanceof HTMLInputElement && !['checkbox', 'range'].includes(target.type);
 	}
 
-	// Elsewhere it is Play, also after a click on a button. Window-level so the timeline
-	// panel owns the shortcut without needing canvas focus.
+	/** Space is also for a control the designer reached with Tab. */
+	const takesSpace = (target: EventTarget | null) =>
+		takesKeys(target) ||
+		(movedByTab && target instanceof HTMLElement && target.matches('button, a, input, [role]'));
+
+	let panelEl = $state<HTMLElement>();
+	/** Delete is for the chosen keyframe only from here, or with the focus on nothing. */
+	function deletesKeyframe(e: KeyboardEvent): boolean {
+		if (!open || !selected || e.metaKey || e.ctrlKey || e.altKey) return false;
+		// The points editor leaves the focus on the page: there the points chosen are its own.
+		if (marked.editedArrivalId !== null) return false;
+		const onPage = e.target === document.body || e.target === document.documentElement;
+		return (onPage || !!panelEl?.contains(e.target as Node)) && !takesKeys(e.target);
+	}
+
+	// Elsewhere Space is Play, also after a click on a button. Window-level so the timeline
+	// panel owns the shortcuts without needing canvas focus.
 	function onKeydown(e: KeyboardEvent) {
-		if ((e.key !== ' ' && e.code !== 'Space') || exportStatus.rendering) return;
-		if (e.defaultPrevented || takesSpace(e.target)) return;
-		e.preventDefault();
-		play();
+		if (exportStatus.rendering || e.defaultPrevented) return;
+		if (e.key === ' ' || e.code === 'Space') {
+			if (takesSpace(e.target)) return;
+			e.preventDefault();
+			play();
+		} else if ((e.key === 'Delete' || e.key === 'Backspace') && deletesKeyframe(e)) {
+			e.preventDefault();
+			deleteSelected();
+		}
 	}
 
 	$effect(() => {
@@ -122,8 +140,16 @@
 		return kf ? { param, kf } : null;
 	});
 
+	// The graph shows the parameter of the chosen keyframe, so that the choice is in sight in
+	// both views.
 	function selectKeyframe(paramId: string, keyframeId: string | null) {
 		selection = keyframeId ? { paramId, keyframeId } : null;
+		if (keyframeId) graphParamId = paramId;
+	}
+
+	function showInGraph(paramId: string) {
+		graphParamId = paramId;
+		if (selection?.paramId !== paramId) selection = null;
 	}
 
 	function onAdded(param: AnimatableParam, keyframeId: string | null) {
@@ -153,10 +179,13 @@
 	}
 
 	function deleteSelected() {
-		if (!selection) return;
-		keyframes.deleteKeyframe(selection.paramId, selection.keyframeId);
+		if (!selected) return;
+		const { param, kf } = selected;
+		deleteWithUndo(m.timeline_keyframe_deleted({ label: param.label }), () => {
+			keyframes.deleteKeyframe(param.id, kf.id);
+			refreshPreview();
+		});
 		selection = null;
-		refreshPreview();
 		animateMenu?.focus();
 	}
 
@@ -215,6 +244,7 @@
 
 <!-- Locked while a video is recorded: a pause or another duration would end up in it. -->
 <section
+	bind:this={panelEl}
 	data-testid="timeline-panel"
 	inert={exportStatus.rendering}
 	class={['w-full border-t bg-background', exportStatus.rendering && 'opacity-50']}
@@ -355,7 +385,7 @@
 							aria-label={m.timeline_graph_param()}
 							class="h-7 w-fit max-w-56 rounded border bg-background py-1 text-xs"
 							value={graphParam?.id ?? ''}
-							onchange={(e) => (graphParamId = (e.target as HTMLSelectElement).value)}
+							onchange={(e) => showInGraph((e.target as HTMLSelectElement).value)}
 						>
 							{#each armedParams as p (p.id)}
 								<option value={p.id}>{p.label}</option>
@@ -414,7 +444,11 @@
 							</div>
 						</div>
 						{#if view === 'graph' && graphParam}
-							<KeyframeGraphEditor param={graphParam} />
+							<KeyframeGraphEditor
+								param={graphParam}
+								selectedId={selection?.paramId === graphParam.id ? selection.keyframeId : null}
+								onselect={(id) => selectKeyframe(graphParam.id, id)}
+							/>
 						{:else}
 							{#each rows as { param, hidden } (param.id)}
 								<TimelineTrack
@@ -462,7 +496,7 @@
 					</div>
 				</div>
 				<!-- Out of the zoomed stage, so it stays in sight. -->
-				{#if selected && view === 'tracks'}
+				{#if selected}
 					<div data-testid="timeline-inspector" class="flex flex-wrap items-end gap-3">
 						<div class="w-56">
 							<SliderField

@@ -1,9 +1,10 @@
 import { page } from 'vitest/browser';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import KeyframeGraphEditor from './KeyframeGraphEditor.svelte';
 import { keyframes, KALEIDO_GLOBAL_ROTATION as ROT } from '$lib/state/keyframes.svelte';
 import { KALEIDO_PARAM_BY_ID } from '$lib/state/kaleidoscope-params';
+import { animationState } from '$lib/state/animation';
 import { switchLocale } from '$lib/state/locale.svelte';
 import type { Interp } from '$lib/animation/keyframes';
 
@@ -159,6 +160,21 @@ describe('KeyframeGraphEditor', () => {
 		for (const id of ids) expect(isDrawn(...centre(`graph-pt-${id}`)), id).toBe(true);
 		// The jump: at the instant of the next keyframe, also at the height held until then.
 		expect(isDrawn(centre(`graph-pt-${ids[3]}`)[0], centre(`graph-pt-${ids[2]}`)[1])).toBe(true);
+	});
+
+	it('a point is chosen by pressing it or its handle, and says its time and value', async () => {
+		animationState.durationSec = 3;
+		const first = add(0, 0, 'bezier');
+		const second = add(0.5, 180);
+		const onselect = vi.fn();
+		const { rerender } = await render(KeyframeGraphEditor, { param: rotation, onselect });
+		drag(`graph-pt-${second}`, 0, 0);
+		expect(onselect).toHaveBeenLastCalledWith(second);
+		drag(`graph-handle-${first}`, 0, 0);
+		expect(onselect).toHaveBeenLastCalledWith(first);
+		expect(page.getByTestId('graph-selected').query()).toBeNull();
+		await rerender({ param: rotation, onselect, selectedId: second });
+		await expect.element(page.getByTestId('graph-selected')).toHaveTextContent('1.5s · 180');
 	});
 
 	it('Settori takes only even numbers when dragged; a fraction saved before stays until then', () => {

@@ -133,6 +133,7 @@
 	"timeline_interp_bezier": "Bezier",
 	"timeline_interp_hold": "Hold",
 	"timeline_delete_keyframe": "Elimina keyframe",
+	"timeline_keyframe_deleted": "Keyframe eliminato: {label}",
 	"timeline_add_keyframe": "Aggiungi keyframe",
 	"timeline_keyframe": "Keyframe",
 	"timeline_scrub_playhead": "Trascina per spostare il marcatore",

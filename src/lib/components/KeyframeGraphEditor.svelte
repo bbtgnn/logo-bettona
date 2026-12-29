@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { keyframes } from '$lib/state/keyframes.svelte';
-	import { refreshPreview } from '$lib/state/animation';
+	import { animationState, refreshPreview } from '$lib/state/animation';
 	import {
 		handlePoint,
 		handleTowards,
@@ -13,7 +13,15 @@
 	import { m } from '$lib/paraglide/messages';
 	import { draggable } from '$lib/actions/draggable';
 
-	let { param }: { param: AnimatableParam } = $props();
+	let {
+		param,
+		selectedId = null,
+		onselect
+	}: {
+		param: AnimatableParam;
+		selectedId?: string | null;
+		onselect?: (keyframeId: string) => void;
+	} = $props();
 
 	const HEIGHT = 160;
 	// Room for a whole point at the highest and at the lowest value.
@@ -21,6 +29,8 @@
 	const PLOT_HEIGHT = HEIGHT - 2 * EDGE;
 	/** Pixels between two samples of the line. */
 	const LINE_STEP = 4;
+	/** Room for half of what is written by the chosen point. */
+	const LABEL_HALF = 60;
 
 	let svgEl = $state<SVGSVGElement>();
 	// Drawn in the pixels it has on screen: a drawing scaled to fit would not be where the
@@ -84,6 +94,22 @@
 			return from.interp === 'bezier' && to && to.time > from.time ? [{ from, to }] : [];
 		})
 	);
+
+	const selected = $derived(kfs.find((k) => k.id === selectedId));
+	/** Beside the chosen point, on the side where there is room for it. */
+	const label = $derived.by(() => {
+		if (!selected) return null;
+		const x = xOf(selected.time);
+		const y = yOf(selected.value);
+		const seconds = Number((selected.time * animationState.durationSec).toFixed(2));
+		const anchor = x < LABEL_HALF ? 'start' : x > width - LABEL_HALF ? 'end' : 'middle';
+		return {
+			text: `${seconds}s · ${shown(selected.value)}`,
+			x,
+			y: y < HEIGHT / 2 ? y + 20 : y - 12,
+			anchor
+		} as const;
+	});
 
 	function movePoint(id: string, e: PointerEvent) {
 		const { time, value } = underPointer(e);
@@ -157,9 +183,15 @@
 						y={yOf(kf.value) - 4}
 						width="8"
 						height="8"
-						class="cursor-pointer fill-foreground"
+						class={[
+							'cursor-pointer fill-foreground',
+							kf.id === selectedId && 'stroke-sky-400 stroke-2'
+						]}
 						use:draggable={{
-							onStart: (e) => e.stopPropagation(),
+							onStart: (e) => {
+								e.stopPropagation();
+								onselect?.(kf.id);
+							},
 							onMove: (e) => movePoint(kf.id, e)
 						}}
 					/>
@@ -185,11 +217,26 @@
 						r="4"
 						class="cursor-pointer fill-primary"
 						use:draggable={{
-							onStart: (e) => e.stopPropagation(),
+							onStart: (e) => {
+								e.stopPropagation();
+								onselect?.(from.id);
+							},
 							onMove: (e) => moveHandle(from.id, e)
 						}}
 					/>
 				{/each}
+
+				{#if label}
+					<text
+						data-testid="graph-selected"
+						x={label.x}
+						y={label.y}
+						text-anchor={label.anchor}
+						class="pointer-events-none fill-foreground text-[10px] tabular-nums"
+					>
+						{label.text}
+					</text>
+				{/if}
 			</svg>
 		{/if}
 	</div>
