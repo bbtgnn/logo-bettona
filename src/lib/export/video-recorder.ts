@@ -12,8 +12,15 @@ const MIME_TYPES: Record<VideoFormat, string[]> = {
 
 /** The encoder starts late, and what it is given meanwhile can get lost. */
 const WARM_UP_MS = 400;
+/**
+ * On a busy computer it is also some frames behind, and at the stop those are thrown away: a
+ * WebM lost up to 9 of its last frames. Waiting this long none was lost, in 100 recordings.
+ */
+const WIND_DOWN_MS = 400;
 /** Flat colours with sharp edges: more than the browser's own choice, which blurs them. */
 const BITS_PER_PIXEL = 0.15;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function mimeTypeFor(format: VideoFormat): string | null {
 	if (typeof MediaRecorder === 'undefined') return null;
@@ -37,7 +44,7 @@ export type VideoRecorder = {
 	/** The time until `resume` is not in the video. */
 	pause(): void;
 	resume(): void;
-	/** The file. Rejects if the recording failed, or stopped by itself. */
+	/** The file, a moment later. Rejects if the recording failed, or stopped by itself. */
 	finish(): Promise<Blob>;
 	/** Stops, and drops what was recorded. */
 	cancel(): void;
@@ -96,7 +103,9 @@ export async function recordCanvas(options: {
 		resume: () => {
 			if (isOn()) recorder.resume();
 		},
-		finish: () => {
+		finish: async () => {
+			recording.pause();
+			await sleep(WIND_DOWN_MS);
 			finishing = isOn();
 			end();
 			return format === 'mp4' ? file.then(fixTrackDurations) : file;
@@ -108,7 +117,7 @@ export async function recordCanvas(options: {
 	recording.capture();
 	await new Promise(requestAnimationFrame);
 	recording.pause();
-	await new Promise((resolve) => setTimeout(resolve, WARM_UP_MS));
+	await sleep(WARM_UP_MS);
 	recording.resume();
 	return recording;
 }

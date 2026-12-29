@@ -46,6 +46,8 @@ function pageShown(): Promise<void> {
 }
 
 let failureNotice = -1;
+/** What stops the recording that goes on now. */
+let cancel = stopAnimation;
 
 /**
  * Records one whole turn of the animation, with its audio, and saves the file. It takes as
@@ -57,6 +59,7 @@ export async function exportVideo(): Promise<void> {
 	if (exportStatus.rendering || !format) return;
 	exportStatus.rendering = true;
 	exportStatus.progress = 0;
+	cancel = stopAnimation;
 	dismissToast(failureNotice);
 
 	// All read once: another tab can change the tela meanwhile.
@@ -114,7 +117,13 @@ export async function exportVideo(): Promise<void> {
 		audio = getExportAudioStream();
 		const whole = await playTurn(onFrame, getReady);
 		if (failure) throw failure;
-		if (whole) save(await recorder!.finish(), `animation.${format}`);
+		if (whole) {
+			// The turn is over, and the playhead back in its place: only the file is left to drop.
+			let wanted = true;
+			cancel = () => (wanted = false);
+			const file = await recorder!.finish();
+			if (wanted) save(file, `animation.${format}`);
+		}
 	} catch (e) {
 		console.error(e);
 		failureNotice = showToast({ message: m.export_video_failed(), durationMs: null });
@@ -130,5 +139,5 @@ export async function exportVideo(): Promise<void> {
 
 /** Stops the recording: nothing is saved. */
 export function cancelVideoExport(): void {
-	if (exportStatus.rendering) stopAnimation();
+	if (exportStatus.rendering) cancel();
 }

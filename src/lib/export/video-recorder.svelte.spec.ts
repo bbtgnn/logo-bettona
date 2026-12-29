@@ -136,6 +136,23 @@ describe('recordCanvas', () => {
 		recorder.cancel();
 	});
 
+	// On a busy computer the encoder is some frames behind, and what it has not done yet when it
+	// stops is lost. Here it keeps up, so only the wait can be checked.
+	it('gives the encoder time to finish, out of the video', async () => {
+		const inner = watchRecorder();
+		const { canvas, show } = numbered();
+		const recorder = await recordCanvas({ canvas, format: 'webm', fps: 30, audio: null });
+		await play(recorder, show, 15);
+		const from = performance.now();
+		const ready = recorder.finish();
+		await sleep(200);
+		expect(inner()!.state).toBe('paused');
+		const file = await ready;
+		expect(performance.now() - from).toBeGreaterThanOrEqual(400);
+		expect(inner()!.state).toBe('inactive');
+		expect((await read(file, 1)).duration).toBeLessThan(0.75);
+	});
+
 	it('leaves a pause out of the file', async () => {
 		const { canvas, show } = numbered();
 		const recorder = await recordCanvas({ canvas, format: 'webm', fps: 30, audio: null });
