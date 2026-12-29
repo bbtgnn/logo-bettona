@@ -136,6 +136,13 @@ describe('which shape is imported', () => {
 			</defs>${C.replace('<path', '<path fill="url(#a)"')}`,
 			1
 		],
+		['placed by a use', `<defs>${C.replace('<path', '<path id="c"')}</defs><use href="#c"/>`, 1],
+		[
+			'placed by a use with both spellings, of which the newer counts',
+			`<defs>${C.replace('<path', '<path id="c"')}<path id="d" d="M0 0 L10 20 L20 0"/></defs>
+			<use ${XLINK} xlink:href="#d" href="#c"/>`,
+			1
+		],
 		['on a background drawn as a path', '<path d="M0 0H100V100H0V0Z" fill="#fff"/>' + C, 1]
 	])('takes the shape: %s', (_, body, found) => {
 		expect(importSvgFromString(svg(body), scope)).toEqual({ ok: true, path: C_PATH, found });

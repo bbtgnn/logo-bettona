@@ -15,6 +15,8 @@ type Shape = paper.Path | paper.CompoundPath;
 /** The part of a size, or of a page, that counts as rounding. */
 const ROUNDING = 1e-6;
 
+const XLINK = 'http://www.w3.org/1999/xlink';
+
 const EMPTY_SVG = '<svg xmlns="http://www.w3.org/2000/svg"/>';
 
 export async function importSvg(file: File, scope: paper.PaperScope): Promise<SvgImport> {
@@ -32,6 +34,10 @@ export function importSvgFromString(svgText: string, scope: paper.PaperScope): S
 	if (!svg) return refused('unreadable');
 	// Colours are not imported, and paper stops at a gradient that takes its own from a later one.
 	svg.querySelectorAll('linearGradient, radialGradient').forEach((gradient) => gradient.remove());
+	// Paper knows only the older spelling of the link; where there are both, the newer one counts.
+	for (const use of svg.querySelectorAll('use[href]')) {
+		use.setAttributeNS(XLINK, 'xlink:href', use.getAttribute('href')!);
+	}
 	writePage(svg);
 
 	scope.activate();
