@@ -1,6 +1,7 @@
 import type {
 	ColorMode,
 	ColorModeState,
+	Frame,
 	GridOptions,
 	Path,
 	PathLibrary,
@@ -41,6 +42,13 @@ export function validPath(value: unknown): Path | null {
 	return { cmds: value.cmds as Path['cmds'], crds: value.crds as number[] };
 }
 
+function validFrame(value: unknown): Frame | null {
+	if (!isRecord(value)) return null;
+	const { x, y, side } = value;
+	if (typeof x !== 'number' || typeof y !== 'number' || typeof side !== 'number') return null;
+	return [x, y, side].every(Number.isFinite) && side > 0 ? { x, y, side } : null;
+}
+
 function validGridOptions(value: unknown): GridOptions | null {
 	if (
 		isRecord(value) &&
@@ -49,7 +57,9 @@ function validGridOptions(value: unknown): GridOptions | null {
 		typeof value.density === 'number' &&
 		Number.isFinite(value.density)
 	) {
-		return { visible: value.visible, snap: value.snap, density: value.density };
+		const { visible, snap, density } = value;
+		const frame = validFrame(value.frame);
+		return frame ? { visible, snap, density, frame } : { visible, snap, density };
 	}
 	return null;
 }

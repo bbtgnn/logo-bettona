@@ -17,4 +17,12 @@ describe('duplicateEntry', () => {
 		expect(copy.path).not.toBe(src.path);
 		expect(pathLibrary.entries).toContainEqual(copy);
 	});
+
+	it('gives the copy the same grid and frame, as options of its own', () => {
+		const gridOptions = { visible: false, snap: true, density: 5, frame: { x: 1, y: 2, side: 3 } };
+		const copy = duplicateEntry({ ...BUILTIN_CURVES[0], builtin: false, gridOptions });
+		expect(copy.gridOptions).toEqual(gridOptions);
+		expect(copy.gridOptions).not.toBe(gridOptions);
+		expect(copy.gridOptions!.frame).not.toBe(gridOptions.frame);
+	});
 });

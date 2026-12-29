@@ -229,7 +229,9 @@ export function createArrivalCurve(index: number): boolean {
 	const ring = composition.rings[index];
 	const start = findCurve(ring?.curveId ?? null);
 	if (!start) return false;
-	link(index, 'arrival', addCurve({ name: newCurveName(index, 'arrival'), path: start.path }).id);
+	const { path, gridOptions } = start;
+	const arrival = addCurve({ name: newCurveName(index, 'arrival'), path, gridOptions });
+	link(index, 'arrival', arrival.id);
 	setRingMorphT(index, ring.morphT ?? 0);
 	return true;
 }

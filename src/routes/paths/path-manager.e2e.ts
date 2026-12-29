@@ -80,8 +80,8 @@ const storedPath = (page: Page, id: string) =>
 		return entries.find((e: { id: string }) => e.id === curveId)?.path;
 	}, id);
 
-/** Drags the first anchor of ARCH up by `dy` px, in several moves, as a hand does. */
-async function dragFirstAnchor(page: Page, canvas: Locator, dy: number) {
+/** Drags the first anchor of ARCH by `dy` px (and `dx`), in several moves, as a hand does. */
+async function dragFirstAnchor(page: Page, canvas: Locator, dy: number, dx = 0) {
 	await canvas.scrollIntoViewIfNeeded();
 	const box = (await canvas.boundingBox())!;
 	// The editor fits the curve's bounds into the canvas minus a 16 px padding, centred.
@@ -90,7 +90,9 @@ async function dragFirstAnchor(page: Page, canvas: Locator, dy: number) {
 	const y = box.y + box.height / 2 + (150 - 100) * scale;
 	await page.mouse.move(x, y);
 	await page.mouse.down();
-	for (const part of [1 / 3, 2 / 3, 1]) await page.mouse.move(x, y + dy * part, { steps: 3 });
+	for (const part of [1 / 3, 2 / 3, 1]) {
+		await page.mouse.move(x + dx * part, y + dy * part, { steps: 3 });
+	}
 	await page.mouse.up();
 }
 
@@ -115,6 +117,72 @@ test('dragging a point changes the mark live', async ({ page }) => {
 	await page.getByTestId('history-undo').click();
 	await expect.poll(() => storedPath(page, 'u1')).toEqual(ARCH);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
+});
+
+test('a snapped curve stays on its grid', async ({ page }) => {
+	await seed(page, [], [{ id: 'u1', name: 'Arco', createdAt: 1, path: ARCH }]);
+	const canvas = editorCanvas(page);
+	// The canvas's own pixels: a screenshot has the rounded corners of its box too, which the
+	// browser does not always draw the same.
+	const picture = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+	const shows = (expected: string) =>
+		expect.poll(async () => (await picture()) === expected).toBe(true);
+	const grid = page.getByTestId('grid-visible-toggle');
+	const undo = page.getByTestId('history-undo');
+	const redo = page.getByTestId('history-redo');
+
+	await page.getByTestId('custom-name-u1').click();
+	await page.getByTestId('grid-snap-toggle').click();
+	await expect(undo).toBeEnabled();
+	const start = await picture();
+	await dragFirstAnchor(page, canvas, 10, 82);
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+	const placed = await picture();
+	expect(placed === start).toBe(false);
+
+	await grid.click();
+	await expect(grid).toHaveAttribute('aria-checked', 'false');
+	await grid.click();
+	await shows(placed);
+	await page.getByTestId('base-curve-builtin-8').click();
+	await page.getByTestId('custom-name-u1').click();
+	await shows(placed);
+
+	// The grid was switched after the drag: Undo passes there first.
+	await expect(async () => {
+		await undo.click();
+		await expect.poll(() => storedPath(page, 'u1'), { timeout: 500 }).toEqual(ARCH);
+	}).toPass();
+	await shows(start);
+	await expect(async () => {
+		if (await redo.isEnabled()) await redo.click();
+		await expect(redo).toBeDisabled({ timeout: 100 });
+	}).toPass();
+	await shows(placed);
+
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+	await page.reload();
+	await page.getByTestId('custom-name-u1').click();
+	await shows(placed);
+
+	await page.getByTestId('custom-duplicate-u1').click();
+	await page.locator('[data-testid^="custom-name-"]').last().click();
+	await expect(header(page)).toContainText('Arco (copia)');
+	await shows(placed);
+});
+
+test('a library saved without frames is not written by looking at it', async ({ page }) => {
+	const gridOptions = { visible: true, snap: true, density: 6 };
+	await seed(page, [], [{ id: 'u1', name: 'Arco', createdAt: 1, path: ARCH, gridOptions }]);
+	const raw = () => page.evaluate(() => localStorage.getItem('path-library'));
+	const saved = await raw();
+	await page.getByTestId('custom-name-u1').click();
+	await expect(header(page)).toContainText('Arco');
+	await page.getByTestId('nav-editor').click();
+	await expect(page).toHaveURL(/\/editor/);
+	await page.getByTestId('nav-paths').click();
+	await expect(page.getByTestId('custom-name-u1')).toBeVisible();
+	expect(await raw()).toBe(saved);
 });
 
 test('a base curve cannot be edited, only duplicated', async ({ page }) => {

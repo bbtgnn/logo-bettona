@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import CurveEditor from './CurveEditor.svelte';
 import { DEFAULT_GRID_OPTIONS } from '$lib/types';
-import type { Path } from '$lib/types';
+import type { GridOptions, Path } from '$lib/types';
 import { m } from '$lib/paraglide/messages';
 
 const PATH: Path = { cmds: ['M', 'L'], crds: [20, 100, 180, 100] };
@@ -73,18 +73,20 @@ describe('CurveEditor after a drag', () => {
 		await userEvent.dragAndDrop(canvas, canvas, { sourcePosition: from, targetPosition: to });
 	}
 
-	/** The points as the editor draws them, which is how it reports them. */
-	const drawn = (crds: number[]) =>
-		crds.map((c, i) => expect.closeTo((i % 2 ? 88 : 16) + c * 1.44, 3));
-
-	/** An editor whose edits come back as its shape at once, as they do in the app. */
-	function mount(templatePath: Path = TRIANGLE) {
+	/** An editor whose edits and grid options come back at once, as they do in the app. */
+	function mount(
+		templatePath: Path = TRIANGLE,
+		gridOptions: GridOptions = { ...DEFAULT_GRID_OPTIONS }
+	) {
 		const onchange = vi.fn((path: Path) => {
 			props.templatePath = path;
 		});
-		const props = $state({ templatePath, gridOptions: DEFAULT_GRID_OPTIONS, onchange });
+		const ongridoptionschange = vi.fn((options: GridOptions) => {
+			props.gridOptions = options;
+		});
+		const props = $state({ templatePath, gridOptions, onchange, ongridoptionschange });
 		const { container } = render(CurveEditor, props);
-		return { container, props, onchange };
+		return { container, props, onchange, ongridoptionschange };
 	}
 
 	it('draws the shape it is given next, so the next drag edits that one', async () => {
@@ -97,8 +99,8 @@ describe('CurveEditor after a drag', () => {
 		await drag(container, { x: 16, y: 232 }, { x: 60, y: 200 });
 		const edited = onchange.mock.lastCall![0];
 		expect(edited.cmds).toEqual(TRAPEZE.cmds);
-		expect(edited.crds.slice(2)).toEqual(drawn(TRAPEZE.crds).slice(2));
-		expect(edited.crds.slice(0, 2)).not.toEqual(drawn(TRAPEZE.crds).slice(0, 2));
+		expect(edited.crds.slice(2)).toEqual(TRAPEZE.crds.slice(2));
+		expect(edited.crds.slice(0, 2)).not.toEqual(TRAPEZE.crds.slice(0, 2));
 	});
 
 	it('reports to the handler it has now', async () => {
@@ -110,6 +112,78 @@ describe('CurveEditor after a drag', () => {
 		await drag(container, { x: 16, y: 232 }, { x: 60, y: 200 });
 		expect(next).toHaveBeenCalled();
 		expect(onchange).not.toHaveBeenCalled();
+	});
+
+	it('an edit leaves the other points as they were', async () => {
+		const { container, onchange } = mount();
+		await drag(container, { x: 16, y: 232 }, { x: 60, y: 200 });
+		const { crds } = onchange.mock.lastCall![0];
+		expect(crds.slice(2)).toEqual([100, 0, 200, 100]);
+		// A pixel is 0.69 units, and the pointer lands on whole pixels.
+		expect(Math.abs(crds[0] - 30.556)).toBeLessThan(0.7);
+		expect(Math.abs(crds[1] - 77.778)).toBeLessThan(0.7);
+	});
+
+	it('the frame is saved once, before the edit it belongs to', async () => {
+		const { container, onchange, ongridoptionschange } = mount();
+		await drag(container, { x: 16, y: 232 }, { x: 100, y: 232 });
+		expect(ongridoptionschange.mock.calls).toEqual([
+			[{ ...DEFAULT_GRID_OPTIONS, frame: { x: 0, y: -50, side: 200 } }]
+		]);
+		expect(ongridoptionschange.mock.invocationCallOrder[0]).toBeLessThan(
+			onchange.mock.invocationCallOrder[0]
+		);
+	});
+
+	it('a click on a point writes nothing', async () => {
+		const { container, onchange, ongridoptionschange } = mount();
+		await page
+			.elementLocator(container.querySelector('canvas')!)
+			.click({ position: { x: 16, y: 232 } });
+		expect(onchange).not.toHaveBeenCalled();
+		expect(ongridoptionschange).not.toHaveBeenCalled();
+	});
+
+	it('the grid switch does not move the curve', async () => {
+		const { container, props, onchange } = mount();
+		await drag(container, { x: 16, y: 232 }, { x: 100, y: 232 });
+		const placed = [...props.templatePath.crds];
+		const grid = page.getByTestId('grid-visible-toggle');
+		await grid.click();
+		await grid.click();
+		onchange.mockClear();
+		await drag(container, { x: 100, y: 232 }, { x: 60, y: 200 });
+		expect(onchange).toHaveBeenCalled();
+		const { crds } = onchange.mock.lastCall![0];
+		expect(crds.slice(2)).toEqual(placed.slice(2));
+		expect(crds.slice(0, 2)).not.toEqual(placed.slice(0, 2));
+	});
+
+	it('Fit fills the frame again', async () => {
+		const { container, props, onchange } = mount();
+		const fit = page.getByTestId('curve-editor-fit');
+		await expect.element(fit).toBeDisabled();
+		await drag(container, { x: 16, y: 232 }, { x: 100, y: 232 });
+		const placed = [...props.templatePath.crds];
+		await fit.click();
+		await expect.element(fit).toBeDisabled();
+		expect(props.templatePath.crds).toEqual(placed);
+
+		// Now 141.67 wide and 100 high: the first point is on the left edge, at (16, 261.6).
+		onchange.mockClear();
+		await drag(container, { x: 16, y: 262 }, { x: 60, y: 200 });
+		const { crds } = onchange.mock.lastCall![0];
+		expect(crds.slice(2)).toEqual(placed.slice(2));
+		expect(crds.slice(0, 2)).not.toEqual(placed.slice(0, 2));
+	});
+
+	it('a frame that does not hold the curve is ignored', async () => {
+		const { container, onchange } = mount(TRIANGLE, {
+			...DEFAULT_GRID_OPTIONS,
+			frame: { x: 1000, y: 1000, side: 10 }
+		});
+		await drag(container, { x: 16, y: 232 }, { x: 60, y: 200 });
+		expect(onchange.mock.lastCall![0].crds.slice(2)).toEqual([100, 0, 200, 100]);
 	});
 
 	it('a closed shape can be edited and stays closed', async () => {

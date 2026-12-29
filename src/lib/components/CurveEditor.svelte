@@ -1,12 +1,14 @@
 <script lang="ts">
 	import paper from 'paper';
-	import type { GridOptions, Path } from '$lib/types';
+	import type { Frame, GridOptions, Path } from '$lib/types';
 	import { Slider } from '$lib/shadcn/ui/slider/index.js';
 	import { Switch } from '$lib/shadcn/ui/switch/index.js';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { CaretDown, CaretRight } from 'phosphor-svelte';
 	import { snapToGrid, constrainTo45, type Grid, type Pt } from '$lib/geometry/grid-snap';
+	import { fitFrame, frameHolds } from '$lib/geometry/editor-frame';
 	import { toPaperPath, fromPaperPath } from '$lib/geometry/path-codec';
+	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { m } from '$lib/paraglide/messages';
 
 	const EDITOR_STYLE = {
@@ -90,8 +92,16 @@
 			if (isDragging) return;
 			// An error left to go up would stop the whole page, not this drawing alone.
 			try {
-				// `onchange` is looked up at each edit, so it needs no redraw and is never stale.
-				draw(scope, path, (edited) => onchange?.(edited), setDragging, opts, editable);
+				// The handlers are looked up at each edit, so they need no redraw and are never stale.
+				draw(
+					scope,
+					path,
+					(edited) => onchange?.(edited),
+					(frame) => ongridoptionschange?.({ ...opts, frame }),
+					setDragging,
+					opts,
+					editable
+				);
 				failed = false;
 			} catch (error) {
 				console.error('CurveEditor: the curve cannot be drawn', error);
@@ -110,6 +120,7 @@
 		scope: paper.PaperScope,
 		path: Path | null,
 		onchangeCb: (path: Path) => void,
+		onframeCb: (frame: Frame) => void,
 		setDragging: (v: boolean) => void,
 		opts: GridOptions,
 		editable: boolean
@@ -191,14 +202,33 @@
 		paperPath.strokeColor = new paper.Color(0, 0, 0);
 		paperPath.fillColor = null;
 		paperPath.strokeWidth = 1;
+		// The line keeps its width whatever the scale of the group below.
+		paperPath.strokeScaling = false;
 
-		// Wrap in group and fit to padded view
-		const group = new paper.Group([paperPath]);
-		const bounds = group.bounds;
-		const available = Math.min(viewBounds.width, viewBounds.height) - padding * 2;
-		const scale = available / Math.max(bounds.width, bounds.height, 1);
-		group.scale(scale);
-		group.position = scope.view.center;
+		// The anchors are paper's segments, not the commands: a closed path writes its last
+		// edge out, and that command ends on the first point.
+		const segments = paperPath.segments;
+
+		// The square of the curve's plane that is shown: the saved one, so that the curve stays
+		// where it was put, unless the curve is not in it.
+		const anchors = segments.map((seg) => seg.point);
+		const frame =
+			opts.frame && frameHolds(opts.frame, anchors)
+				? opts.frame
+				: fitFrame(paperPath.bounds, paperPath.handleBounds);
+
+		// The group shows the frame in the padded square. Its matrix is not applied to the
+		// points, or every edit would rewrite the curve in canvas pixels.
+		const group = new paper.Group({ children: [paperPath], applyMatrix: false });
+		const scale = gridW / frame.side;
+		group.matrix = new paper.Matrix(
+			scale,
+			0,
+			0,
+			scale,
+			gridLeft - frame.x * scale,
+			gridTop - frame.y * scale
+		);
 
 		if (!editable) {
 			scope.view.update();
@@ -212,9 +242,14 @@
 		);
 		const clamp = clampPoint(clampBounds);
 
-		// The anchors are paper's segments, not the commands: a closed path writes its last
-		// edge out, and that command ends on the first point.
-		const segments = paperPath.segments;
+		// A frame that is not the saved one goes with the first edit, before it: the copy that
+		// this edit makes of a base curve takes it, and Undo takes both back in one step.
+		let frameSaved = frame === opts.frame;
+		function emitEdit() {
+			if (!frameSaved) onframeCb(frame);
+			frameSaved = true;
+			onchangeCb(fromPaperPath(paperPath));
+		}
 
 		// Taken at draw time: a drag can flatten a handle halfway.
 		const smoothNodes = segments.map(isSmooth);
@@ -314,7 +349,7 @@
 					}
 
 					syncHandleItems(segIdx);
-					onchangeCb(fromPaperPath(paperPath));
+					emitEdit();
 					scope.view.update();
 				};
 
@@ -347,7 +382,7 @@
 					}
 
 					syncHandleItems(segIdx);
-					onchangeCb(fromPaperPath(paperPath));
+					emitEdit();
 					scope.view.update();
 				};
 
@@ -389,7 +424,7 @@
 				syncHandleItems(segIdx);
 
 				// Emit updated path
-				onchangeCb(fromPaperPath(paperPath));
+				emitEdit();
 
 				scope.view.update();
 			};
@@ -438,6 +473,16 @@
 					data-testid="grid-snap-toggle"
 				/>
 			</label>
+			<Button
+				variant="outline"
+				size="sm"
+				class="self-start"
+				disabled={!gridOptions.frame}
+				data-testid="curve-editor-fit"
+				onclick={() => ongridoptionschange?.({ ...gridOptions, frame: undefined })}
+			>
+				{m.curve_editor_fit()}
+			</Button>
 			<Collapsible.Collapsible bind:open={advancedOpen}>
 				<Collapsible.CollapsibleTrigger
 					class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground"
