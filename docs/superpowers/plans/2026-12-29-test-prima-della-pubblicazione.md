@@ -17,7 +17,7 @@
 | Fresh checkout, first run ever          | check 0 errors, 508 server, 1041 client, 117 e2e: all pass                                                                                                                                                          |
 | Browser in English, UTC (as on GitHub)  | client 1041 pass: language is not a risk                                                                                                                                                                            |
 | **Browser without MP4** (likely, Linux) | 2 client tests fail for certain, and **3 e2e are skipped, the WebM one too**: with a single format there is no menu, and `choose()` reads that as "not offered". Nobody would count the frames of a video on GitHub |
-| A defect of the app, found on the way   | WebM, microphone lost in the first tenths of a second: a file of 110 bytes that does not open is saved as good. Lost later: fine. MP4: always fine                                                                  |
+| A defect of the app, found on the way   | WebM, microphone lost in the first tenth of a second: a file of 110 bytes that does not open is saved as good. Lost later: fine. MP4: always fine                                                                   |
 | e2e with 2 workers, in 3 parts          | 43, 44 and 47 s. Alone, 2 workers would need about 135 s                                                                                                                                                            |
 | Slowest e2e                             | the two whole videos, 10 and 12 s, with a limit of 30 s per test                                                                                                                                                    |
 | Build                                   | 18 s here, 34 s on GitHub: about twice as slow there. Playwright gives build and server 60 s in all                                                                                                                 |
@@ -75,7 +75,7 @@ Run: `bunx vitest --run --project client src/lib/export`, then `bunx playwright 
 Expected: 2 failed ("expected any number of assertion", "DEMUXER_ERROR_COULD_NOT_OPEN"); e2e 5 passed, 3 skipped.
 
 - [ ] **Step 2:** The MP4 header test uses `it.skipIf(!supportedVideoFormats().includes('mp4'))` instead of `return`.
-- [ ] **Step 3:** The microphone test lasts 2 s (`setAnimationDurationSec(2)`) and loses the microphone when `progress > 0.7` (`vi.waitFor` with `timeout: 6000`); the file opens and lasts more than 1.5 s.
+- [ ] **Step 3:** The microphone test clicks on the page first (without a click the browser holds the sound back, and a WebM that waits for it stays empty: this is why it fails), lasts 2 s (`setAnimationDurationSec(2)`) and loses the microphone when `progress > 0.7` (`vi.waitFor` with `timeout: 6000`); the file opens and lasts more than 1.5 s.
 - [ ] **Step 4:** `choose(page, format)`: with no menu on the page the only format is WebM, so it skips for `'mp4'` and goes on for `'webm'`.
 - [ ] **Step 5:** Same commands → client: no failure, 1 skipped; e2e: 6 passed, 2 skipped. Remove the block of Step 1, run them again → nothing skipped.
 - [ ] **Step 6: Commit** `test: the video tests hold in a browser without MP4`

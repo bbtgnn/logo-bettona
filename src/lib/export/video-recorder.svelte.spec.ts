@@ -168,8 +168,8 @@ describe('recordCanvas', () => {
 		await audio.close();
 	});
 
-	it('writes no wrong length in the header of an MP4, which Apple players add to the video', async () => {
-		if (!supportedVideoFormats().includes('mp4')) return;
+	const withMp4 = it.skipIf(!formats.includes('mp4'));
+	withMp4('writes no wrong length in an MP4: Apple players would add it to the video', async () => {
 		const { canvas, show } = numbered();
 		const recorder = await recordCanvas({ canvas, format: 'mp4', fps: 30, audio: null });
 		for (let n = 1; n < 10; n++) {
