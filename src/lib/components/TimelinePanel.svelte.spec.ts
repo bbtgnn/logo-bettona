@@ -765,5 +765,23 @@ describe('TimelinePanel', () => {
 				await expect.element(field()).toHaveValue(0.1);
 			}
 		});
+
+		it('is ten minutes at most, and a longer one says so', async () => {
+			for (const toast of toasts.items) dismissToast(toast.id);
+			render(TimelinePanel);
+			await expect.element(field()).toHaveAttribute('max', '600');
+			const typed = async (value: string) => {
+				await userEvent.fill(field(), value);
+				await userEvent.keyboard('{Enter}');
+				await expect.element(field()).toHaveValue(600);
+				expect(animationState.durationSec).toBe(600);
+			};
+			await typed('600');
+			expect(toasts.items).toHaveLength(0);
+			await typed('100000');
+			expect(toasts.items.map((toast) => toast.message)).toEqual([
+				'The longest duration is 10 minutes.'
+			]);
+		});
 	});
 });

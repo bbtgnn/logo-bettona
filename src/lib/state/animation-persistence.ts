@@ -74,6 +74,9 @@ export type PersistedAnimationState = Pick<
 	| 'videoFormat'
 >;
 
+/** The longest duration that can be chosen. A project saved with more keeps it. */
+export const MAX_DURATION_SEC = 600;
+
 export function sanitizeDurationSec(value: number): number {
 	return Number.isFinite(value) ? Math.max(0.1, value) : 3;
 }

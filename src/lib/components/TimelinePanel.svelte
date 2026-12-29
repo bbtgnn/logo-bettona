@@ -30,6 +30,8 @@
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
 	import { selection as marked } from '$lib/state/selection.svelte';
+	import { MAX_DURATION_SEC } from '$lib/state/animation-persistence';
+	import { showToast } from '$lib/state/toasts.svelte';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import AnimateParamMenu from './AnimateParamMenu.svelte';
 	import SliderField from './SliderField.svelte';
@@ -204,6 +206,7 @@
 	function commitDuration(e: Event) {
 		const field = e.target as HTMLInputElement;
 		if (field.value !== '') setAnimationDurationSec(Number(field.value));
+		if (Number(field.value) > MAX_DURATION_SEC) showToast({ message: m.timeline_duration_max() });
 		field.value = String(animationState.durationSec);
 	}
 
@@ -297,6 +300,7 @@
 					<Input
 						type="number"
 						min="0.1"
+						max={MAX_DURATION_SEC}
 						step="0.1"
 						aria-label={m.timeline_duration_aria()}
 						data-testid="timeline-duration"

@@ -103,6 +103,7 @@
 	"timeline_elapsed": "Elapsed",
 	"timeline_duration_label": "Duration",
 	"timeline_duration_aria": "Duration seconds",
+	"timeline_duration_max": "The longest duration is 10 minutes.",
 	"timeline_current_time": "Current time (type to jump)",
 	"timeline_seconds_unit": "s",
 	"timeline_fps": "fps",

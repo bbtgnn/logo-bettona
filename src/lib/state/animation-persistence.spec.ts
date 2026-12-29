@@ -83,6 +83,9 @@ describe('animation persistence', () => {
 		});
 		expect(normalizeAnimationState({ durationSec: 'x' }).durationSec).toBe(3);
 	});
+	it('opens a project longer than what can be typed now as it was saved', () => {
+		expect(normalizeAnimationState({ durationSec: 1200 }).durationSec).toBe(1200);
+	});
 	it('starts new projects with Loop on, and leaves it off where it was never saved', () => {
 		expect(D.loop).toBe(true);
 		expect(normalizeAnimationState({ durationSec: 8 }).loop).toBe(false);

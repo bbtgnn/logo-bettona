@@ -103,6 +103,7 @@
 	"timeline_elapsed": "Trascorso",
 	"timeline_duration_label": "Durata",
 	"timeline_duration_aria": "Durata secondi",
+	"timeline_duration_max": "La durata massima è 10 minuti.",
 	"timeline_current_time": "Tempo corrente (digita per saltare)",
 	"timeline_seconds_unit": "s",
 	"timeline_fps": "fps",
