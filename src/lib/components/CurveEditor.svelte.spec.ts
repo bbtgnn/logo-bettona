@@ -124,6 +124,29 @@ describe('CurveEditor after a drag', () => {
 		expect(Math.abs(crds[1] - 77.778)).toBeLessThan(0.7);
 	});
 
+	it('dragging a handle leaves every point where it was, and turns the opposite handle', async () => {
+		// 160 × 100, drawn at 1.8: the top point is at (160, 70), its handles at (106, 70) and (214, 70).
+		const ARCH: Path = {
+			cmds: ['M', 'C', 'C'],
+			crds: [20, 150, 50, 150, 70, 50, 100, 50, 130, 50, 150, 150, 180, 150]
+		};
+		const { container, onchange } = mount(ARCH);
+		await drag(container, { x: 214, y: 70 }, { x: 214, y: 106 });
+		expect(onchange).toHaveBeenCalled();
+		const { cmds, crds } = onchange.mock.lastCall![0];
+		expect(cmds).toEqual(ARCH.cmds);
+		const others = (c: number[]) => [...c.slice(0, 4), ...c.slice(6, 8), ...c.slice(10)];
+		expect(others(crds)).toEqual(others(ARCH.crds));
+
+		const [inX, inY] = [crds[4] - 100, crds[5] - 50];
+		const [outX, outY] = [crds[8] - 100, crds[9] - 50];
+		expect(Math.abs(outX - 30)).toBeLessThan(0.6);
+		expect(Math.abs(outY - 20)).toBeLessThan(0.6);
+		expect(Math.hypot(inX, inY)).toBeCloseTo(30, 6);
+		expect(inX * outY - inY * outX).toBeCloseTo(0, 6);
+		expect(inX).toBeLessThan(0);
+	});
+
 	it('the frame is saved once, before the edit it belongs to', async () => {
 		const { container, onchange, ongridoptionschange } = mount();
 		await drag(container, { x: 16, y: 232 }, { x: 100, y: 232 });

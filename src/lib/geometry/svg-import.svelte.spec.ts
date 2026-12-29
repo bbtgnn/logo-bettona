@@ -119,12 +119,47 @@ describe('which shape is imported', () => {
 			`<style>.crop-by-class{clip-path:url(#crop)}</style>${MASK}<g class="crop-by-class">${C}</g>`,
 			1
 		],
+		[
+			'before a circle with a mask of its own',
+			`${MASK}${C}<circle cx="50" cy="50" r="40" clip-path="url(#crop)"/>`,
+			2
+		],
 		['after a hidden path', '<path display="none" d="M0 0 L10 20 L20 0"/>' + C, 1],
 		['after a hidden group', '<g style="display:none"><circle r="9"/></g>' + C, 1],
 		['on a background', PAGE + C, 1],
 		['on a background drawn as a path', '<path d="M0 0H100V100H0V0Z" fill="#fff"/>' + C, 1]
 	])('takes the shape: %s', (_, body, found) => {
 		expect(importSvgFromString(svg(body), scope)).toEqual({ ok: true, path: C_PATH, found });
+	});
+
+	it('takes a circle with a crop mask of its own', () => {
+		const circle = '<circle cx="50" cy="50" r="40" clip-path="url(#crop)"/>';
+		const result = importSvgFromString(svg(MASK + circle), scope);
+		expect(result).toMatchObject({ ok: true, found: 1 });
+		const { cmds, crds } = imported(result);
+		expect(cmds).toEqual(['M', 'C', 'C', 'C', 'C', 'Z']);
+		expect(crds.slice(0, 2)).toEqual([10, 50]);
+	});
+
+	it.each([
+		['an attribute', '<path visibility="hidden" d="M0 0 L10 20 L20 0"/>'],
+		['a style', '<circle style="visibility:hidden" cx="9" cy="9" r="9"/>'],
+		['its group', '<g visibility="hidden"><path d="M0 0 L10 20 L20 0"/></g>'],
+		[
+			'a masked path',
+			`${MASK}<path visibility="hidden" clip-path="url(#crop)" d="M0 0 L9 9 L20 0"/>`
+		]
+	])('skips a shape made invisible by %s, in a page with the styles of the app', (_, hidden) => {
+		// Tailwind's own rule: with it paper takes the children of <svg> for shown again.
+		const style = document.createElement('style');
+		style.textContent = 'svg { display: block }';
+		document.head.append(style);
+		try {
+			const result = importSvgFromString(svg(hidden + C), scope);
+			expect(result).toEqual({ ok: true, path: C_PATH, found: 1 });
+		} finally {
+			style.remove();
+		}
 	});
 
 	it('takes a rectangle as large as the page when there is nothing else', () => {

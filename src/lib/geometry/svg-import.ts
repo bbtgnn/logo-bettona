@@ -32,7 +32,11 @@ export function importSvgFromString(svgText: string, scope: paper.PaperScope): S
 	scope.activate();
 	let root: paper.Item | null;
 	try {
-		root = scope.project.importSVG(svg, { expandShapes: true, insert: false });
+		root = scope.project.importSVG(svg, {
+			expandShapes: true,
+			insert: false,
+			onImport: hideUnseen
+		});
 	} catch {
 		return refused('unreadable');
 	}
@@ -66,9 +70,22 @@ function parseSvg(text: string): SVGElement | null {
 	return root as unknown as SVGElement;
 }
 
+/**
+ * Paper reads `visibility`, then `display`, which shows the item again wherever the page's
+ * styles make its `display` differ from its parent's, as Tailwind's do. The browser is asked
+ * instead, while paper has the file in the page. A group is left alone: what it holds
+ * inherits its `visibility`, or has its own.
+ */
+function hideUnseen(node: Element, item: paper.Item): void {
+	if (/^(svg|g|switch)$/.test(node.nodeName)) return;
+	if (getComputedStyle(node).visibility !== 'visible') item.visible = false;
+}
+
 /** The shapes that are seen, in the order of the file. */
 function shapesIn(item: paper.Item): Shape[] {
 	if (item.clipMask || !item.visible) return [];
+	// `expandShapes` misses a circle or a rectangle with a crop mask of its own.
+	if (item instanceof paper.Shape) return [item.toPath(false)];
 	if (item instanceof paper.CompoundPath) return [item];
 	if (item instanceof paper.Path) return item.segments.length > 0 ? [item] : [];
 	return (item.children ?? []).flatMap(shapesIn);
