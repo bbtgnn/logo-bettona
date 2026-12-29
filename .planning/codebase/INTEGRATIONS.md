@@ -44,4 +44,4 @@ Songs are not saved: after a reload the page asks for the file by name.
 
 ## Publishing
 
-`.github/workflows/` builds and publishes to GitHub Pages at every push on `main`, with `BASE_PATH=/<repository name>`. It runs no tests. No secrets are needed.
+`.github/workflows/deploy.yml` runs types and tests at every push, on any branch (see [TESTING](TESTING.md)). On `main`, if all of them pass, it publishes to GitHub Pages the site built with `BASE_PATH=/<repository name>`. No secrets are needed; the `github-pages` environment accepts `main` only.
