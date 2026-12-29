@@ -3,6 +3,8 @@
 @import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
+/* An upright phone, where the panel comes from below. In code: `phone` (lib/state/screen.svelte.ts). */
+@custom-variant phone (@media (width < 48rem) and (orientation: portrait));
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
 

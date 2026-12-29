@@ -27,9 +27,7 @@ describe('Tracciati v2 page', () => {
 		pathLibrary.entries = withBuiltinCurves([]);
 		selection.curveId = null;
 		selection.earlierCurveIds = [];
-		// The shadcn Sidebar renders an off-canvas Sheet (closed by default) below the
-		// `md` breakpoint, which hides SidebarContent (and its testids) from the DOM.
-		// Force a desktop-sized viewport so the sidebar's inline content renders.
+		// On a desktop: on an upright phone the panel comes from below, and may close by itself.
 		await page.viewport(1280, 800);
 	});
 

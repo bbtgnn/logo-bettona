@@ -3,13 +3,23 @@
 	import { m } from '$lib/paraglide/messages';
 	import { currentLocale } from '$lib/state/locale.svelte';
 	import { savedData } from '$lib/state/persisted.svelte';
+
+	let height = $state(0);
+
+	// On the body: panel, content (AppShell) and notices (Toaster) start under the strip.
+	$effect(() => {
+		if (height === 0) return;
+		document.body.style.setProperty('--strip', `${height}px`);
+		return () => document.body.style.removeProperty('--strip');
+	});
 </script>
 
 {#if savedData.outdated}
 	{#key currentLocale()}
 		<div
+			bind:offsetHeight={height}
 			role="alert"
-			class="outdated-tab sticky top-0 z-40 flex min-h-10 items-center justify-center gap-3 border-b border-border bg-popover px-4 py-1 text-xs text-popover-foreground"
+			class="sticky top-0 z-40 flex min-h-10 items-center justify-center gap-3 border-b border-border bg-popover px-4 py-1 text-xs text-popover-foreground"
 		>
 			<span>{m.outdated_tab_message()}</span>
 			<Button variant="outline" size="xs" onclick={() => location.reload()}>
@@ -18,11 +28,3 @@
 		</div>
 	{/key}
 {/if}
-
-<style>
-	/* The sidebar is fixed to the top of the window: it starts under the strip (min-h-10). */
-	:global(body:has(.outdated-tab) [data-slot='sidebar-container']) {
-		top: 2.5rem;
-		height: calc(100svh - 2.5rem);
-	}
-</style>

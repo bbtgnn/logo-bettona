@@ -17,6 +17,8 @@ function loadOldProject() {
 	createPersistedComposition(key, DEFAULT_COMPOSITION);
 }
 
+const props = { panelOpen: true, ontoggle: () => {} };
+
 describe('AppHeader', () => {
 	beforeEach(() => {
 		switchLocale('it');
@@ -28,18 +30,18 @@ describe('AppHeader', () => {
 	it('says once that the rings of an old project now use library curves', () => {
 		loadOldProject();
 		// The header of a section is destroyed and created again when the section changes.
-		const { unmount } = render(AppHeader);
+		const { unmount } = render(AppHeader, { props });
 		expect(messages()).toEqual([
 			'Ora gli anelli usano le curve della libreria: modificare una curva cambia tutti gli anelli che la usano. «Stacca» crea una copia.'
 		]);
 		unmount();
 		dismissToast(toasts.items[0].id);
-		render(AppHeader);
+		render(AppHeader, { props });
 		expect(messages()).toEqual([]);
 	});
 
 	it('says nothing when no project was converted', () => {
-		render(AppHeader);
+		render(AppHeader, { props });
 		expect(messages()).toEqual([]);
 	});
 });
