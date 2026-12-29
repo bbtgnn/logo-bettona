@@ -14,7 +14,7 @@ const MIME_TYPES: Record<VideoFormat, string[]> = {
 const WARM_UP_MS = 400;
 /**
  * On a busy computer it is also some frames behind, and at the stop those are thrown away: a
- * WebM lost up to 9 of its last frames. Waiting this long none was lost, in 100 recordings.
+ * WebM lost up to 9 of its last frames, an MP4 up to 2. Waiting this long, none of 150 did.
  */
 const WIND_DOWN_MS = 400;
 /** Flat colours with sharp edges: more than the browser's own choice, which blurs them. */

@@ -50,9 +50,10 @@
 
 ## Changed while doing it
 
-- **The app does change, in one point:** the tests on GitHub found that a WebM loses its last frames on a busy computer (26 recordings of 100, up to 9 frames of 15). The user chose to fix it here: `finish` in `video-recorder.ts` waits 0.4 s before it stops. "Interrompi" during that wait drops the file (`export-video.ts`).
+- **The app does change, in one point:** the tests on GitHub found that a WebM loses its last frames on a busy computer (26 recordings of 100, up to 9 frames of 15). The user chose to fix it here: `finish` in `video-recorder.ts` waits 0.4 s before it stops, for MP4 too (1 of 50 lost 2 frames). It resumes just before the stop, or Safari's engine makes the file twice as long: found by the final review. "Interrompi" during that wait drops the file (`export-video.ts`).
 - **The test jobs run on `ubuntu-24.04`:** `ubuntu-latest` is 26.04 by now, and Playwright 1.58 does not install its Chromium there.
 - **On GitHub an e2e has 60 s,** not 30: the longest took 26.
+- **An old run of `main` started again does not publish,** and the build has a limit of time: from the final review.
 - **Numbers:** client 1043 on the Mac, and 1040 passed + 1 skipped on GitHub.
 
 ## Review Focus

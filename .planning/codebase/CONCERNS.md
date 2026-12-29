@@ -4,7 +4,7 @@
 
 ## A person can notice
 
-- **Safari: the song in a video starts late,** about half a second (measured on the WebKit engine: 0.46 to 0.55 s; Chrome 0.07 s). Probably the `<audio>` element's own delay; playing the song with an `AudioBufferSourceNode` should avoid it. `audio-source.ts`.
+- **Safari: the song in a video starts late,** about half a second (measured on the WebKit engine: 0.46 to 0.55 s; Chrome 0.07 s). Probably the `<audio>` element's own delay; playing the song with an `AudioBufferSourceNode` should avoid it. `audio-source.ts`. The file is also 0.1 to 0.3 s longer than the timeline.
 - **Firefox: the video export has never been tried.** `video-recorder.ts` has a branch for it.
 - **Open cards follow the position, not the ring** (`composition-ui`, `expandedRings`): after reordering or deleting rings, another card may be the open one. Fixing it changes the saved format.
 - **A trimmed track gives no value before its start,** so the setting keeps the last one it had: two exports in a row can begin differently. `keyframes.ts`, `sampleTrack`.
