@@ -103,7 +103,16 @@ export type PathLibraryEntry = {
 	gridOptions?: GridOptions;
 };
 
-export type GridOptions = { visible: boolean; snap: boolean; density: number };
+/** The square of the curve's own plane that the points editor shows and the grid divides. */
+export type Frame = { x: number; y: number; side: number };
+
+export type GridOptions = {
+	visible: boolean;
+	snap: boolean;
+	density: number;
+	/** Absent: fitted to the curve. */
+	frame?: Frame;
+};
 
 export const DEFAULT_GRID_OPTIONS: GridOptions = { visible: true, snap: false, density: 8 };
 

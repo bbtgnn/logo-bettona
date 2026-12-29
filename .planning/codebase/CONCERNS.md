@@ -13,6 +13,8 @@
 - **A WebM can still lose its last frames** on a computer that takes more than about 40 ms to encode one: the wait before the stop is 0.4 s (`WIND_DOWN_MS`, `video-recorder.ts`), and up to 9 frames were seen behind.
 - **WebM: a microphone lost in the first instants** of a recording (seen at 0.04 s) can leave a file of 110 bytes, saved as if it were good. MP4 does not do it. `video-recorder.ts`.
 - **Zone audio near full bass** can push a tip past the square the geometry reserves. At the edge of the tela it is cut. Not at the starting intensity. `bend.ts`.
+- **A closed curve is drawn open in a ring:** from its first point to its last, without the edge that closes it. Drawing it would change every mark already made with a closed shape. `bend.ts`, `getSegments`.
+- **A morph between two curves of different scale does not pass through the middle:** it mixes their raw coordinates, so with an arrival twice as large a point that should be half way is at a third. Edits no longer cause it, but an imported curve, or one edited before 2026-12-29, can have another scale. Fixing it would change the animation of saved marks. `path-morph.ts`.
 - **Accessibility:** some explanations are only in a `title` (never read on touch); after undoing away a ring whose panel is open, the focus falls on the page.
 
 ## Data
@@ -29,7 +31,7 @@
 ## Size
 
 - `animation.svelte.ts` (about 880 lines) stays one module on purpose: [ADR 0002](../../docs/adr/0002-animation-state-stays-one-module.md).
-- `preview-presenter.svelte.ts`, `TimelinePanel.svelte`, `audio-source.ts` and `CurveEditor.svelte` are around 500 lines each. The points editor is the one with the fewest tests for its size.
+- `preview-presenter.svelte.ts`, `TimelinePanel.svelte`, `audio-source.ts` and `CurveEditor.svelte` are around 500 lines each. The points editor is one function that draws and handles the drags; its frame is apart, in `editor-frame.ts`.
 
 ## Process
 

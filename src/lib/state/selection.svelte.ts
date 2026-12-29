@@ -1,8 +1,8 @@
 import { composition, setRingExpanded } from './composition';
 
 /**
- * The ring picked in the Anelli list or on the canvas, the one under the pointer, and the
- * one whose arrival shape is being edited.
+ * The ring picked in the Anelli list or on the canvas, the one under the pointer, the one
+ * whose arrival shape is being edited, and the curve chosen in Tracciati.
  * Plain state: it is not saved and never becomes an undo step.
  */
 export const selection = $state<{
@@ -10,10 +10,16 @@ export const selection = $state<{
 	hoveredId: string | null;
 	/** The ring whose arrival shape is in the points editor: the still canvas shows it there. */
 	editedArrivalId: string | null;
+	/** The curve chosen in Tracciati; one that is gone gives way to the choice before it. */
+	curveId: string | null;
+	/** The choices before `curveId`, the latest last, each curve once. */
+	earlierCurveIds: string[];
 }>({
 	selectedId: null,
 	hoveredId: null,
-	editedArrivalId: null
+	editedArrivalId: null,
+	curveId: null,
+	earlierCurveIds: []
 });
 
 export function selectRing(id: string | null): void {
@@ -26,6 +32,24 @@ export function hoverRing(id: string | null): void {
 
 export function showArrivalOf(id: string | null): void {
 	if (selection.editedArrivalId !== id) selection.editedArrivalId = id;
+}
+
+export function chooseCurve(id: string): void {
+	const { curveId, earlierCurveIds } = selection;
+	if (curveId === id) return;
+	selection.curveId = id;
+	if (curveId === null) return;
+	selection.earlierCurveIds = [...earlierCurveIds.filter((earlier) => earlier !== id), curveId];
+}
+
+/**
+ * The latest chosen curve that is still in `curves`. What is gone stays chosen: Undo of a new
+ * curve goes back to the one before it, and Redo to the new one.
+ */
+export function chosenCurve<T extends { id: string }>(curves: T[]): T | undefined {
+	const { curveId, earlierCurveIds } = selection;
+	const latest = [...earlierCurveIds, curveId].findLast((id) => curves.some((c) => c.id === id));
+	return curves.find((curve) => curve.id === latest);
 }
 
 /** The ring to show in evidence: the hovered one, else the selected one; a ring that is gone counts as none. */

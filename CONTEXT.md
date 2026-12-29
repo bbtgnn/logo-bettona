@@ -21,7 +21,7 @@ A global on/off effect over the whole timeline: a card of Animazione. What each 
 _Avoid_: track, gate.
 
 **Curve**:
-An entry of the library (Tracciati), either a base curve (`builtin: true`, never edited, renamed or deleted) or one of the user's. A Ring refers to it by id, so editing a Curve updates every Ring that uses it; editing a base curve from a Ring makes a copy for that Ring, and deleting a Curve in use gives each user a copy of its own. A Curve holds a **Path**.
+An entry of the library (Tracciati), either a base curve (`builtin: true`, never edited, renamed or deleted) or one of the user's. A Ring refers to it by id, so editing a Curve updates every Ring that uses it; editing a base curve from a Ring makes a copy for that Ring, and deleting a Curve in use gives each user a copy of its own. A Curve holds a **Path** and, once touched in the points editor, its grid options: grid, snap, density and **Frame**, the square of the Curve's own plane that the editor shows and the grid divides. A Curve without a Frame is fitted to the editor; its first edit saves the Frame, so the Curve stays where the designer puts it.
 _Avoid_: path, template, slot.
 
 **Arrival curve**:
@@ -49,7 +49,7 @@ The colour behind the composition, a setting of its own (`background.svelte.ts`)
 _Avoid_: palette background (for what is painted).
 
 **Path / Path codec**:
-The persisted shape of a **Curve** is a **Path**: `cmds` (an `M/L/Q/C/Z` list) plus a flat `crds` number array packed by command arity (`$lib/types`). The **Path codec** (`geometry/path-codec.ts`) is the single translation between a Path and a live `paper.Path` — `toPaperPath(path, scope)` and `fromPaperPath(paperPath)`. It is the one home for that conversion; the point editor, `bend`, and SVG import all go through it rather than re-walking `cmds`/`crds`. `bend.getSegments` deliberately stays separate: it reads the same Path but into polar-prep `SegmentData`, a different output.
+The persisted shape of a **Curve** is a **Path**: `cmds` (an `M/L/Q/C/Z` list) plus a flat `crds` number array packed by command arity (`$lib/types`). The **Path codec** (`geometry/path-codec.ts`) is the single translation between a Path and a live `paper.Path` — `toPaperPath(path, scope)` and `fromPaperPath(paperPath)`. It is the one home for that conversion; the point editor, `bend`, and SVG import all go through it rather than re-walking `cmds`/`crds`. The point editor keeps the Curve's own coordinates and looks at them through the Frame: an edit changes the point that was dragged and no other. `bend.getSegments` deliberately stays separate: it reads the same Path but into polar-prep `SegmentData`, a different output.
 _Avoid_: for the codec — serializer, parser, adapter.
 
 **Template space / polar space**:

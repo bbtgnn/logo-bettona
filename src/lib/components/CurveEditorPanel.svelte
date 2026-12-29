@@ -79,7 +79,11 @@
 	function edit(path: Path) {
 		const fromBase = curve?.builtin === true;
 		error = editRingCurveWithNotice(index, slot, path);
-		if (fromBase && curve && !curve.builtin) updateEntryGridOptions(curve.id, baseGrid);
+		if (fromBase && curve && !curve.builtin) {
+			updateEntryGridOptions(curve.id, baseGrid);
+			// The frame went with the copy: after Undo the base curve is fitted as before.
+			baseGrid = { ...baseGrid, frame: undefined };
+		}
 	}
 
 	const id = $props.id();

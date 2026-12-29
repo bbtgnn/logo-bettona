@@ -47,6 +47,29 @@ describe('stored shapes', () => {
 		]);
 		expect(normalizePathLibrary(null, arrival)).toEqual({ entries: [] });
 	});
+	it('keeps the frame of the points editor, and drops only a damaged one', () => {
+		const grid = { visible: false, snap: true, density: 5 };
+		const loaded = (frame: unknown) =>
+			normalizePathLibrary(
+				{ entries: [{ id: 'a', name: 'A', createdAt: 1, path, gridOptions: { ...grid, frame } }] },
+				arrival
+			).entries[0].gridOptions;
+		expect(loaded({ x: -5, y: 0, side: 20 })).toEqual({
+			...grid,
+			frame: { x: -5, y: 0, side: 20 }
+		});
+		for (const damaged of [
+			{ x: 0, y: 0, side: 0 },
+			{ x: 0, y: 0, side: -1 },
+			{ x: NaN, y: 0, side: 10 },
+			{ x: 0, y: '0', side: 10 },
+			{ x: 0, y: 0 },
+			null,
+			'junk'
+		]) {
+			expect(loaded(damaged)).toStrictEqual(grid);
+		}
+	});
 	it('splits a curve saved with an arrival shape into two curves', () => {
 		const lib = normalizePathLibrary(
 			{ entries: [{ id: 'a', name: 'Petali', createdAt: 5, path, secondaryPath: other }] },

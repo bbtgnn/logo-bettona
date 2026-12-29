@@ -20,14 +20,11 @@ const OTHER_TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 50, 20, 200
 
 const panel = () => page.getByTestId('curve-editor-panel');
 
-async function dragTop() {
+async function dragTop(from = { x: 180, y: 98 }, to = { x: 220, y: 130 }) {
 	const canvas = page.elementLocator(
 		panel().element().querySelector('canvas') as HTMLCanvasElement
 	);
-	await userEvent.dragAndDrop(canvas, canvas, {
-		sourcePosition: { x: 180, y: 98 },
-		targetPosition: { x: 220, y: 130 }
-	});
+	await userEvent.dragAndDrop(canvas, canvas, { sourcePosition: from, targetPosition: to });
 }
 
 function open(ringId = 'one', onclose = vi.fn()) {
@@ -97,6 +94,30 @@ describe('CurveEditorPanel', () => {
 		expect(copy.builtin).toBeFalsy();
 		expect(copy.gridOptions).toMatchObject({ snap: true });
 		await expect.element(snap).toHaveAttribute('aria-checked', 'true');
+	});
+
+	it('the copy of a base curve stays where it was put when the grid is switched', async () => {
+		project([ring('one', 'builtin-0')]);
+		pathLibrary.entries = pathLibrary.entries.map((e) =>
+			e.id === 'builtin-0' ? { ...e, path: TRIANGLE } : e
+		);
+		const curves = pathLibrary.entries.length;
+		open();
+		await page.getByTestId('grid-snap-toggle').click();
+		await dragTop();
+		const { curveId } = composition.rings[0];
+		const placed = findCurve(curveId)!;
+		expect(placed.gridOptions).toMatchObject({ snap: true, frame: { x: 0, y: -50, side: 200 } });
+
+		await page.getByTestId('grid-visible-toggle').click();
+		// The step of the grid is 41 px: the point went to its fifth column and third row.
+		await dragTop({ x: 221, y: 139 }, { x: 262, y: 180 });
+		const moved = findCurve(composition.rings[0].curveId)!;
+		expect(moved.id).toBe(curveId);
+		expect(pathLibrary.entries).toHaveLength(curves + 1);
+		const others = (crds: number[]) => [...crds.slice(0, 2), ...crds.slice(4)];
+		expect(others(moved.path.crds)).toEqual(others(placed.path.crds));
+		expect(moved.path.crds.slice(2, 4)).not.toEqual(placed.path.crds.slice(2, 4));
 	});
 
 	it('a drag keeps the morph of a ring that shares the curve', async () => {

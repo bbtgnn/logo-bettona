@@ -22,8 +22,16 @@ function clonePath(p: Path): Path {
 	return { cmds: [...p.cmds], crds: [...p.crds] };
 }
 
+function cloneGridOptions({ frame, ...grid }: GridOptions): GridOptions {
+	return frame ? { ...grid, frame: { ...frame } } : grid;
+}
+
 /** Adds a deep copy of the curve at the end of the library, under a name no other curve has. */
-export function addCurve(curve: { name: string; path: Path }): PathLibraryEntry {
+export function addCurve(curve: {
+	name: string;
+	path: Path;
+	gridOptions?: GridOptions;
+}): PathLibraryEntry {
 	const taken = pathLibrary.entries.map((e) => e.name);
 	const name = taken.includes(curve.name)
 		? freeName((n) => `${curve.name} ${n}`, taken, 2)
@@ -34,6 +42,7 @@ export function addCurve(curve: { name: string; path: Path }): PathLibraryEntry 
 		createdAt: Date.now(),
 		path: clonePath(curve.path)
 	};
+	if (curve.gridOptions) entry.gridOptions = cloneGridOptions(curve.gridOptions);
 	pathLibrary.entries = [...pathLibrary.entries, entry];
 	return entry;
 }
@@ -56,10 +65,12 @@ export type ApplyTarget = { kind: 'existing'; index: number } | { kind: 'new' };
 
 /**
  * Duplicates a curve (builtin or user) into a fresh, editable user entry.
- * The source — notably a protected builtin — is never mutated. Used by "Edita".
+ * The source — notably a protected builtin — is never mutated. The copy keeps its grid and
+ * frame, so it opens in the points editor as the source does. Used by "Edita".
  */
 export function duplicateEntry(source: PathLibraryEntry): PathLibraryEntry {
-	return addCurve({ name: m.library_copy_name({ name: curveName(source) }), path: source.path });
+	const { path, gridOptions } = source;
+	return addCurve({ name: m.library_copy_name({ name: curveName(source) }), path, gridOptions });
 }
 
 /** Replaces the path of a user entry (deep-copied). Builtins and unknown ids: no-op. */
@@ -72,7 +83,7 @@ export function updateEntryPath(id: string, path: Path): void {
 /** Replaces the grid options of a user entry. Builtins and unknown ids: no-op. */
 export function updateEntryGridOptions(id: string, opts: GridOptions): void {
 	pathLibrary.entries = pathLibrary.entries.map((e) =>
-		e.id === id && !e.builtin ? { ...e, gridOptions: { ...opts } } : e
+		e.id === id && !e.builtin ? { ...e, gridOptions: cloneGridOptions(opts) } : e
 	);
 }
 

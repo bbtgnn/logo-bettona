@@ -17,6 +17,7 @@ import { LINE, PETAL, curve, ring } from '$lib/state/fixtures/curve-project';
 import { deleteCurveWithUndo } from '$lib/state/curve-actions';
 import { toasts } from '$lib/state/toasts.svelte';
 import { newRingId } from '$lib/state/ring-id';
+import { selection } from '$lib/state/selection.svelte';
 import { history } from '$lib/state/history.svelte';
 import { m } from '$lib/paraglide/messages';
 import { closeStep, project } from '$lib/state/fixtures/curve-project';
@@ -24,6 +25,8 @@ import { closeStep, project } from '$lib/state/fixtures/curve-project';
 describe('Tracciati v2 page', () => {
 	beforeEach(async () => {
 		pathLibrary.entries = withBuiltinCurves([]);
+		selection.curveId = null;
+		selection.earlierCurveIds = [];
 		// The shadcn Sidebar renders an off-canvas Sheet (closed by default) below the
 		// `md` breakpoint, which hides SidebarContent (and its testids) from the DOM.
 		// Force a desktop-sized viewport so the sidebar's inline content renders.
@@ -222,6 +225,25 @@ describe('Tracciati v2 page', () => {
 			await expect.element(header()).toHaveTextContent('Curve 1 · base curve');
 		});
 
+		it('remembers the chosen curve from one visit to the next', async () => {
+			const { unmount } = await render(PathsPage);
+			await page.getByTestId('base-curve-builtin-8').click();
+			await expect.element(header()).toHaveTextContent('Curve 9 · base curve');
+			await unmount();
+			render(PathsPage);
+			await expect.element(header()).toHaveTextContent('Curve 9 · base curve');
+		});
+
+		it('goes back to the first one when the chosen curve was deleted in the meantime', async () => {
+			pathLibrary.entries = withBuiltinCurves([curve('u1', 'Petali', PETAL)]);
+			const { unmount } = await render(PathsPage);
+			await page.getByTestId('custom-name-u1').click();
+			await unmount();
+			pathLibrary.entries = withBuiltinCurves([]);
+			render(PathsPage);
+			await expect.element(header()).toHaveTextContent('Curve 1 · base curve');
+		});
+
 		it('shows the dashed hint only when no ring uses the curve', async () => {
 			composition.rings = [ring('a', 'builtin-0')];
 			render(PathsPage);
@@ -286,11 +308,71 @@ describe('Tracciati v2 page', () => {
 				.toHaveTextContent('Curve 1 · base curve');
 		});
 
+		const press = (testId: string) => () => page.getByTestId(testId).click();
+
+		it.each([
+			['a copy of a base curve', press('base-copy-builtin-3'), 'Curve 4 (copy)'],
+			['a copy of a custom curve', press('custom-duplicate-u1'), 'Petali (copy)'],
+			['a created curve', press('tracciati-create'), 'New curve 1 · custom curve'],
+			[
+				'an imported curve',
+				() =>
+					userEvent.upload(
+						page.getByTestId('tracciati-import-input'),
+						new File([SVG], 'onda.svg', { type: 'image/svg+xml' })
+					),
+				'onda'
+			]
+		])('Undo of %s goes back to the curve chosen before, Redo to it', async (_, add, name) => {
+			project([], [curve('u1', 'Petali', PETAL)]);
+			render(PathsPage);
+			const header = page.getByTestId('tracciati-curve-header');
+			await page.getByTestId('base-curve-builtin-8').click();
+			await add();
+			await expect.element(header).toHaveTextContent(name);
+			closeStep();
+			history.undo();
+			await expect.element(header).toHaveTextContent('Curve 9 · base curve');
+			history.redo();
+			await expect.element(header).toHaveTextContent(name);
+		});
+
+		it('goes back as many choices as the curves that are gone', async () => {
+			project([]);
+			render(PathsPage);
+			const header = page.getByTestId('tracciati-curve-header');
+			await page.getByTestId('base-curve-builtin-8').click();
+			for (const copies of [1, 2]) {
+				await page.getByTestId('tracciati-create').click();
+				await expect.poll(() => custom()).toHaveLength(copies);
+				closeStep();
+			}
+			history.undo();
+			history.undo();
+			await expect.element(header).toHaveTextContent('Curve 9 · base curve');
+		});
+
+		it('says how many paths the file had, when it takes one of several', async () => {
+			render(PathsPage);
+			const input = page.getByTestId('tracciati-import-input');
+			const notices = toasts.items.length;
+			await userEvent.upload(input, new File([SVG], 'uno.svg', { type: 'image/svg+xml' }));
+			await expect.poll(() => custom()).toHaveLength(1);
+			expect(toasts.items).toHaveLength(notices);
+
+			const two = SVG.replace('<path', '<circle r="9"/><path');
+			await userEvent.upload(input, new File([two], 'due.svg', { type: 'image/svg+xml' }));
+			await expect.poll(() => custom()).toHaveLength(2);
+			expect(toasts.items.at(-1)!.message).toBe(m.toast_svg_one_of({ count: 2 }));
+		});
+
 		it('a file without a usable shape adds nothing and says why', async () => {
 			render(PathsPage);
 			const input = page.getByTestId('tracciati-import-input');
 			await userEvent.upload(input, new File(['ciao'], 'nota.svg', { type: 'image/svg+xml' }));
-			await expect.poll(() => toasts.items.at(-1)?.message).toBe(m.editor_svg_invalid());
+			await expect
+				.poll(() => toasts.items.at(-1)?.message)
+				.toBe(m.editor_svg_unreadable({ file: 'nota.svg' }));
 			expect(custom()).toHaveLength(0);
 			expect((input.element() as HTMLInputElement).value).toBe('');
 		});

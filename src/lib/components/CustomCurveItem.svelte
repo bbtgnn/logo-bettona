@@ -23,8 +23,10 @@
 	let renaming = $state(false);
 
 	function commitRename(value: string) {
-		renameEntry(entry.id, value);
+		// Escape and Enter take the field away, and the browser then says that it lost the focus.
+		if (!renaming) return;
 		renaming = false;
+		renameEntry(entry.id, value);
 	}
 
 	// Focus + select the rename field as soon as it mounts (when `renaming` flips on).
@@ -82,7 +84,7 @@
 			class="h-7 w-7 text-muted-foreground hover:text-foreground"
 			aria-label={m.tracciati_duplicate()}
 			data-testid="custom-duplicate-{entry.id}"
-			onclick={() => duplicateEntry(entry)}
+			onclick={() => onselect(duplicateEntry(entry).id)}
 		>
 			<Copy size={14} />
 		</Button>

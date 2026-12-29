@@ -80,17 +80,26 @@ const storedPath = (page: Page, id: string) =>
 		return entries.find((e: { id: string }) => e.id === curveId)?.path;
 	}, id);
 
-/** Drags the first anchor of ARCH up by `dy` px, in several moves, as a hand does. */
-async function dragFirstAnchor(page: Page, canvas: Locator, dy: number) {
+/** Where the page shows the first anchor of ARCH, before any edit. */
+async function firstAnchor(canvas: Locator) {
 	await canvas.scrollIntoViewIfNeeded();
 	const box = (await canvas.boundingBox())!;
 	// The editor fits the curve's bounds into the canvas minus a 16 px padding, centred.
 	const scale = (Math.min(box.width, box.height) - 32) / 160;
-	const x = box.x + box.width / 2 + (20 - 100) * scale;
-	const y = box.y + box.height / 2 + (150 - 100) * scale;
+	return {
+		x: box.x + box.width / 2 + (20 - 100) * scale,
+		y: box.y + box.height / 2 + (150 - 100) * scale
+	};
+}
+
+/** Drags the first anchor of ARCH by `dy` px (and `dx`), in several moves, as a hand does. */
+async function dragFirstAnchor(page: Page, canvas: Locator, dy: number, dx = 0) {
+	const { x, y } = await firstAnchor(canvas);
 	await page.mouse.move(x, y);
 	await page.mouse.down();
-	for (const part of [1 / 3, 2 / 3, 1]) await page.mouse.move(x, y + dy * part, { steps: 3 });
+	for (const part of [1 / 3, 2 / 3, 1]) {
+		await page.mouse.move(x + dx * part, y + dy * part, { steps: 3 });
+	}
 	await page.mouse.up();
 }
 
@@ -117,6 +126,117 @@ test('dragging a point changes the mark live', async ({ page }) => {
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
 });
 
+test('a snapped curve stays on its grid', async ({ page }) => {
+	await seed(page, [], [{ id: 'u1', name: 'Arco', createdAt: 1, path: ARCH }]);
+	const canvas = editorCanvas(page);
+	// The canvas's own pixels: a screenshot has the rounded corners of its box too, which the
+	// browser does not always draw the same.
+	const picture = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+	const shows = (expected: string) =>
+		expect.poll(async () => (await picture()) === expected).toBe(true);
+	const grid = page.getByTestId('grid-visible-toggle');
+	const undo = page.getByTestId('history-undo');
+	const redo = page.getByTestId('history-redo');
+
+	await page.getByTestId('custom-name-u1').click();
+	await page.getByTestId('grid-snap-toggle').click();
+	await expect(undo).toBeEnabled();
+	const start = await picture();
+	await dragFirstAnchor(page, canvas, 10, 82);
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+	const placed = await picture();
+	expect(placed === start).toBe(false);
+
+	await grid.click();
+	await expect(grid).toHaveAttribute('aria-checked', 'false');
+	await grid.click();
+	await shows(placed);
+	await page.getByTestId('base-curve-builtin-8').click();
+	await page.getByTestId('custom-name-u1').click();
+	await shows(placed);
+
+	// The grid was switched after the drag: Undo passes there first.
+	await expect(async () => {
+		await undo.click();
+		await expect.poll(() => storedPath(page, 'u1'), { timeout: 500 }).toEqual(ARCH);
+	}).toPass();
+	await shows(start);
+	await expect(async () => {
+		if (await redo.isEnabled()) await redo.click();
+		await expect(redo).toBeDisabled({ timeout: 100 });
+	}).toPass();
+	await shows(placed);
+
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+	await page.reload();
+	await page.getByTestId('custom-name-u1').click();
+	await shows(placed);
+
+	await page.getByTestId('custom-duplicate-u1').click();
+	await page.locator('[data-testid^="custom-name-"]').last().click();
+	await expect(header(page)).toContainText('Arco (copia)');
+	await shows(placed);
+});
+
+test('a drag that goes on after Undo leaves the curve in place', async ({ page }) => {
+	await seed(page, [], [{ id: 'u1', name: 'Arco', createdAt: 1, path: ARCH }]);
+	const canvas = editorCanvas(page);
+	const picture = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+	await page.getByTestId('custom-name-u1').click();
+
+	const { x, y } = await firstAnchor(canvas);
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + 40, y - 20, { steps: 3 });
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(() => storedPath(page, 'u1')).toEqual(ARCH);
+	await page.mouse.move(x + 82, y - 40, { steps: 3 });
+	await page.mouse.up();
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+
+	// Switching the grid draws the curve again.
+	const placed = await picture();
+	const grid = page.getByTestId('grid-visible-toggle');
+	await grid.click();
+	await expect.poll(async () => (await picture()) === placed).toBe(false);
+	await grid.click();
+	await expect.poll(async () => (await picture()) === placed).toBe(true);
+});
+
+test('Undo in the middle of a drag shows the curve as it was, once released', async ({ page }) => {
+	await seed(page, [], [{ id: 'u1', name: 'Arco', createdAt: 1, path: ARCH }]);
+	const canvas = editorCanvas(page);
+	const picture = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+	await page.getByTestId('custom-name-u1').click();
+	const { x, y } = await firstAnchor(canvas);
+	const start = await picture();
+
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + 40, y - 20, { steps: 3 });
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(() => storedPath(page, 'u1')).toEqual(ARCH);
+	expect((await picture()) === start).toBe(false);
+	await page.mouse.up();
+	await expect.poll(async () => (await picture()) === start).toBe(true);
+});
+
+test('a library saved without frames is not written by looking at it', async ({ page }) => {
+	const gridOptions = { visible: true, snap: true, density: 6 };
+	await seed(page, [], [{ id: 'u1', name: 'Arco', createdAt: 1, path: ARCH, gridOptions }]);
+	const raw = () => page.evaluate(() => localStorage.getItem('path-library'));
+	const saved = await raw();
+	await page.getByTestId('custom-name-u1').click();
+	await expect(header(page)).toContainText('Arco');
+	await page.getByTestId('nav-editor').click();
+	await expect(page).toHaveURL(/\/editor/);
+	await page.getByTestId('nav-paths').click();
+	await expect(page.getByTestId('custom-name-u1')).toBeVisible();
+	expect(await raw()).toBe(saved);
+});
+
 test('a base curve cannot be edited, only duplicated', async ({ page }) => {
 	await seed(page, [ring('r1', 'builtin-0')]);
 	await page.getByTestId('base-curve-builtin-0').click();
@@ -130,6 +250,18 @@ test('a base curve cannot be edited, only duplicated', async ({ page }) => {
 	await expect(page.getByText('Tratteggiata: diventerebbe un nuovo anello esterno')).toBeVisible();
 });
 
+test('the chosen curve is still there after another section or language', async ({ page }) => {
+	await seed(page, [ring('r1', 'builtin-0')]);
+	await page.getByTestId('base-curve-builtin-8').click();
+	await expect(header(page)).toContainText('Curva 9 ·');
+	await page.getByTestId('nav-editor').click();
+	await expect(page.getByTestId('ring-row-0')).toBeVisible();
+	await page.getByTestId('nav-paths').click();
+	await expect(header(page)).toContainText('Curva 9 ·');
+	await page.getByTestId('language-switcher').selectOption('en');
+	await expect(header(page)).toContainText('Curve 9 ·');
+});
+
 test('importing an SVG adds a curve', async ({ page }) => {
 	await seed(page, []);
 	await page.getByTestId('tracciati-import-input').setInputFiles({
@@ -141,6 +273,44 @@ test('importing an SVG adds a curve', async ({ page }) => {
 	});
 	await expect(header(page)).toHaveText('onda · curva personalizzata · non usata nel marchio');
 	await expect(page.locator('[data-testid^="custom-curve-"]')).toHaveCount(1);
+});
+
+test('a file that is not an SVG says so and never leaves the computer', async ({ page }) => {
+	await seed(page, []);
+	const events: string[] = [];
+	page.on('request', (request) => events.push(request.url()));
+	page.on('pageerror', (error) => events.push(error.message));
+	await page.getByTestId('tracciati-import-input').setInputFiles({
+		name: 'nota.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from('una nota privata')
+	});
+	await expect(page.getByTestId('toast')).toContainText('«nota.svg» non è un file SVG leggibile.');
+	await expect(page.locator('[data-testid^="custom-curve-"]')).toHaveCount(0);
+	expect(events).toEqual([]);
+});
+
+test('importing a circle leaves the page working', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await seed(page, []);
+	await page.getByTestId('tracciati-import-input').setInputFiles({
+		name: 'cerchio.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40"/></svg>'
+		)
+	});
+	await expect(header(page)).toContainText('cerchio');
+	await page.getByTestId('base-curve-builtin-9').click();
+	await expect(header(page)).toContainText(/^Curva 10 /);
+
+	await page.reload();
+	await page.locator('[data-testid^="custom-name-"]').click();
+	await expect(header(page)).toContainText('cerchio');
+	await page.getByTestId('base-curve-builtin-8').click();
+	await expect(header(page)).toContainText(/^Curva 9 /);
+	expect(errors).toEqual([]);
 });
 
 test('editor and mark sit side by side on a 1280 × 720 screen, without scrolling', async ({

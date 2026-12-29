@@ -1,12 +1,14 @@
 <script lang="ts">
 	import paper from 'paper';
-	import type { GridOptions, Path } from '$lib/types';
+	import type { Frame, GridOptions, Path } from '$lib/types';
 	import { Slider } from '$lib/shadcn/ui/slider/index.js';
 	import { Switch } from '$lib/shadcn/ui/switch/index.js';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { CaretDown, CaretRight } from 'phosphor-svelte';
 	import { snapToGrid, constrainTo45, type Grid, type Pt } from '$lib/geometry/grid-snap';
+	import { fitFrame, frameHolds } from '$lib/geometry/editor-frame';
 	import { toPaperPath, fromPaperPath } from '$lib/geometry/path-codec';
+	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { m } from '$lib/paraglide/messages';
 
 	const EDITOR_STYLE = {
@@ -40,6 +42,8 @@
 	} = $props();
 
 	let advancedOpen = $state(false);
+	// Whether the last shape could not be drawn: the editor says so and waits for the next one.
+	let failed = $state(false);
 
 	// --- Point transform helpers ---
 
@@ -52,21 +56,6 @@
 				Math.max(bounds.top, Math.min(point.y, bounds.bottom))
 			);
 		};
-	}
-
-	// --- Helpers ---
-
-	function getAnchorSegments(cmds: Path['cmds']): { segIdx: number; cmd: string }[] {
-		const result: { segIdx: number; cmd: string }[] = [];
-		let segIdx = -1;
-		for (const cmd of cmds) {
-			if (cmd === 'M' || cmd === 'L' || cmd === 'C' || cmd === 'Q') {
-				segIdx++;
-				result.push({ segIdx, cmd });
-			}
-			// Z: no segment
-		}
-		return result;
 	}
 
 	// --- Smooth node detection ---
@@ -83,8 +72,9 @@
 	// --- Canvas setup ---
 
 	function setupCanvas(canvas: HTMLCanvasElement) {
-		// isDragging lives here — per-instance, plain let (not $state, no reactivity needed)
-		let isDragging = false;
+		// State, so that letting go draws again: what was saved meanwhile may not be what the drag
+		// left on the canvas, as after Undo from the keyboard.
+		let isDragging = $state(false);
 		const setDragging = (v: boolean) => {
 			isDragging = v;
 		};
@@ -92,17 +82,34 @@
 		const scope = new paper.PaperScope();
 		scope.setup(canvas);
 
+		// The options are read at each edit: Undo from the keyboard can take the frame away in
+		// the middle of a drag, and going on with it must save the frame again.
+		function saveFrame(frame: Frame) {
+			const saved = gridOptions.frame;
+			if (saved && saved.x === frame.x && saved.y === frame.y && saved.side === frame.side) return;
+			ongridoptionschange?.({ ...gridOptions, frame });
+		}
+
 		// While dragging, the edits that come back as `templatePath` must not reset Paper
-		// mid-gesture: the redraw is skipped. Everything it needs is read before the check,
-		// because an effect forgets what a run did not read: the editor would stop following
-		// its curve, and the next drag would write the old shape over it.
+		// mid-gesture: the redraw waits for the end of it. Everything it needs is read before
+		// the check, because an effect forgets what a run did not read: the editor would stop
+		// following its curve, and the next drag would write the old shape over it.
 		$effect(() => {
 			const path = templatePath;
 			const opts = gridOptions; // visible/density/snap — redraw when any change
 			const editable = !readonly;
 			if (isDragging) return;
-			// `onchange` is looked up at each edit, so it needs no redraw and is never stale.
-			draw(scope, path, (edited) => onchange?.(edited), setDragging, opts, editable);
+			// An error left to go up would stop the whole page, not this drawing alone.
+			try {
+				// The handlers are looked up at each edit, so they need no redraw and are never stale.
+				draw(scope, path, (edited) => onchange?.(edited), saveFrame, setDragging, opts, editable);
+				failed = false;
+			} catch (error) {
+				console.error('CurveEditor: the curve cannot be drawn', error);
+				scope.project.clear();
+				scope.view.update();
+				failed = true;
+			}
 		});
 
 		return () => {
@@ -114,6 +121,7 @@
 		scope: paper.PaperScope,
 		path: Path | null,
 		onchangeCb: (path: Path) => void,
+		onframeCb: (frame: Frame) => void,
 		setDragging: (v: boolean) => void,
 		opts: GridOptions,
 		editable: boolean
@@ -195,14 +203,33 @@
 		paperPath.strokeColor = new paper.Color(0, 0, 0);
 		paperPath.fillColor = null;
 		paperPath.strokeWidth = 1;
+		// The line keeps its width whatever the scale of the group below.
+		paperPath.strokeScaling = false;
 
-		// Wrap in group and fit to padded view
-		const group = new paper.Group([paperPath]);
-		const bounds = group.bounds;
-		const available = Math.min(viewBounds.width, viewBounds.height) - padding * 2;
-		const scale = available / Math.max(bounds.width, bounds.height, 1);
-		group.scale(scale);
-		group.position = scope.view.center;
+		// The anchors are paper's segments, not the commands: a closed path writes its last
+		// edge out, and that command ends on the first point.
+		const segments = paperPath.segments;
+
+		// The square of the curve's plane that is shown: the saved one, so that the curve stays
+		// where it was put, unless the curve is not in it.
+		const anchors = segments.map((seg) => seg.point);
+		const frame =
+			opts.frame && frameHolds(opts.frame, anchors)
+				? opts.frame
+				: fitFrame(paperPath.bounds, paperPath.handleBounds);
+
+		// The group shows the frame in the padded square. Its matrix is not applied to the
+		// points, or every edit would rewrite the curve in canvas pixels.
+		const group = new paper.Group({ children: [paperPath], applyMatrix: false });
+		const scale = gridW / frame.side;
+		group.matrix = new paper.Matrix(
+			scale,
+			0,
+			0,
+			scale,
+			gridLeft - frame.x * scale,
+			gridTop - frame.y * scale
+		);
 
 		if (!editable) {
 			scope.view.update();
@@ -216,15 +243,15 @@
 		);
 		const clamp = clampPoint(clampBounds);
 
-		const anchorSegments = getAnchorSegments(path.cmds);
-
-		// Build smooth-node map at draw time
-		const smoothMap = new Map<number, boolean>();
-		for (const { segIdx, cmd } of anchorSegments) {
-			if (cmd === 'C') {
-				smoothMap.set(segIdx, isSmooth(paperPath.segments[segIdx]));
-			}
+		// The frame goes before the edit: the copy that the first edit makes of a base curve
+		// takes it, and Undo takes both back in one step.
+		function emitEdit() {
+			onframeCb(frame);
+			onchangeCb(fromPaperPath(paperPath));
 		}
+
+		// Taken at draw time: a drag can flatten a handle halfway.
+		const smoothNodes = segments.map(isSmooth);
 
 		// Handle items per segment — used by anchor drag to sync handle visuals
 		type HandleItems = {
@@ -239,7 +266,7 @@
 		function syncHandleItems(segIdx: number) {
 			const items = handleItems.get(segIdx);
 			if (!items) return;
-			const seg = paperPath.segments[segIdx];
+			const seg = segments[segIdx];
 			const anchorVP = group.localToGlobal(seg.point);
 			if (items.outCircle && items.outLine) {
 				const hvp = group.localToGlobal(seg.point.add(seg.handleOut));
@@ -256,11 +283,8 @@
 		}
 
 		// 1. Render handle lines and handle circles for any segment with non-zero handles (behind anchors)
-		for (const { segIdx } of anchorSegments) {
-			const seg = paperPath.segments[segIdx];
-			if (!seg) continue;
-
-			const smooth = smoothMap.get(segIdx) ?? false;
+		for (const [segIdx, seg] of segments.entries()) {
+			const smooth = smoothNodes[segIdx];
 			const anchorViewPos = group.localToGlobal(seg.point);
 
 			// Build items first so drag handlers can cross-reference each other
@@ -324,7 +348,7 @@
 					}
 
 					syncHandleItems(segIdx);
-					onchangeCb(fromPaperPath(paperPath));
+					emitEdit();
 					scope.view.update();
 				};
 
@@ -357,7 +381,7 @@
 					}
 
 					syncHandleItems(segIdx);
-					onchangeCb(fromPaperPath(paperPath));
+					emitEdit();
 					scope.view.update();
 				};
 
@@ -370,19 +394,13 @@
 		}
 
 		// 2. Render anchor circles on top (all segments)
-		for (const { segIdx } of anchorSegments) {
-			const seg = paperPath.segments[segIdx];
-			if (!seg) continue;
-
+		for (const [segIdx, seg] of segments.entries()) {
 			// Get view-space position of this anchor
 			const viewPos = group.localToGlobal(seg.point);
 			const circle = new paper.Path.Circle(viewPos, anchor.radius);
 			circle.fillColor = new paper.Color(anchor.fillColor);
 			circle.strokeColor = new paper.Color(anchor.strokeColor);
 			circle.strokeWidth = anchor.strokeWidth;
-
-			// Capture segIdx in closure
-			const capturedSegIdx = segIdx;
 
 			let anchorGrab = new paper.Point(0, 0);
 			let anchorStart = circle.position.clone();
@@ -399,13 +417,13 @@
 
 				// Convert back to path's local coordinate space and update segment
 				const origPos = group.globalToLocal(newViewPos);
-				paperPath.segments[capturedSegIdx].point = origPos;
+				seg.point = origPos;
 
 				// Sync handle circles and lines for this anchor (handles are relative, but view positions are stale)
-				syncHandleItems(capturedSegIdx);
+				syncHandleItems(segIdx);
 
 				// Emit updated path
-				onchangeCb(fromPaperPath(paperPath));
+				emitEdit();
 
 				scope.view.update();
 			};
@@ -426,8 +444,10 @@
 		class="relative flex aspect-square max-w-full items-center justify-center overflow-hidden rounded border bg-muted/50"
 		style:width="{size}px"
 	>
-		{#if !templatePath}
-			<span class="absolute text-xs text-muted-foreground">{m.curve_editor_empty()}</span>
+		{#if failed || !templatePath}
+			<span class="absolute text-xs text-muted-foreground">
+				{failed ? m.curve_editor_failed() : m.curve_editor_empty()}
+			</span>
 		{/if}
 		<canvas {@attach setupCanvas} width={size} height={size}></canvas>
 	</div>
@@ -452,6 +472,16 @@
 					data-testid="grid-snap-toggle"
 				/>
 			</label>
+			<Button
+				variant="outline"
+				size="sm"
+				class="self-start"
+				disabled={!gridOptions.frame}
+				data-testid="curve-editor-fit"
+				onclick={() => ongridoptionschange?.({ ...gridOptions, frame: undefined })}
+			>
+				{m.curve_editor_fit()}
+			</Button>
 			<Collapsible.Collapsible bind:open={advancedOpen}>
 				<Collapsible.CollapsibleTrigger
 					class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground"

@@ -250,6 +250,17 @@ describe('creating a morph', () => {
 		expect(start(0)).toEqual(BUILTIN_CURVES[0].path);
 	});
 
+	it('the arrival curve opens in the editor as the starting one does', () => {
+		const gridOptions = { visible: false, snap: true, density: 5, frame: { x: 1, y: 2, side: 3 } };
+		project([ring('a', 'u1')], [{ ...curve('u1', 'Petali', PETAL), gridOptions }]);
+		expect(createArrivalCurve(0)).toBe(true);
+		const options = (id: string | null) =>
+			pathLibrary.entries.find((e) => e.id === id)!.gridOptions!;
+		const { curveId, arrivalCurveId } = composition.rings[0];
+		expect(options(arrivalCurveId)).toEqual(gridOptions);
+		expect(options(arrivalCurveId).frame).not.toBe(options(curveId).frame);
+	});
+
 	it('creating a morph on a ring without a shape creates no track', () => {
 		project([ring('a', null), ring('b', 'gone')]);
 		const count = pathLibrary.entries.length;
