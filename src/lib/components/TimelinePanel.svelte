@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { Trash } from 'phosphor-svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import { keyframes } from '$lib/state/keyframes.svelte';
@@ -157,6 +159,19 @@
 	function onAdded(param: AnimatableParam, keyframeId: string | null) {
 		selectKeyframe(param.id, keyframeId);
 		graphParamId = param.id;
+		void showTrack(param.id);
+	}
+
+	function showTracks() {
+		view = 'tracks';
+		if (selection) void showTrack(selection.paramId);
+	}
+
+	const trackEls = $state<Record<string, HTMLElement | null>>({});
+	/** Many tracks do not fit: what was chosen elsewhere than on its row is brought into sight. */
+	async function showTrack(paramId: string) {
+		await tick();
+		trackEls[paramId]?.scrollIntoView({ block: 'nearest' });
 	}
 
 	let animateMenu = $state<ReturnType<typeof AnimateParamMenu>>();
@@ -367,11 +382,7 @@
 					{m.timeline_alternate()}
 				</label>
 				<div class="flex items-center gap-0.5 rounded-md bg-muted/40 p-0.5">
-					<Button
-						variant={view === 'tracks' ? 'default' : 'ghost'}
-						size="sm"
-						onclick={() => (view = 'tracks')}
-					>
+					<Button variant={view === 'tracks' ? 'default' : 'ghost'} size="sm" onclick={showTracks}>
 						{m.timeline_view_tracks()}
 					</Button>
 					<Button
@@ -423,7 +434,8 @@
 					{playProblem() && !problem ? m.timeline_nothing() : m.timeline_no_tracks()}
 				</p>
 			{:else}
-				<div class="min-h-0 flex-1 overflow-auto">
+				<!-- The padding is the ruler: what is scrolled into sight does not stop under it. -->
+				<div class="min-h-0 flex-1 scroll-pt-9 overflow-auto">
 					<!-- The room on the right is for the half of the last keyframe past the end. -->
 					<div
 						data-testid={view === 'graph' ? 'timeline-graph' : 'timeline-tracks'}
@@ -460,13 +472,15 @@
 							/>
 						{:else}
 							{#each rows as { param, hidden } (param.id)}
-								<TimelineTrack
-									{param}
-									{hidden}
-									selectedId={selection?.paramId === param.id ? selection.keyframeId : null}
-									onselect={(id) => selectKeyframe(param.id, id)}
-									onremove={() => removeTrack(param)}
-								/>
+								<div bind:this={trackEls[param.id]}>
+									<TimelineTrack
+										{param}
+										{hidden}
+										selectedId={selection?.paramId === param.id ? selection.keyframeId : null}
+										onselect={(id) => selectKeyframe(param.id, id)}
+										onremove={() => removeTrack(param)}
+									/>
+								</div>
 							{/each}
 						{/if}
 						<!-- One playhead over ruler and lanes, in a lane of its own laid out like theirs, so
@@ -505,35 +519,44 @@
 						</div>
 					</div>
 				</div>
-				<!-- Out of the zoomed stage, so it stays in sight. -->
-				{#if selected}
-					<div data-testid="timeline-inspector" class="flex flex-wrap items-end gap-3">
-						<div class="w-56">
-							<SliderField
-								label={m.timeline_value()}
-								value={selected.kf.value}
-								min={selected.param.min}
-								max={selected.param.max}
-								step={selected.param.step}
-								onchange={setValueOf(selected.param, selected.kf.id)}
-								testid="timeline-value"
-							/>
+				<!-- Out of the zoomed stage, so it stays in sight. Its room is there also with nothing
+				chosen: a row must not go under it, nor its buttons under the pointer, at a press. -->
+				<div class="@container h-10 shrink-0">
+					{#if selected}
+						<div data-testid="timeline-inspector" class="flex items-end gap-3">
+							<div class="w-56 min-w-0">
+								<SliderField
+									label={m.timeline_value()}
+									value={selected.kf.value}
+									min={selected.param.min}
+									max={selected.param.max}
+									step={selected.param.step}
+									onchange={setValueOf(selected.param, selected.kf.id)}
+									testid="timeline-value"
+								/>
+							</div>
+							<select
+								aria-label={m.timeline_interp_aria()}
+								class="h-7 shrink-0 rounded border bg-background py-1 text-xs"
+								value={selected.kf.interp}
+								onchange={(e) => setSelectedInterp((e.target as HTMLSelectElement).value)}
+							>
+								<option value="linear">{m.timeline_interp_linear()}</option>
+								<option value="bezier">{m.timeline_interp_bezier()}</option>
+								<option value="hold">{m.timeline_interp_hold()}</option>
+							</select>
+							<Button
+								variant="ghost"
+								size="sm"
+								title={m.timeline_delete_keyframe()}
+								onclick={deleteSelected}
+							>
+								<Trash size={14} aria-hidden="true" />
+								<span class="@max-lg:sr-only">{m.timeline_delete_keyframe()}</span>
+							</Button>
 						</div>
-						<select
-							aria-label={m.timeline_interp_aria()}
-							class="h-7 rounded border bg-background py-1 text-xs"
-							value={selected.kf.interp}
-							onchange={(e) => setSelectedInterp((e.target as HTMLSelectElement).value)}
-						>
-							<option value="linear">{m.timeline_interp_linear()}</option>
-							<option value="bezier">{m.timeline_interp_bezier()}</option>
-							<option value="hold">{m.timeline_interp_hold()}</option>
-						</select>
-						<Button variant="ghost" size="sm" onclick={deleteSelected}
-							>{m.timeline_delete_keyframe()}</Button
-						>
-					</div>
-				{/if}
+					{/if}
+				</div>
 			{/if}
 		</div>
 	{/if}
