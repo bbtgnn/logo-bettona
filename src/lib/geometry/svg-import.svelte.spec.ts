@@ -77,6 +77,7 @@ describe('importSvgFromString', () => {
 describe('which shape is imported', () => {
 	const svg = (body: string) =>
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`;
+	const XLINK = 'xmlns:xlink="http://www.w3.org/1999/xlink"';
 	const C = '<path d="M0 50 C 20 10, 40 10, 50 50"/>';
 	const C_PATH: Path = { cmds: ['M', 'C'], crds: [0, 50, 20, 10, 40, 10, 50, 50] };
 	const LETTER = '<path d="M0 0 L40 0 L40 40 Z M10 5 L30 5 L30 25 Z"/>';
@@ -127,6 +128,14 @@ describe('which shape is imported', () => {
 		['after a hidden path', '<path display="none" d="M0 0 L10 20 L20 0"/>' + C, 1],
 		['after a hidden group', '<g style="display:none"><circle r="9"/></g>' + C, 1],
 		['on a background', PAGE + C, 1],
+		[
+			'painted with a gradient that takes its colours from a later one',
+			`<defs>
+				<linearGradient id="a" ${XLINK} xlink:href="#b"/>
+				<linearGradient id="b"><stop stop-color="red"/><stop offset="1"/></linearGradient>
+			</defs>${C.replace('<path', '<path fill="url(#a)"')}`,
+			1
+		],
 		['on a background drawn as a path', '<path d="M0 0H100V100H0V0Z" fill="#fff"/>' + C, 1]
 	])('takes the shape: %s', (_, body, found) => {
 		expect(importSvgFromString(svg(body), scope)).toEqual({ ok: true, path: C_PATH, found });
@@ -178,5 +187,29 @@ describe('which shape is imported', () => {
 	it('reads a file with a byte order mark and an XML header', () => {
 		const text = `\uFEFF<?xml version="1.0" encoding="UTF-8"?>\n${svg(C)}`;
 		expect(importSvgFromString(text, scope)).toEqual({ ok: true, path: C_PATH, found: 1 });
+	});
+
+	describe('after a file that stops paper', () => {
+		const BROKEN = svg(`<defs><path id="left" d="M0 0 L10 20 L20 0"/></defs><polygon points=""/>`);
+
+		beforeEach(() => {
+			const result = importSvgFromString(BROKEN, scope);
+			expect(result).toEqual({ ok: false, reason: 'unreadable' });
+		});
+
+		it('the next one keeps its transforms', () => {
+			const moved = svg(`<g transform="translate(5 5)">${C}</g>`);
+			const { crds } = imported(importSvgFromString(moved, scope));
+			expect(crds).toEqual([5, 55, 25, 15, 45, 15, 55, 55]);
+		});
+
+		it('the next one does not find the shapes of the broken one', () => {
+			const result = importSvgFromString(svg(`<use ${XLINK} xlink:href="#left"/>`), scope);
+			expect(result).toEqual({ ok: false, reason: 'no-path' });
+		});
+
+		it('nothing is left in the page', () => {
+			expect(document.body.querySelector('svg')).toBeNull();
+		});
 	});
 });

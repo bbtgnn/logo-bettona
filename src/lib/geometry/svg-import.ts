@@ -15,6 +15,8 @@ type Shape = paper.Path | paper.CompoundPath;
 /** The part of a size, or of a page, that counts as rounding. */
 const ROUNDING = 1e-6;
 
+const EMPTY_SVG = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+
 export async function importSvg(file: File, scope: paper.PaperScope): Promise<SvgImport> {
 	return importSvgFromString(await file.text(), scope);
 }
@@ -28,8 +30,11 @@ export function importSvgFromString(svgText: string, scope: paper.PaperScope): S
 
 	const svg = parseSvg(svgText);
 	if (!svg) return refused('unreadable');
+	// Colours are not imported, and paper stops at a gradient that takes its own from a later one.
+	svg.querySelectorAll('linearGradient, radialGradient').forEach((gradient) => gradient.remove());
 
 	scope.activate();
+	const { applyMatrix, insertItems } = scope.settings;
 	let root: paper.Item | null;
 	try {
 		root = scope.project.importSVG(svg, {
@@ -38,6 +43,11 @@ export function importSvgFromString(svgText: string, scope: paper.PaperScope): S
 			onImport: hideUnseen
 		});
 	} catch {
+		// Paper tidies up only when it gets to the end: its settings, the box it puts the file in
+		// while it reads it, and the ids of the file, which only another import clears.
+		Object.assign(scope.settings, { applyMatrix, insertItems });
+		svg.parentElement?.remove();
+		scope.project.importSVG(EMPTY_SVG, { insert: false });
 		return refused('unreadable');
 	}
 	if (!root) return refused('no-path');
