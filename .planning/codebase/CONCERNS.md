@@ -10,6 +10,7 @@
 - **A trimmed track gives no value before its start,** so the setting keeps the last one it had: two exports in a row can begin differently. `keyframes.ts`, `sampleTrack`.
 - **The graph lets a keyframe of Settori or Ripetizioni take a fraction.** The canvas rounds it, the field shows the fraction. `KeyframeGraphEditor.svelte` does not use `snap`.
 - **In a hidden tab the song goes on** past the end of the timeline or of its region, until the tab comes back: frames stop there, sound does not.
+- **A WebM can still lose its last frames** on a computer that takes more than about 40 ms to encode one: the wait before the stop is 0.4 s (`WIND_DOWN_MS`, `video-recorder.ts`), and up to 9 frames were seen behind.
 - **WebM: a microphone lost in the first instants** of a recording (seen at 0.04 s) can leave a file of 110 bytes, saved as if it were good. MP4 does not do it. `video-recorder.ts`.
 - **Zone audio near full bass** can push a tip past the square the geometry reserves. At the edge of the tela it is cut. Not at the starting intensity. `bend.ts`.
 - **Accessibility:** some explanations are only in a `title` (never read on touch); after undoing away a ring whose panel is open, the focus falls on the page.

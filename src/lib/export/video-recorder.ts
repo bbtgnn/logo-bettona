@@ -106,6 +106,7 @@ export async function recordCanvas(options: {
 		finish: async () => {
 			recording.pause();
 			await sleep(WIND_DOWN_MS);
+			recording.resume(); // Safari makes an MP4 that is stopped in pause twice as long
 			finishing = isOn();
 			end();
 			return format === 'mp4' ? file.then(fixTrackDurations) : file;
