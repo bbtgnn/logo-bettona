@@ -1,8 +1,8 @@
 import { composition, setRingExpanded } from './composition';
 
 /**
- * The ring picked in the Anelli list or on the canvas, the one under the pointer, and the
- * one whose arrival shape is being edited.
+ * The ring picked in the Anelli list or on the canvas, the one under the pointer, the one
+ * whose arrival shape is being edited, and the curve chosen in Tracciati.
  * Plain state: it is not saved and never becomes an undo step.
  */
 export const selection = $state<{
@@ -10,10 +10,13 @@ export const selection = $state<{
 	hoveredId: string | null;
 	/** The ring whose arrival shape is in the points editor: the still canvas shows it there. */
 	editedArrivalId: string | null;
+	/** The curve chosen in Tracciati; one that is gone counts as none. */
+	curveId: string | null;
 }>({
 	selectedId: null,
 	hoveredId: null,
-	editedArrivalId: null
+	editedArrivalId: null,
+	curveId: null
 });
 
 export function selectRing(id: string | null): void {

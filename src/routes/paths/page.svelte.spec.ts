@@ -17,6 +17,7 @@ import { LINE, PETAL, curve, ring } from '$lib/state/fixtures/curve-project';
 import { deleteCurveWithUndo } from '$lib/state/curve-actions';
 import { toasts } from '$lib/state/toasts.svelte';
 import { newRingId } from '$lib/state/ring-id';
+import { selection } from '$lib/state/selection.svelte';
 import { history } from '$lib/state/history.svelte';
 import { m } from '$lib/paraglide/messages';
 import { closeStep, project } from '$lib/state/fixtures/curve-project';
@@ -24,6 +25,7 @@ import { closeStep, project } from '$lib/state/fixtures/curve-project';
 describe('Tracciati v2 page', () => {
 	beforeEach(async () => {
 		pathLibrary.entries = withBuiltinCurves([]);
+		selection.curveId = null;
 		// The shadcn Sidebar renders an off-canvas Sheet (closed by default) below the
 		// `md` breakpoint, which hides SidebarContent (and its testids) from the DOM.
 		// Force a desktop-sized viewport so the sidebar's inline content renders.
@@ -219,6 +221,25 @@ describe('Tracciati v2 page', () => {
 			await page.getByTestId('custom-name-u1').click();
 			await expect.element(header()).toHaveTextContent('Petali');
 			deleteCurveWithUndo(pathLibrary.entries.find((e) => e.id === 'u1')!);
+			await expect.element(header()).toHaveTextContent('Curve 1 · base curve');
+		});
+
+		it('remembers the chosen curve from one visit to the next', async () => {
+			const { unmount } = await render(PathsPage);
+			await page.getByTestId('base-curve-builtin-8').click();
+			await expect.element(header()).toHaveTextContent('Curve 9 · base curve');
+			await unmount();
+			render(PathsPage);
+			await expect.element(header()).toHaveTextContent('Curve 9 · base curve');
+		});
+
+		it('goes back to the first one when the chosen curve was deleted in the meantime', async () => {
+			pathLibrary.entries = withBuiltinCurves([curve('u1', 'Petali', PETAL)]);
+			const { unmount } = await render(PathsPage);
+			await page.getByTestId('custom-name-u1').click();
+			await unmount();
+			pathLibrary.entries = withBuiltinCurves([]);
+			render(PathsPage);
 			await expect.element(header()).toHaveTextContent('Curve 1 · base curve');
 		});
 

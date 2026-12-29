@@ -198,6 +198,18 @@ test('a base curve cannot be edited, only duplicated', async ({ page }) => {
 	await expect(page.getByText('Tratteggiata: diventerebbe un nuovo anello esterno')).toBeVisible();
 });
 
+test('the chosen curve is still there after another section or language', async ({ page }) => {
+	await seed(page, [ring('r1', 'builtin-0')]);
+	await page.getByTestId('base-curve-builtin-8').click();
+	await expect(header(page)).toContainText('Curva 9 ·');
+	await page.getByTestId('nav-editor').click();
+	await expect(page.getByTestId('ring-row-0')).toBeVisible();
+	await page.getByTestId('nav-paths').click();
+	await expect(header(page)).toContainText('Curva 9 ·');
+	await page.getByTestId('language-switcher').selectOption('en');
+	await expect(header(page)).toContainText('Curve 9 ·');
+});
+
 test('importing an SVG adds a curve', async ({ page }) => {
 	await seed(page, []);
 	await page.getByTestId('tracciati-import-input').setInputFiles({

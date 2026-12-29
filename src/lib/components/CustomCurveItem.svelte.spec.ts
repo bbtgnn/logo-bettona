@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import CustomCurveItem from './CustomCurveItem.svelte';
 import { pathLibrary } from '$lib/state/path-library';
 import { toasts } from '$lib/state/toasts.svelte';
@@ -75,9 +75,64 @@ describe('CustomCurveItem', () => {
 		await expect.element(page.getByTestId('custom-rename-input-u1')).toBeInTheDocument();
 	});
 
-	it('duplicates the entry', async () => {
-		render(CustomCurveItem, { entry: ENTRY, selected: true, onselect: vi.fn() });
+	describe('renaming', () => {
+		const field = () => page.getByTestId('custom-rename-input-u1');
+		const name = () => pathLibrary.entries.find((e) => e.id === 'u1')!.name;
+
+		async function type(text: string) {
+			render(CustomCurveItem, { entry: ENTRY, selected: true, onselect: vi.fn() });
+			await page.getByTestId('custom-rename-u1').click();
+			await field().fill(text);
+		}
+
+		/** How many times the library is written until `stop`. */
+		function countWrites() {
+			let writes = -1;
+			const stop = $effect.root(() => {
+				$effect(() => {
+					void pathLibrary.entries;
+					writes++;
+				});
+			});
+			flushSync();
+			return () => {
+				flushSync();
+				stop();
+				return writes;
+			};
+		}
+
+		it('Escape leaves the name as it was', async () => {
+			await type('SCARTATO');
+			await userEvent.keyboard('{Escape}');
+			await expect.element(field()).not.toBeInTheDocument();
+			expect(name()).toBe(ENTRY.name);
+		});
+
+		it('Enter saves the name, once', async () => {
+			await type('Petali');
+			const writes = countWrites();
+			await userEvent.keyboard('{Enter}');
+			await expect.element(field()).not.toBeInTheDocument();
+			expect(name()).toBe('Petali');
+			expect(writes()).toBe(1);
+		});
+
+		it('leaving the field saves the name, once', async () => {
+			await type('Petali');
+			const writes = countWrites();
+			await userEvent.tab();
+			await expect.element(field()).not.toBeInTheDocument();
+			expect(name()).toBe('Petali');
+			expect(writes()).toBe(1);
+		});
+	});
+
+	it('duplicating chooses the copy', async () => {
+		const onselect = vi.fn();
+		render(CustomCurveItem, { entry: ENTRY, selected: true, onselect });
 		await page.getByTestId('custom-duplicate-u1').click();
-		expect(pathLibrary.entries.filter((e) => !e.builtin)).toHaveLength(2);
+		expect(pathLibrary.entries).toHaveLength(2);
+		expect(onselect.mock.calls).toEqual([[pathLibrary.entries[1].id]]);
 	});
 });

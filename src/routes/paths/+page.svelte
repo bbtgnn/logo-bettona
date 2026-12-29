@@ -26,6 +26,7 @@
 	import { applyCurveToRing, editLibraryCurve, useCurveInNewRing } from '$lib/state/curve-actions';
 	import { ringsUsingCurve } from '$lib/state/curve-links';
 	import { ringNames } from '$lib/state/ring-label';
+	import { selection } from '$lib/state/selection.svelte';
 	import { DEFAULT_GRID_OPTIONS, type PathLibraryEntry } from '$lib/types';
 	import { showToast } from '$lib/state/toasts.svelte';
 	import { ringPathErrorText } from '$lib/components/ring-path-error';
@@ -37,13 +38,12 @@
 
 	let baseOpen = $state(true);
 	let customOpen = $state(true);
-	let selectedId = $state<string | null>(null);
 
 	const builtins = $derived(pathLibrary.entries.filter((e) => e.builtin));
 	const mine = $derived(pathLibrary.entries.filter((e) => !e.builtin));
 	// Resolve the selected curve live by id, falling back to the first builtin.
 	const selected = $derived(
-		pathLibrary.entries.find((e) => e.id === selectedId) ?? builtins[0] ?? null
+		pathLibrary.entries.find((e) => e.id === selection.curveId) ?? builtins[0] ?? null
 	);
 
 	const users = $derived(selected ? ringsUsingCurve(selected.id) : []);
@@ -60,13 +60,13 @@
 
 	/** Base curves cannot change: editing one starts from a copy of it. */
 	function duplicateToEdit(entry: PathLibraryEntry) {
-		selectedId = duplicateEntry(entry).id;
+		selection.curveId = duplicateEntry(entry).id;
 		customOpen = true;
 	}
 
 	function handleCreate() {
 		const entry = createCurveFromArc();
-		selectedId = entry.id;
+		selection.curveId = entry.id;
 		customOpen = true;
 	}
 
@@ -93,7 +93,7 @@
 			showToast({ message: importErrorText[result.reason]({ file: file.name }) });
 			return;
 		}
-		selectedId = addCurve({ name: curveNameFromFile(file.name), path: result.path }).id;
+		selection.curveId = addCurve({ name: curveNameFromFile(file.name), path: result.path }).id;
 		customOpen = true;
 		if (result.found > 1) showToast({ message: m.toast_svg_one_of({ count: result.found }) });
 	}
@@ -150,7 +150,7 @@
 									data-testid="base-curve-{entry.id}"
 									aria-current={selected?.id === entry.id ? 'true' : undefined}
 									class="flex min-w-0 flex-1 items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted"
-									onclick={() => (selectedId = entry.id)}
+									onclick={() => (selection.curveId = entry.id)}
 								>
 									<PathThumbnail path={entry.path} size={28} />
 									<span class="min-w-0 flex-1 truncate">{curveName(entry)}</span>
@@ -218,7 +218,7 @@
 							<CustomCurveItem
 								{entry}
 								selected={selected?.id === entry.id}
-								onselect={(id) => (selectedId = id)}
+								onselect={(id) => (selection.curveId = id)}
 							/>
 						{/each}
 					</Collapsible.CollapsibleContent>
