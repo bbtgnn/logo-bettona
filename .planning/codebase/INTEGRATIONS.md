@@ -39,7 +39,7 @@ Songs are not saved: after a reload the page asks for the file by name.
 
 ## Files
 
-- **In:** SVG with one path (`svg-import.ts`: compound paths are refused), any audio the browser decodes.
+- **In:** SVG (`svg-import.ts`: the first path with a single contour is taken; crop masks, hidden shapes and a page-size background are skipped), any audio the browser decodes.
 - **Out:** PNG, SVG, MP4 or WebM, as downloads.
 
 ## Publishing
