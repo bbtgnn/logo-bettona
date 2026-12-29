@@ -87,6 +87,15 @@ describe('KeyframeGraphEditor', () => {
 		await expect.element(page.getByTestId(`graph-pt-${id}`)).toBeInTheDocument();
 	});
 
+	it('says the highest and the lowest value', async () => {
+		add(0, 0);
+		const { rerender } = await render(KeyframeGraphEditor, { param: rotation });
+		const labels = () => ['graph-max', 'graph-min'].map((id) => element(id).textContent!.trim());
+		expect(labels()).toEqual(['360', '0']);
+		await rerender({ param: { ...rotation, max: 0.95 } });
+		expect(labels()).toEqual(['0.95', '0']);
+	});
+
 	it('a point lands where it is released', async () => {
 		add(0, 0);
 		const id = add(1, 360);

@@ -54,6 +54,9 @@
 		return allowedValue(param, Number(rounded.toPrecision(12)));
 	}
 
+	/** As `SliderField` writes it: without the noise of the steps. */
+	const shown = (value: number) => String(Number(value.toPrecision(12)));
+
 	const line = $derived.by(() => {
 		const { inPoint = 0, outPoint = 1 } = track;
 		const steps = Math.ceil(width / LINE_STEP);
@@ -97,25 +100,47 @@
 	}
 </script>
 
-<div class="flex flex-col gap-1">
-	<p data-testid="graph-help" class="text-[10px] text-muted-foreground">
-		{m.timeline_graph_help()}
-	</p>
-	{#if kfs.length === 0}
-		<p
-			data-testid="graph-empty"
-			class="flex h-40 w-full items-center justify-center rounded bg-muted/40 px-4 text-center text-xs text-muted-foreground"
-		>
-			{m.timeline_graph_empty()}
+<!-- A row of the timeline's stage, laid out like the ruler and the tracks (docs/adr/0004). -->
+<div class="flex gap-2">
+	<div class="relative w-40 shrink-0">
+		<p data-testid="graph-help" class="pr-10 text-[10px] text-muted-foreground">
+			{m.timeline_graph_help()}
 		</p>
-	{:else}
-		<div bind:clientWidth={width}>
+		{#if kfs.length > 0}
+			<!-- At the heights they mark. -->
+			<span
+				data-testid="graph-max"
+				class="absolute right-0 -translate-y-1/2 text-[10px] leading-none text-muted-foreground tabular-nums"
+				style="top: {EDGE}px"
+			>
+				{shown(param.max)}
+			</span>
+			<span
+				data-testid="graph-min"
+				class="absolute right-0 translate-y-1/2 text-[10px] leading-none text-muted-foreground tabular-nums"
+				style="bottom: {EDGE}px"
+			>
+				{shown(param.min)}
+			</span>
+		{/if}
+	</div>
+	<!-- The drawing takes no part in the layout: with a width of its own it would keep the page
+	     as wide as it was. -->
+	<div class="relative min-w-0 flex-1" style="height: {HEIGHT}px" bind:clientWidth={width}>
+		{#if kfs.length === 0}
+			<p
+				data-testid="graph-empty"
+				class="flex h-full items-center justify-center rounded bg-muted/40 px-4 text-center text-xs text-muted-foreground"
+			>
+				{m.timeline_graph_empty()}
+			</p>
+		{:else}
 			<svg
 				bind:this={svgEl}
 				data-testid="graph-{param.id}"
 				{width}
 				height={HEIGHT}
-				class="block overflow-visible rounded bg-muted/40 text-foreground"
+				class="absolute inset-0 overflow-visible rounded bg-muted/40 text-foreground"
 			>
 				<polyline
 					data-testid="graph-curve"
@@ -166,6 +191,6 @@
 					/>
 				{/each}
 			</svg>
-		</div>
-	{/if}
+		{/if}
+	</div>
 </div>

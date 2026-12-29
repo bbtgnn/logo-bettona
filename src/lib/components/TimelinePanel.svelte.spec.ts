@@ -161,6 +161,28 @@ describe('TimelinePanel', () => {
 		await expect.element(page.getByTestId('timeline-body')).toBeInTheDocument();
 	});
 
+	it('the graph has the ruler, the playhead and the zoom of the tracks', async () => {
+		keyframes.setTrackEnabled('kaleidoscope.scale', true);
+		keyframes.addKeyframe('kaleidoscope.scale', { time: 0, value: 1 });
+		render(TimelinePanel);
+		await userEvent.click(page.getByRole('button', { name: 'Graph', exact: true }));
+		const graph = page.getByTestId('timeline-graph');
+		await expect.element(graph.getByTestId('graph-curve')).toBeInTheDocument();
+		expect(graph.getByTestId('timeline-ruler').all()).toHaveLength(1);
+		expect(graph.getByTestId('playhead').all()).toHaveLength(1);
+
+		const ruler = graph.getByTestId('timeline-ruler').element();
+		const { left, width } = ruler.getBoundingClientRect();
+		const press = { bubbles: true, pointerId: 1, clientX: left + width / 2 };
+		ruler.dispatchEvent(new PointerEvent('pointerdown', press));
+		ruler.dispatchEvent(new PointerEvent('pointerup', press));
+		expect(animationState.progress).toBeCloseTo(0.5, 1);
+
+		await userEvent.click(page.getByRole('button', { name: 'Zoom in' }));
+		await expect.element(page.getByTestId('timeline-zoom')).toHaveTextContent('150%');
+		expect((graph.element() as HTMLElement).style.width).toBe('150%');
+	});
+
 	it('renders the transport play button and fps selector', async () => {
 		render(TimelinePanel);
 		await expect.element(page.getByRole('button', { name: /Play|Pause/ })).toBeInTheDocument();

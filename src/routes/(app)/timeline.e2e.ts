@@ -393,6 +393,38 @@ for (const width of [1440, 1280]) {
 	});
 }
 
+test('the graph is under the same ruler as the tracks, at any width', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1200 });
+	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(360) });
+	await goTo(page, '0:03:00');
+	await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+	const point = page.getByTestId('graph-pt-k1');
+	const lastMark = page.getByTestId('timeline-ruler').getByText('3s', { exact: true });
+	const centre = async (item: Locator) => {
+		const box = (await item.boundingBox())!;
+		return box.x + box.width / 2;
+	};
+	/** How far the playhead and the last mark of the ruler are from the last point. */
+	const apart = async () => {
+		const x = await centre(point);
+		const others = [await centre(page.getByTestId('playhead')), await centre(lastMark)];
+		return Math.max(...others.map((other) => Math.abs(other - x)));
+	};
+	await expect.poll(apart).toBeLessThanOrEqual(1);
+	await page.getByRole('button', { name: 'Zoom avanti' }).click();
+	await expect(page.getByTestId('timeline-zoom')).toHaveText('150%');
+	await expect.poll(apart).toBeLessThanOrEqual(1);
+	// A drawing with a width of its own must not hold the page open.
+	await page.getByRole('button', { name: 'Zoom indietro' }).click();
+	await page.setViewportSize({ width: 1280, height: 1200 });
+	await expect.poll(apart).toBeLessThanOrEqual(1);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+	const graph = (await page.getByTestId(`graph-${ROTATION}`).boundingBox())!;
+	const ruler = (await page.getByTestId('timeline-ruler').boundingBox())!;
+	expect(Math.abs(graph.width - ruler.width)).toBeLessThanOrEqual(1);
+	expect(Math.abs(graph.x - ruler.x)).toBeLessThanOrEqual(1);
+});
+
 test('a keyframe dragged past another one stays with the pointer', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1200 });
 	await open(page, {

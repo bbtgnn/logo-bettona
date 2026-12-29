@@ -42,7 +42,7 @@
 
 	const FPS_OPTIONS = [25, 30, 50, 60];
 
-	// Horizontal zoom of the tracks stage. The stage width is zoom×100% inside a scroll
+	// Horizontal zoom of the stage, tracks or graph. The stage width is zoom×100% inside a scroll
 	// container, so the ruler, keyframes and playhead all scale (they measure their own
 	// width) and frame ticks pass their density threshold as zoom grows.
 	const ZOOM_MIN = 1;
@@ -349,7 +349,19 @@
 					</Button>
 				</div>
 
-				{#if view === 'tracks' && armedParams.length > 0}
+				{#if armedParams.length > 0}
+					{#if view === 'graph'}
+						<select
+							aria-label={m.timeline_graph_param()}
+							class="h-7 w-fit max-w-56 rounded border bg-background py-1 text-xs"
+							value={graphParam?.id ?? ''}
+							onchange={(e) => (graphParamId = (e.target as HTMLSelectElement).value)}
+						>
+							{#each armedParams as p (p.id)}
+								<option value={p.id}>{p.label}</option>
+							{/each}
+						</select>
+					{/if}
 					<div class="flex items-center gap-1">
 						<Button
 							variant="ghost"
@@ -387,27 +399,11 @@
 				<p data-testid="timeline-empty" class="p-2 text-xs text-muted-foreground">
 					{playProblem() && !problem ? m.timeline_nothing() : m.timeline_no_tracks()}
 				</p>
-			{:else if view === 'graph'}
-				<div data-testid="timeline-graph" class="flex flex-col gap-2">
-					<select
-						aria-label={m.timeline_graph_param()}
-						class="h-7 w-fit rounded border bg-background py-1 text-xs"
-						value={graphParam?.id ?? ''}
-						onchange={(e) => (graphParamId = (e.target as HTMLSelectElement).value)}
-					>
-						{#each armedParams as p (p.id)}
-							<option value={p.id}>{p.label}</option>
-						{/each}
-					</select>
-					{#if graphParam}
-						<KeyframeGraphEditor param={graphParam} />
-					{/if}
-				</div>
 			{:else}
 				<div class="overflow-x-auto">
 					<!-- The room on the right is for the half of the last keyframe past the end. -->
 					<div
-						data-testid="timeline-tracks"
+						data-testid={view === 'graph' ? 'timeline-graph' : 'timeline-tracks'}
 						class="relative flex flex-col gap-1.5 pr-3"
 						style="width: {zoom * 100}%"
 					>
@@ -417,15 +413,19 @@
 								<TimelineRuler />
 							</div>
 						</div>
-						{#each rows as { param, hidden } (param.id)}
-							<TimelineTrack
-								{param}
-								{hidden}
-								selectedId={selection?.paramId === param.id ? selection.keyframeId : null}
-								onselect={(id) => selectKeyframe(param.id, id)}
-								onremove={() => removeTrack(param)}
-							/>
-						{/each}
+						{#if view === 'graph' && graphParam}
+							<KeyframeGraphEditor param={graphParam} />
+						{:else}
+							{#each rows as { param, hidden } (param.id)}
+								<TimelineTrack
+									{param}
+									{hidden}
+									selectedId={selection?.paramId === param.id ? selection.keyframeId : null}
+									onselect={(id) => selectKeyframe(param.id, id)}
+									onremove={() => removeTrack(param)}
+								/>
+							{/each}
+						{/if}
 						<!-- One playhead over ruler and lanes, in a lane of its own laid out like theirs, so
 						that its place is a share of the same width (docs/adr/0004). -->
 						<div class="pointer-events-none absolute inset-0 flex gap-2 pr-3">
@@ -462,7 +462,7 @@
 					</div>
 				</div>
 				<!-- Out of the zoomed stage, so it stays in sight. -->
-				{#if selected}
+				{#if selected && view === 'tracks'}
 					<div data-testid="timeline-inspector" class="flex flex-wrap items-end gap-3">
 						<div class="w-56">
 							<SliderField
