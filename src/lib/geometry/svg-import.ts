@@ -2,41 +2,100 @@ import paper from 'paper';
 import type { Path } from '$lib/types';
 import { fromPaperPath } from './path-codec';
 
-export async function importSvg(file: File, scope: paper.PaperScope): Promise<Path | null> {
-	const text = await file.text();
-	return importSvgFromString(text, scope);
+/** Why a file gave no curve. A code, not a sentence: the page translates it. */
+export type SvgImportError = 'unreadable' | 'no-path' | 'compound' | 'flat';
+
+export type SvgImport =
+	/** `found`: the shapes of the file, the imported one included. */
+	{ ok: true; path: Path; found: number } | { ok: false; reason: SvgImportError };
+
+/** A curve is one contour: a compound path counts as a shape of the file, but cannot be taken. */
+type Shape = paper.Path | paper.CompoundPath;
+
+/** The part of a size, or of a page, that counts as rounding. */
+const ROUNDING = 1e-6;
+
+export async function importSvg(file: File, scope: paper.PaperScope): Promise<SvgImport> {
+	return importSvgFromString(await file.text(), scope);
 }
 
-export function importSvgFromString(svgText: string, scope: paper.PaperScope): Path | null {
+/**
+ * The first shape of the file that can be a curve. Crop masks, hidden shapes and a background
+ * as large as the page are not shapes of the drawing.
+ */
+export function importSvgFromString(svgText: string, scope: paper.PaperScope): SvgImport {
+	const refused = (reason: SvgImportError): SvgImport => ({ ok: false, reason });
+
+	const svg = parseSvg(svgText);
+	if (!svg) return refused('unreadable');
+
 	scope.activate();
-
-	let imported: paper.Item | null;
+	let root: paper.Item | null;
 	try {
-		imported = scope.project.importSVG(svgText, { expandShapes: true, insert: false });
+		root = scope.project.importSVG(svg, { expandShapes: true, insert: false });
 	} catch {
-		return null;
+		return refused('unreadable');
 	}
-	if (!imported) return null;
+	if (!root) return refused('no-path');
 
-	// Reject compound paths (multiple subpaths / multiple M commands)
-	if (
-		imported instanceof paper.CompoundPath ||
-		imported.getItem({ class: paper.CompoundPath }) !== null
-	) {
-		return null;
+	const all = shapesIn(root);
+	const page = root.children?.find((child) => child.clipMask)?.bounds;
+	const drawn = page ? all.filter((shape) => !isBackground(shape, page)) : all;
+	const shapes = drawn.length > 0 ? drawn : all;
+
+	const contours = shapes.filter((shape) => shape instanceof paper.Path);
+	const usable = contours.find((contour) => !isFlat(contour));
+	if (usable) {
+		// Flatten all transforms into absolute coordinates
+		usable.applyMatrix = true;
+		return { ok: true, path: fromPaperPath(usable), found: shapes.length };
 	}
-
-	// Find the first Path in the tree
-	const pathItem = findFirstPath(imported);
-	if (!pathItem) return null;
-
-	// Flatten all transforms into absolute coordinates
-	pathItem.applyMatrix = true;
-
-	return fromPaperPath(pathItem);
+	if (contours.length < shapes.length) return refused('compound');
+	return refused(contours.length > 0 ? 'flat' : 'no-path');
 }
 
-function findFirstPath(item: paper.Item): paper.Path | null {
-	if (item instanceof paper.Path) return item;
-	return item.getItem({ class: paper.Path }) as paper.Path | null;
+/**
+ * The root element of an SVG file, or null for anything else. Paper is given this and never
+ * the text: a text that is not markup it would take for an address, and request it.
+ */
+function parseSvg(text: string): SVGElement | null {
+	// `trim` takes away the byte order mark too: nothing may come before an XML header.
+	const document = new DOMParser().parseFromString(text.trim(), 'image/svg+xml');
+	const root = document.documentElement;
+	if (root.nodeName !== 'svg' || document.querySelector('parsererror')) return null;
+	return root as unknown as SVGElement;
+}
+
+/** The shapes that are seen, in the order of the file. */
+function shapesIn(item: paper.Item): Shape[] {
+	if (item.clipMask || !item.visible) return [];
+	if (item instanceof paper.CompoundPath) return [item];
+	if (item instanceof paper.Path) return item.segments.length > 0 ? [item] : [];
+	return (item.children ?? []).flatMap(shapesIn);
+}
+
+/** Whether a shape is the rectangle of the whole page. */
+function isBackground(shape: Shape, page: paper.Rectangle): boolean {
+	if (!(shape instanceof paper.Path)) return false;
+	if (!shape.closed || shape.segments.length !== 4 || shape.hasHandles()) return false;
+	const slack = Math.max(page.width, page.height) * ROUNDING;
+	const near = (a: number, b: number) => Math.abs(a - b) <= slack;
+	const { bounds } = shape;
+	return (
+		near(bounds.left, page.left) &&
+		near(bounds.right, page.right) &&
+		near(bounds.top, page.top) &&
+		near(bounds.bottom, page.bottom) &&
+		// A diamond has the same bounds: here every point is a corner.
+		shape.segments.every(
+			({ point: { x, y } }) =>
+				(near(x, page.left) || near(x, page.right)) && (near(y, page.top) || near(y, page.bottom))
+		)
+	);
+}
+
+/** Whether a shape is a point, or a horizontal or vertical line: a ring cannot bend it. */
+function isFlat(path: paper.Path): boolean {
+	const { width, height } = path.bounds;
+	return Math.min(width, height) <= Math.max(width, height) * ROUNDING;
 }

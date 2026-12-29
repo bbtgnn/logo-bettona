@@ -286,11 +286,27 @@ describe('Tracciati v2 page', () => {
 				.toHaveTextContent('Curve 1 · base curve');
 		});
 
+		it('says how many paths the file had, when it takes one of several', async () => {
+			render(PathsPage);
+			const input = page.getByTestId('tracciati-import-input');
+			const notices = toasts.items.length;
+			await userEvent.upload(input, new File([SVG], 'uno.svg', { type: 'image/svg+xml' }));
+			await expect.poll(() => custom()).toHaveLength(1);
+			expect(toasts.items).toHaveLength(notices);
+
+			const two = SVG.replace('<path', '<circle r="9"/><path');
+			await userEvent.upload(input, new File([two], 'due.svg', { type: 'image/svg+xml' }));
+			await expect.poll(() => custom()).toHaveLength(2);
+			expect(toasts.items.at(-1)!.message).toBe(m.toast_svg_one_of({ count: 2 }));
+		});
+
 		it('a file without a usable shape adds nothing and says why', async () => {
 			render(PathsPage);
 			const input = page.getByTestId('tracciati-import-input');
 			await userEvent.upload(input, new File(['ciao'], 'nota.svg', { type: 'image/svg+xml' }));
-			await expect.poll(() => toasts.items.at(-1)?.message).toBe(m.editor_svg_invalid());
+			await expect
+				.poll(() => toasts.items.at(-1)?.message)
+				.toBe(m.editor_svg_unreadable({ file: 'nota.svg' }));
 			expect(custom()).toHaveLength(0);
 			expect((input.element() as HTMLInputElement).value).toBe('');
 		});

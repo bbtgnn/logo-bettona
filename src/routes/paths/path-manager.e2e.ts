@@ -211,6 +211,21 @@ test('importing an SVG adds a curve', async ({ page }) => {
 	await expect(page.locator('[data-testid^="custom-curve-"]')).toHaveCount(1);
 });
 
+test('a file that is not an SVG says so and never leaves the computer', async ({ page }) => {
+	await seed(page, []);
+	const events: string[] = [];
+	page.on('request', (request) => events.push(request.url()));
+	page.on('pageerror', (error) => events.push(error.message));
+	await page.getByTestId('tracciati-import-input').setInputFiles({
+		name: 'nota.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from('una nota privata')
+	});
+	await expect(page.getByTestId('toast')).toContainText('«nota.svg» non è un file SVG leggibile.');
+	await expect(page.locator('[data-testid^="custom-curve-"]')).toHaveCount(0);
+	expect(events).toEqual([]);
+});
+
 test('importing a circle leaves the page working', async ({ page }) => {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));

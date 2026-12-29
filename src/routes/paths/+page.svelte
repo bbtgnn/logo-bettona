@@ -32,7 +32,7 @@
 	import ApplyToRingSheet from '$lib/components/ApplyToRingSheet.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { curveName, curveNameFromFile } from '$lib/state/curve-name';
-	import { importSvg } from '$lib/geometry/svg-import';
+	import { importSvg, type SvgImportError } from '$lib/geometry/svg-import';
 	import { currentLocale } from '$lib/state/locale.svelte';
 
 	let baseOpen = $state(true);
@@ -75,19 +75,27 @@
 	importScope.setup(new paper.Size(1, 1));
 	let importInput = $state<HTMLInputElement | null>(null);
 
+	const importErrorText: Record<SvgImportError, (about: { file: string }) => string> = {
+		unreadable: m.editor_svg_unreadable,
+		'no-path': m.editor_svg_no_path,
+		compound: m.editor_svg_compound,
+		flat: m.editor_svg_flat
+	};
+
 	async function handleImport(e: Event) {
 		const input = e.target as HTMLInputElement;
 		const file = input.files?.[0];
 		// Cleared at once, so choosing the same file again fires a change.
 		input.value = '';
 		if (!file) return;
-		const path = await importSvg(file, importScope);
-		if (!path) {
-			showToast({ message: m.editor_svg_invalid() });
+		const result = await importSvg(file, importScope);
+		if (!result.ok) {
+			showToast({ message: importErrorText[result.reason]({ file: file.name }) });
 			return;
 		}
-		selectedId = addCurve({ name: curveNameFromFile(file.name), path }).id;
+		selectedId = addCurve({ name: curveNameFromFile(file.name), path: result.path }).id;
 		customOpen = true;
+		if (result.found > 1) showToast({ message: m.toast_svg_one_of({ count: result.found }) });
 	}
 
 	let applyOpen = $state(false);

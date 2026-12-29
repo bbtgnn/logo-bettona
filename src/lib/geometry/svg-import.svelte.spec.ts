@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import paper from 'paper';
-import { importSvgFromString } from './svg-import';
+import type { Path } from '$lib/types';
+import { importSvgFromString, type SvgImport } from './svg-import';
 
 let scope: paper.PaperScope;
 
@@ -20,53 +21,127 @@ const noPathSvg = `
   <defs><style>.cls-1{fill:red}</style></defs>
 </svg>`;
 
+function imported(result: SvgImport): Path {
+	if (!result.ok) throw new Error(`refused: ${result.reason}`);
+	return result.path;
+}
+
 describe('importSvgFromString', () => {
 	it('extracts a path from a valid SVG', () => {
-		const result = importSvgFromString(simpleSvg, scope);
-		expect(result).not.toBeNull();
-		expect(result!.cmds.length).toBeGreaterThan(0);
-		expect(result!.crds.length).toBeGreaterThan(0);
+		const path = imported(importSvgFromString(simpleSvg, scope));
+		expect(path.cmds.length).toBeGreaterThan(0);
+		expect(path.crds.length).toBeGreaterThan(0);
 	});
 
-	it('returns null for an SVG with no paths', () => {
+	it('refuses an SVG with no paths', () => {
 		const result = importSvgFromString(noPathSvg, scope);
-		expect(result).toBeNull();
+		expect(result).toEqual({ ok: false, reason: 'no-path' });
 	});
 
-	it('returns null for malformed input', () => {
+	it('refuses malformed input', () => {
 		const result = importSvgFromString('not valid svg at all <<<', scope);
-		expect(result).toBeNull();
+		expect(result).toEqual({ ok: false, reason: 'unreadable' });
 	});
 
-	it('returns null for an empty string', () => {
+	it('refuses an empty string', () => {
 		const result = importSvgFromString('', scope);
-		expect(result).toBeNull();
+		expect(result).toEqual({ ok: false, reason: 'unreadable' });
 	});
 
-	it('returns null for an SVG with multiple subpaths (compound path)', () => {
+	it('refuses an SVG with multiple subpaths (compound path)', () => {
 		const multiSubpathSvg = `
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
   <path d="M 0,0 L 10,0 Z M 20,20 L 30,20 Z"/>
 </svg>`;
 		const result = importSvgFromString(multiSubpathSvg, scope);
-		expect(result).toBeNull();
+		expect(result).toEqual({ ok: false, reason: 'compound' });
 	});
 
 	it('path commands only contain valid values', () => {
-		const result = importSvgFromString(simpleSvg, scope);
-		expect(result).not.toBeNull();
+		const path = imported(importSvgFromString(simpleSvg, scope));
 		const validCmds = new Set(['M', 'L', 'Q', 'C', 'Z']);
-		for (const cmd of result!.cmds) {
+		for (const cmd of path.cmds) {
 			expect(validCmds.has(cmd)).toBe(true);
 		}
 	});
 
 	it('crds array has the correct length for the commands', () => {
-		const result = importSvgFromString(simpleSvg, scope);
-		expect(result).not.toBeNull();
+		const path = imported(importSvgFromString(simpleSvg, scope));
 
 		const coordsPerCmd: Record<string, number> = { M: 2, L: 2, Q: 4, C: 6, Z: 0 };
-		const expectedLen = result!.cmds.reduce((sum, cmd) => sum + coordsPerCmd[cmd], 0);
-		expect(result!.crds.length).toBe(expectedLen);
+		const expectedLen = path.cmds.reduce((sum, cmd) => sum + coordsPerCmd[cmd], 0);
+		expect(path.crds.length).toBe(expectedLen);
+	});
+});
+
+describe('which shape is imported', () => {
+	const svg = (body: string) =>
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`;
+	const C = '<path d="M0 50 C 20 10, 40 10, 50 50"/>';
+	const C_PATH: Path = { cmds: ['M', 'C'], crds: [0, 50, 20, 10, 40, 10, 50, 50] };
+	const LETTER = '<path d="M0 0 L40 0 L40 40 Z M10 5 L30 5 L30 25 Z"/>';
+	const PAGE = '<rect width="100" height="100" fill="#fff"/>';
+	const MASK =
+		'<defs><clipPath id="crop"><rect x="5" y="5" width="60" height="60"/></clipPath></defs>';
+
+	it.each([
+		['text', 'una nota privata'],
+		['HTML', '<html><body><p>ciao</p></body></html>'],
+		['HTML that is not XML', '<!doctype html><p>ciao<br>'],
+		['a cut SVG', '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L10'],
+		['a cut SVG with a whole path', `<svg xmlns="http://www.w3.org/2000/svg">${C}<g>`]
+	])('unreadable: %s', (_, text) => {
+		expect(importSvgFromString(text, scope)).toEqual({ ok: false, reason: 'unreadable' });
+	});
+
+	it.each([
+		['no-path', 'nothing drawn', ''],
+		['no-path', 'only text', '<text x="10" y="50">Bettona</text>'],
+		['no-path', 'an empty path', '<path d=""/>'],
+		['compound', 'one path with two contours', LETTER],
+		['compound', 'two contours on a background', PAGE + LETTER],
+		['compound', 'two contours and a line', '<path d="M0 5 H100"/>' + LETTER],
+		['flat', 'a horizontal line', '<path d="M0 50 H100"/>'],
+		['flat', 'a vertical line', '<line x1="50" y1="0" x2="50" y2="100"/>'],
+		['flat', 'a point', '<path d="M10 10 L10 10"/>']
+	])('%s: %s', (reason, _, body) => {
+		expect(importSvgFromString(svg(body), scope)).toEqual({ ok: false, reason });
+	});
+
+	it.each([
+		['the first of two paths', C + '<path d="M0 0 L10 20 L20 0"/>', 2],
+		['the first that is not flat', '<path d="M0 50 H100"/>' + C, 2],
+		['the first with one contour', LETTER + C, 2],
+		['inside a crop mask', `${MASK}<g clip-path="url(#crop)">${C}</g>`, 1],
+		['a masked path alone', MASK + C.replace('<path', '<path clip-path="url(#crop)"'), 1],
+		[
+			'with the mask set by a CSS class',
+			`<style>.crop-by-class{clip-path:url(#crop)}</style>${MASK}<g class="crop-by-class">${C}</g>`,
+			1
+		],
+		['after a hidden path', '<path display="none" d="M0 0 L10 20 L20 0"/>' + C, 1],
+		['after a hidden group', '<g style="display:none"><circle r="9"/></g>' + C, 1],
+		['on a background', PAGE + C, 1],
+		['on a background drawn as a path', '<path d="M0 0H100V100H0V0Z" fill="#fff"/>' + C, 1]
+	])('takes the shape: %s', (_, body, found) => {
+		expect(importSvgFromString(svg(body), scope)).toEqual({ ok: true, path: C_PATH, found });
+	});
+
+	it('takes a rectangle as large as the page when there is nothing else', () => {
+		const result = importSvgFromString(svg(PAGE), scope);
+		expect(result).toMatchObject({ ok: true, found: 1 });
+		expect(imported(result).cmds).toEqual(['M', 'L', 'L', 'L', 'L', 'Z']);
+	});
+
+	it('does not take a diamond that touches the page on every side for a background', () => {
+		const diamond = '<path d="M50 0 L100 50 L50 100 L0 50 Z"/>';
+		const result = importSvgFromString(svg(diamond + C), scope);
+		expect(result).toMatchObject({ ok: true, found: 2 });
+		expect(imported(result).crds.slice(0, 2)).toEqual([50, 0]);
+	});
+
+	it('reads a file with a byte order mark and an XML header', () => {
+		const text = `\uFEFF<?xml version="1.0" encoding="UTF-8"?>\n${svg(C)}`;
+		expect(importSvgFromString(text, scope)).toEqual({ ok: true, path: C_PATH, found: 1 });
 	});
 });
