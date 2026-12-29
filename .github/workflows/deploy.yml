@@ -99,3 +99,21 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  would_deploy_if_unit:
+    needs: [unit]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo published
+
+  would_deploy_if_e2e:
+    needs: [e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo published
+
+  would_deploy_if_build:
+    needs: [build_site]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo published
