@@ -61,6 +61,7 @@ jobs:
 
   build_site:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -86,6 +87,7 @@ jobs:
     if: github.ref == 'refs/heads/main' # and, as always, only if all of these passed
     needs: [unit, e2e, build_site]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     permissions:
       pages: write
@@ -96,6 +98,16 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
+      # A run started again publishes its own commit: an old one would put the old site back.
+      - name: Is this still the last commit of main?
+        if: github.run_attempt > 1
+        run: |
+          last=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ "$last" != "$GITHUB_SHA" ]; then
+            echo "::error::main has moved on since this run: start its latest one again instead"
+            exit 1
+          fi
+
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
