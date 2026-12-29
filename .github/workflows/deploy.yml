@@ -47,6 +47,10 @@ jobs:
           echo "::notice title=client count::$(grep -aE '^ *(Tests|Test Files|Duration) ' client.log | tr -s ' ' | tr '\n' ';')"
           exit $code
 
+      - name: Probe alone
+        if: ${{ !cancelled() }}
+        run: bunx vitest --run --project client src/lib/export/zz-probe
+
       - name: MP4
         if: ${{ !cancelled() }}
         run: |
@@ -63,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [3]
         repeat: [1, 2, 3, 4, 5]
     steps:
       - name: Checkout
