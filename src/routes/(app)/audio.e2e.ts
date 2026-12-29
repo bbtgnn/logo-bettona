@@ -171,7 +171,11 @@ test('when the song ends everything stops, unless it repeats', async ({ page }) 
 	await play(page).click();
 	await page.waitForTimeout(1500);
 	await expect(play(page)).toHaveText('Pausa');
-	await expectSongRuns(page);
+	// It starts over twice a second, so its time goes on changing, but not always up: read at
+	// the very end, there is no later one.
+	await expect.poll(async () => (await song(page)).paused).toBe(false);
+	const { time } = await song(page);
+	await expect.poll(async () => (await song(page)).time).not.toBe(time);
 });
 
 test('a refused microphone says so', async ({ page }) => {
