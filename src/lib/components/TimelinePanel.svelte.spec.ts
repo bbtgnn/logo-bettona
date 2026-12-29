@@ -87,14 +87,12 @@ describe('TimelinePanel', () => {
 	});
 
 	it('renders a track row for an armed param', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		render(TimelinePanel);
 		await expect.element(page.getByTestId('track-kaleidoscope.scale')).toBeInTheDocument();
 	});
 
 	it('renders a single panel-level playhead overlay, not one inside the ruler', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		animationState.progress = 0.5;
 		render(TimelinePanel);
@@ -114,14 +112,12 @@ describe('TimelinePanel', () => {
 	});
 
 	it('shows no contextual bar until a keyframe is selected', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		render(TimelinePanel);
 		expect(page.getByLabelText('Keyframe interpolation').query()).toBeNull();
 	});
 
 	it('selecting a keyframe reveals the contextual bar and edits interp', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		const id = keyframes.addKeyframe('kaleidoscope.scale', { time: 0.5, value: 1 });
 		render(TimelinePanel);
@@ -131,7 +127,6 @@ describe('TimelinePanel', () => {
 	});
 
 	it('deletes the selected keyframe from the contextual bar', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		const id = keyframes.addKeyframe('kaleidoscope.scale', { time: 0.5, value: 1 });
 		render(TimelinePanel);
@@ -143,9 +138,7 @@ describe('TimelinePanel', () => {
 
 	it('graph view defaults to an armed param that already has keyframes', async () => {
 		// scale is armed but empty; sectors is armed AND has a keyframe.
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
-		keyframes.ensureTrack('kaleidoscope.sectors');
 		keyframes.setTrackEnabled('kaleidoscope.sectors', true);
 		keyframes.addKeyframe('kaleidoscope.sectors', { time: 0.5, value: 10 });
 		render(TimelinePanel);
@@ -158,7 +151,6 @@ describe('TimelinePanel', () => {
 	});
 
 	it('switches to graph view then back to tracks WITHOUT closing the panel', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		render(TimelinePanel);
 		await userEvent.click(page.getByRole('button', { name: 'Graph', exact: true }));
@@ -176,14 +168,12 @@ describe('TimelinePanel', () => {
 	});
 
 	it('shows the zoom readout at 100% in the tracks view', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		render(TimelinePanel);
 		await expect.element(page.getByTestId('timeline-zoom')).toHaveTextContent('100%');
 	});
 
 	it('zooms the tracks stage wider when zoom-in is pressed', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		render(TimelinePanel);
 		const before = (page.getByTestId('timeline-tracks').element() as HTMLElement).style.width;
@@ -200,7 +190,6 @@ describe('TimelinePanel', () => {
 	});
 
 	it('aligns the track lane with the ruler lane (the "+" button no longer offsets it)', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		render(TimelinePanel);
 		const ruler = (await page.getByTestId('timeline-ruler').element()) as HTMLElement;
@@ -218,7 +207,6 @@ describe('TimelinePanel', () => {
 		// div that is the lane's previousElementSibling, rather than leaving it as a
 		// standalone sibling between the label and the lane (which used to offset
 		// the lane from the ruler).
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		render(TimelinePanel);
 		await expect.element(page.getByTestId('track-kaleidoscope.scale')).toBeInTheDocument();
@@ -229,7 +217,6 @@ describe('TimelinePanel', () => {
 	});
 
 	it('scrubs progress by dragging the playhead handle', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		animationState.isPlaying = false;
 		animationState.progress = 0;
@@ -254,7 +241,6 @@ describe('TimelinePanel', () => {
 	});
 
 	it('jumps the playhead when a timecode is typed and committed', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		animationState.durationSec = 10;
 		animationState.progress = 0;
@@ -266,7 +252,6 @@ describe('TimelinePanel', () => {
 	});
 
 	it('ignores an invalid timecode entry (playhead unchanged)', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		animationState.durationSec = 10;
 		animationState.progress = 0.3;
@@ -278,7 +263,6 @@ describe('TimelinePanel', () => {
 	});
 
 	it('clamps a committed timecode beyond the duration to the end', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		animationState.durationSec = 10;
 		animationState.progress = 0;
@@ -290,7 +274,6 @@ describe('TimelinePanel', () => {
 	});
 
 	it('shows the total duration as a frame timecode', async () => {
-		keyframes.ensureTrack('kaleidoscope.scale');
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		animationState.fps = 25;
 		animationState.durationSec = 65.52;

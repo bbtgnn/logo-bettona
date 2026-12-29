@@ -10,7 +10,7 @@ import { kaleidoscope, setGlobalRotation } from '$lib/state/kaleidoscope.svelte'
 const rotation = KALEIDO_PARAM_BY_ID[ROT];
 
 function reset() {
-	keyframes.ensureTrack(ROT);
+	keyframes.setTrackEnabled(ROT, false);
 	for (const k of [...keyframes.tracks[ROT].keyframes]) keyframes.deleteKeyframe(ROT, k.id);
 	keyframes.setTrackEnabled(ROT, false);
 	animationState.isPlaying = false;
@@ -144,7 +144,6 @@ describe('TimelineTrack', () => {
 	});
 
 	it('renders In and Out trim handles for the track', async () => {
-		keyframes.ensureTrack('trim.param');
 		keyframes.setTrackEnabled('trim.param', true);
 		render(TimelineTrack, { param: { ...rotation, id: 'trim.param' } });
 		await expect.element(page.getByTestId('trim-in-trim.param')).toBeInTheDocument();
@@ -153,7 +152,6 @@ describe('TimelineTrack', () => {
 
 	it('dragging the In handle calls setTrackInPoint', async () => {
 		const spy = vi.spyOn(keyframes, 'setTrackInPoint');
-		keyframes.ensureTrack('trim.drag');
 		keyframes.setTrackEnabled('trim.drag', true);
 		render(TimelineTrack, { param: { ...rotation, id: 'trim.drag' } });
 		const handle = page.getByTestId('trim-in-trim.drag').element() as HTMLElement;

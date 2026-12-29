@@ -77,7 +77,7 @@ export function createLayoutStore(key: string): LayoutState {
 	return createPersisted<LayoutState>({
 		key,
 		version: 3,
-		initial: legacyLayout(kaleidoscope.enabled, telaProportion()),
+		initial: legacyLayout(kaleidoscope.enabled === true, telaProportion()),
 		normalize: normalizeLayout,
 		saveInitial: true
 	});

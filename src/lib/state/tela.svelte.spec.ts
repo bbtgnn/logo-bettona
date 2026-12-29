@@ -29,7 +29,7 @@ const stored = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null');
 const plain = (t: TelaState): TelaState => ({ ...t });
 
 describe('tela store', () => {
-	let ratio: AspectRatio;
+	let ratio: AspectRatio | undefined;
 	let saved: TelaState;
 
 	beforeEach(() => {

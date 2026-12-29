@@ -9,8 +9,7 @@ import {
 	findCurve,
 	setRingCurve,
 	type CurveSlot,
-	type RingCurveError,
-	type RingCurveResult
+	type RingCurveError
 } from './curve-links';
 import { curveName } from './curve-name';
 import { ringLabel, ringNames } from './ring-label';
@@ -30,32 +29,19 @@ function arrivalRemovedMessage(ringIds: string[]): string | null {
 }
 
 /**
- * Links a curve and returns why it was refused, or null. A starting shape may take the
- * arrival shape away, so it is a step of its own with a notice to undo it. An arrival shape
- * takes nothing away: it changes in place, and an animation that is playing goes on.
+ * Makes a library curve the ring's starting shape. Returns why it was refused, or null. The
+ * new shape may take the arrival shape away, so it is a step of its own with a notice to
+ * undo it. An arrival shape is chosen with `applyRingArrival` (animation.svelte.ts).
  */
-function linkWithNotice(slot: CurveSlot, link: () => RingCurveResult): RingCurveError | null {
-	if (slot === 'arrival') {
-		const result = link();
-		return result.ok ? null : result.reason;
-	}
+export function applyCurveToRing(index: number, curveId: string): RingCurveError | null {
 	let refused: RingCurveError | null = null;
 	withUndoNotice(() => {
-		const result = link();
+		const result = setRingCurve(index, 'shape', curveId);
 		if (result.ok) return arrivalRemovedMessage(result.arrivalRemovedFrom);
 		refused = result.reason;
 		return null;
 	});
 	return refused;
-}
-
-/** Makes a ring use a library curve. */
-export function applyCurveToRing(
-	index: number,
-	slot: CurveSlot,
-	curveId: string
-): RingCurveError | null {
-	return linkWithNotice(slot, () => setRingCurve(index, slot, curveId));
 }
 
 /** Without an action: the edit is still going on, and undoing it is the history's job. */

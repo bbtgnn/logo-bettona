@@ -127,7 +127,6 @@ describe('animation controller', () => {
 			arrivalCurveId: null,
 			morphT: 0
 		});
-		animation.handleCompositionChanged();
 		expect(animation.animationState.isPlaying).toBe(true);
 
 		flushNextAnimationFrame(600);
@@ -806,8 +805,8 @@ describe('removeRing also deletes the ring tracks', () => {
 
 		const victim = composition.rings[0].id;
 		const survivor = composition.rings[1].id;
-		keyframes.ensureTrack(`ring.${victim}.morphT`);
-		keyframes.ensureTrack(`ring.${survivor}.morphT`);
+		keyframes.setTrackEnabled(`ring.${victim}.morphT`, false);
+		keyframes.setTrackEnabled(`ring.${survivor}.morphT`, false);
 
 		animation.removeRing(0);
 

@@ -101,6 +101,46 @@ test('playing writes nothing until pause, and an old save keeps its backup', asy
 		.toBe(1);
 });
 
+test('a project saved before Composizione opens in its format and layout, from any page', async ({
+	page
+}) => {
+	await page.goto('/about');
+	await page.evaluate(() => {
+		localStorage.clear();
+		localStorage.setItem(
+			'composition',
+			JSON.stringify({
+				baseRadius: 5,
+				ringIncrement: 2,
+				aspectRatio: '16:9',
+				monochromePalettes: [{ main: '#000000', bg: '#ffffff' }],
+				fullPalettes: [{ colors: ['#000000', '#ffffff'] }],
+				rings: [
+					{
+						color: '#000000',
+						copies: 8,
+						ringHeight: 0.2,
+						templatePath: { cmds: ['M', 'C'], crds: [20, 150, 60, 50, 140, 50, 180, 150] }
+					}
+				]
+			})
+		);
+		localStorage.setItem('bettona-kaleidoscope', JSON.stringify({ enabled: true, sectors: 12 }));
+	});
+	const expectAsSaved = async () => {
+		await page.getByTestId('nav-composition').click();
+		await expect(page.getByTestId('layout-kaleidoscope')).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.locator('#tela-screen-format')).toHaveValue('landscape');
+	};
+	// The first visit is on a page that shows neither the format nor the layout.
+	await page.goto('/paths');
+	await expect(page.getByTestId('nav-composition')).toBeVisible();
+	await page.reload();
+	await expectAsSaved();
+	await page.reload();
+	await expectAsSaved();
+});
+
 test('a tab whose data a newer version has saved says so until it is reloaded', async ({
 	page
 }) => {

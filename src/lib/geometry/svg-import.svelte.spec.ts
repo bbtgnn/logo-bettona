@@ -1,16 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import paper from 'paper';
-import { importSvgFromString, addPreprocessor, clearPreprocessors } from './svg-import';
+import { importSvgFromString } from './svg-import';
 
 let scope: paper.PaperScope;
 
 beforeEach(() => {
 	scope = new paper.PaperScope();
 	scope.setup(new paper.Size(1, 1));
-});
-
-afterEach(() => {
-	clearPreprocessors();
 });
 
 const simpleSvg = `
@@ -54,16 +50,6 @@ describe('importSvgFromString', () => {
 </svg>`;
 		const result = importSvgFromString(multiSubpathSvg, scope);
 		expect(result).toBeNull();
-	});
-
-	it('calls registered preprocessors with the imported item', () => {
-		const preprocessor = vi.fn((item: paper.Item) => item);
-		addPreprocessor(preprocessor);
-
-		importSvgFromString(simpleSvg, scope);
-
-		expect(preprocessor).toHaveBeenCalledOnce();
-		expect(preprocessor.mock.calls[0][0]).toBeInstanceOf(paper.Item);
 	});
 
 	it('path commands only contain valid values', () => {

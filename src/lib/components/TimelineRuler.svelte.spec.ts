@@ -11,7 +11,7 @@ describe('TimelineRuler', () => {
 		animationState.progress = 0;
 		animationState.durationSec = 3;
 		animationState.fps = 30;
-		keyframes.ensureTrack(ROT);
+		keyframes.setTrackEnabled(ROT, false);
 		for (const k of [...keyframes.tracks[ROT].keyframes]) keyframes.deleteKeyframe(ROT, k.id);
 		keyframes.setTrackEnabled(ROT, false);
 	});

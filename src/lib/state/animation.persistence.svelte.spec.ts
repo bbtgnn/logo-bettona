@@ -35,7 +35,7 @@ describe('animation settings persistence', () => {
 	});
 
 	it('writes nothing while playing and saves once on pause', async () => {
-		keyframes.ensureTrack(ROT);
+		keyframes.setTrackEnabled(ROT, false);
 		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
 		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
 		keyframes.setTrackEnabled(ROT, true);
@@ -76,7 +76,7 @@ describe('pauseAnimation', () => {
 
 describe('animation undo history', () => {
 	it('adds no undo step while playing and none on pause', async () => {
-		keyframes.ensureTrack(ROT);
+		keyframes.setTrackEnabled(ROT, false);
 		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
 		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
 		keyframes.setTrackEnabled(ROT, true);
@@ -95,7 +95,7 @@ describe('animation undo history', () => {
 	});
 
 	it('adds no undo step for scrubbing the playhead or pressing Stop', () => {
-		keyframes.ensureTrack(ROT);
+		keyframes.setTrackEnabled(ROT, false);
 		keyframes.addKeyframe(ROT, { time: 0, value: 0 });
 		keyframes.addKeyframe(ROT, { time: 1, value: 360 });
 		keyframes.setTrackEnabled(ROT, true);

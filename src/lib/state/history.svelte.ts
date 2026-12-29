@@ -45,6 +45,8 @@ let pending: Omit<Step, 'id'> | null = null;
 let lastStepId = 0;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let pointerDown = false;
+// How many `withoutHistory` are running, one inside the other.
+let appChanges = 0;
 
 function isSuspended(): boolean {
 	return suspensions.some((suspend) => suspend());
@@ -193,23 +195,26 @@ export const history = {
 
 /**
  * Runs `fn`, then makes every store's current value its baseline: changes the app makes
- * on its own (curves added by a conversion, lazily created tracks, the playhead, Stop) never
- * become steps. A pending step stays open, without them.
+ * on its own (curves added by a conversion, the playhead, Stop) never
+ * become steps. A pending step stays open, without them. One may run inside another.
  */
 export function withoutHistory(fn: () => void): void {
 	// A user edit its store's effect has not seen yet (effects run in the microtask after
-	// the write) is recorded first: the rebase below would otherwise absorb it.
+	// the write) is recorded first: the rebase below would otherwise absorb it. Inside
+	// another call, what is not recorded yet is the app's own change.
 	untrack(() => {
-		if (isSuspended()) return;
+		if (appChanges > 0 || isSuspended()) return;
 		for (const entry of entries.values()) {
 			if (entry.suspended) continue;
 			const snapshot = entry.handle.snapshot();
 			if (snapshot !== entry.base) recordChange(entry, snapshot);
 		}
 	});
+	appChanges++;
 	try {
 		fn();
 	} finally {
+		appChanges--;
 		for (const entry of entries.values()) rebase(entry);
 	}
 }

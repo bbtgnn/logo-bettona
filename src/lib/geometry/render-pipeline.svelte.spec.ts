@@ -35,7 +35,6 @@ const composition: DrawableComposition = {
 	baseRadius: 100,
 	ringIncrement: 60,
 	copies: 4,
-	aspectRatio: '1:1',
 	rings: [
 		{
 			id: 'test-ring-0',
@@ -493,7 +492,6 @@ describe('createRenderPipeline().render', () => {
 			baseRadius: 100,
 			ringIncrement: 60,
 			copies: 4,
-			aspectRatio: '1:1',
 			rings: [
 				{
 					id: 'test-ring',

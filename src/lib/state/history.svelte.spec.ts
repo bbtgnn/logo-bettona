@@ -238,6 +238,44 @@ describe('history', () => {
 		expect(b.state.w).toBe(1);
 	});
 
+	it('a change of the app inside another one is not a step either', async () => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { user: 0, outer: 0, inner: 0 });
+		h.withoutHistory(() => {
+			state.outer = 1;
+			h.withoutHistory(() => (state.inner = 1));
+		});
+		settle(h);
+		expect(h.history.canUndo).toBe(false);
+
+		// What the person did just before is still a step, of its own.
+		state.user = 1;
+		h.withoutHistory(() => {
+			state.outer = 2;
+			h.withoutHistory(() => (state.inner = 2));
+		});
+		settle(h);
+		h.history.undo();
+		expect(state).toEqual({ user: 0, outer: 2, inner: 2 });
+		expect(h.history.canUndo).toBe(false);
+	});
+
+	it('an app change that fails inside another one leaves the history working', async () => {
+		const h = await freshHistory();
+		const { state } = fakeStore(h, 'a', { v: 0 });
+		expect(() =>
+			h.withoutHistory(() =>
+				h.withoutHistory(() => {
+					throw new Error('no');
+				})
+			)
+		).toThrow('no');
+		state.v = 1;
+		h.withoutHistory(() => {});
+		settle(h);
+		expect(h.history.canUndo).toBe(true);
+	});
+
 	it('rebase makes the current value the new baseline without a step', async () => {
 		const h = await freshHistory();
 		const { state, registration } = fakeStore(h, 'a', { v: 0 });

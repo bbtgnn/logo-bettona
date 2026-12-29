@@ -37,11 +37,7 @@ function removeAllRings(): void {
 	composition.rings = [];
 }
 
-/**
- * Each ring's morph plays from start to arrival, as `createRingMorph` sets it. The tracks
- * are made by their keyframes, inside the step (`ensureTrack` would make them outside the
- * history, and Undo would leave them behind, empty).
- */
+/** Each ring's morph plays from start to arrival, as `createRingMorph` sets it. */
 function animateMorphs(rings: Ring[]): void {
 	for (const ring of rings) {
 		const id = `ring.${ring.id}.morphT`;

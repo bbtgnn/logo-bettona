@@ -3,6 +3,7 @@ import { flushSync } from 'svelte';
 import type { Composition, PathLibrary } from '$lib/types';
 import {
 	animationState,
+	applyRingArrival,
 	pauseAnimation,
 	setAnimationDurationSec,
 	setAnimationLoop,
@@ -62,7 +63,7 @@ describe('after undo', () => {
 		const { id } = addCurve({ name: 'Nuova', path: LINE });
 		closeStep();
 		play();
-		expect(applyCurveToRing(0, 'arrival', id)).toBeNull();
+		expect(applyRingArrival(0, id)).toBeNull();
 		flushSync();
 		pauseAnimation();
 		flushSync();
@@ -116,7 +117,7 @@ describe('after undo', () => {
 
 	it('a curve another tab deleted once unused comes back with the ring that used it', () => {
 		project([ring('a', 'u1')], library());
-		applyCurveToRing(0, 'shape', 'u2');
+		applyCurveToRing(0, 'u2');
 		closeStep();
 		otherTabRemoves('u1');
 		expect(findCurve('u1')).toBeNull();
@@ -131,7 +132,7 @@ describe('after undo', () => {
 
 	it('redo brings back a curve another tab deleted in the meantime', () => {
 		project([ring('a', 'u1')], library());
-		applyCurveToRing(0, 'shape', 'u2');
+		applyCurveToRing(0, 'u2');
 		closeStep();
 		history.undo();
 		otherTabRemoves('u2');

@@ -184,7 +184,6 @@ describe('RingEditor', () => {
 	it('deleting a ring shows a notice whose Undo brings back the ring and its tracks', async () => {
 		composition.rings = [morphRing()];
 		const track = 'ring.test-ring.morphT';
-		keyframes.ensureTrack(track);
 		keyframes.addKeyframe(track, { time: 0, value: 0 });
 		// Close the setup as its own step, so the deletion is a step of its own.
 		flushSync();

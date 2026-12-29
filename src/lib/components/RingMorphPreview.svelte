@@ -48,7 +48,6 @@
 			baseRadius,
 			ringIncrement,
 			copies,
-			aspectRatio: '1:1',
 			rings: [
 				{
 					id: 'ring-morph-preview-ring',

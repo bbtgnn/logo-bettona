@@ -6,17 +6,13 @@ import { isRecord } from './persisted-codec';
 // the composition background at render time (see preview-presenter `kaleidoParams`), not
 // stored here. It stays on KaleidoscopeParams because the render layer still needs it.
 export type KaleidoscopeState = Omit<KaleidoscopeParams, 'backgroundColor'> & {
-	/**
-	 * Old field: the layout mode before it was its own setting (layout.svelte.ts). Only the
-	 * layout conversion reads it; nothing writes it. Removed in Z1.
-	 */
-	enabled: boolean;
+	/** Only in saves older than the layout, whose first value comes from here (layout.svelte.ts). */
+	enabled?: boolean;
 	/** Animazione: the kaleidoscope shows the audio effects. Off, it leaves them out. */
 	followAudio: boolean;
 };
 
 export const DEFAULT_KALEIDOSCOPE: KaleidoscopeState = {
-	enabled: false,
 	sectors: 8,
 	repeat: 3,
 	offsetDistance: 0,
@@ -49,7 +45,7 @@ export function normalizeKaleidoscope(data: unknown): KaleidoscopeState {
 	const d = isRecord(data) ? data : {};
 	const D = DEFAULT_KALEIDOSCOPE;
 	return {
-		enabled: booleanOr(d.enabled, D.enabled),
+		...(typeof d.enabled === 'boolean' ? { enabled: d.enabled } : {}),
 		sectors: typeof d.sectors === 'number' ? clampSectors(d.sectors) : D.sectors,
 		repeat: typeof d.repeat === 'number' ? clampRepeat(d.repeat) : D.repeat,
 		offsetDistance: finiteOr(d.offsetDistance, D.offsetDistance),

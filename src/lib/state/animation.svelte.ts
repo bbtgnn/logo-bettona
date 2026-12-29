@@ -145,8 +145,6 @@ if (typeof window !== 'undefined') {
 	});
 }
 
-let lastRingCount = 0;
-let animatedIndices: number[] = [];
 let frameRequestId: number | null = null;
 let lastTickNowMs: number | null = null;
 let logicalElapsedMs = 0;
@@ -245,16 +243,6 @@ function clamp01(value: number): number {
 	return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
 }
 
-function getMorphRingIndices(): number[] {
-	return composition.rings
-		.map((ring, index) => (ring.arrivalCurveId != null ? index : -1))
-		.filter((index) => index >= 0);
-}
-
-function haveSameIndices(left: number[], right: number[]): boolean {
-	return left.length === right.length && left.every((index, offset) => index === right[offset]);
-}
-
 // Every blend back to where its keyframes begin: a trimmed track has no value before that.
 // A blend without keyframes is not playback's: it stays as the person set it.
 function resetMorphT() {
@@ -285,22 +273,12 @@ function stopInternal(resetProgress = true) {
 	for (const l of DRIVER_LAYERS) runtime.setActive(l, false);
 	if (resetProgress) {
 		resetMorphT();
-		// Not `scrubTo`: its `withoutHistory`, inside the one of Stop, would record this reset.
-		animationState.progress = 0;
-		applyKeyframes(0);
+		scrubTo(0);
 	}
 	lastTickNowMs = null;
 	setElapsed(0);
 	animationState.isPlaying = false;
 	animationState.isPaused = false;
-}
-
-// Refresh the morph-ring bookkeeping (animatedIndices/lastRingCount) that
-// handleCompositionChanged compares against.
-function hasMorphTargets(): boolean {
-	animatedIndices = getMorphRingIndices();
-	lastRingCount = composition.rings.length;
-	return animatedIndices.length > 0;
 }
 
 // Audio registries. Labels are getter objects so each param's `label` resolves the
@@ -643,8 +621,6 @@ function tick(nowMs: number) {
 }
 
 function startNewAnimation() {
-	lastRingCount = composition.rings.length;
-	hasMorphTargets();
 	// Play is always activatable: the timeline always runs the clock, regardless of
 	// whether any layer drives or any keyframe track is armed. It starts from the playhead,
 	// or over again when that is at the end.
@@ -847,8 +823,6 @@ export function stopAnimation(resetProgress = true) {
  */
 function startMorph(index: number): void {
 	const id = `ring.${composition.rings[index].id}.morphT`;
-	// The keyframes make the track inside this undo step; `ensureTrack` would make it
-	// outside the history, and undoing the morph would leave it behind, empty.
 	keyframes.addKeyframe(id, { time: 0, value: 0, interp: 'bezier' });
 	keyframes.addKeyframe(id, { time: 1, value: 1, interp: 'bezier' });
 	keyframes.setTrackEnabled(id, true);
@@ -907,29 +881,4 @@ export function removeRing(index: number): void {
 export function getExportAudioStream(): { stream: MediaStream; dispose: () => void } | null {
 	if (animationState.audioSource === 'demo' || !animationState.audioReady) return null;
 	return audioSource.createRecordingStream();
-}
-
-export function handleCompositionChanged() {
-	const currentIndices = getMorphRingIndices();
-
-	if (!animationState.isPlaying) {
-		lastRingCount = composition.rings.length;
-		animatedIndices = currentIndices;
-		return;
-	}
-
-	// Active driver layers own their per-ring frame output semantics:
-	// topology updates should be absorbed without forcing a playback reset.
-	if (audioEffectOn()) {
-		lastRingCount = composition.rings.length;
-		animatedIndices = currentIndices;
-		return;
-	}
-
-	const hasCompositionChanged =
-		composition.rings.length !== lastRingCount || !haveSameIndices(currentIndices, animatedIndices);
-
-	if (hasCompositionChanged) {
-		stopInternal(true);
-	}
 }

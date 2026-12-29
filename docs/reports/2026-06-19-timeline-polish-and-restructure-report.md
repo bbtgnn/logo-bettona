@@ -1,5 +1,7 @@
 # Report — Timeline Polish (done) + Tool Restructure (vision)
 
+> **Historic document (June 2026).** It describes the app before the redesign of December 2026. For the app as it is: [`README.md`](../../README.md) and [`.planning/codebase/`](../../.planning/codebase/ARCHITECTURE.md).
+
 **Date:** 2026-06-19
 **Branch:** `feat/kaleidoscope` — HEAD `f231905` (local; NOT pushed, NOT merged)
 **Audience:** the designer (next-step planning) + whoever picks up the restructure

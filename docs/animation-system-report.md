@@ -1,5 +1,7 @@
 # Report tecnico — Sistema Timeline & Animazione (logo-bettona)
 
+> **Documento storico (giugno 2026).** Descrive l'app prima del redesign di dicembre 2026. Per com'è oggi: [`README.md`](../README.md) e [`.planning/codebase/`](../.planning/codebase/ARCHITECTURE.md).
+
 > Stato del codice analizzato su ramo `feat/kaleidoscope`. Riferimenti `file:riga`. Linguaggio: SvelteKit + Svelte 5 runes, TypeScript, paper.js.
 
 ## 0. Architettura in una frase

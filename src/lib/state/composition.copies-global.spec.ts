@@ -10,7 +10,6 @@ function baseComposition(overrides: Partial<Composition> = {}): Composition {
 		ringIncrement: 2,
 		copies: 8,
 		ringHeight: 0.12,
-		aspectRatio: '1:1',
 		rings: [],
 		monochromePalettes: [{ primary: '#000', secondary: '#fff', background: '#fff' }],
 		fullPalettes: [],

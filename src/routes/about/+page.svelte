@@ -36,17 +36,20 @@
 
 			<article class="rounded-lg border p-6">
 				<h2 class="text-xl font-semibold">{m.about_how_title()}</h2>
-				<ul class="mt-3 space-y-3 text-sm text-muted-foreground">
+				<ul class="mt-3 space-y-3 text-sm text-muted-foreground" data-testid="about-how">
 					<li>
-						<span class="font-medium text-foreground">{m.editor_colors()}</span> — {m.about_how_colors()}
+						<span class="font-medium text-foreground">{m.nav_paths()}</span> — {m.about_how_paths()}
 					</li>
 					<li>
-						<span class="font-medium text-foreground">{m.animate_animation()}</span> —
+						<span class="font-medium text-foreground">{m.nav_editor()}</span> — {m.about_how_rings()}
+					</li>
+					<li>
+						<span class="font-medium text-foreground">{m.nav_composition()}</span> —
+						{m.about_how_composition()}
+					</li>
+					<li>
+						<span class="font-medium text-foreground">{m.nav_animate()}</span> —
 						{m.about_how_animation()}
-					</li>
-					<li>
-						<span class="font-medium text-foreground">{m.editor_settings()}</span> —
-						{m.about_how_settings()}
 					</li>
 				</ul>
 			</article>

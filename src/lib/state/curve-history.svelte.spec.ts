@@ -39,7 +39,7 @@ function seededRandom(seed: number): () => number {
 	};
 }
 
-/** The tracks that animate something. An empty one is created by just showing a slider. */
+/** The tracks that animate something: one switched off without keyframes does not. */
 const usedTracks = () =>
 	Object.fromEntries(
 		Object.entries(keyframes.tracks).filter(([, t]) => t.enabled || t.keyframes.length > 0)
@@ -75,7 +75,7 @@ function operation(random: () => number): [name: string, run: () => unknown] {
 	const any = pick(pathLibrary.entries);
 	const mine = pick(pathLibrary.entries.filter((e) => !e.builtin)) ?? any;
 	const operations: Record<string, () => unknown> = {
-		'apply a curve': () => applyCurveToRing(index, slot, any.id),
+		'apply a curve': () => applyCurveToRing(index, any.id),
 		'add a curve': () => addRingCurve(index, slot, { name: 'petalo', path: shape }),
 		'edit from a ring': () => editRingCurveWithNotice(index, slot, shape),
 		'edit in the library': () => editLibraryCurve(mine.id, shape),

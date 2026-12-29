@@ -5,7 +5,7 @@ import KeyframeGraphEditor from './KeyframeGraphEditor.svelte';
 import { keyframes, KALEIDO_GLOBAL_ROTATION as ROT } from '$lib/state/keyframes.svelte';
 
 function reset() {
-	keyframes.ensureTrack(ROT);
+	keyframes.setTrackEnabled(ROT, false);
 	for (const k of [...keyframes.tracks[ROT].keyframes]) keyframes.deleteKeyframe(ROT, k.id);
 }
 

@@ -20,3 +20,7 @@ The reading found:
 
 - A future architecture review will again see param construction split across `animatable-params.ts`, `kaleidoscope-params.ts`, and `animation.svelte.ts` and may re-propose a ParamRegistry module. **This ADR is the standing answer:** construction is already centralized in `animatable-params.ts`, static registries are already memoized as module constants, and the per-frame per-ring rebuild is deliberate and negligible. Don't extract glue.
 - If `getAllAnimatableParams` ever gains real logic, add a direct test for it then — that is the trigger, not the file split.
+
+## Update, 2026-12-28
+
+The decision stands. `getAllAnimatableParams` is now tested directly (`animation.params.svelte.spec.ts`). It still only concatenates, in the order of the timeline; there is no gate check any more. Grouping and "why it does not show now" are in `animatableGroups` beside it. A ring gives a wave param only while it has a wave exception (`waveConfig`), a morph param only while it has an arrival curve (`arrivalCurveId`).

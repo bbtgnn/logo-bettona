@@ -20,3 +20,7 @@ The reading found:
 
 - A future architecture review will again see two components measuring widths and calling `xFromTime`, and may re-propose a shared coordinate system. **This ADR is the standing answer:** the equal-width invariant is enforced by the shared CSS flex template (`w-28` gutter + `gap-2` + `flex-1` in a common-width stage), the converters are already shared and tested, and each row must measure its own DOM node — a single shared width would be prop-drilling plus staleness, not a deepening.
 - If the two rows ever stop sharing the flex template (e.g. the gutter widths are styled independently), revisit by re-aligning the CSS, not by adding a runtime coordinate module.
+
+## Update, 2026-12-28
+
+The decision stands. The gutter is now `w-40` in both files; the rest of the shared template is the same.

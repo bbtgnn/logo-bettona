@@ -1,6 +1,6 @@
 # logo-bettona
 
-A generative logo/animation tool: concentric **Rings** built from vector paths, deformed by effects (morph, wave, zones, bend, kaleidoscope) and animated over a single normalized timeline.
+A generative logo and animation tool. Four sections, one job each: **Tracciati** (Paths), where shapes are born; **Anelli** (Rings), where shapes become a mark; **Composizione** (Composition), where the mark becomes an image; **Animazione** (Animate), how the mark moves. A mark is a set of concentric **Rings**, animated over a single normalized timeline.
 
 ## Language
 
@@ -17,8 +17,8 @@ The keyframe animation for one animatable param, keyed by its param id and store
 _Avoid_: channel, curve, lane.
 
 **Layer**:
-A global on/off animation source over the whole timeline. The word spans three mechanisms, made explicit by `LAYER_KIND` in `animation.svelte.ts`: **driver** (audioBars, audioZones — register + activate a runtime driver), **gate** (kaleidoscope — its flag gates whether its `<layer>.*` keyframe params apply), **inert** (dataSeries — a parked placeholder, shown as unavailable, never runs). Distinct from a Ring.
-_Avoid_: track, effect.
+A global on/off effect over the whole timeline: a card of Animazione. What each one is, is said by `LAYER_KIND` in `animation.svelte.ts`: **driver** (audioBars, audioZones: it registers and activates a runtime driver), **drawn** (morph: no driver, its switch only decides what is drawn), **inert** (dataSeries: parked, shown as unavailable, never runs). Distinct from a Ring. The kaleidoscope is not a Layer: it is a **Layout**.
+_Avoid_: track, gate.
 
 **Curve**:
 An entry of the library (Tracciati), either a base curve (`builtin: true`, never edited, renamed or deleted) or one of the user's. A Ring refers to it by id, so editing a Curve updates every Ring that uses it; editing a base curve from a Ring makes a copy for that Ring, and deleting a Curve in use gives each user a copy of its own. A Curve holds a **Path**.
@@ -27,6 +27,26 @@ _Avoid_: path, template, slot.
 **Arrival curve**:
 The Curve a Ring morphs toward (`arrivalCurveId`). It has the same number of points as the Ring's starting Curve; applying a starting Curve with another number of points removes it. The app always gives a new morph a Curve of its own, so that editing it leaves the starting one alone, but the designer may choose the same Curve for both.
 _Avoid_: secondary path, morph target.
+
+**Exception**:
+A Ring's own value for something the mark decides: spacing, copies, height, colour (`incrementOverride`, `copiesOverride`, `ringHeightOverride`, `colorOverride`), and in Animazione its wave and zones (`waveConfig`, `zoneConfig`). Null or absent means the Ring follows the mark. Removing an Exception gives the Ring back to the mark, whatever the mark's value is by then.
+_Avoid_: override (in the UI), custom, local value.
+
+**Tela**:
+What the composition is made for: its final size and proportions (`tela.svelte.ts`). The canvas, PNG, SVG and video all take them from here and nowhere else.
+_Avoid_: canvas (the HTML element that shows it), viewport, artboard.
+
+**Destination**:
+What the Tela is measured in: **screen** (Schermo e social: pixels) or **print** (Stampa: a sheet, its orientation and a resolution). Each one keeps its own settings while the other is in use.
+_Avoid_: format (that is one of a Destination's sizes), output, export type.
+
+**Layout**:
+How the mark is laid out in the Tela (`layout.svelte.ts`): **Singolo** places one mark, **Pattern** repeats it, **Caleidoscopio** mirrors it in sectors. It shows in Composizione and Animazione; Anelli always shows the plain mark.
+_Avoid_: mode, view (that is what a section shows: `PreviewView`).
+
+**Background**:
+The colour behind the composition, a setting of its own (`background.svelte.ts`) and valid with every colour scheme. A palette only proposes one.
+_Avoid_: palette background (for what is painted).
 
 **Path / Path codec**:
 The persisted shape of a **Curve** is a **Path**: `cmds` (an `M/L/Q/C/Z` list) plus a flat `crds` number array packed by command arity (`$lib/types`). The **Path codec** (`geometry/path-codec.ts`) is the single translation between a Path and a live `paper.Path` — `toPaperPath(path, scope)` and `fromPaperPath(paperPath)`. It is the one home for that conversion; the point editor, `bend`, and SVG import all go through it rather than re-walking `cmds`/`crds`. `bend.getSegments` deliberately stays separate: it reads the same Path but into polar-prep `SegmentData`, a different output.

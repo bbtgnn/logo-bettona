@@ -23,7 +23,6 @@ function makeComposition(): Composition {
 		ringIncrement: 60,
 		copies: 4,
 		ringHeight: 0.12,
-		aspectRatio: '1:1',
 		rings: [
 			{
 				id: 'test-ring',
@@ -268,9 +267,19 @@ describe('createPersistedComposition', () => {
 
 	it('fills fields missing from the saved data with the initial values', () => {
 		const partial = makeComposition() as unknown as Record<string, unknown>;
-		delete partial.aspectRatio;
+		delete partial.ringIncrement;
 		localStorage.setItem(key, JSON.stringify(partial));
-		expect(createPersistedComposition(key, makeComposition()).aspectRatio).toBe('1:1');
+		expect(createPersistedComposition(key, makeComposition()).ringIncrement).toBe(
+			makeComposition().ringIncrement
+		);
+	});
+
+	it('keeps the old proportion only when the save has it', () => {
+		expect(DEFAULT_COMPOSITION).not.toHaveProperty('aspectRatio');
+		localStorage.setItem(key, JSON.stringify(makeComposition()));
+		expect(createPersistedComposition(key, DEFAULT_COMPOSITION)).not.toHaveProperty('aspectRatio');
+		localStorage.setItem(key, JSON.stringify({ ...makeComposition(), aspectRatio: '16:9' }));
+		expect(createPersistedComposition(key, DEFAULT_COMPOSITION).aspectRatio).toBe('16:9');
 	});
 
 	it('falls back to the initial composition when saved data has no rings array', () => {
