@@ -75,7 +75,8 @@ const stored = (page: Page, key: string) =>
 type StoredRing = { curveId: string | null };
 const storedRings = async (page: Page): Promise<StoredRing[]> =>
 	(await stored(page, 'composition')).data.rings;
-const storedCurves = async (page: Page): Promise<{ id: string; name: string; path: Shape }[]> =>
+type StoredCurve = { id: string; name: string; path: Shape; gridOptions?: { frame?: object } };
+const storedCurves = async (page: Page): Promise<StoredCurve[]> =>
 	(await stored(page, 'path-library')).data.entries;
 
 /** The SVG that Composition exports for the current marks. */
@@ -216,6 +217,37 @@ test('dragging a point of a base curve in a ring makes one copy for that ring', 
 	await expect(first).not.toContainText('(copia)');
 	expect((await storedRings(page)).map((r) => r.curveId)).toEqual(['builtin-0', 'builtin-0']);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
+});
+
+test('a drag that goes on after Undo makes one new copy, with its frame', async ({ page }) => {
+	await seed(page, savedNow);
+	await openCard(page, 'Anello 1');
+	await page.getByTestId('ring-shape-edit-0').click();
+	const panel = page.getByTestId('curve-editor-panel');
+	const canvas = panel.locator('canvas');
+	await canvas.scrollIntoViewIfNeeded();
+	const box = (await canvas.boundingBox())!;
+	const at = anchorsOn(CURVE_1, box)[1];
+	const [x, y] = [box.x + at.x, box.y + at.y];
+	const copies = async () =>
+		(await storedCurves(page)).filter((curve) => curve.name.includes('(copia)'));
+
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x, y + 15, { steps: 3 });
+	await expect(panel).toContainText('Modifica «Curva 1 (copia)»');
+	await expect.poll(async () => (await copies()).length).toBe(1);
+	const [first] = await copies();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(panel).not.toContainText('(copia)');
+	await page.mouse.move(x, y + 30, { steps: 3 });
+	await page.mouse.up();
+
+	await expect(panel).toContainText('Modifica «Curva 1 (copia)»');
+	await expect.poll(async () => (await copies()).length).toBe(1);
+	const [second] = await copies();
+	expect(second.gridOptions?.frame).toBeDefined();
+	expect(second.gridOptions?.frame).toEqual(first.gridOptions?.frame);
 });
 
 test('deleting a curve in use keeps the mark, and Undo brings the curve back', async ({ page }) => {

@@ -80,14 +80,21 @@ const storedPath = (page: Page, id: string) =>
 		return entries.find((e: { id: string }) => e.id === curveId)?.path;
 	}, id);
 
-/** Drags the first anchor of ARCH by `dy` px (and `dx`), in several moves, as a hand does. */
-async function dragFirstAnchor(page: Page, canvas: Locator, dy: number, dx = 0) {
+/** Where the page shows the first anchor of ARCH, before any edit. */
+async function firstAnchor(canvas: Locator) {
 	await canvas.scrollIntoViewIfNeeded();
 	const box = (await canvas.boundingBox())!;
 	// The editor fits the curve's bounds into the canvas minus a 16 px padding, centred.
 	const scale = (Math.min(box.width, box.height) - 32) / 160;
-	const x = box.x + box.width / 2 + (20 - 100) * scale;
-	const y = box.y + box.height / 2 + (150 - 100) * scale;
+	return {
+		x: box.x + box.width / 2 + (20 - 100) * scale,
+		y: box.y + box.height / 2 + (150 - 100) * scale
+	};
+}
+
+/** Drags the first anchor of ARCH by `dy` px (and `dx`), in several moves, as a hand does. */
+async function dragFirstAnchor(page: Page, canvas: Locator, dy: number, dx = 0) {
+	const { x, y } = await firstAnchor(canvas);
 	await page.mouse.move(x, y);
 	await page.mouse.down();
 	for (const part of [1 / 3, 2 / 3, 1]) {
@@ -169,6 +176,32 @@ test('a snapped curve stays on its grid', async ({ page }) => {
 	await page.locator('[data-testid^="custom-name-"]').last().click();
 	await expect(header(page)).toContainText('Arco (copia)');
 	await shows(placed);
+});
+
+test('a drag that goes on after Undo leaves the curve in place', async ({ page }) => {
+	await seed(page, [], [{ id: 'u1', name: 'Arco', createdAt: 1, path: ARCH }]);
+	const canvas = editorCanvas(page);
+	const picture = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+	await page.getByTestId('custom-name-u1').click();
+
+	const { x, y } = await firstAnchor(canvas);
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + 40, y - 20, { steps: 3 });
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(() => storedPath(page, 'u1')).toEqual(ARCH);
+	await page.mouse.move(x + 82, y - 40, { steps: 3 });
+	await page.mouse.up();
+	await expect.poll(() => storedPath(page, 'u1')).not.toEqual(ARCH);
+
+	// Switching the grid draws the curve again.
+	const placed = await picture();
+	const grid = page.getByTestId('grid-visible-toggle');
+	await grid.click();
+	await expect.poll(async () => (await picture()) === placed).toBe(false);
+	await grid.click();
+	await expect.poll(async () => (await picture()) === placed).toBe(true);
 });
 
 test('a library saved without frames is not written by looking at it', async ({ page }) => {

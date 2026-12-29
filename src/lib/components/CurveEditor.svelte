@@ -81,6 +81,14 @@
 		const scope = new paper.PaperScope();
 		scope.setup(canvas);
 
+		// The options are read at each edit: Undo from the keyboard can take the frame away in
+		// the middle of a drag, and going on with it must save the frame again.
+		function saveFrame(frame: Frame) {
+			const saved = gridOptions.frame;
+			if (saved && saved.x === frame.x && saved.y === frame.y && saved.side === frame.side) return;
+			ongridoptionschange?.({ ...gridOptions, frame });
+		}
+
 		// While dragging, the edits that come back as `templatePath` must not reset Paper
 		// mid-gesture: the redraw is skipped. Everything it needs is read before the check,
 		// because an effect forgets what a run did not read: the editor would stop following
@@ -93,15 +101,7 @@
 			// An error left to go up would stop the whole page, not this drawing alone.
 			try {
 				// The handlers are looked up at each edit, so they need no redraw and are never stale.
-				draw(
-					scope,
-					path,
-					(edited) => onchange?.(edited),
-					(frame) => ongridoptionschange?.({ ...opts, frame }),
-					setDragging,
-					opts,
-					editable
-				);
+				draw(scope, path, (edited) => onchange?.(edited), saveFrame, setDragging, opts, editable);
 				failed = false;
 			} catch (error) {
 				console.error('CurveEditor: the curve cannot be drawn', error);
@@ -242,12 +242,10 @@
 		);
 		const clamp = clampPoint(clampBounds);
 
-		// A frame that is not the saved one goes with the first edit, before it: the copy that
-		// this edit makes of a base curve takes it, and Undo takes both back in one step.
-		let frameSaved = frame === opts.frame;
+		// The frame goes before the edit: the copy that the first edit makes of a base curve
+		// takes it, and Undo takes both back in one step.
 		function emitEdit() {
-			if (!frameSaved) onframeCb(frame);
-			frameSaved = true;
+			onframeCb(frame);
 			onchangeCb(fromPaperPath(paperPath));
 		}
 
