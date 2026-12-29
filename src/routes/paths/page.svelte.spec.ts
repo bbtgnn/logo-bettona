@@ -26,6 +26,7 @@ describe('Tracciati v2 page', () => {
 	beforeEach(async () => {
 		pathLibrary.entries = withBuiltinCurves([]);
 		selection.curveId = null;
+		selection.earlierCurveIds = [];
 		// The shadcn Sidebar renders an off-canvas Sheet (closed by default) below the
 		// `md` breakpoint, which hides SidebarContent (and its testids) from the DOM.
 		// Force a desktop-sized viewport so the sidebar's inline content renders.
@@ -305,6 +306,50 @@ describe('Tracciati v2 page', () => {
 			await expect
 				.element(page.getByTestId('tracciati-curve-header'))
 				.toHaveTextContent('Curve 1 · base curve');
+		});
+
+		const press = (testId: string) => () => page.getByTestId(testId).click();
+
+		it.each([
+			['a copy of a base curve', press('base-copy-builtin-3'), 'Curve 4 (copy)'],
+			['a copy of a custom curve', press('custom-duplicate-u1'), 'Petali (copy)'],
+			['a created curve', press('tracciati-create'), 'New curve 1 · custom curve'],
+			[
+				'an imported curve',
+				() =>
+					userEvent.upload(
+						page.getByTestId('tracciati-import-input'),
+						new File([SVG], 'onda.svg', { type: 'image/svg+xml' })
+					),
+				'onda'
+			]
+		])('Undo of %s goes back to the curve chosen before, Redo to it', async (_, add, name) => {
+			project([], [curve('u1', 'Petali', PETAL)]);
+			render(PathsPage);
+			const header = page.getByTestId('tracciati-curve-header');
+			await page.getByTestId('base-curve-builtin-8').click();
+			await add();
+			await expect.element(header).toHaveTextContent(name);
+			closeStep();
+			history.undo();
+			await expect.element(header).toHaveTextContent('Curve 9 · base curve');
+			history.redo();
+			await expect.element(header).toHaveTextContent(name);
+		});
+
+		it('goes back as many choices as the curves that are gone', async () => {
+			project([]);
+			render(PathsPage);
+			const header = page.getByTestId('tracciati-curve-header');
+			await page.getByTestId('base-curve-builtin-8').click();
+			for (const copies of [1, 2]) {
+				await page.getByTestId('tracciati-create').click();
+				await expect.poll(() => custom()).toHaveLength(copies);
+				closeStep();
+			}
+			history.undo();
+			history.undo();
+			await expect.element(header).toHaveTextContent('Curve 9 · base curve');
 		});
 
 		it('says how many paths the file had, when it takes one of several', async () => {
