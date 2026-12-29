@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { flushSync } from 'svelte';
 import { previewPresenter } from '$lib/components/preview-presenter.svelte';
 import {
@@ -75,8 +76,18 @@ function setHidden(hidden: boolean) {
 const read = (times: number[] = []) => readVideo({ src: saved[0].src, times, sampleWidth: 54 });
 /** The export is running, and past the warm-up. */
 const playing = () => vi.waitFor(() => expect(animationState.progress).toBeGreaterThan(0.3));
+/** The last frame is drawn, and the file is not saved yet. */
+async function turnOver() {
+	await playing();
+	await vi.waitFor(() => expect(animationState.isPlaying).toBe(false));
+}
 const microphone = { stop: vi.fn(), onended: null as (() => void) | null };
 async function useMicrophone() {
+	// Before a click the browser holds the sound back, and a WebM that waits for it stays empty.
+	const button = document.createElement('button');
+	document.body.append(button);
+	await page.elementLocator(button).click();
+	button.remove();
 	// A real, silent stream: the audio graph refuses anything else.
 	const { stream } = new AudioContext().createMediaStreamDestination();
 	vi.spyOn(stream, 'getTracks').mockReturnValue([microphone as unknown as MediaStreamTrack]);
@@ -133,7 +144,8 @@ describe('exportVideo', () => {
 
 	it.each([
 		['while it gets ready', () => sleep(100)],
-		['half way', playing]
+		['half way', playing],
+		['while the file is being finished', turnOver]
 	])('cancelled %s saves nothing', async (_, moment) => {
 		const over = exportVideo();
 		await moment();
@@ -166,12 +178,14 @@ describe('exportVideo', () => {
 
 	it('a microphone that goes away half way leaves nothing locked', async () => {
 		await useMicrophone();
+		// Late enough for some of its sound to be in the file.
+		setAnimationDurationSec(2);
 		const over = exportVideo();
-		await playing();
+		await vi.waitFor(() => expect(animationState.progress).toBeGreaterThan(0.7), 6000);
 		microphone.onended?.();
 		await over;
 		expect(saved).toHaveLength(1);
-		expect((await read()).duration).toBeGreaterThan(0.4);
+		expect((await read()).duration).toBeGreaterThan(1.5);
 		expectFree();
 	});
 

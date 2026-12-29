@@ -1,16 +1,17 @@
 # Concerns
 
-**Analysis date:** 2026-12-28. What is known to be wrong or fragile, the things a person notices first. When one is fixed, delete its line.
+**Analysis date:** 2026-12-29. What is known to be wrong or fragile, the things a person notices first. When one is fixed, delete its line.
 
 ## A person can notice
 
-- **Safari: the song in a video starts late,** about half a second (measured on the WebKit engine: 0.46 to 0.55 s; Chrome 0.07 s). Probably the `<audio>` element's own delay; playing the song with an `AudioBufferSourceNode` should avoid it. `audio-source.ts`.
+- **Safari: the song in a video starts late,** about half a second (measured on the WebKit engine: 0.46 to 0.55 s; Chrome 0.07 s). Probably the `<audio>` element's own delay; playing the song with an `AudioBufferSourceNode` should avoid it. `audio-source.ts`. The file is also 0.1 to 0.3 s longer than the timeline.
 - **Firefox: the video export has never been tried.** `video-recorder.ts` has a branch for it.
 - **Open cards follow the position, not the ring** (`composition-ui`, `expandedRings`): after reordering or deleting rings, another card may be the open one. Fixing it changes the saved format.
 - **A trimmed track gives no value before its start,** so the setting keeps the last one it had: two exports in a row can begin differently. `keyframes.ts`, `sampleTrack`.
 - **The graph lets a keyframe of Settori or Ripetizioni take a fraction.** The canvas rounds it, the field shows the fraction. `KeyframeGraphEditor.svelte` does not use `snap`.
 - **In a hidden tab the song goes on** past the end of the timeline or of its region, until the tab comes back: frames stop there, sound does not.
-- **"Interrompi" in the last instant** of a recording still saves the file.
+- **A WebM can still lose its last frames** on a computer that takes more than about 40 ms to encode one: the wait before the stop is 0.4 s (`WIND_DOWN_MS`, `video-recorder.ts`), and up to 9 frames were seen behind.
+- **WebM: a microphone lost in the first instants** of a recording (seen at 0.04 s) can leave a file of 110 bytes, saved as if it were good. MP4 does not do it. `video-recorder.ts`.
 - **Zone audio near full bass** can push a tip past the square the geometry reserves. At the edge of the tela it is cut. Not at the starting intensity. `bend.ts`.
 - **Accessibility:** some explanations are only in a `title` (never read on touch); after undoing away a ring whose panel is open, the focus falls on the page.
 
@@ -32,7 +33,8 @@
 
 ## Process
 
-- **Publishing runs no tests:** a broken `main` goes online. Adding check and unit tests to the workflow is the cheapest improvement on this page.
+- **The e2e do not try the site as it is published:** they make their own build, without `BASE_PATH`, because their addresses start with `/`. What breaks only under `/logo-bettona/` is found by looking at the live site.
+- **Every fresh build downloads two inlang plugins** from a CDN, at `@latest` (`project.inlang/settings.json`): a bad day there, or a bad release, stops the tests and the publication.
 - **About 250 old lint errors** since ESLint 10. New code should add none; the lint is not a gate until they are gone.
 - `.cursor/` holds tools of another assistant: about 320 files, unrelated to the app.
 

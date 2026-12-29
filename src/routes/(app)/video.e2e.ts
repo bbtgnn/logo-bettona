@@ -89,6 +89,11 @@ const time = (page: Page) => page.getByLabel('Tempo corrente (digita per saltare
 /** Skips the test where this browser does not record the format. */
 async function choose(page: Page, format: 'mp4' | 'webm') {
 	const menu = page.getByTestId('export-video-format');
+	if ((await menu.count()) === 0) {
+		// A single format, so no menu: it is WebM, which every Chromium records.
+		test.skip(format !== 'webm', `no ${format} here`);
+		return;
+	}
 	const offered = await menu
 		.locator('option')
 		.evaluateAll((all) => all.map((option) => (option as HTMLOptionElement).value));

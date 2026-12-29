@@ -43,7 +43,7 @@ bun run test:unit --run            # test di codice e componenti
 bun run test:e2e                   # test dell'app intera
 ```
 
-Ogni push su `main` pubblica il sito su GitHub Pages (`.github/workflows/`). La pubblicazione **non** esegue i test: vanno lanciati prima.
+Ogni push, su qualunque branch, fa girare i test su GitHub (`.github/workflows/`). Da `main`, se passano tutti, il sito va online su GitHub Pages; se uno fallisce, resta online la versione di prima.
 
 ## Com'è fatta
 

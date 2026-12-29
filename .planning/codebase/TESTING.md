@@ -1,6 +1,6 @@
 # Testing
 
-**Analysis date:** 2026-12-28
+**Analysis date:** 2026-12-29
 
 ## Three kinds
 
@@ -23,6 +23,16 @@
 - One file: `bunx vitest --run --project client src/lib/state/history.svelte.spec.ts`. Playwright filters match the whole path, folder names included.
 - Playwright builds the app and serves it on port 4173. If something already uses that port, it tests that instead.
 
+## On GitHub
+
+`.github/workflows/deploy.yml` runs types, server, client and e2e at every push, on any branch. On `main` the site is published only if all of them pass: otherwise the one before stays online.
+
+- **Expected there:** 508 server; client 1040 passed and 1 skipped of 1041 (1043 on the Mac); e2e 115 passed and 2 skipped, in three parts. Chromium on Linux does not record MP4: the tests that need it are skipped, or do not exist. One more skipped is something to look into. Playwright writes its totals in the annotations; those of server and client are only in the log, which asks for a login.
+- **An e2e that fails gets two more tries,** and is listed as "flaky" if it then passes. The others get none. If a run is red for no reason: "Re-run failed jobs", on its page. On `main` only the latest run can be published this way: an older one stops before publishing.
+- **Reading a failure without logging in:** the logs ask for it, the annotations do not. `https://api.github.com/repos/bbtgnn/logo-bettona/actions/runs?branch=<branch>`, then `/actions/runs/<id>/jobs`, then `/check-runs/<job id>/annotations`. At most 60 requests an hour.
+- The test jobs stay on Ubuntu 24.04 because Playwright 1.58 cannot install its Chromium on a newer one. When Playwright is updated, look at that line too.
+- A `test.only` left behind fails the run (`forbidOnly`).
+
 ## Writing them
 
 - `localStorage` is emptied before each client file (`src/vitest-setup-client.ts`), because stores load when they are imported.
@@ -42,4 +52,4 @@
 
 ## Not covered
 
-Safari and Firefox (all tests use Chromium), a real microphone, and drawing programs that open the SVG. `audio.e2e.ts`, "the microphone survives Stop", fails about once in ten runs: the fake microphone beeps rarely.
+Safari and Firefox (all tests use Chromium), a real microphone, and drawing programs that open the SVG. MP4 is tested on the Mac only, in the gate.

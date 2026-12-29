@@ -136,6 +136,31 @@ describe('recordCanvas', () => {
 		recorder.cancel();
 	});
 
+	// On a busy computer the encoder is some frames behind, and what it has not done yet when it
+	// stops is lost. Here it keeps up, so only the wait can be checked.
+	it('gives the encoder time to finish, out of the video', async () => {
+		const inner = watchRecorder();
+		const { canvas, show } = numbered();
+		const recorder = await recordCanvas({ canvas, format: 'webm', fps: 30, audio: null });
+		await play(recorder, show, 15);
+		const native = inner()!;
+		const stop = native.stop.bind(native);
+		const stateAtStop: string[] = [];
+		native.stop = () => {
+			stateAtStop.push(native.state);
+			stop();
+		};
+		const from = performance.now();
+		const ready = recorder.finish();
+		await sleep(200);
+		expect(native.state).toBe('paused');
+		const file = await ready;
+		expect(performance.now() - from).toBeGreaterThanOrEqual(400);
+		// Safari makes an MP4 that is stopped in pause twice as long.
+		expect(stateAtStop).toEqual(['recording']);
+		expect((await read(file, 1)).duration).toBeLessThan(0.75);
+	});
+
 	it('leaves a pause out of the file', async () => {
 		const { canvas, show } = numbered();
 		const recorder = await recordCanvas({ canvas, format: 'webm', fps: 30, audio: null });
@@ -168,8 +193,8 @@ describe('recordCanvas', () => {
 		await audio.close();
 	});
 
-	it('writes no wrong length in the header of an MP4, which Apple players add to the video', async () => {
-		if (!supportedVideoFormats().includes('mp4')) return;
+	const withMp4 = it.skipIf(!formats.includes('mp4'));
+	withMp4('writes no wrong length in an MP4: Apple players would add it to the video', async () => {
 		const { canvas, show } = numbered();
 		const recorder = await recordCanvas({ canvas, format: 'mp4', fps: 30, audio: null });
 		for (let n = 1; n < 10; n++) {

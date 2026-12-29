@@ -1,21 +1,76 @@
-name: Deploy to GitHub Pages
+name: Test and deploy
 
 on:
   push:
-    branches: 'main'
+    branches: ['**'] # only main is published: see deploy
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # On a branch a new push replaces the run before it. On main they wait for each other:
+  # an older run that ends last would put the old site back.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  build_site:
-    runs-on: ubuntu-latest
+  unit:
+    runs-on: ubuntu-24.04 # the newest that this Playwright can install Chromium on
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: bun i
+        run: bun install --frozen-lockfile
+
+      - name: Types
+        run: bun run check
+
+      - name: Server tests
+        run: bunx vitest --run --project server
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Client tests
+        run: bunx vitest --run --project client
+
+  e2e:
+    runs-on: ubuntu-24.04 # the newest that this Playwright can install Chromium on
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: e2e tests
+        run: bunx playwright test --shard=${{ matrix.part }}/3
+
+  build_site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
       - name: build
         env:
@@ -29,8 +84,10 @@ jobs:
           path: 'build/'
 
   deploy:
-    needs: build_site
+    if: github.ref == 'refs/heads/main' # and, as always, only if all of these passed
+    needs: [unit, e2e, build_site]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     permissions:
       pages: write
@@ -41,6 +98,16 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
+      # A run started again publishes its own commit: an old one would put the old site back.
+      - name: Is this still the last commit of main?
+        if: github.run_attempt > 1
+        run: |
+          last=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ "$last" != "$GITHUB_SHA" ]; then
+            echo "::error::main has moved on since this run: start its latest one again instead"
+            exit 1
+          fi
+
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
