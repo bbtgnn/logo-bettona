@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test.only('navigates to About from the workspace and back', async ({ page }) => {
+test('navigates to About from the workspace and back', async ({ page }) => {
 	await page.goto('/editor');
 
 	await page.getByTestId('header-about-link').click();
