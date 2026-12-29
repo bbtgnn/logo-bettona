@@ -2,7 +2,7 @@
 
 Data: 2026-12-29 · Versione: `main` = `ff93e8c`, costruita come quella pubblicata · Strumento: Impeccable 4.13.16 (`critique` sulle quattro sezioni, `audit` su tutta l'app).
 
-**Corretti:** 1, 8, 17, 18, 20, 21, 79 (PR 1).
+**Corretti:** 1, 8, 17, 18, 20, 21, 79 (PR 1); 2, 3, 4, 6, 48, 49, 50, 51 (PR 2). Del 5, dopo la PR 2, il marchio non è più tagliato; il resto è aperto.
 
 **✔** = riprodotto una seconda volta, a parte, dopo la revisione. Senza segno = visto o misurato da un revisore. (noto) = già in `CONCERNS.md`.
 
