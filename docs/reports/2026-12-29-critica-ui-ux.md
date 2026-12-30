@@ -2,7 +2,7 @@
 
 Data: 2026-12-29 · Versione: `main` = `ff93e8c`, costruita come quella pubblicata · Strumento: Impeccable 4.13.16 (`critique` sulle quattro sezioni, `audit` su tutta l'app).
 
-**Corretti:** 1, 8, 17, 18, 20, 21, 79 (PR 1); 2, 3, 4, 6, 48, 49, 50, 51 (PR 2). Del 5, dopo la PR 2, il marchio non è più tagliato; il resto è aperto.
+**Corretti:** 1, 8, 17, 18, 20, 21, 79 (PR 1); 2, 3, 4, 6, 48, 49, 50, 51 (PR 2); 5, 61, 62, 63, 64, 65, 66 (PR 3). Con la PR 3 anche un difetto trovato dopo la 2: a 1280×720 gli avvisi coprivano i comandi del keyframe. Del 69 è tradotto il pulsante del pannello ("Toggle Sidebar"); il resto è aperto.
 
 **✔** = riprodotto una seconda volta, a parte, dopo la revisione. Senza segno = visto o misurato da un revisore. (noto) = già in `CONCERNS.md`.
 
@@ -121,7 +121,7 @@ Data: 2026-12-29 · Versione: `main` = `ff93e8c`, costruita come quella pubblica
 - **B.** Composizione esporta il fotogramma corrente (approvato in F4). Consiglio: tenerlo e scrivere quale (n. 38).
 - **C.** L'audio sospende il morph (approvato in A2). Consiglio: tenerlo e segnarlo sulle tracce (n. 45).
 - **D.** Funzioni nuove: aggiungere e togliere punti, angolo o morbido; editor più grande con zoom; "Ripristina" per pannello; misura libera L×A; applicare una curva con un clic.
-- **E.** Quanto deve offrire il telefono: tutto, o solo guardare e ritocchi leggeri.
+- **E.** Quanto deve offrire il telefono: tutto, o solo guardare e ritocchi leggeri. **Deciso con la PR 3:** tutto.
 
 ## PR proposte
 

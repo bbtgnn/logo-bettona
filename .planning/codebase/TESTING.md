@@ -1,6 +1,6 @@
 # Testing
 
-**Analysis date:** 2026-12-29
+**Analysis date:** 2026-12-30
 
 ## Three kinds
 
@@ -19,6 +19,7 @@
 ## Running them
 
 - Server and client can run side by side. Never two client runs at once, nor client and e2e, nor `bun run check` beside vitest: they slow each other down until tests time out for no reason.
+- `bun run check` writes `src/lib/paraglide` again with rules that are not the app's (defect 81 of `docs/reports/2026-12-29-critica-ui-ux.md`): a dev server that is already running goes to English, and e2e tests run against it fail. Restart it. A build is not affected.
 - The first client run in a fresh checkout may fail while Vite prepares the dependencies: run it again.
 - One file: `bunx vitest --run --project client src/lib/state/history.svelte.spec.ts`. Playwright filters match the whole path, folder names included.
 - Playwright builds the app and serves it on port 4173. If something already uses that port, it tests that instead.
@@ -27,7 +28,7 @@
 
 `.github/workflows/deploy.yml` runs types, server, client and e2e at every push, on any branch. On `main` the site is published only if all of them pass: otherwise the one before stays online.
 
-- **Expected there:** 523 server; client 1141 passed and 1 skipped of 1142 (1144 on the Mac); e2e 145 passed and 2 skipped, in three parts. Chromium on Linux does not record MP4: the tests that need it are skipped, or do not exist. One more skipped is something to look into. Playwright writes its totals in the annotations; those of server and client are only in the log, which asks for a login.
+- **Expected there:** 523 server; client 1158 passed and 1 skipped of 1159 (1161 on the Mac); e2e 184 passed and 2 skipped, in three parts. Chromium on Linux does not record MP4: the tests that need it are skipped, or do not exist. One more skipped is something to look into. Playwright writes its totals in the annotations; those of server and client are only in the log, which asks for a login.
 - **An e2e that fails gets two more tries,** and is listed as "flaky" if it then passes. The others get none. If a run is red for no reason: "Re-run failed jobs", on its page. On `main` only the latest run can be published this way: an older one stops before publishing.
 - **Reading a failure without logging in:** the logs ask for it, the annotations do not. `https://api.github.com/repos/bbtgnn/logo-bettona/actions/runs?branch=<branch>`, then `/actions/runs/<id>/jobs`, then `/check-runs/<job id>/annotations`. At most 60 requests an hour.
 - The test jobs stay on Ubuntu 24.04 because Playwright 1.58 cannot install its Chromium on a newer one. When Playwright is updated, look at that line too.
@@ -48,6 +49,7 @@
 - `messages-parity.spec.ts`: same keys in both languages, and no text without use.
 - `curve-history.svelte.spec.ts`: random sessions of operations and undo; no ring may ever cite a missing curve.
 - `persistence.e2e.ts`: an old project opens as it was, and playing writes nothing.
+- `screens.e2e.ts`: from 320 to 1280 px, nothing is cut or covered, and the mark stays in sight. Tailwind is not loaded in the client tests: anything about size or place is an e2e.
 - `video.e2e.ts`: the recorded file has the right size, length, frames and sound.
 
 ## Not covered

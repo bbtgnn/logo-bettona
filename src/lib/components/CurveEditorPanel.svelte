@@ -21,10 +21,10 @@
 	import { DEFAULT_GRID_OPTIONS, type GridOptions, type Path } from '$lib/types';
 
 	/**
-	 * The points editor of a ring's starting or arrival shape, in a panel over the sidebar:
-	 * the mark in the middle stays in view and follows the drag. The panel fills the sidebar's
-	 * container (positioned, not fixed to the window), so it slides away and back with the
-	 * sidebar. The ring is followed by id, so rings moving or going away never swap its panel.
+	 * The points editor of a ring's starting or arrival shape, over the section's panel: the mark
+	 * in the middle stays in view and follows the drag. It fills the `aside` of AppShell
+	 * (positioned, not fixed to the window), so it goes away and comes back with it. The ring is
+	 * followed by id, so rings moving or going away never swap its panel.
 	 */
 	let {
 		ringId,
