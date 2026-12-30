@@ -82,7 +82,7 @@
 	<label
 		class={[
 			'flex flex-col items-center gap-1 rounded border p-2 text-center text-xs',
-			'has-checked:border-primary has-focus-visible:ring-2 has-focus-visible:ring-ring',
+			'has-checked:border-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground',
 			fits ? 'cursor-pointer hover:bg-muted' : 'opacity-50'
 		]}
 		data-testid="arrival-option-{entry.id}"

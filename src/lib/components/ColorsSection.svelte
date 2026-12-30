@@ -23,10 +23,11 @@
 	{#snippet content()}
 		<div class="flex items-center gap-2">
 			<span class="text-xs text-muted-foreground">{m.colors_scheme()}</span>
-			<div class="flex flex-1 overflow-hidden rounded-md border border-input text-xs">
+			<div class="flex flex-1 rounded-md border border-input text-xs">
 				{#each modes as mode (mode)}
 					<button
-						class="flex-1 py-1 transition-colors {colorMode.mode === mode
+						class="flex-1 py-1 transition-colors first:rounded-l-[3px] last:rounded-r-[3px] {colorMode.mode ===
+						mode
 							? 'bg-foreground text-background'
 							: 'hover:bg-muted'}"
 						aria-pressed={colorMode.mode === mode}

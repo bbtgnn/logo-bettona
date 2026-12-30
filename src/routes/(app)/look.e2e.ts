@@ -217,3 +217,143 @@ test('the signals can be seen on the darkest ground', async ({ page }) => {
 	expect(signals).toHaveLength(3);
 	expect(signals.filter(({ fill }) => fill < 3).map(({ what }) => what)).toEqual([]);
 });
+
+/** What is wrong with the line around what has the focus; null when it is right or nothing has it. */
+function focusLine(page: Page): Promise<{ what: string; wrong: string | null } | null> {
+	return page.evaluate(() => {
+		const element = document.activeElement;
+		if (!element || element === document.body) return null;
+		const what =
+			element.getAttribute('data-testid') ??
+			element.getAttribute('aria-label') ??
+			element.textContent!.trim().slice(0, 40);
+		const style = getComputedStyle(element);
+		const ink = getComputedStyle(document.body).color;
+		const line = `${style.outlineWidth} ${style.outlineStyle} ${style.outlineColor}`;
+		if (line !== `2px solid ${ink}`) return { what, wrong: line };
+		if (style.boxShadow !== 'none' && / 0px 0px 0px [1-9]/.test(style.boxShadow)) {
+			return { what, wrong: `a halo too: ${style.boxShadow}` };
+		}
+		const offset = parseFloat(style.outlineOffset);
+		// Inside the edge, a line of the colour of what it lies on cannot be seen.
+		if (offset < 0 && style.backgroundColor === ink) return { what, wrong: 'ink on ink' };
+		// Turned by 45°, as a keyframe, the line goes further out.
+		const reach = Math.max(0, 2 + offset) * (style.rotate === 'none' ? 1 : Math.SQRT2);
+		const box = element.getBoundingClientRect();
+		for (let e = element.parentElement; e && e !== document.body; e = e.parentElement) {
+			const { overflowX, overflowY } = getComputedStyle(e);
+			if (overflowX === 'visible' && overflowY === 'visible') continue;
+			const edge = e.getBoundingClientRect();
+			// Half a pixel of rounding is not a cut.
+			const cut =
+				box.left - reach < edge.left - 0.5 ||
+				box.right + reach > edge.right + 0.5 ||
+				box.top - reach < edge.top - 0.5 ||
+				box.bottom + reach > edge.bottom + 0.5;
+			if (cut) return { what, wrong: `cut by ${e.getAttribute('data-testid') ?? e.className}` };
+		}
+		return { what, wrong: null };
+	});
+}
+
+test('the focus is a 2 px line, wherever Tab goes', async ({ page }) => {
+	// A kaleidoscope that turns, for the timeline to have a track.
+	const paramId = 'kaleidoscope.globalRotation';
+	const handles = { handleOut: { dx: 0.33, dy: 0 }, handleIn: { dx: -0.33, dy: 0 } };
+	const kept = {
+		'bettona-layout': { $version: 3, data: { mode: 'kaleidoscope' } },
+		'bettona-keyframes': {
+			tracks: {
+				[paramId]: {
+					paramId,
+					enabled: true,
+					keyframes: [0, 0.5, 1].map((time) => ({
+						id: `k${time}`,
+						time,
+						value: time * 180,
+						interp: 'bezier',
+						...handles
+					}))
+				}
+			}
+		}
+	};
+	await page.addInitScript((stores) => {
+		for (const [key, value] of Object.entries(stores)) {
+			localStorage.setItem(key, JSON.stringify(value));
+		}
+	}, kept);
+	await openBettona(page);
+	await page.addStyleTag({ content: '* { transition: none !important; }' });
+	await page.getByRole('button', { name: 'Anello 1' }).click();
+	for (const section of SECTIONS) {
+		await openSection(page, section);
+		if (section === 'animate') await expect(page.getByTestId('kf-k0.5')).toBeVisible();
+		// Again if needed: SvelteKit takes the focus away when a change of section ends.
+		const start = page.getByTestId('nav-paths');
+		await expect(async () => {
+			await start.focus();
+			await page.waitForTimeout(100);
+			await expect(start).toBeFocused({ timeout: 100 });
+		}).toPass();
+		const wrong = new Set<string>();
+		let stops = 0;
+		for (; stops < 200; stops++) {
+			await page.keyboard.press('Tab');
+			const line = await focusLine(page);
+			if (line === null) break;
+			if (line.wrong) wrong.add(`${line.what}: ${line.wrong}`);
+		}
+		expect(stops, section).toBeGreaterThan(15);
+		expect([...wrong], section).toEqual([]);
+	}
+});
+
+test('the item in use in a menu has the line too', async ({ page }) => {
+	await openBettona(page);
+	await page.addStyleTag({ content: '* { animation: none !important; }' });
+	await page.getByTestId('ring-menu-0').focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('ring-duplicate-0')).toBeFocused();
+	expect(await focusLine(page)).toEqual({ what: 'ring-duplicate-0', wrong: null });
+	await page.keyboard.press('ArrowDown');
+	await expect(page.getByTestId('ring-delete-0')).toBeFocused();
+	expect(await focusLine(page)).toEqual({ what: 'ring-delete-0', wrong: null });
+});
+
+test('texts on the grey row can be read', async ({ page }) => {
+	await openBettona(page);
+	await page.getByRole('button', { name: 'Anello 1' }).click();
+	const row = page.getByTestId('ring-row-0');
+	await expect(row.getByTestId('ring-height-0-input')).toBeVisible();
+	await page.mouse.move(0, 0);
+	await row.getByTestId('ring-thumb-0').hover();
+	await expect(row).toHaveAttribute('data-hovered', '');
+	const pale = await row.evaluate((element) => {
+		const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+		const light = (color: string) => {
+			pen.fillStyle = color;
+			pen.fillRect(0, 0, 1, 1);
+			const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data]
+				.map((v) => v / 255)
+				.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const ground = light(getComputedStyle(element).backgroundColor);
+		const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		const found: string[] = [];
+		let read = 0;
+		while (texts.nextNode()) {
+			const text = texts.currentNode;
+			const parent = text.parentElement!;
+			if (!text.textContent!.trim() || !parent.checkVisibility()) continue;
+			// A button has a ground of its own.
+			if (parent.closest('[data-slot=button]')) continue;
+			read++;
+			const ratio = (ground + 0.05) / (light(getComputedStyle(parent).color) + 0.05);
+			if (ratio < 4.5) found.push(`${text.textContent!.trim()} ${ratio.toFixed(2)}`);
+		}
+		return read > 5 ? found : [`only ${read} texts read`];
+	});
+	expect(pale).toEqual([]);
+});

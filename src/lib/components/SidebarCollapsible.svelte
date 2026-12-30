@@ -15,7 +15,7 @@
 <Collapsible.Collapsible bind:open>
 	<h2>
 		<Collapsible.CollapsibleTrigger
-			class="flex w-full flex-1 items-center gap-1 px-2 py-4 text-left text-sm font-medium hover:bg-sidebar-accent hover:text-foreground"
+			class="flex w-full flex-1 items-center gap-1 px-2 py-4 text-left text-sm font-medium focus-inside hover:bg-sidebar-accent hover:text-foreground"
 		>
 			{#if open}
 				<CaretDown size={14} />

@@ -154,7 +154,7 @@
 		{@const arrival = findCurve(ring.arrivalCurveId)?.path}
 		{@const blend = getRingMorphParam(i)}
 		<div
-			class="flex flex-col gap-1.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			class="flex flex-col gap-1.5 rounded"
 			role="group"
 			aria-label={ringLabel(ring, i)}
 			tabindex="-1"
