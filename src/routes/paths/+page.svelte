@@ -237,10 +237,9 @@
 
 		<main class="flex flex-1 flex-col items-center justify-center gap-4 p-6">
 			{#if selected}
-				<!-- The margin is the header, which stays over what scrolls. -->
 				<div
 					bind:this={preview}
-					class="flex max-w-full scroll-mt-22 flex-col items-center gap-4"
+					class="flex max-w-full scroll-mt-6 flex-col items-center gap-4"
 					data-testid="tracciati-preview"
 				>
 					<p class="text-sm" data-testid="tracciati-curve-header">

@@ -17,7 +17,7 @@ const emptyChildren = createRawSnippet(() => ({ render: () => '<span></span>' })
 
 describe('(app) shell layout', () => {
 	beforeEach(async () => {
-		// On a desktop: on an upright phone the panel comes from below, and may close by itself.
+		// On a desktop: on a phone the panel comes from below, and may close by itself.
 		await page.viewport(1280, 800);
 	});
 

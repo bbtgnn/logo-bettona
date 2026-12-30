@@ -27,7 +27,7 @@ describe('Tracciati v2 page', () => {
 		pathLibrary.entries = withBuiltinCurves([]);
 		selection.curveId = null;
 		selection.earlierCurveIds = [];
-		// On a desktop: on an upright phone the panel comes from below, and may close by itself.
+		// On a desktop: on a phone the panel comes from below, and may close by itself.
 		await page.viewport(1280, 800);
 	});
 

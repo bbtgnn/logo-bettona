@@ -27,7 +27,7 @@
 
 - Runes only. `$derived` for what follows from state, `$effect` only to reach outside Svelte (canvas, audio, storage).
 - A small paper.js preview uses the `paperCanvas` attachment, which owns the scope's life. After drawing on another scope, the visible one must be active again.
-- What changes on an upright phone is CSS, with the variant `phone:` (`routes/layout.css`); `phone.current` (`state/screen.svelte.ts`) is only for what CSS cannot do. No other width of ours decides what a phone is. A part that depends on its own room uses a container query (`@container`), because the panel is as narrow on a tablet as on a phone.
+- What changes on a phone is CSS, with the variant `phone:` (`routes/layout.css`); `phone.current` (`state/screen.svelte.ts`) is only for what CSS cannot do. No other width of ours decides what a phone is. A part that depends on its own room uses a container query (`@container`), because the panel is as narrow on a tablet as on a phone.
 - Links and redirects use `resolve()` from `$app/paths`: the site lives under `/logo-bettona/`.
 - `src/lib/state/animation.ts` re-exports `animation.svelte.ts`, and `composition.ts` re-exports the saved composition: import from these two.
 

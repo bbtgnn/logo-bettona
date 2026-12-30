@@ -5,7 +5,7 @@
 
 	/**
 	 * A section on every screen: the header, what it works on, and its panel. The panel is beside
-	 * the content or, on an upright phone, below it; only CSS decides. Closed, it stays in the
+	 * the content or, on a phone, below it; only CSS decides. Closed, it stays in the
 	 * page: what is open, chosen or scrolled in it is there again when it comes back.
 	 */
 	let {
@@ -64,17 +64,22 @@
 		]}
 	></div>
 
-	<!-- As high as the window; what does not fit scrolls the page or, on a phone, scrolls here,
-	     above the panel. -->
+	<!-- As high as the window; what does not fit scrolls the page or, on a phone, scrolls between
+	     the header and the panel. -->
 	<div
 		bind:this={content}
 		data-testid="app-content"
 		class={[
-			'relative isolate flex h-[calc(100svh-var(--strip,0px))] min-w-0 flex-1 flex-col phone:overflow-y-auto',
+			'relative isolate flex h-[calc(100svh-var(--strip,0px))] min-w-0 flex-1 flex-col',
 			open && 'phone:h-[calc(45svh-var(--strip,0px))]'
 		]}
 	>
 		<AppHeader panelOpen={open} ontoggle={toggle} />
-		{@render children()}
+		<div
+			data-testid="app-scroller"
+			class="contents phone:relative phone:flex phone:min-h-0 phone:flex-1 phone:flex-col phone:overflow-y-auto"
+		>
+			{@render children()}
+		</div>
 	</div>
 </div>

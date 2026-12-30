@@ -62,6 +62,8 @@ async function settled(page: Page) {
 
 const panel = (page: Page) => page.getByTestId('app-panel');
 const content = (page: Page) => page.getByTestId('app-content');
+/** On a phone, what scrolls between the header and the panel. */
+const scroller = (page: Page) => page.getByTestId('app-scroller');
 const toggle = (page: Page) => page.getByTestId('panel-toggle');
 const canvas = (page: Page) => page.getByTestId('app-canvas').locator('canvas');
 
@@ -85,7 +87,21 @@ async function expectInWindow(page: Page, item: Locator, name: string) {
 	expect(b.bottom, `${name}, bottom`).toBeLessThanOrEqual(height + 0.5);
 }
 
-for (const size of [[1024, 768], TABLET, [768, 1024], PHONE, [360, 640], SMALL_PHONE] as Size[]) {
+for (const size of [
+	[1024, 768],
+	TABLET,
+	[768, 1024],
+	PHONE,
+	[360, 640],
+	SMALL_PHONE,
+	// Lying down.
+	[640, 360],
+	[568, 320],
+	// With the keyboard of the phone up, where it takes room from the page.
+	[390, 380],
+	// 1280 × 1024 at 400 %.
+	[320, 256]
+] as Size[]) {
 	test(`nothing goes out of the window (${size.join('×')})`, async ({ page }) => {
 		await open(page, 'paths', size);
 		for (const section of SECTIONS) {
@@ -96,10 +112,11 @@ for (const size of [[1024, 768], TABLET, [768, 1024], PHONE, [360, 640], SMALL_P
 				[
 					document.documentElement,
 					document.querySelector('[data-testid=app-content]')!,
+					document.querySelector('[data-testid=app-scroller]')!,
 					document.querySelector('[data-testid=sidebar-content]')!
 				].map((e) => e.scrollWidth - e.clientWidth)
 			);
-			expect(tooWide, section).toEqual([0, 0, 0]);
+			expect(tooWide, section).toEqual([0, 0, 0, 0]);
 			for (const [name, item] of [
 				['panel-toggle', toggle(page)],
 				['Undo', page.getByTestId('history-undo')],
@@ -108,6 +125,7 @@ for (const size of [[1024, 768], TABLET, [768, 1024], PHONE, [360, 640], SMALL_P
 			] as const) {
 				await expectInWindow(page, item, `${section}, ${name}`);
 			}
+			await expect.poll(() => isOnTop(toggle(page)), section).toBe(true);
 		}
 	});
 }
@@ -607,4 +625,23 @@ test('beside the page each ring is on one line when a curve is used', async ({ p
 	const shapes = [0, 1].map((index) => page.getByTestId(`apply-shape-now-${index}`));
 	const [first, second] = await Promise.all(shapes.map(box));
 	expect(first.left).toBe(second.left);
+});
+
+test('on a phone the header does not hide what takes the focus', async ({ page }) => {
+	await open(page, 'animate', PHONE);
+	const hidden = await scroller(page).evaluate((scroller) => {
+		const header = document.querySelector('header')!.getBoundingClientRect();
+		const found: string[] = [];
+		for (const control of scroller.querySelectorAll<HTMLElement>(
+			'[data-testid="timeline-panel"] :is(button, input, select):not(:disabled)'
+		)) {
+			// From below, as going back with Shift+Tab.
+			scroller.scrollTop = scroller.scrollHeight;
+			control.focus();
+			const { top } = control.getBoundingClientRect();
+			if (top < header.bottom) found.push(control.getAttribute('aria-label') ?? control.innerText);
+		}
+		return found;
+	});
+	expect(hidden).toEqual([]);
 });

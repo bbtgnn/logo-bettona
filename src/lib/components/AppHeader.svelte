@@ -22,10 +22,7 @@
 	});
 </script>
 
-<!-- On a phone the content scrolls under it (AppShell). -->
-<header
-	class="flex items-center gap-2 border-b bg-background p-4 phone:sticky phone:top-0 phone:z-40"
->
+<header class="flex items-center gap-2 border-b bg-background p-4">
 	<Button
 		variant="ghost"
 		size="icon-sm"
