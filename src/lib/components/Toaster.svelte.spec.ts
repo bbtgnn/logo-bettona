@@ -1,9 +1,10 @@
+import { flushSync } from 'svelte';
 import { page } from 'vitest/browser';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Toaster from './Toaster.svelte';
 import { registerUndoable, suspendHistoryWhile } from '$lib/state/history.svelte';
-import { showToast, toasts } from '$lib/state/toasts.svelte';
+import { showToast, TOAST_DURATION_MS, toasts } from '$lib/state/toasts.svelte';
 import { deleteWithUndo } from '$lib/state/undo-toast';
 
 describe('Toaster', () => {
@@ -99,6 +100,54 @@ describe('Toaster', () => {
 			await expect.element(notice.getByTestId('toast-action')).toBeVisible();
 		} finally {
 			release();
+		}
+	});
+
+	it('a notice stays while the pointer or the focus is on it', async () => {
+		vi.useFakeTimers();
+		try {
+			render(Toaster);
+			const wait = (ms: number) => {
+				vi.advanceTimersByTime(ms);
+				flushSync();
+			};
+			const notice = () => document.querySelector<HTMLElement>('[data-testid="toast"]');
+			const point = (type: string) =>
+				notice()!.parentElement!.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }));
+			const ways: [string, () => void, () => void][] = [
+				['pointer', () => point('pointerenter'), () => point('pointerleave')],
+				[
+					'focus',
+					() => notice()!.querySelector('button')!.focus(),
+					() => (document.activeElement as HTMLElement).blur()
+				]
+			];
+			for (const [way, arrive, leave] of ways) {
+				showToast({ message: 'x' });
+				flushSync();
+				wait(TOAST_DURATION_MS - 1);
+				arrive();
+				wait(60_000);
+				expect(notice(), way).not.toBeNull();
+				leave();
+				wait(TOAST_DURATION_MS - 1);
+				expect(notice(), way).not.toBeNull();
+				wait(1);
+				expect(notice(), way).toBeNull();
+			}
+			// The pointer goes away, the focus is still there.
+			showToast({ message: 'x' });
+			flushSync();
+			ways[0][1]();
+			ways[1][1]();
+			ways[0][2]();
+			wait(60_000);
+			expect(notice()).not.toBeNull();
+			ways[1][2]();
+			wait(TOAST_DURATION_MS);
+			expect(notice()).toBeNull();
+		} finally {
+			vi.useRealTimers();
 		}
 	});
 });

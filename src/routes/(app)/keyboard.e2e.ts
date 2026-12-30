@@ -278,7 +278,8 @@ test.describe('the focus goes', () => {
 	/** Chooses an item of the menu of a ring from the keyboard. */
 	const fromMenu = async (page: Page, ring: number, item: string) => {
 		await press(page.getByTestId(`ring-menu-${ring}`));
-		await page.getByTestId(`ring-${item}-${ring}`).focus();
+		// The menu gives the focus to its first item a moment after it opens.
+		await put(page.getByTestId(`ring-${item}-${ring}`));
 		await page.keyboard.press('Enter');
 	};
 	const panelButton = (page: Page) => page.getByTestId('panel-toggle');

@@ -3,23 +3,35 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { focusSoon } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
-	import { dismissToast, toasts } from '$lib/state/toasts.svelte';
+	import { dismissToast, holdToasts, releaseToasts, toasts } from '$lib/state/toasts.svelte';
 
 	let box = $state<HTMLElement>();
 	/** What had the focus before it came into a notice. */
 	let before: Element | null = null;
+	let pointed = false;
+
+	// A notice that goes away under the pointer may take the end of the pointing with it.
+	$effect(() => {
+		if (toasts.items.length === 0) pointed = false;
+	});
+
+	function release() {
+		if (!pointed && !box?.contains(document.activeElement)) releaseToasts();
+	}
 
 	function onfocusin(e: FocusEvent) {
 		const from = e.relatedTarget as Element | null;
 		if (!from || !box?.contains(from)) before = from;
+		holdToasts();
 	}
 
 	/** Runs a button of a notice, which goes away with it. */
-	function press(id: number, run?: () => void) {
+	async function press(id: number, run?: () => void) {
 		const inUse = box?.contains(document.activeElement);
 		run?.();
 		dismissToast(id);
-		if (inUse) focusSoon(() => before);
+		if (inUse) await focusSoon(() => before);
+		release();
 	}
 </script>
 
@@ -28,6 +40,16 @@
 <div
 	bind:this={box}
 	{onfocusin}
+	onfocusout={release}
+	onpointerenter={() => {
+		pointed = true;
+		holdToasts();
+	}}
+	onpointerleave={() => {
+		pointed = false;
+		release();
+	}}
+	role="group"
 	aria-live="polite"
 	class="pointer-events-none fixed top-[calc(4.5rem+var(--strip,0px))] right-0 left-(--panel-room) z-60 flex flex-col items-center gap-2 px-4"
 >
