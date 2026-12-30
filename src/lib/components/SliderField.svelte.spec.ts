@@ -46,6 +46,40 @@ describe('SliderField', () => {
 		expect(onchange).toHaveBeenCalledExactlyOnceWith(0.3);
 	});
 
+	it('an arrow reports at each press, without leaving the field', async () => {
+		const onchange = vi.fn();
+		const { rerender } = await render(SliderField, props(onchange));
+		(input().element() as HTMLElement).focus();
+		await userEvent.keyboard('{ArrowUp}');
+		expect(onchange).toHaveBeenLastCalledWith(6);
+		await rerender(props(onchange, 6));
+		await userEvent.keyboard('{ArrowUp}');
+		expect(onchange).toHaveBeenLastCalledWith(7);
+		await rerender(props(onchange, 7));
+		await expect.element(input()).toHaveValue(7);
+		await userEvent.tab();
+		expect(onchange).toHaveBeenCalledTimes(2);
+	});
+
+	it('an arrow past the limit shows the value that was kept', async () => {
+		const onchange = vi.fn(); // the mark keeps 1 copy when asked for 0
+		render(SliderField, props(onchange, 1));
+		(input().element() as HTMLElement).focus();
+		await userEvent.keyboard('{ArrowDown}');
+		expect(onchange).toHaveBeenCalledExactlyOnceWith(0);
+		await expect.element(input()).toHaveValue(1);
+		await userEvent.keyboard('{ArrowUp}');
+		expect(onchange).toHaveBeenLastCalledWith(2);
+	});
+
+	it('an arrow after some typing reports the two together', async () => {
+		const onchange = vi.fn();
+		render(SliderField, props(onchange));
+		await userEvent.fill(input(), '12');
+		await userEvent.keyboard('{ArrowUp}');
+		expect(onchange).toHaveBeenCalledExactlyOnceWith(13);
+	});
+
 	it('leaving the field reports what was typed', async () => {
 		const onchange = vi.fn();
 		render(SliderField, props(onchange));

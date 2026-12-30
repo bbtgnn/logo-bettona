@@ -121,6 +121,23 @@ test('one drag on the height slider is one undo step', async ({ page }) => {
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
 });
 
+test('the arrows of a number field change the mark at once, in one undo step', async ({ page }) => {
+	await seed(page);
+	const copies = page.getByTestId('mark-copies-input');
+	const stored = () =>
+		page.evaluate(() => JSON.parse(localStorage.getItem('composition')!).data.copies);
+	await expect(copies).toHaveValue('8');
+	await copies.focus();
+	for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
+	await expect(copies).toBeFocused();
+	await expect.poll(stored).toBe(13);
+
+	await page.getByTestId('history-undo').click();
+	await expect(copies).toHaveValue('8');
+	await expect.poll(stored).toBe(8);
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+});
+
 test('playing adds no undo steps', async ({ page }) => {
 	await seed(page);
 	await page.getByTestId('nav-animate').click();
