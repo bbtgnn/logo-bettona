@@ -330,6 +330,7 @@
 	"mark_spacing": "Spaziatura",
 	"mark_inherits": "eredita",
 	"mark_exception": "eccezione",
+	"mark_exceptions_of": "Fanno eccezione: {rings}",
 	"mark_reset": "Torna al valore del Marchio",
 	"colors_scheme": "Schema",
 	"colors_reapply": "Riapplica schema",

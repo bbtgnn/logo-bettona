@@ -1,10 +1,10 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import MarkSection from './MarkSection.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
-import { userEvent } from 'vitest/browser';
-import { composition } from '$lib/state/composition';
+import { composition, isRingExpanded, setRingCopiesOverride } from '$lib/state/composition';
+import { selection } from '$lib/state/selection.svelte';
 import { project, ring } from '$lib/state/fixtures/curve-project';
 
 describe('MarkSection', () => {
@@ -67,5 +67,38 @@ describe('MarkSection', () => {
 			ringIncrement: 0,
 			ringHeight: 1
 		});
+	});
+
+	it('says how many rings make an exception to a value, and opens them', async () => {
+		switchLocale('en');
+		project([ring('a', 'builtin-9'), { ...ring('b', 'builtin-9'), name: 'Corona' }]);
+		render(MarkSection);
+		const exceptions = (value: string) => page.getByTestId(`mark-exceptions-${value}`);
+		expect(page.getByTestId(/^mark-exceptions-/).elements()).toHaveLength(0);
+
+		setRingCopiesOverride(0, 6);
+		setRingCopiesOverride(1, 12);
+		await expect.element(exceptions('copies')).toHaveTextContent('Exceptions: 2');
+		await expect
+			.element(exceptions('copies'))
+			.toHaveAttribute('title', 'Exceptions: Ring 1, Corona');
+		await expect
+			.element(page.getByRole('button', { name: 'Copies · Exceptions: 2' }))
+			.toBeInTheDocument();
+		expect(page.getByTestId(/^mark-exceptions-/).elements()).toHaveLength(1);
+
+		await exceptions('copies').click();
+		expect(selection.selectedId).toBe('a');
+		expect([isRingExpanded('a'), isRingExpanded('b')]).toEqual([true, true]);
+	});
+
+	it('says that the first ring of the Bettona mark has its own height', async () => {
+		switchLocale('en');
+		render(MarkSection);
+		await page.getByTestId('mark-load-bettona').click();
+		await expect
+			.element(page.getByTestId('mark-exceptions-height'))
+			.toHaveAttribute('title', 'Exceptions: Ring 1');
+		expect(page.getByTestId(/^mark-exceptions-/).elements()).toHaveLength(1);
 	});
 });

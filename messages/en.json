@@ -330,6 +330,7 @@
 	"mark_spacing": "Spacing",
 	"mark_inherits": "inherits",
 	"mark_exception": "exception",
+	"mark_exceptions_of": "Exceptions: {rings}",
 	"mark_reset": "Back to the mark's value",
 	"colors_scheme": "Scheme",
 	"colors_reapply": "Reapply scheme",

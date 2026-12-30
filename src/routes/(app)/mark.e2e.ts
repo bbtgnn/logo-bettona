@@ -138,6 +138,25 @@ const ringsSection = (page: Page) => page.getByRole('button', { name: /^Anelli \
 /** The name field of Anello 1: seen only when its card, and the section, are open. */
 const firstCard = (page: Page) => page.getByTestId('ring-name-0');
 
+test('from an exception of the mark to the ring that makes it', async ({ page }) => {
+	await open(page, juneV3);
+	await ringsSection(page).click();
+	await expect(page.getByTestId('ring-row-0')).toBeHidden();
+
+	const exceptions = page.getByTestId('mark-exceptions-height');
+	await expect(exceptions).toHaveText('Eccezioni: 1');
+	await exceptions.click();
+	await expect(firstCard(page)).toBeInViewport();
+	await expect(page.getByTestId('ring-row-0')).toHaveAttribute('aria-current', 'true');
+
+	// Again, with everything open already but the card out of view.
+	await exceptions.scrollIntoViewIfNeeded();
+	await page.getByTestId('colors-reapply').scrollIntoViewIfNeeded();
+	await expect(firstCard(page)).not.toBeInViewport();
+	await exceptions.evaluate((button: HTMLElement) => button.click());
+	await expect(firstCard(page)).toBeInViewport();
+});
+
 test('a click on a ring of the mark opens its card, even with the Rings section closed', async ({
 	page
 }) => {
