@@ -232,6 +232,12 @@ export function extractSvgParts(svg: string): { inner: string; viewBox: string }
 	return { inner, viewBox };
 }
 
+/**
+ * Opaque to the eye, but under 1: a browser then paints a wedge apart and cuts it once. At 1 it
+ * cuts each shape on its own, and along the edge a dark ring shows through the light one over it.
+ */
+const WHOLE = 0.9999;
+
 export function generateKaleidoscopeSVG(
 	tileSvg: string,
 	params: KaleidoscopeParams,
@@ -274,7 +280,7 @@ export function generateKaleidoscopeSVG(
 		const mirror = sector.mirror ? '<g transform="scale(-1,1)">' : '<g>';
 		sectorsSvg +=
 			`<g transform="translate(${f(cx)},${f(cy)}) rotate(${f(radToDeg(sector.rotationRad))})">` +
-			`<g clip-path="url(#kaleido-wedge)">` +
+			`<g clip-path="url(#kaleido-wedge)" opacity="${WHOLE}">` +
 			mirror +
 			`<g transform="translate(${f(innerBox.offsetPx)},0) rotate(${f(innerBox.tileRotationDeg)}) scale(${f(innerBox.scale)})">` +
 			carpet +
