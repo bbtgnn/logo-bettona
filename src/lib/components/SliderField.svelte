@@ -49,8 +49,8 @@
 		if (draft === null && field.value !== shown) field.value = shown;
 	}
 
-	/** Typing says how it changes the text; the arrows of the field, by key or click, do not. */
-	const isTyping = (e: Event) => /^(insert|delete)/.test((e as InputEvent).inputType ?? '');
+	/** Typing, and taking it back, say how they change the text; the arrows of the field do not. */
+	const isTyping = (e: Event) => /^(insert|delete|history)/.test((e as InputEvent).inputType ?? '');
 
 	function oninput(e: Event & { currentTarget: HTMLInputElement }) {
 		if (draft === null) report = onchange;

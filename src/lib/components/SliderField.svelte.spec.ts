@@ -80,6 +80,19 @@ describe('SliderField', () => {
 		expect(onchange).toHaveBeenCalledExactlyOnceWith(13);
 	});
 
+	it('taking back some typing is typing too: it waits for Enter', async () => {
+		const onchange = vi.fn();
+		render(SliderField, props(onchange, 8));
+		await userEvent.fill(input(), '812');
+		// What Cmd/Ctrl+Z does in the field, without the shortcut of each system.
+		const field = input().element() as HTMLInputElement;
+		field.value = '82';
+		field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'historyUndo' }));
+		expect(onchange).not.toHaveBeenCalled();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(input()).toHaveValue(8);
+	});
+
 	it('leaving the field reports what was typed', async () => {
 		const onchange = vi.fn();
 		render(SliderField, props(onchange));
