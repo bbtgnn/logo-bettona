@@ -24,7 +24,8 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { applyCurveToRing, editLibraryCurve, useCurveInNewRing } from '$lib/state/curve-actions';
-	import { ringsUsingCurve } from '$lib/state/curve-links';
+	import { ringsByUse } from '$lib/state/curve-links';
+	import { ringsShownAtArrival } from '$lib/state/mark-scene';
 	import { ringNames } from '$lib/state/ring-label';
 	import { chooseCurve, chosenCurve } from '$lib/state/selection.svelte';
 	import { phone } from '$lib/state/screen.svelte';
@@ -46,16 +47,21 @@
 	// Resolve the selected curve live, falling back to the first builtin.
 	const selected = $derived(chosenCurve(pathLibrary.entries) ?? builtins[0] ?? null);
 
-	const users = $derived(selected ? ringsUsingCurve(selected.id) : []);
+	const uses = $derived(selected ? ringsByUse(selected.id) : { shape: [], arrival: [] });
+	const unused = $derived(uses.shape.length + uses.arrival.length === 0);
+	const arrived = $derived(selected ? ringsShownAtArrival(selected.id) : []);
 
-	/** "Petali · curva personalizzata · usata da: Anello 2, Onde". */
-	function curveHeader(entry: PathLibraryEntry, indexes: number[]): string {
-		const kind = entry.builtin ? m.tracciati_kind_base() : m.tracciati_kind_custom();
-		const use =
-			indexes.length > 0
-				? m.tracciati_used_by({ rings: ringNames(composition.rings, indexes) })
-				: m.tracciati_unused();
-		return [curveName(entry), kind, use].join(' · ');
+	/** "Petali · curva personalizzata · usata da: Anello 2, Onde · forma di arrivo di: Anello 1". */
+	function curveHeader(entry: PathLibraryEntry): string {
+		const parts = [
+			curveName(entry),
+			entry.builtin ? m.tracciati_kind_base() : m.tracciati_kind_custom()
+		];
+		const names = (indexes: number[]) => ({ rings: ringNames(composition.rings, indexes) });
+		if (uses.shape.length > 0) parts.push(m.tracciati_used_by(names(uses.shape)));
+		if (uses.arrival.length > 0) parts.push(m.tracciati_arrival_of(names(uses.arrival)));
+		if (unused) parts.push(m.tracciati_unused());
+		return parts.join(' · ');
 	}
 
 	let preview = $state<HTMLElement>();
@@ -243,7 +249,7 @@
 					data-testid="tracciati-preview"
 				>
 					<p class="text-sm" data-testid="tracciati-curve-header">
-						{curveHeader(selected, users)}
+						{curveHeader(selected)}
 					</p>
 					<div class="flex max-w-full flex-wrap items-start justify-center gap-6">
 						<section class="flex max-w-full flex-col gap-2" data-testid="tracciati-editor">
@@ -290,8 +296,12 @@
 								</div>
 							{:else}
 								<MarkPreview curveId={selected.id} size={360} />
-								{#if users.length === 0}
+								{#if unused}
 									<p class="text-xs text-muted-foreground">{m.tracciati_candidate_hint()}</p>
+								{:else if arrived.length > 0}
+									<p class="text-xs text-muted-foreground" data-testid="tracciati-arrival-shown">
+										{m.tracciati_arrival_shown({ rings: ringNames(composition.rings, arrived) })}
+									</p>
 								{/if}
 							{/if}
 						</section>

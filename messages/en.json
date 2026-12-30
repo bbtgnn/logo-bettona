@@ -256,6 +256,8 @@
 	"tracciati_kind_base": "base curve",
 	"tracciati_kind_custom": "custom curve",
 	"tracciati_used_by": "used by: {rings}",
+	"tracciati_arrival_of": "arrival shape of: {rings}",
+	"tracciati_arrival_shown": "With the arrival shape: {rings}",
 	"tracciati_unused": "not used in the mark",
 	"tracciati_editor_title": "Curve editor",
 	"tracciati_in_mark": "In the mark",

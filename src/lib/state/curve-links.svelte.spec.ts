@@ -17,6 +17,7 @@ import {
 	editRingCurve,
 	findCurve,
 	arrivalWouldDrop,
+	ringsByUse,
 	ringsUsingCurve,
 	setRingCurve
 } from './curve-links';
@@ -319,6 +320,16 @@ describe('uses of a curve', () => {
 	it('a curve no ring uses is used by none', () => {
 		project([ring('a', 'u1')], [curve('u1', 'Petali', PETAL)]);
 		expect(ringsUsingCurve('builtin-0')).toEqual([]);
+	});
+
+	it('tells the rings that start from a curve from those that arrive at it', () => {
+		project(
+			[ring('a', 'u1'), ring('b', 'u2', 'u1'), ring('c', 'u1', 'u1')],
+			[curve('u1', 'Petali', PETAL), curve('u2', 'Larga', WIDE)]
+		);
+		expect(ringsByUse('u1')).toEqual({ shape: [0, 2], arrival: [1, 2] });
+		expect(ringsByUse('u2')).toEqual({ shape: [1], arrival: [] });
+		expect(ringsByUse('builtin-0')).toEqual({ shape: [], arrival: [] });
 	});
 
 	it('an arrival that does not fit the new curve would drop', () => {

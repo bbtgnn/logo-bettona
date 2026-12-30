@@ -66,6 +66,30 @@ describe('Tracciati v2 page', () => {
 		await expect.element(page.getByTestId('apply-confirm')).toBeInTheDocument();
 	});
 
+	it('says who starts from the curve and who arrives at it, and draws the arrival', async () => {
+		project([ring('a', 'builtin-3', 'builtin-0'), ring('b', 'builtin-5')]);
+		render(PathsPage);
+		const header = page.getByTestId('tracciati-curve-header');
+		const arrival = page.getByTestId('tracciati-arrival-shown');
+		await page.getByTestId('base-curve-builtin-0').click();
+		await expect
+			.element(header)
+			.toHaveTextContent('Curve 1 · base curve · arrival shape of: Ring 1');
+		await expect.element(arrival).toHaveTextContent('With the arrival shape: Ring 1');
+
+		composition.rings = [composition.rings[0], ring('b', 'builtin-0', 'builtin-0')];
+		await expect
+			.element(header)
+			.toHaveTextContent(
+				'Curve 1 · base curve · used by: Ring 2 · arrival shape of: Ring 1, Ring 2'
+			);
+		await expect.element(arrival).toHaveTextContent('With the arrival shape: Ring 1');
+
+		await page.getByTestId('base-curve-builtin-3').click();
+		await expect.element(header).toHaveTextContent('Curve 4 · base curve · used by: Ring 1');
+		await expect.element(arrival).not.toBeInTheDocument();
+	});
+
 	it('on an empty mark, the first curve makes Ring 1 at once', async () => {
 		project([]);
 		render(PathsPage);
@@ -179,7 +203,7 @@ describe('Tracciati v2 page', () => {
 			await page.getByTestId('custom-name-u1').click();
 			await expect
 				.element(header())
-				.toHaveTextContent('Petali · custom curve · used by: Ring 2, Onde');
+				.toHaveTextContent('Petali · custom curve · used by: Ring 2 · arrival shape of: Onde');
 		});
 
 		it('says when no ring uses the curve', async () => {
