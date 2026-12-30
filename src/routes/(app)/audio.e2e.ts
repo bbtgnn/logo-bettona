@@ -178,6 +178,42 @@ test('when the song ends everything stops, unless it repeats', async ({ page }) 
 	await expect.poll(async () => (await song(page)).time).not.toBe(time);
 });
 
+test('a song is loaded, searched and removed from the keyboard', async ({ page }) => {
+	await open(page);
+	await source(page, 'file').click();
+	const zone = page.getByRole('button', { name: /^Trascina qui un file audio/ });
+	page.on('filechooser', () => {}); // or the second one would be the system's own
+	await page.keyboard.press('Tab');
+	await expect(zone).toBeFocused();
+	const chooser = page.waitForEvent('filechooser');
+	await page.keyboard.press('Enter');
+	const song = { name: 'brano.wav', mimeType: 'audio/wav', buffer: Buffer.from(wavBytes(30)) };
+	await (await chooser).setFiles(song);
+	const replace = page.getByRole('button', { name: 'Sostituisci' });
+	await expect(replace).toBeFocused();
+
+	const again = page.waitForEvent('filechooser');
+	await page.keyboard.press('Enter');
+	await (await again).setFiles({ ...song, name: 'altro.wav' });
+	await expect(page.getByTestId('audio-song')).toContainText('altro.wav');
+	await expect(replace).toBeFocused();
+
+	await page.getByTestId('audio-advanced-toggle').click();
+	const position = page.getByRole('slider', { name: 'Posizione nella canzone' });
+	await expect(position).toHaveAttribute('aria-valuetext', '0:00');
+	await position.focus();
+	await page.keyboard.press('Shift+ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	await expect(position).toHaveAttribute('aria-valuetext', '0:12');
+	await page.keyboard.press('Home');
+	await expect(position).toHaveAttribute('aria-valuetext', '0:00');
+
+	await page.getByRole('button', { name: 'Rimuovi', exact: true }).focus();
+	await page.keyboard.press('Enter');
+	await expect(zone).toBeFocused();
+});
+
 test('a refused microphone says so', async ({ page }) => {
 	await open(page);
 	await source(page, 'mic').click();

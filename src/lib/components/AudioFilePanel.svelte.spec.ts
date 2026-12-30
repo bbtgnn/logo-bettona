@@ -192,6 +192,46 @@ describe('AudioFilePanel', () => {
 		expect(animApi.audioSource.setLoopRegion).toHaveBeenCalledWith(true);
 	});
 
+	it('the drop zone is a button that opens the file chooser, and takes a file dropped on it', async () => {
+		const opened = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+		render(AudioFilePanel);
+		const zone = page.getByRole('button', { name: /drop audio file/i });
+		(zone.element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+		expect(opened).toHaveBeenCalledOnce();
+		opened.mockRestore();
+
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(['x'], 'brano.mp3', { type: 'audio/mpeg' }));
+		zone
+			.element()
+			.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+		expect(animApi.loadAudioFile.mock.calls[0][0].name).toBe('brano.mp3');
+	});
+
+	it('the waveform is a slider of the position in the song', async () => {
+		songLoaded('brano.mp3', 151, { start: 2, end: 90 });
+		animApi.audioSource.getCurrentTime.mockReturnValue(12.6);
+		render(AudioFilePanel);
+		const position = page.getByRole('slider', { name: 'Position in the song' });
+		await expect.element(position).toHaveAttribute('aria-valuetext', '0:12');
+		await expect.element(position).toHaveAttribute('aria-valuenow', '12');
+		await expect.element(position).toHaveAttribute('aria-valuemin', '2');
+		await expect.element(position).toHaveAttribute('aria-valuemax', '90');
+		(position.element() as HTMLElement).focus();
+		for (const [keys, time] of [
+			['{ArrowRight}', 13.6],
+			['{ArrowLeft}', 11.6],
+			['{ArrowUp}', 13.6],
+			['{Shift>}{ArrowRight}{/Shift}', 22.6],
+			['{Home}', 2],
+			['{End}', 90]
+		] as const) {
+			await userEvent.keyboard(keys);
+			expect(animApi.audioSource.seek, keys).toHaveBeenLastCalledWith(time);
+		}
+	});
+
 	// ── canvas pointer interaction ─────────────────────────────────────────────
 	function pd(node: Element, clientX: number, pointerId: number) {
 		node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId, clientX }));

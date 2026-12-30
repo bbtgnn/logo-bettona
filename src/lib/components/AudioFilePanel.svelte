@@ -3,9 +3,11 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { animationState, audioSource, clearAudioFile, loadAudioFile } from '$lib/state/animation';
 	import { m } from '$lib/paraglide/messages';
+	import { arrowOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
 	import { formatMinutes } from '$lib/animation/timeline-geometry';
 	import PanelDisclosure from './PanelDisclosure.svelte';
+	import { focusSoon } from './return-focus';
 
 	// Shown only while File is the source: ready means that a song is loaded.
 	const hasSong = $derived(animationState.audioReady);
@@ -16,11 +18,15 @@
 	let duration = $state(audioSource.getDuration());
 	let region = $state.raw(audioSource.getRegion());
 	let isLooping = $state(audioSource.isLoopRegion());
+	/** Where the song is, in whole seconds: what a screen reader says. */
+	let position = $state(Math.floor(audioSource.getCurrentTime()));
 
 	// Closed until asked, unless it holds the reason why only a part of the song is heard.
 	let advancedOpen = $state(isPartial(audioSource.getRegion(), audioSource.getDuration()));
 
 	let fileInputEl: HTMLInputElement | undefined = $state();
+	let zone = $state<HTMLElement>();
+	let replaceButton = $state<HTMLElement | null>(null);
 	let isLoading = $state(false);
 	let isDragOver = $state(false);
 	let loadFailed = $state(false);
@@ -35,6 +41,7 @@
 		let raf = requestAnimationFrame(function loop() {
 			duration = audioSource.getDuration();
 			isLooping = audioSource.isLoopRegion();
+			position = Math.floor(audioSource.getCurrentTime());
 			const next = audioSource.getRegion();
 			if (next.start !== region.start || next.end !== region.end) region = next;
 			drawCanvas();
@@ -148,6 +155,18 @@
 		dragMode = null;
 	}
 
+	/** The arrows go on by a second, or by ten with Shift; Home and End to the ends of the region. */
+	function onSeekKey(e: KeyboardEvent) {
+		const arrow = arrowOf(e);
+		const { start, end } = audioSource.getRegion();
+		if (arrow)
+			audioSource.seek(audioSource.getCurrentTime() + (arrow.dx || arrow.dy) * arrow.times);
+		else if (e.key === 'Home') audioSource.seek(start);
+		else if (e.key === 'End') audioSource.seek(end);
+		else return;
+		e.preventDefault(); // the panel does not scroll
+	}
+
 	// ── region fields ────────────────────────────────────────────────────────
 	const seconds = (value: number) => Math.round(value * 10) / 10;
 
@@ -175,6 +194,9 @@
 	// ── file load ────────────────────────────────────────────────────────────
 	async function handleFileSelected(file: File) {
 		const load = ++latestLoad;
+		// Both go away or off while the song loads.
+		const had = document.activeElement;
+		const fromHere = had !== null && (had === zone || had === replaceButton);
 		isLoading = true;
 		loadFailed = false;
 		let failed = false;
@@ -186,6 +208,13 @@
 		if (load !== latestLoad) return; // another file was chosen meanwhile
 		isLoading = false;
 		loadFailed = failed;
+		const now = document.activeElement;
+		if (fromHere && (now === had || now === document.body)) {
+			focusSoon(
+				() => replaceButton,
+				() => zone
+			);
+		}
 	}
 
 	function handleFileInputChange(e: Event) {
@@ -206,6 +235,7 @@
 	function handleRemove() {
 		loadFailed = false;
 		clearAudioFile();
+		focusSoon(() => zone);
 	}
 </script>
 
@@ -216,8 +246,10 @@
 				{m.animate_audio_choose_again({ name: animationState.audioFileName })}
 			</p>
 		{/if}
-		<label
-			for="audio-file-input"
+		<button
+			bind:this={zone}
+			type="button"
+			onclick={() => fileInputEl?.click()}
 			class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded border-2 border-dashed px-3 py-4 text-xs transition-colors {isDragOver
 				? 'border-primary bg-primary/5'
 				: 'border-border hover:border-muted-foreground'}"
@@ -231,7 +263,7 @@
 			<span class="text-muted-foreground">
 				{isLoading ? m.animate_audio_loading() : m.animate_audio_drop()}
 			</span>
-		</label>
+		</button>
 	{:else}
 		<div class="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5">
 			<p class="flex min-w-0 flex-1 text-xs" data-testid="audio-song">
@@ -244,6 +276,7 @@
 			</p>
 			<div class="flex shrink-0 gap-1">
 				<Button
+					bind:ref={replaceButton}
 					variant="ghost"
 					class="h-6 px-2 text-[11px]"
 					disabled={isLoading}
@@ -272,6 +305,14 @@
 		>
 			<canvas
 				bind:this={canvasEl}
+				role="slider"
+				tabindex="0"
+				aria-label={m.animate_audio_position()}
+				aria-valuemin={Math.floor(region.start)}
+				aria-valuemax={Math.floor(region.end)}
+				aria-valuenow={position}
+				aria-valuetext={formatMinutes(position)}
+				onkeydown={onSeekKey}
 				class="h-16 w-full cursor-crosshair rounded border border-border bg-muted/30"
 				use:draggable={{ onStart: onDragStart, onMove: onDragMove, onEnd: onDragEnd }}
 			></canvas>

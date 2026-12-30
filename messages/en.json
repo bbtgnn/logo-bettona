@@ -101,6 +101,7 @@
 	"animate_audio_loop": "Repeat",
 	"animate_audio_region_start": "Start (s)",
 	"animate_audio_region_length": "Length (s)",
+	"animate_audio_position": "Position in the song",
 	"timeline_toggle": "Show/hide timeline",
 	"timeline_title": "Timeline",
 	"timeline_stop": "Stop",
