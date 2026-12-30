@@ -147,6 +147,8 @@
 	   `html` makes them win over the plugin's own, which come later in this layer. */
 	html [type='checkbox'],
 	html [type='radio'],
+	html [type='text'],
+	html [type='number'],
 	html select {
 		border-color: var(--input);
 		&:focus {

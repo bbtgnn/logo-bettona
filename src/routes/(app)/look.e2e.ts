@@ -156,6 +156,22 @@ test('no control has the blue of the browser', async ({ page }) => {
 	expect(await hues(page, '[type=radio]')).toEqual([]);
 });
 
+test('no field takes the blue of the browser when it is used', async ({ page }) => {
+	await openBettona(page);
+	for (const section of ['editor', 'composition', 'animate'] as const) {
+		await openSection(page, section);
+		const typed = 'input:not([type=range], [type=file], [type=color])';
+		const fields = page.locator(`${typed}, select`).locator('visible=true');
+		const count = await fields.count();
+		expect(count, section).toBeGreaterThan(1);
+		for (let i = 0; i < count; i++) {
+			await fields.nth(i).focus();
+			await page.waitForTimeout(200); // the colours of a field change in 150 ms
+			expect(await hues(page, ':focus'), `${section}, field ${i}`).toEqual([]);
+		}
+	}
+});
+
 test('the edge of a control can be seen', async ({ page }) => {
 	await openBettona(page);
 	const outlined =
