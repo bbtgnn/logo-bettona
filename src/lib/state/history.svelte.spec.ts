@@ -78,6 +78,66 @@ describe('history', () => {
 		expect(h.history.canUndo).toBe(false);
 	});
 
+	describe('an arrow key', () => {
+		const key = (type: 'keydown' | 'keyup', init: KeyboardEventInit = {}) =>
+			window.dispatchEvent(new KeyboardEvent(type, { key: 'ArrowRight', ...init }));
+
+		it('a held arrow is one step', async () => {
+			const h = await freshHistory();
+			const { state } = fakeStore(h, 'a', { v: 0 });
+			key('keydown');
+			state.v = 1;
+			flushSync();
+			// The first repeat comes later than the quiet period.
+			vi.advanceTimersByTime(500);
+			for (let v = 2; v < 5; v++) {
+				key('keydown', { repeat: true });
+				state.v = v;
+				flushSync();
+				vi.advanceTimersByTime(30);
+			}
+			key('keyup');
+			expect(h.history.canUndo).toBe(false);
+			vi.advanceTimersByTime(h.HISTORY_SETTLE_MS);
+			expect(h.history.canUndo).toBe(true);
+			h.history.undo();
+			expect(state.v).toBe(0);
+			expect(h.history.canUndo).toBe(false);
+		});
+
+		it('quick presses are one step: letting go only starts the quiet period again', async () => {
+			const h = await freshHistory();
+			const { state } = fakeStore(h, 'a', { v: 0 });
+			for (let v = 1; v < 4; v++) {
+				key('keydown');
+				state.v = v;
+				flushSync();
+				vi.advanceTimersByTime(300);
+				key('keyup');
+				vi.advanceTimersByTime(300);
+			}
+			settle(h);
+			h.history.undo();
+			expect(state.v).toBe(0);
+			expect(h.history.canUndo).toBe(false);
+		});
+
+		it('is let go when the window loses the focus, or with Cmd, which hides its release', async () => {
+			const h = await freshHistory();
+			const { state } = fakeStore(h, 'a', { v: 0 });
+			key('keydown');
+			state.v = 1;
+			flushSync();
+			window.dispatchEvent(new Event('blur'));
+			expect(h.history.canUndo).toBe(true);
+			key('keydown', { metaKey: true });
+			state.v = 2;
+			settle(h);
+			h.history.undo();
+			expect(state.v).toBe(1);
+		});
+	});
+
 	it('undoes changes made together to several stores as one step', async () => {
 		const h = await freshHistory();
 		const a = fakeStore(h, 'a', { v: 0 });

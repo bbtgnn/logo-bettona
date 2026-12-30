@@ -5,7 +5,8 @@ import { applyChange } from './history-merge';
  * The session's undo history (never saved between visits). Each registered store is
  * compared, through its JSON snapshot, with a baseline: whatever differs joins the
  * pending step, which closes once changes stop for `HISTORY_SETTLE_MS` or when the
- * pointer is released (so a drag is one step however long it lasts). A step holds the
+ * pointer is released (so a drag is one step however long it lasts). An arrow key held
+ * down keeps it open too; letting go starts the quiet period again. A step holds the
  * "before" / "after" snapshots of every store it changed; undo and redo apply only the
  * difference between the two to each store's current value (see history-merge.ts), so
  * what is not in the step (another tab's write, edits made during playback) stays.
@@ -45,6 +46,7 @@ let pending: Omit<Step, 'id'> | null = null;
 let lastStepId = 0;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let pointerDown = false;
+let arrowDown = false;
 // How many `withoutHistory` are running, one inside the other.
 let appChanges = 0;
 
@@ -93,9 +95,14 @@ function recordChange(entry: Entry, snapshot: string): void {
 	pending.before[entry.handle.key] ??= entry.base;
 	pending.after[entry.handle.key] = snapshot;
 	entry.base = snapshot;
+	settle();
+}
+
+/** Closes the pending step after the quiet period, unless a gesture is still going on. */
+function settle(): void {
 	clearTimeout(settleTimer);
 	settleTimer = setTimeout(() => {
-		if (!pointerDown) commit();
+		if (!pointerDown && !arrowDown) commit();
 	}, HISTORY_SETTLE_MS);
 }
 
@@ -262,11 +269,32 @@ if (typeof window !== 'undefined') {
 	// A release can get lost (the window loses focus, a context menu opens): without these
 	// the gesture would never end and later edits would pile up in its step.
 	// Not in the capture phase, which would also see every element's own blur.
-	window.addEventListener('blur', release);
+	window.addEventListener('blur', () => {
+		arrowDown = false;
+		release();
+	});
 	window.addEventListener(
 		'pointermove',
 		(event) => {
 			if (pointerDown && event.buttons === 0) release();
+		},
+		{ capture: true }
+	);
+	window.addEventListener(
+		'keydown',
+		(event) => {
+			// With Cmd held, macOS never says that the arrow was let go.
+			if (event.key.startsWith('Arrow') && !event.metaKey) arrowDown = true;
+		},
+		{ capture: true }
+	);
+	// Any key: a repeat of the arrow still held says so again.
+	window.addEventListener(
+		'keyup',
+		() => {
+			if (!arrowDown) return;
+			arrowDown = false;
+			settle();
 		},
 		{ capture: true }
 	);
