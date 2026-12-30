@@ -15,7 +15,7 @@ import { resolve } from '$app/paths';
 import { drawableRing } from '$lib/state/curve-links';
 import { LINE, PETAL, curve, ring } from '$lib/state/fixtures/curve-project';
 import { deleteCurveWithUndo } from '$lib/state/curve-actions';
-import { toasts } from '$lib/state/toasts.svelte';
+import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 import { newRingId } from '$lib/state/ring-id';
 import { selection } from '$lib/state/selection.svelte';
 import { history } from '$lib/state/history.svelte';
@@ -377,10 +377,11 @@ describe('Tracciati v2 page', () => {
 		it('says how many paths the file had, when it takes one of several', async () => {
 			render(PathsPage);
 			const input = page.getByTestId('tracciati-import-input');
-			const notices = toasts.items.length;
+			// Notices of earlier tests would go away by themselves in the middle of this one.
+			for (const { id } of toasts.items) dismissToast(id);
 			await userEvent.upload(input, new File([SVG], 'uno.svg', { type: 'image/svg+xml' }));
 			await expect.poll(() => custom()).toHaveLength(1);
-			expect(toasts.items).toHaveLength(notices);
+			expect(toasts.items).toHaveLength(0);
 
 			const two = SVG.replace('<path', '<circle r="9"/><path');
 			await userEvent.upload(input, new File([two], 'due.svg', { type: 'image/svg+xml' }));

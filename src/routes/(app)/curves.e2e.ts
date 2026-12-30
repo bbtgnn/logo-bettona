@@ -119,7 +119,8 @@ async function dragAnchor(page: Page, canvas: Locator, shape: Shape, anchor: num
 }
 
 async function openCard(page: Page, name: string) {
-	const trigger = page.getByRole('button', { name, exact: true });
+	// The curve of the ring comes after its name.
+	const trigger = page.getByRole('button', { name: new RegExp(`^${name}\\b`) });
 	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
 }
 
