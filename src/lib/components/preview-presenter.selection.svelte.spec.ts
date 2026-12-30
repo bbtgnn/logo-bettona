@@ -131,6 +131,21 @@ describe('preview-presenter selection', () => {
 		cleanup = undefined;
 	});
 
+	it('a white ring in evidence can be told from the white page', () => {
+		composition.rings = [{ ...ring('a'), colorOverride: '#ffffff' }];
+		mount('mark');
+		const tinted = () => {
+			const { data } = canvas!.getContext('2d')!.getImageData(0, 0, canvas!.width, canvas!.height);
+			let count = 0;
+			for (let i = 0; i < data.length; i += 4) if (data[i + 2] - data[i] > 60) count++;
+			return count;
+		};
+		expect(tinted()).toBe(0);
+		selectRing('a');
+		flushSync();
+		expect(tinted()).toBeGreaterThan(500);
+	});
+
 	it('dims the other rings around the selected one in the mark view', () => {
 		mount('mark');
 		selectRing('a');

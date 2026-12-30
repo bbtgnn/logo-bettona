@@ -31,6 +31,16 @@ describe('highlightRings', () => {
 		expect(other.opacity).toBe(0.25);
 	});
 
+	it('outlines the rings that use the curve, and only those', () => {
+		const used = ringItem('r0');
+		const other = ringItem('r1');
+		highlightRings(drawn, new Set(['r0']));
+		expect(used.strokeColor?.toCSS(true)).toBe(CANVAS_COLORS.selection);
+		expect(used.strokeWidth).toBe(2);
+		expect(used.fillColor?.toCSS(true)).toBe('#000000');
+		expect(other.strokeColor).toBeNull();
+	});
+
 	it('draws the candidate dashed and unfilled', () => {
 		const candidate = ringItem(CANDIDATE_RING_ID);
 		highlightRings(drawn, new Set());
