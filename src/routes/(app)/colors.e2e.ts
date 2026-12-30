@@ -89,7 +89,7 @@ test('a ring colour exception, back to the scheme, and Undo', async ({ page }) =
 	await open(page, saved(4, june));
 	await page.waitForTimeout(300);
 	const plain = await canvas(page).screenshot();
-	await page.getByRole('button', { name: 'Anello 2', exact: true }).click();
+	await page.getByRole('button', { name: /^Anello 2\b/ }).click();
 	await expect(page.getByTestId('ring-color-1-state')).toHaveText('eredita');
 
 	await page.getByTestId('ring-color-1-input').fill('#ff0000');

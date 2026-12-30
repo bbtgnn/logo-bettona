@@ -298,6 +298,26 @@ describe('RingEditor', () => {
 			expect(composition.rings.map((r) => isRingExpanded(r.id))).toEqual([false, true, false]);
 		});
 
+		it('shows the curve beside a ring without a name, and in the notice of its deletion', async () => {
+			composition.rings = [
+				{ ...plainRing('r'), curveId: 'builtin-1' },
+				{ ...plainRing('b'), curveId: 'builtin-3' }
+			];
+			const { rerender } = await render(RingEditor, { ring: composition.rings[0], index: 0 });
+			const curve = page.getByTestId('ring-curve-name-0');
+			await expect.element(page.getByRole('button', { name: 'Ring 1 Curve 2' })).toBeVisible();
+			await expect.element(curve).toHaveTextContent('Curve 2');
+			await page.getByTestId('ring-menu-0').click();
+			await page.getByTestId('ring-delete-0').click();
+			expect(toasts.items.at(-1)!.message).toBe('Ring 1 · Curve 2 deleted');
+
+			await rerender({ ring: composition.rings[0], index: 0 });
+			await expect.element(page.getByRole('button', { name: 'Ring 1 Curve 4' })).toBeVisible();
+			await rerender({ ring: { ...composition.rings[0], name: 'Petali' }, index: 0 });
+			await expect.element(page.getByRole('button', { name: 'Petali' })).toBeVisible();
+			await expect.element(curve).not.toBeInTheDocument();
+		});
+
 		it('selects the ring when its row is clicked', async () => {
 			composition.rings = [plainRing('r')];
 			setRingExpanded('r', false);

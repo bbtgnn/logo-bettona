@@ -36,7 +36,7 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 	await page.getByTestId('nav-editor').click();
 	await expect(page.getByTestId('nav-editor')).toHaveText('Anelli');
 
-	await page.getByRole('button', { name: 'Anello 1', exact: true }).click();
+	await page.getByRole('button', { name: /^Anello 1\b/ }).click();
 	await page.getByTestId('ring-name-0').fill('Petali');
 	await expect(page.getByRole('button', { name: 'Petali', exact: true })).toBeVisible();
 

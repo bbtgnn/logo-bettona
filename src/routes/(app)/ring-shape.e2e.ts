@@ -50,7 +50,7 @@ async function seed(
 		);
 	}, entry);
 	await page.reload();
-	await page.getByRole('button', { name: 'Anello 1', exact: true }).click();
+	await page.getByRole('button', { name: /^Anello 1\b/ }).click();
 	await expect(page.getByTestId('ring-curve-info-0')).toContainText(entry.name);
 }
 

@@ -20,7 +20,8 @@
 	import { applyCurveToRing } from '$lib/state/curve-actions';
 	import { findCurve, type RingCurveError } from '$lib/state/curve-links';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
-	import { ringLabel } from '$lib/state/ring-label';
+	import { curveName } from '$lib/state/curve-name';
+	import { curveBeside, ringLabel, ringLabelWithCurve } from '$lib/state/ring-label';
 	import { resolveRingCopies } from '$lib/geometry/ring-copies';
 	import { m } from '$lib/paraglide/messages';
 	import { resolveRingColor } from '$lib/color/ring-color';
@@ -53,6 +54,8 @@
 
 	const curve = $derived(findCurve(ring.curveId));
 	const hasShape = $derived(curve !== null);
+	const shapeName = $derived(curve && curveName(curve));
+	const beside = $derived(curveBeside(ring, index, shapeName));
 	const exceptions = $derived(ringExceptionCount(ring, index));
 	const selected = $derived(selection.selectedId === ring.id);
 	const hovered = $derived(selection.hoveredId === ring.id);
@@ -62,7 +65,7 @@
 	let libraryApplyError = $state<RingCurveError | null>(null);
 
 	function deleteRing() {
-		const name = ringLabel(ring, index);
+		const name = ringLabelWithCurve(ring, index, shapeName);
 		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
 	}
 
@@ -180,8 +183,22 @@
 						data-testid="ring-thumb-empty-{index}"
 					></span>
 				{/if}
-				<span class="min-w-0 truncate" title={ringLabel(ring, index)}>{ringLabel(ring, index)}</span
+				<!-- Where there is no room for both, the curve is the one that is cut. -->
+				<span
+					class={beside === null ? 'min-w-0 truncate' : 'shrink-0'}
+					title={ringLabel(ring, index)}
 				>
+					{ringLabel(ring, index)}
+				</span>
+				{#if beside !== null}
+					<span
+						class={['min-w-0 truncate font-normal', !hovered && 'text-muted-foreground']}
+						title={beside}
+						data-testid="ring-curve-name-{index}"
+					>
+						{beside}
+					</span>
+				{/if}
 			</Collapsible.CollapsibleTrigger>
 			{#if exceptions > 0}
 				<span

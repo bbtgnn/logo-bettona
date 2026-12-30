@@ -94,7 +94,7 @@ test('the mark height changes every ring but the exceptions', async ({ page }) =
 
 test('an exception goes back to the mark', async ({ page }) => {
 	await open(page, juneV3);
-	await page.getByRole('button', { name: 'Anello 1', exact: true }).click();
+	await page.getByRole('button', { name: /^Anello 1\b/ }).click();
 	await expect(page.getByTestId('ring-height-0-state')).toHaveText('*');
 	await page.getByTestId('ring-height-0-reset').click();
 	await expect(page.getByTestId('ring-height-0-state')).toHaveText('eredita');
@@ -116,7 +116,7 @@ test('a save with values off the slider steps opens unchanged', async ({ page })
 		}
 	};
 	await open(page, offStep);
-	await page.getByRole('button', { name: 'Anello 2', exact: true }).click();
+	await page.getByRole('button', { name: /^Anello 2\b/ }).click();
 	await expect(page.getByTestId('ring-spacing-1-input')).toHaveValue('2.3');
 	await expect(page.getByTestId('mark-height-input')).toHaveValue('0.125');
 	await page.waitForTimeout(500);
