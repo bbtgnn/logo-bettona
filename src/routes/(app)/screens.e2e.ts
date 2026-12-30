@@ -21,13 +21,10 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-/** A section on a screen of this size, in Italian, with the Bettona mark. */
-async function open(
-	page: Page,
-	section: Section,
-	[width, height]: Size,
-	stores: Record<string, unknown> = {}
-) {
+type Stores = Record<string, unknown>;
+
+/** Anelli on a screen of this size, in Italian, from this saved data. */
+async function load(page: Page, [width, height]: Size, stores: Stores = {}) {
 	await page.setViewportSize({ width, height });
 	await page.goto('/editor');
 	await expect(page.getByTestId('empty-mark-bettona')).toBeVisible();
@@ -37,6 +34,11 @@ async function open(
 		for (const [key, value] of entries) localStorage.setItem(key, JSON.stringify(value));
 	}, Object.entries(stores));
 	await page.reload();
+}
+
+/** A section on a screen of this size, in Italian, with the Bettona mark. */
+async function open(page: Page, section: Section, size: Size, stores: Stores = {}) {
+	await load(page, size, stores);
 	await page.getByTestId('empty-mark-bettona').click();
 	await page.getByTestId('toast-dismiss').click();
 	await expect(page.getByTestId('toast')).toHaveCount(0);
@@ -353,3 +355,133 @@ test('Tracciati is whole on a small phone', async ({ page }) => {
 	expect(empty.left).toBeGreaterThanOrEqual(0);
 	expect(empty.right).toBeLessThanOrEqual(SMALL_PHONE[0]);
 });
+
+/** The controls of the page that a notice is over, even in part. */
+function coveredByNotice(page: Page): Promise<string[]> {
+	return page.evaluate(() => {
+		const notices = [...document.querySelectorAll('[data-testid="toast"]')];
+		const controls = document.querySelectorAll<HTMLElement>(
+			'a, button, input, select, label, [role="slider"]'
+		);
+		const found: string[] = [];
+		for (const control of controls) {
+			if (notices.some((notice) => notice.contains(control)) || !control.checkVisibility())
+				continue;
+			const b = control.getBoundingClientRect();
+			for (const notice of notices) {
+				const a = notice.getBoundingClientRect();
+				const [x, y] = [
+					Math.min(a.right, b.right) - Math.max(a.left, b.left),
+					Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+				];
+				if (x > 0 && y > 0) found.push(control.getAttribute('aria-label') ?? control.innerText);
+			}
+		}
+		return found;
+	});
+}
+
+/** Nothing is over the middle of it. */
+const isOnTop = (item: Locator) =>
+	item.evaluate((e) => {
+		const { x, y, width, height } = e.getBoundingClientRect();
+		return e.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+	});
+
+/** A project from before the curves were in the library: opening it gives the longest notice. */
+const OLD_PROJECT = {
+	composition: {
+		baseRadius: 5,
+		ringIncrement: 2,
+		copies: 8,
+		aspectRatio: '1:1',
+		rings: [
+			{
+				id: 'r1',
+				color: '#000000',
+				templatePath: { cmds: ['M', 'L', 'L'], crds: [20, 100, 90, 60, 180, 100] },
+				secondaryTemplatePath: null,
+				morphT: 0,
+				ringHeight: 0.12
+			}
+		],
+		monochromePalettes: [{ primary: '#000000', secondary: '#ffffff', background: '#ffffff' }],
+		fullPalettes: [{ colors: ['#1a1a2e', '#16213e', '#0f3460', '#e94560'] }]
+	}
+};
+
+test('Annulla of a notice can be pressed with the panel open', async ({ page }) => {
+	await open(page, 'editor', PHONE);
+	await page.getByTestId('mark-clear').tap();
+	const undo = page.getByTestId('toast-action');
+	await expect(undo).toHaveText('Annulla');
+	expect(await isOnTop(undo)).toBe(true);
+	await undo.tap();
+	await expect(page.getByTestId('ring-row-3')).toBeVisible();
+	await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true');
+	await expectInWindow(page, panel(page), 'panel');
+});
+
+test('a notice leaves the keyframe controls free', async ({ page }) => {
+	await open(page, 'animate', DESKTOP);
+	await page.locator('[data-testid^="kf-"]').first().click();
+	await expect(page.getByTestId('timeline-inspector')).toBeVisible();
+	await page.getByTestId('timeline-duration').fill('100000');
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('toast')).toBeVisible();
+	expect(await coveredByNotice(page)).toEqual([]);
+});
+
+for (const size of [DESKTOP, TABLET, PHONE]) {
+	test(`a long notice covers no control (${size.join('×')})`, async ({ page }) => {
+		await load(page, size, OLD_PROJECT);
+		await expect(page.getByTestId('toast')).toContainText('Ora gli anelli usano le curve');
+		await expectInWindow(page, page.getByTestId('toast'), 'notice');
+		expect(await coveredByNotice(page)).toEqual([]);
+	});
+}
+
+test('a long notice fits a small phone', async ({ page }) => {
+	const notice = page.getByTestId('toast');
+	await load(page, SMALL_PHONE, OLD_PROJECT);
+	await expect(notice).toContainText('Ora gli anelli usano le curve');
+	await expectInWindow(page, notice, 'long text');
+	await expectInWindow(page, page.getByTestId('toast-dismiss'), 'long text, close');
+	await page.getByTestId('toast-dismiss').tap();
+
+	await goTo(page, 'paths');
+	await page.getByTestId('tracciati-apply').scrollIntoViewIfNeeded();
+	await page.getByTestId('tracciati-apply').tap();
+	await page.getByTestId('apply-confirm').tap();
+	await expect(notice).toContainText('Anello 2');
+	await expectInWindow(page, notice, 'two buttons');
+	for (const testid of ['toast-action', 'toast-secondary-action', 'toast-dismiss']) {
+		const button = page.getByTestId(testid);
+		await expectInWindow(page, button, testid);
+		await expect.poll(() => isOnTop(button), testid).toBe(true);
+		// Its text is whole.
+		expect(await button.evaluate((e) => e.scrollWidth - e.clientWidth), testid).toBe(0);
+	}
+	await page.getByTestId('toast-secondary-action').tap();
+	await expect(page).toHaveURL(/\/editor$/);
+});
+
+test('a notice stays above a side panel', async ({ page }) => {
+	await open(page, 'paths', PHONE);
+	await page.getByTestId('tracciati-create').tap();
+	await page.getByTestId('tracciati-apply').scrollIntoViewIfNeeded();
+	await page.getByTestId('tracciati-apply').tap();
+	await page.getByTestId('apply-confirm').tap();
+	await expect(page.getByTestId('toast')).toContainText('Anello 5');
+	await page.getByTestId('tracciati-apply').tap();
+	await expect(page.getByTestId('apply-confirm')).toBeVisible();
+	await settled(page);
+	const undo = page.getByTestId('toast-action');
+	expect(await isOnTop(undo)).toBe(true);
+	await undo.tap();
+	await expect(page.getByTestId('toast')).toHaveCount(0);
+	await expect.poll(() => storedRingCount(page)).toBe(4);
+});
+
+const storedRingCount = (page: Page) =>
+	page.evaluate(() => JSON.parse(localStorage.getItem('composition')!).data.rings.length);

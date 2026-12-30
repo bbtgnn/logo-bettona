@@ -36,9 +36,7 @@
 
 <!-- `--strip` is the height of the notice at the top of the page, when there is one
      (OutdatedTabNotice). -->
-<div
-	class="flex min-h-[calc(100svh-var(--strip,0px))] w-full [--panel-width:clamp(20rem,40vw,28rem)]"
->
+<div class="flex min-h-[calc(100svh-var(--strip,0px))] w-full">
 	<!-- Positioned, unlike what scrolls in it: the points editor of a ring covers it whole. -->
 	<aside
 		bind:this={aside}
