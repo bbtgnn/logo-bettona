@@ -13,7 +13,9 @@ import {
 } from './animation.svelte';
 import { composition, newRing } from './composition';
 import { history, withoutHistory } from './history.svelte';
+import { kaleidoscope } from './kaleidoscope.svelte';
 import { KALEIDO_GLOBAL_ROTATION as ROT, keyframes } from './keyframes.svelte';
+import { flushPersistedWrites } from './persisted.svelte';
 
 const keysWritten = (spy: MockInstance) => spy.mock.calls.map(([key]) => key as string);
 
@@ -53,6 +55,47 @@ describe('animation settings persistence', () => {
 		togglePlay(); // pause
 		flushSync();
 		expect(keysWritten(setItem).filter((k) => k === 'bettona-kaleidoscope')).toHaveLength(1);
+	});
+});
+
+describe('a project left halfway through its animation', () => {
+	let opened = 0;
+	/** What opening the page does: the playhead is at the start, the rest is as it was saved. */
+	const open = () => import(/* @vite-ignore */ `./animation.svelte.ts?opened=${++opened}`);
+
+	it('opens at the first frame, without writing it nor making a step', async () => {
+		withoutHistory(() => {
+			composition.rings = [newRing('builtin-0'), newRing('builtin-0'), newRing('builtin-0')];
+			[0, 1, 2].forEach(createRingMorph);
+			keyframes.addKeyframe(ROT, { time: 0, value: 0 });
+			keyframes.addKeyframe(ROT, { time: 1, value: 360 });
+			keyframes.setTrackEnabled(ROT, true);
+			const [, late, still] = composition.rings.map((r) => `ring.${r.id}.morphT`);
+			keyframes.setTrackInPoint(late, 0.2);
+			scrubTo(0.5);
+			keyframes.setTrackEnabled(still, false);
+		});
+		flushSync();
+		const blends = () => composition.rings.map((r) => r.morphT);
+		const [, , asItWas] = blends();
+		const lateStart = keyframes.sampleParam(`ring.${composition.rings[1].id}.morphT`, 0.2)!;
+		expect(blends()[0]).toBeGreaterThan(0.1);
+		expect(kaleidoscope.globalRotation).toBeCloseTo(180, 4);
+		history.commit();
+		const step = history.latestStepId;
+		const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+		await open();
+		flushSync();
+		flushPersistedWrites();
+
+		expect(blends()[0]).toBe(0);
+		expect(blends()[1]).toBeCloseTo(lateStart, 6);
+		expect(blends()[2]).toBe(asItWas); // no keyframes drive it: it is the person's
+		expect(kaleidoscope.globalRotation).toBe(0);
+		expect(keysWritten(setItem)).toEqual([]);
+		expect(history.commit()).toBeNull();
+		expect(history.latestStepId).toBe(step);
 	});
 });
 

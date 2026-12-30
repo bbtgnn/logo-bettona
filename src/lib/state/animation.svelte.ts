@@ -28,7 +28,12 @@ import { keyframes } from './keyframes.svelte';
 import { kaleidoscope } from './kaleidoscope.svelte';
 import { KALEIDO_PARAMS } from './kaleidoscope-params';
 import { layout } from './layout.svelte';
-import { createPersisted, flushPersistedWrites, holdWritesWhile } from './persisted.svelte';
+import {
+	asLoaded,
+	createPersisted,
+	flushPersistedWrites,
+	holdWritesWhile
+} from './persisted.svelte';
 import { ringLabel } from './ring-label';
 import { suspendHistoryWhile, withoutHistory } from './history.svelte';
 import {
@@ -891,4 +896,15 @@ export function removeRing(index: number): void {
 export function getExportAudioStream(): { stream: MediaStream; dispose: () => void } | null {
 	if (animationState.audioSource === 'demo' || !animationState.audioReady) return null;
 	return audioSource.createRecordingStream();
+}
+
+// The playhead is not saved, the values its keyframes applied are: a project left halfway
+// opens at the first frame, as after Stop, and not at one that the timeline does not show.
+if (typeof window !== 'undefined') {
+	withoutHistory(() =>
+		asLoaded(() => {
+			resetMorphT();
+			applyKeyframes(0);
+		})
+	);
 }

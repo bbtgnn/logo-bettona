@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { flushSync } from 'svelte';
 import {
 	asConversion,
+	asLoaded,
 	createPersisted,
 	flushPersistedWrites,
 	holdWritesWhile,
@@ -530,6 +531,43 @@ describe('createPersisted: a rewrite that did not happen stays pending', () => {
 			asConversion(state, () => (state.label = 'added'));
 			flushSync();
 			expect(stored(key).data).toEqual({ n: 9, label: 'added' });
+		});
+	});
+	describe('a change that every load makes (asLoaded)', () => {
+		it('is not written, and goes with the next real change', () => {
+			const key = freshKey();
+			const raw = envelope({ n: 3, label: 'b' });
+			localStorage.setItem(key, raw);
+			const state = make(key);
+			flushSync(() => asLoaded(() => (state.n = 0)));
+			flushPersistedWrites();
+			expect(state.n).toBe(0);
+			expect(localStorage.getItem(key)).toBe(raw);
+			flushSync(() => (state.label = 'c'));
+			expect(stored(key).data).toEqual({ n: 0, label: 'c' });
+		});
+		it('does not hide a real change that is not saved yet', () => {
+			const key = freshKey();
+			const state = make(key);
+			state.label = 'mine';
+			asLoaded(() => (state.n = 7));
+			flushSync();
+			expect(stored(key).data).toEqual({ n: 7, label: 'mine' });
+		});
+		it('is part of a conversion that waits for its backup', () => {
+			const key = freshKey();
+			localStorage.setItem(key, oldRaw);
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const blocker = failFor(() => backupOf(key));
+			const state = make(key);
+			flushSync(() => asLoaded(() => (state.n = 0)));
+			flushPersistedWrites();
+			expect(localStorage.getItem(key)).toBe(oldRaw);
+
+			blocker.mockRestore();
+			flushPersistedWrites();
+			expect(localStorage.getItem(backupOf(key))).toBe(oldRaw);
+			expect(stored(key).data).toEqual({ n: 0, label: 'old' });
 		});
 	});
 	it('backs up and rewrites an older version written by another tab', () => {
