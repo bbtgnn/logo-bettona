@@ -2,6 +2,7 @@
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import paper from 'paper';
+	import { tick } from 'svelte';
 	import { CaretDown, CaretRight, Copy, Plus, UploadSimple } from 'phosphor-svelte';
 	import SidebarNav from '$lib/components/SidebarNav.svelte';
 	import AppShell from '$lib/components/AppShell.svelte';
@@ -26,6 +27,7 @@
 	import { ringsUsingCurve } from '$lib/state/curve-links';
 	import { ringNames } from '$lib/state/ring-label';
 	import { chooseCurve, chosenCurve } from '$lib/state/selection.svelte';
+	import { phone } from '$lib/state/screen.svelte';
 	import { DEFAULT_GRID_OPTIONS, type PathLibraryEntry } from '$lib/types';
 	import { showToast } from '$lib/state/toasts.svelte';
 	import { ringPathErrorText } from '$lib/components/ring-path-error';
@@ -56,14 +58,28 @@
 		return [curveName(entry), kind, use].join(' · ');
 	}
 
+	let preview = $state<HTMLElement>();
+
+	/**
+	 * Chooses a curve and brings it into sight: on a phone the panel takes the room of the
+	 * editor, so it closes, and AppShell moves the focus to the button that opens it again.
+	 */
+	async function show(id: string) {
+		chooseCurve(id);
+		if (!phone.current) return;
+		panelOpen = false;
+		await tick();
+		preview?.scrollIntoView();
+	}
+
 	/** Base curves cannot change: editing one starts from a copy of it. */
 	function duplicateToEdit(entry: PathLibraryEntry) {
-		chooseCurve(duplicateEntry(entry).id);
+		show(duplicateEntry(entry).id);
 		customOpen = true;
 	}
 
 	function handleCreate() {
-		chooseCurve(createCurveFromArc().id);
+		show(createCurveFromArc().id);
 		customOpen = true;
 	}
 
@@ -90,7 +106,7 @@
 			showToast({ message: importErrorText[result.reason]({ file: file.name }) });
 			return;
 		}
-		chooseCurve(addCurve({ name: curveNameFromFile(file.name), path: result.path }).id);
+		show(addCurve({ name: curveNameFromFile(file.name), path: result.path }).id);
 		customOpen = true;
 		if (result.found > 1) showToast({ message: m.toast_svg_one_of({ count: result.found }) });
 	}
@@ -147,7 +163,7 @@
 									data-testid="base-curve-{entry.id}"
 									aria-current={selected?.id === entry.id ? 'true' : undefined}
 									class="flex min-w-0 flex-1 items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted"
-									onclick={() => chooseCurve(entry.id)}
+									onclick={() => show(entry.id)}
 								>
 									<PathThumbnail path={entry.path} size={28} />
 									<span class="min-w-0 flex-1 truncate">{curveName(entry)}</span>
@@ -212,11 +228,7 @@
 							/>
 						</div>
 						{#each mine as entry (entry.id)}
-							<CustomCurveItem
-								{entry}
-								selected={selected?.id === entry.id}
-								onselect={chooseCurve}
-							/>
+							<CustomCurveItem {entry} selected={selected?.id === entry.id} onselect={show} />
 						{/each}
 					</Collapsible.CollapsibleContent>
 				</Collapsible.Collapsible>
@@ -225,7 +237,12 @@
 
 		<main class="flex flex-1 flex-col items-center justify-center gap-4 p-6">
 			{#if selected}
-				<div class="flex max-w-full flex-col items-center gap-4" data-testid="tracciati-preview">
+				<!-- The margin is the header, which stays over what scrolls. -->
+				<div
+					bind:this={preview}
+					class="flex max-w-full scroll-mt-22 flex-col items-center gap-4"
+					data-testid="tracciati-preview"
+				>
 					<p class="text-sm" data-testid="tracciati-curve-header">
 						{curveHeader(selected, users)}
 					</p>
