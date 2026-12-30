@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { cancelVideoExport, chosenVideoFormat, exportVideo } from '$lib/export/export-video';
+	import { chosenVideoFormat, exportVideo } from '$lib/export/export-video';
 	import { supportedVideoFormats, type VideoFormat } from '$lib/export/video-recorder';
 	import { m } from '$lib/paraglide/messages';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
@@ -37,7 +37,6 @@
 		if (audioSource === 'mic') return m.export_video_with_mic();
 		return m.export_video_with_song({ name: audioFileName ?? '' });
 	});
-	const percent = $derived(Math.round(Math.min(1, exportStatus.progress) * 100));
 
 	// As Play in the timeline: it says what to do, until something moves.
 	let refused = $state(false);
@@ -47,18 +46,17 @@
 	});
 
 	let exportButton = $state<HTMLElement | null>(null);
-	let cancelButton = $state<HTMLElement | null>(null);
 
-	// The button in use goes off, and the one to stop comes and goes: the focus follows.
+	// The focus goes to the button that stops the recording (RecordingStatus), and comes back here
+	// at the end or, with the panel closed meanwhile, to the button that opens it.
 	async function start() {
 		refused = playProblem() !== null;
 		if (refused) return;
-		const over = exportVideo();
+		await exportVideo();
 		await tick();
-		cancelButton?.focus();
-		await over;
-		await tick();
-		if (document.activeElement === document.body) exportButton?.focus();
+		const focusLost = () => document.activeElement === document.body;
+		if (focusLost()) exportButton?.focus();
+		if (focusLost()) document.querySelector<HTMLElement>('[aria-controls="app-panel"]')?.focus();
 	}
 </script>
 
@@ -106,32 +104,6 @@
 				{#if problem}{problem === 'nothing' ? m.timeline_nothing() : m.timeline_one_keyframe()}{/if}
 			</p>
 
-			{#if exportStatus.rendering}
-				<div
-					class="h-1.5 overflow-hidden rounded bg-muted"
-					role="progressbar"
-					aria-label={m.export_video()}
-					aria-valuemin="0"
-					aria-valuemax="100"
-					aria-valuenow={percent}
-				>
-					<div class="h-full bg-foreground" style:width="{percent}%"></div>
-				</div>
-				<div class="flex items-center justify-between gap-2">
-					<p class="text-[11px] text-muted-foreground tabular-nums">
-						{m.export_video_progress({ pct: percent })}
-					</p>
-					<Button
-						bind:ref={cancelButton}
-						variant="ghost"
-						size="sm"
-						data-testid="export-video-cancel"
-						onclick={cancelVideoExport}
-					>
-						{m.export_video_cancel()}
-					</Button>
-				</div>
-			{/if}
 			<p class="text-[10px] text-muted-foreground">
 				{formats.length === 0 ? m.export_video_unsupported() : m.export_video_hint()}
 			</p>

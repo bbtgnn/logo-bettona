@@ -30,6 +30,7 @@ vi.mock('$lib/export/export-video', async (original) => ({
 	cancelVideoExport
 }));
 
+import AppHeader from './AppHeader.svelte';
 import ExportVideoSection from './ExportVideoSection.svelte';
 
 const text = (testid: string) => page.getByTestId(testid);
@@ -170,9 +171,28 @@ describe('ExportVideoSection', () => {
 		await expect.element(status).toHaveTextContent('');
 	});
 
+	it('leaves to the header how far it is', async () => {
+		render(ExportVideoSection);
+		await button().click();
+		await expect.element(button()).toBeDisabled();
+		expect(page.getByRole('progressbar').query()).toBeNull();
+		expect(text('export-video-cancel').query()).toBeNull();
+	});
+
+	it('with its panel closed, the end leaves the focus on the button of the panel', async () => {
+		render(AppHeader, { props: { panelOpen: false, ontoggle: () => {} } });
+		const { container } = await render(ExportVideoSection);
+		await button().click();
+		await expect.element(text('export-video-cancel')).toHaveFocus();
+		container.inert = true;
+		end();
+		await expect.element(text('panel-toggle')).toHaveFocus();
+	});
+
 	it.each(['the end', 'Interrompi'])(
 		'from the keyboard: the focus follows, up to %s',
 		async (how) => {
+			render(AppHeader, { props: { panelOpen: true, ontoggle: () => {} } });
 			render(ExportVideoSection);
 			(button().element() as HTMLElement).focus();
 			await userEvent.keyboard('{Enter}');

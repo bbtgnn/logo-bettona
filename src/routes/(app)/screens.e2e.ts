@@ -485,3 +485,49 @@ test('a notice stays above a side panel', async ({ page }) => {
 
 const storedRingCount = (page: Page) =>
 	page.evaluate(() => JSON.parse(localStorage.getItem('composition')!).data.rings.length);
+
+/** Starts recording a video of 20 s: more than a test needs. */
+async function record(page: Page, size: Size) {
+	await open(page, 'animate', size);
+	await page.getByTestId('timeline-duration').fill('20');
+	await page.keyboard.press('Enter');
+	await page.getByTestId('export-video').scrollIntoViewIfNeeded();
+	await settled(page);
+	const parts = [canvas(page), page.getByTestId('timeline-panel'), page.locator('header')];
+	const before = await Promise.all(parts.map(box));
+	await page.getByTestId('export-video').tap();
+	await expect(page.getByRole('progressbar')).toBeVisible();
+	return { parts, before };
+}
+
+for (const size of [DESKTOP, PHONE]) {
+	test(`Interrompi is there with the panel closed (${size.join('×')})`, async ({ page }) => {
+		let downloads = 0;
+		page.on('download', () => downloads++);
+		await record(page, size);
+		await togglePanel(page);
+		const bar = page.getByRole('progressbar');
+		const percent = async () => Number(await bar.getAttribute('aria-valuenow'));
+		await expect.poll(percent).toBeGreaterThan(2);
+		const stop = page.getByTestId('export-video-cancel');
+		await expectInWindow(page, stop, 'Interrompi');
+		await expectInWindow(page, bar, 'progress');
+		await expectInWindow(page, page.getByText(/^Registro il video… \d+%$/), 'percentage');
+		expect(await isOnTop(stop)).toBe(true);
+		await stop.tap();
+		await expect(bar).toHaveCount(0);
+		await expect(toggle(page)).toBeFocused();
+		await expect(page.getByTestId('language-switcher')).toBeEnabled();
+		expect(downloads).toBe(0);
+	});
+}
+
+for (const size of [DESKTOP, PHONE, SMALL_PHONE]) {
+	test(`the mark does not move when a recording starts (${size.join('×')})`, async ({ page }) => {
+		const { parts, before } = await record(page, size);
+		expect(await Promise.all(parts.map(box))).toEqual(before);
+		await page.getByTestId('export-video-cancel').tap();
+		await expect(page.getByTestId('export-video')).toBeFocused();
+		expect(await Promise.all(parts.map(box))).toEqual(before);
+	});
+}

@@ -3,10 +3,12 @@
 	import { resolve } from '$app/paths';
 	import SidebarIcon from 'phosphor-svelte/lib/Sidebar';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
+	import RecordingStatus from '$lib/components/RecordingStatus.svelte';
 	import LanguageSwitcher from '$lib/components/LanguageSwitcher.svelte';
 	import UndoRedoControls from '$lib/components/UndoRedoControls.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { takeRingsLinked } from '$lib/state/composition-persistence.svelte';
+	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { showToast } from '$lib/state/toasts.svelte';
 
 	let { panelOpen, ontoggle }: { panelOpen: boolean; ontoggle: () => void } = $props();
@@ -36,15 +38,20 @@
 	>
 		<SidebarIcon />
 	</Button>
-	<div class="ml-auto flex items-center gap-3">
-		<UndoRedoControls />
-		<LanguageSwitcher />
-		<a
-			href={resolve('/about')}
-			class="text-sm text-muted-foreground hover:text-foreground"
-			data-testid="header-about-link"
-		>
-			{m.header_about()}
-		</a>
-	</div>
+	<!-- What is left out is locked while a video is recorded. -->
+	{#if exportStatus.rendering}
+		<RecordingStatus />
+	{:else}
+		<div class="ml-auto flex items-center gap-3">
+			<UndoRedoControls />
+			<LanguageSwitcher />
+			<a
+				href={resolve('/about')}
+				class="text-sm text-muted-foreground hover:text-foreground"
+				data-testid="header-about-link"
+			>
+				{m.header_about()}
+			</a>
+		</div>
+	{/if}
 </header>
