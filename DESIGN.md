@@ -6,14 +6,15 @@ colors:
   sidebar: 'oklch(0.985 0 0)'
   muted: 'oklch(0.97 0 0)'
   border: 'oklch(0.922 0 0)'
+  input: 'oklch(0.64 0 0)'
   muted-foreground: 'oklch(0.556 0 0)'
   primary: 'oklch(0.205 0 0)'
   primary-foreground: 'oklch(0.985 0 0)'
   foreground: 'oklch(0.145 0 0)'
   destructive: 'oklch(0.577 0.245 27.325)'
-  signal-selection: 'oklch(0.746 0.16 232.661)'
-  signal-trim: 'oklch(0.828 0.189 84.429)'
-  signal-level: 'oklch(0.723 0.219 149.579)'
+  signal-selection: 'oklch(0.588 0.158 241.966)'
+  signal-trim: 'oklch(0.655 0.179 58.318)'
+  signal-level: 'oklch(0.615 0.194 149.214)'
 typography:
   display:
     fontFamily: "'JetBrains Mono Variable', monospace"
@@ -153,15 +154,18 @@ Ink on paper: pure neutral greys (chroma 0), plus four signals that appear only 
 - **Deep Ink** (`foreground`, oklch(0.145 0 0)): text, icons, keyframes, the border of the selected ring or palette.
 - **Sheet** (`background`, oklch(1 0 0)): the page the mark lies on, the ring rows, what floats over the page.
 - **Table Edge** (`sidebar`, oklch(0.985 0 0)): the panel, one shade off the sheet so that the two never merge.
-- **Pressed Paper** (`muted`, oklch(0.97 0 0)): hover, the track of a slider, the rows of the timeline.
+- **Pressed Paper** (`muted`, oklch(0.97 0 0)): hover, the rows of the timeline.
 - **Pencil** (`muted-foreground`, oklch(0.556 0 0)): secondary text. 4.73:1 on Sheet, 4.53:1 on Table Edge, 4.34:1 on Pressed Paper.
+- **Edge** (`input`, oklch(0.64 0 0)): the line around a control, the track of a slider. 3.36:1 on Sheet, 3.22:1 on Table Edge, 3.08:1 on Pressed Paper: the lightest grey a control may have.
 - **Hairline** (`border`, oklch(0.922 0 0)): lines that separate. 1.26:1 on Sheet: it can divide two areas, it cannot be the only sign of a control.
 
 ### Signals
 
-- **Selection Blue** (`signal-selection`, oklch(0.746 0.16 232.661)): the selected keyframe, its time and its line; the chosen point or stretch of anything drawn.
-- **Trim Amber** (`signal-trim`, oklch(0.828 0.189 84.429)): the two handles that cut a track.
-- **Level Green** (`signal-level`, oklch(0.723 0.219 149.579)): the level of the sound coming in.
+Each is at least 3:1 also on Pressed Paper. A `canvas` cannot read the tokens: what it draws takes the same values from `src/lib/color/canvas-colors.ts`.
+
+- **Selection Blue** (`signal-selection`, oklch(0.588 0.158 241.966)): the selected keyframe, its time and its line; the chosen point or stretch of anything drawn; the outline of the ring in evidence. 4.02:1 on Sheet.
+- **Trim Amber** (`signal-trim`, oklch(0.655 0.179 58.318)): the two handles that cut a track. 3.33:1 on Sheet.
+- **Level Green** (`signal-level`, oklch(0.615 0.194 149.214)): the level of the sound coming in. 3.36:1 on Sheet.
 - **Error Red** (`destructive`, oklch(0.577 0.245 27.325)): an error, and an action that removes something. 4.76:1 on Sheet; on its own 10% tint it falls to 4.01:1, so red text stays on Sheet or Table Edge.
 
 ### Named Rules
@@ -170,7 +174,7 @@ Ink on paper: pure neutral greys (chroma 0), plus four signals that appear only 
 
 **The Four Signals Rule.** Interface colour means selection, trim, audio level or error. One hue for one meaning, never as decoration, and never the only sign: a shape, a position or a word says the same thing.
 
-**The Readable Grey Rule.** Text is at least 4.5:1 on the ground it sits on: on Pressed Paper, use Deep Ink. The edge of a control, a handle and the focus mark are at least 3:1: on these grounds, no grey lighter than oklch(0.64 0 0).
+**The Readable Grey Rule.** Text is at least 4.5:1 on the ground it sits on: on Pressed Paper, use Deep Ink. The edge of a control, a handle and the focus mark are at least 3:1: no grey lighter than Edge.
 
 ## Typography
 
@@ -256,7 +260,7 @@ Three states are the same for every component:
 Small, with a word that says what they do.
 
 - **Shape:** 0.25rem corners, 1.75rem high in the panel, 2rem for the primary action, 1.5rem inside a notice. Side padding 0.625rem, icon and word 0.25rem apart.
-- **Outline:** the usual button. Sheet with a line around it; Pressed Paper on hover.
+- **Outline:** the usual button. Sheet with an Edge line around it; Pressed Paper on hover.
 - **Default (Ink):** one in a view at most, for the action the view exists for. It also marks the chosen button in a row of exclusive ones.
 - **Ghost:** icons and secondary actions in a row. Nothing at rest, Pressed Paper on hover.
 - **Pressed:** 1 px down. An icon alone always has a name for screen readers and a tooltip.
@@ -265,13 +269,14 @@ Small, with a word that says what they do.
 
 The most used tool. The name on the left, the value in a field on the right, the slider below at full width.
 
-- **Track:** 0.25rem high; the filled part is Ink.
-- **Thumb:** 0.75rem, Sheet with a dark line, 0.25rem corners.
-- **Value:** it can be typed, and the field accepts what the slider does not reach.
+- **Track:** a 2 px line in Edge; the filled part is Ink, 0.25rem high.
+- **Thumb:** 0.75rem, Sheet with a Deep Ink line, 0.25rem corners.
+- **Value:** it can be typed, and the field accepts what the slider does not reach. What is typed waits for Enter or for leaving the field; an arrow changes the mark at once.
+- **Exceptions:** in Marchio, a small Outline button before the value says how many rings do not follow it, and opens them.
 
 ### Fields and Choices
 
-- **Field:** 1.75rem high, 0.625rem of side padding, a line all around. Lists of choices look the same as fields.
+- **Field:** 1.75rem high, 0.625rem of side padding, an Edge line all around. Lists of choices look the same as fields.
 - **Checkbox:** Ink when checked. **Radio:** the same, round. The browser's own blue never appears.
 - **Swatch:** a small square with the colour and an edge that shows white on white.
 
@@ -281,7 +286,7 @@ Four sections, always in the same order, in one row at the top of the panel, wit
 
 ### Ring Row
 
-The ring, picked up as a whole: a handle, a caret, the thumbnail of its curve, its name, `*n` when it has Exceptions, its colour, its menu. Selected, its line becomes Deep Ink; under the pointer, the row is Pressed Paper and the ring lights up in the mark.
+The ring, picked up as a whole: a handle, a caret, the thumbnail of its curve, its name, `*n` when it has Exceptions, its colour, its menu. A ring without a name is told by its position, with its curve beside it in Pencil (Deep Ink on Pressed Paper): the number changes when rings move, the curve does not. Selected, its line becomes Deep Ink; under the pointer, the row is Pressed Paper. The ring selected or under the pointer is in evidence in the mark: a 2 px outline in Selection Blue, and the others fade. None of it reaches an exported file.
 
 ### Effect Card
 
@@ -328,18 +333,14 @@ Movement explains where something went, nothing else. Colours change in 150ms, t
 
 What the code does today against the rules above, as of 2026-12-30. Remove a row when it is fixed, and the section when it is empty. Numbers are defects of [`docs/reports/2026-12-29-critica-ui-ux.md`](docs/reports/2026-12-29-critica-ui-ux.md); the PRs are the ones it proposes.
 
-| Today                                                                                                       | Rule                                           | Defect | PR  |
-| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------ | --- |
-| Buttons, fields, slider thumbs, menus and notices are square; navigation, cards and rows go from 4 to 10 px | The Four Pixel Rule                            |        | 5   |
-| Native sliders, checkboxes, radios and lists show the browser's blue or a slate edge                        | Fields and Choices; the Ink Rule               |        | 5   |
-| Three more colours: blue points in the curve editor, indigo stretch and rose playhead in the song           | The Four Signals Rule                          |        | 5   |
-| The swatch of a white ring is almost invisible                                                              | The Readable Grey Rule                         | 75     | 7   |
-| Edges of fields and sliders at 1.04–1.26:1, thumb at 2.59:1; blue, amber and green at 1.7–2.2:1 on white    | The Readable Grey Rule (the hue stays, darker) | 55     | 6   |
-| Focus is a 1 px ring at 1.5:1, and keyframes have none                                                      | Focus, in Components                           | 54     | 6   |
-| Points, keyframes and trim handles are 6 to 17 px targets                                                   | The Reach Rule                                 | 59     | 6   |
-| Texts at 10 and 11 px: navigation, notes, "Avanzate", times                                                 | The 12 Pixel Floor                             | 60     | 6   |
-| The Tela has 10 px corners on screen, and a frame in Anelli too                                             | The Square Tela Rule                           |        | 7   |
-| The active section is a black block with a shadow, in a box                                                 | Navigation, in Components; the Ink Rule        |        | 7   |
-| Small headings in Tracciati and in the side panels are 600                                                  | The Weight Means Something Rule                |        | 7   |
-| ⏱, × and + are characters, and the languages have flags; an Exception is reset with the icon of Undo        | Icons from Phosphor, one meaning each          | 73     | 7   |
-| Panels still slide with "reduce motion" on                                                                  | Motion, in Components                          | 80     | 7   |
+| Today                                                                                                  | Rule                                    | Defect | PR  |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------- | ------ | --- |
+| Focus is a Deep Ink edge with a 1 px halo at half strength, not a line apart; keyframes have none      | Focus, in Components                    | 54     | 6   |
+| Points, keyframes and trim handles are 6 to 17 px targets                                              | The Reach Rule                          | 59     | 6   |
+| Texts at 10 and 11 px: navigation, notes, "Avanzate", times                                            | The 12 Pixel Floor                      | 60     | 6   |
+| The Tela has a frame in Anelli too                                                                     | The Square Tela Rule                    |        | 7   |
+| The sliders of Animazione are the browser's, in black: their shape changes from one browser to another | Sliders, in Components                  |        | 7   |
+| The active section is a black block with a shadow, in a box                                            | Navigation, in Components; the Ink Rule |        | 7   |
+| Small headings in Tracciati and in the side panels are 600                                             | The Weight Means Something Rule         |        | 7   |
+| ⏱, × and + are characters, and the languages have flags; an Exception is reset with the icon of Undo   | Icons from Phosphor, one meaning each   | 73     | 7   |
+| Panels still slide with "reduce motion" on                                                             | Motion, in Components                   | 80     | 7   |
