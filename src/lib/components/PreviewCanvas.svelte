@@ -21,6 +21,6 @@
 		{@attach (canvas) => previewPresenter.attach(canvas, () => view)}
 		width="600"
 		height="600"
-		class="h-auto! max-w-[min(100cqw,calc(100cqh*var(--proportion)))] rounded-lg border"
+		class="h-auto! max-w-[min(100cqw,calc(100cqh*var(--proportion)))] border"
 	></canvas>
 </div>

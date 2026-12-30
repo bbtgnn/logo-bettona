@@ -30,17 +30,17 @@
 		>
 			<div class="flex flex-1 gap-1">
 				<div
-					class="h-5 w-5 flex-shrink-0 rounded-sm border border-border"
+					class="h-5 w-5 flex-shrink-0 rounded border border-border"
 					style="background-color: {palette.primary}"
 					title={m.colors_primary()}
 				></div>
 				<div
-					class="h-5 w-5 flex-shrink-0 rounded-sm border border-border"
+					class="h-5 w-5 flex-shrink-0 rounded border border-border"
 					style="background-color: {palette.secondary}"
 					title={m.colors_secondary()}
 				></div>
 				<div
-					class="h-5 w-5 flex-shrink-0 rounded-sm border border-border"
+					class="h-5 w-5 flex-shrink-0 rounded border border-border"
 					style="background-color: {palette.background}"
 					title={m.colors_background()}
 				></div>

@@ -32,7 +32,8 @@
 	--chart-3: oklch(0.546 0.245 262.881);
 	--chart-4: oklch(0.488 0.243 264.376);
 	--chart-5: oklch(0.424 0.199 265.638);
-	--radius: 0.625rem;
+	/* One radius for everything (DESIGN.md, the Four Pixel Rule). */
+	--radius: 0.25rem;
 	--sidebar: oklch(0.985 0 0);
 	--sidebar-foreground: oklch(0.145 0 0);
 	--sidebar-primary: oklch(0.205 0 0);
@@ -114,13 +115,13 @@
 	--color-card: var(--card);
 	--color-foreground: var(--foreground);
 	--color-background: var(--background);
-	--radius-sm: calc(var(--radius) * 0.6);
-	--radius-md: calc(var(--radius) * 0.8);
+	--radius-sm: var(--radius);
+	--radius-md: var(--radius);
 	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) * 1.4);
-	--radius-2xl: calc(var(--radius) * 1.8);
-	--radius-3xl: calc(var(--radius) * 2.2);
-	--radius-4xl: calc(var(--radius) * 2.6);
+	--radius-xl: var(--radius);
+	--radius-2xl: var(--radius);
+	--radius-3xl: var(--radius);
+	--radius-4xl: var(--radius);
 }
 
 @layer base {
@@ -132,6 +133,25 @@
 	}
 	html {
 		@apply font-mono;
+		accent-color: var(--primary);
+	}
+	/* The browser's own fields, without the blue and the slate of the forms plugin.
+	   `html` makes them win over the plugin's own, which come later in this layer. */
+	html [type='checkbox'],
+	html [type='radio'],
+	html select {
+		border-color: var(--input);
+		&:focus {
+			border-color: var(--foreground);
+			--tw-ring-color: var(--foreground);
+		}
+	}
+	html [type='checkbox'],
+	html [type='radio'] {
+		color: var(--primary);
+	}
+	html [type='checkbox'] {
+		border-radius: var(--radius);
 	}
 	body:has(#app-panel:not([inert])) {
 		--panel-room: var(--panel-width);
