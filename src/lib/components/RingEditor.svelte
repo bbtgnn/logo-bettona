@@ -60,7 +60,7 @@
 	const selected = $derived(selection.selectedId === ring.id);
 	const hovered = $derived(selection.hoveredId === ring.id);
 
-	let open = $state(false);
+	let open = $derived(isRingExpanded(ring.id));
 	let libraryOpen = $state(false);
 	let libraryApplyError = $state<RingCurveError | null>(null);
 
@@ -78,10 +78,6 @@
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
 		libraryApplyError = applyCurveToRing(index, entry.id);
 	}
-
-	$effect(() => {
-		open = isRingExpanded(ring.id);
-	});
 
 	// Closing the selected ring's card is done with it: the whole mark shows again.
 	function handleOpenChange(value: boolean) {
