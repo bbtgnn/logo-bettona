@@ -3,7 +3,7 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { exportStill } from '$lib/export/export-still';
 	import type { StillKind } from '$lib/export/file-name';
-	import { scrubTo, stillFrameSec } from '$lib/state/animation';
+	import { stillFrameSec, stopAnimation } from '$lib/state/animation';
 	import { background } from '$lib/state/background.svelte';
 	import { composition } from '$lib/state/composition';
 	import { exportStatus } from '$lib/state/export-status.svelte';
@@ -48,7 +48,7 @@
 	let buttons = $state<HTMLElement | null>(null);
 	/** Its own button goes away with the line: the focus goes to the next one. */
 	async function toFirstFrame() {
-		scrubTo(0);
+		stopAnimation();
 		await tick();
 		buttons?.querySelector('button')?.focus();
 	}

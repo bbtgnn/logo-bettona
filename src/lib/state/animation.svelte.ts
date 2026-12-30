@@ -512,8 +512,8 @@ export function turnSec(): number {
 }
 
 /**
- * Where in the animation the frame of the still views is, in seconds: null when it is the first
- * one, or when nothing is animated and there is no frame to speak of.
+ * Where in the animation the playhead is for the still views, in seconds: null at the first
+ * instant, or when nothing is animated and there is no frame to speak of.
  */
 export function stillFrameSec(): number | null {
 	if (animationState.progress === 0 || !keyframes.hasEnabledTracks()) return null;

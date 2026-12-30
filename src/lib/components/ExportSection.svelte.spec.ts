@@ -151,13 +151,14 @@ describe('ExportSection', () => {
 			expect(line().query()).toBeNull();
 		});
 
-		it('goes away also with a track that starts later', async () => {
+		it('goes back to where Stop does with a track that starts later', async () => {
 			animated();
 			keyframes.setTrackInPoint(track('a'), 1 / 3);
 			render(ExportSection);
 			await userEvent.click(toStart());
 			await expect.element(line()).not.toBeInTheDocument();
 			expect(animationState.progress).toBe(0);
+			expect(composition.rings[0].morphT).toBeCloseTo(1 / 3, 6); // the first frame of a video too
 		});
 	});
 
