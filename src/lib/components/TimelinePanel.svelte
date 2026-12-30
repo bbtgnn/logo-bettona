@@ -195,14 +195,17 @@
 		refreshPreview();
 	}
 
-	function deleteSelected() {
-		if (!selected) return;
-		const { param, kf } = selected;
+	function deleteKeyframe(param: AnimatableParam, keyframeId: string) {
 		deleteWithUndo(m.timeline_keyframe_deleted({ label: param.label }), () => {
-			keyframes.deleteKeyframe(param.id, kf.id);
+			keyframes.deleteKeyframe(param.id, keyframeId);
 			refreshPreview();
 		});
-		selection = null;
+		if (selection?.keyframeId === keyframeId) selection = null;
+	}
+
+	function deleteSelected() {
+		if (!selected) return;
+		deleteKeyframe(selected.param, selected.kf.id);
 		animateMenu?.focus();
 	}
 
@@ -485,6 +488,7 @@
 										{hidden}
 										selectedId={selection?.paramId === param.id ? selection.keyframeId : null}
 										onselect={(id) => selectKeyframe(param.id, id)}
+										ondelete={(id) => deleteKeyframe(param, id)}
 										onremove={() => removeTrack(param)}
 									/>
 								</div>

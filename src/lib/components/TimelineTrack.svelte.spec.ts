@@ -177,4 +177,72 @@ describe('TimelineTrack', () => {
 		handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
 		expect(spy).toHaveBeenCalled();
 	});
+
+	describe('from the keyboard', () => {
+		const at = (id: string) => page.getByTestId(`kf-${id}`).element() as HTMLElement;
+		const frames = () =>
+			keyframes.tracks[ROT].keyframes.map((k) => [k.id, Math.round(k.time * 90 * 1000) / 1000]);
+		beforeEach(() => {
+			animationState.fps = 30;
+			keyframes.setTrackInPoint(ROT, 0);
+			keyframes.setTrackOutPoint(ROT, 1);
+		});
+
+		it('Enter and Space choose a keyframe; the arrows move it by a frame, by ten with Shift', async () => {
+			const id = keyframes.addKeyframe(ROT, { time: 0.5, value: 10 });
+			const onselect = vi.fn();
+			render(TimelineTrack, { param: rotation, onselect });
+			for (const key of ['{Enter}', ' ']) {
+				at(id).focus();
+				await userEvent.keyboard(key);
+				expect(onselect, key).toHaveBeenLastCalledWith(id);
+				onselect.mockClear();
+			}
+			await userEvent.keyboard('{ArrowRight}');
+			expect(onselect).toHaveBeenLastCalledWith(id);
+			expect(frames()).toEqual([[id, 46]]);
+			await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+			expect(frames()).toEqual([[id, 36]]);
+		});
+
+		it('a keyframe moved past another keeps the focus', async () => {
+			const a = keyframes.addKeyframe(ROT, { time: 40 / 90, value: 10 });
+			const b = keyframes.addKeyframe(ROT, { time: 41 / 90, value: 20 });
+			render(TimelineTrack, { param: rotation });
+			for (const [id, key, places] of [
+				[a, 'ArrowRight', [40, 43]],
+				[b, 'ArrowLeft', [38, 43]]
+			] as const) {
+				at(id).focus();
+				for (let i = 0; i < 3; i++) {
+					await userEvent.keyboard(`{${key}}`);
+					await expect.poll(() => document.activeElement).toBe(at(id));
+				}
+				if (id === a)
+					expect(frames()).toEqual([
+						[b, 41],
+						[a, 43]
+					]);
+				else expect(frames().map(([, frame]) => frame)).toEqual([places[0], places[1]]);
+			}
+		});
+
+		it('Delete says which one, and gives the focus to the next one, or to its +', async () => {
+			const a = keyframes.addKeyframe(ROT, { time: 0.2, value: 10 });
+			const b = keyframes.addKeyframe(ROT, { time: 0.8, value: 20 });
+			const ondelete = vi.fn((id: string) => keyframes.deleteKeyframe(ROT, id));
+			render(TimelineTrack, { param: rotation, selectedId: b, ondelete });
+			at(a).focus();
+			await userEvent.keyboard('{Alt>}{Backspace}{/Alt}');
+			expect(ondelete).not.toHaveBeenCalled();
+			await userEvent.keyboard('{Delete}');
+			expect(ondelete).toHaveBeenLastCalledWith(a);
+			await expect.poll(() => document.activeElement).toBe(at(b));
+			await userEvent.keyboard('{Backspace}');
+			expect(ondelete).toHaveBeenLastCalledWith(b);
+			await expect
+				.poll(() => document.activeElement?.getAttribute('aria-label'))
+				.toMatch(/^Add keyframe/);
+		});
+	});
 });

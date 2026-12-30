@@ -37,6 +37,24 @@ export function snapProgressToFps(progress: number, durationSec: number, fps: nu
 	return clamp01(snappedFrame / frames);
 }
 
+/**
+ * The progress this many frames away, within the duration. From between two frames, where a
+ * drag may leave it, the first step goes to the next frame in that direction.
+ */
+export function moveByFrames(
+	progress: number,
+	frames: number,
+	durationSec: number,
+	fps: number
+): number {
+	const total = Math.max(1, Math.round(fps * Math.max(0.1, durationSec)));
+	const exact = clamp01(progress) * total;
+	const nearest = Math.round(exact);
+	const onFrame = Math.abs(exact - nearest) < 1e-6; // the noise of the division
+	const from = onFrame ? nearest : frames > 0 ? Math.floor(exact) : Math.ceil(exact);
+	return clamp01((from + frames) / total);
+}
+
 const RULER_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 
 /**

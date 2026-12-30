@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { keyframes } from '$lib/state/keyframes.svelte';
 	import {
@@ -7,17 +8,26 @@
 		refreshPreview,
 		type HiddenReason
 	} from '$lib/state/animation';
-	import { timeFromX, percentOf, formatSeconds } from '$lib/animation/timeline-geometry';
+	import {
+		timeFromX,
+		percentOf,
+		formatSeconds,
+		moveByFrames
+	} from '$lib/animation/timeline-geometry';
 	import { m } from '$lib/paraglide/messages';
+	import { arrowOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
 	import type { AnimatableParam } from '$lib/state/animatable-params';
+	import type { Keyframe } from '$lib/animation/keyframes';
 	import { hiddenText } from './animatable-group-text';
+	import { focusSoon } from './return-focus';
 
 	let {
 		param,
 		hidden = null,
 		selectedId = null,
 		onselect,
+		ondelete,
 		onremove
 	}: {
 		param: AnimatableParam;
@@ -25,6 +35,8 @@
 		hidden?: HiddenReason | null;
 		selectedId?: string | null;
 		onselect?: (keyframeId: string | null) => void;
+		/** Deletes a keyframe, chosen or not. */
+		ondelete?: (keyframeId: string) => void;
 		onremove?: () => void;
 	} = $props();
 
@@ -44,6 +56,35 @@
 	function add(time: number) {
 		const id = addKeyframeAt(param, time);
 		onselect?.(id);
+	}
+
+	let addButton = $state<HTMLElement | null>(null);
+
+	async function onKeyframeKey(e: KeyboardEvent & { currentTarget: HTMLElement }, kf: Keyframe) {
+		const button = e.currentTarget;
+		const arrow = arrowOf(e);
+		if (arrow && arrow.dx !== 0) {
+			e.preventDefault(); // the timeline does not scroll
+			onselect?.(kf.id);
+			const { durationSec, fps } = animationState;
+			const time = moveByFrames(kf.time, arrow.dx * arrow.times, durationSec, fps);
+			keyframes.moveKeyframe(paramId, kf.id, { time });
+			refreshPreview();
+			// Past another one, it changes place in the page too, which takes the focus away.
+			await tick();
+			if (document.activeElement !== button) button.focus();
+			button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		} else if ((e.key === 'Delete' || e.key === 'Backspace') && ondelete) {
+			if (e.metaKey || e.ctrlKey || e.altKey) return;
+			// The one in use: the panel would delete the chosen one.
+			e.preventDefault();
+			const next = button.nextElementSibling;
+			ondelete(kf.id);
+			focusSoon(
+				() => next?.matches('[data-keyframe]') && next,
+				() => addButton
+			);
+		}
 	}
 
 	function onDblClick(e: MouseEvent) {
@@ -66,6 +107,7 @@
 			{/if}
 		</span>
 		<Button
+			bind:ref={addButton}
 			variant="outline"
 			size="sm"
 			class="h-6 w-6 shrink-0 p-0"
@@ -105,6 +147,7 @@
 			<button
 				type="button"
 				data-testid="kf-{kf.id}"
+				data-keyframe
 				aria-label={m.timeline_keyframe_at({ time: timeOf(kf.time), label })}
 				aria-pressed={kf.id === selectedId}
 				class="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border bg-foreground {kf.id ===
@@ -112,6 +155,8 @@
 					? 'ring-2 ring-signal-selection'
 					: ''} {hidden ? 'opacity-40' : ''}"
 				style="left: {percentOf(kf.time)}"
+				onclick={() => onselect?.(kf.id)}
+				onkeydown={(e) => onKeyframeKey(e, kf)}
 				use:draggable={{
 					onStart: (e) => {
 						e.stopPropagation();

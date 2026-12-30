@@ -339,6 +339,48 @@ test('from the keyboard: a parameter enters the timeline, takes a value, and lea
 	await expect(diamonds(page)).toHaveCount(1);
 });
 
+test('from the keyboard: keyframes are chosen, moved and deleted', async ({ page }) => {
+	await open(page, {
+		'bettona-layout': KALEIDOSCOPE,
+		'bettona-keyframes': rotation([0, 0], [0.5, 90], [1, 180])
+	});
+	const undo = page.getByTestId('history-undo');
+	const at = (time: number) => page.getByTestId(`kf-k${time}`);
+	await page.getByTestId(`track-remove-${ROTATION}`).focus();
+	await page.keyboard.press('Tab');
+	await expect(at(0)).toBeFocused();
+	await page.keyboard.press('Space');
+	await expect(at(0)).toHaveAttribute('aria-pressed', 'true');
+	await expect(value(page)).toHaveValue('0');
+	await running(page, false);
+
+	// The end of the road: no step.
+	await page.keyboard.press('ArrowLeft');
+	await stepCloses(page);
+	await expect(at(0)).toBeFocused();
+	await expect(undo).toBeDisabled();
+
+	await page.keyboard.press('Tab');
+	await expect(at(0.5)).toBeFocused();
+	await page.keyboard.press('Shift+ArrowRight');
+	await expect(at(0.5)).toHaveAttribute('aria-pressed', 'true');
+	await expect(at(0.5)).toHaveAttribute('style', /left: 6[01]\./);
+	await stepCloses(page);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(at(0.5)).toHaveAttribute('style', /left: 50%/);
+
+	// Another is chosen: Delete is for the one in use.
+	await at(1).click();
+	await at(0.5).focus();
+	await page.keyboard.press('Delete');
+	await expect(diamonds(page)).toHaveCount(2);
+	await expect(at(1)).toBeFocused();
+	await expect(at(1)).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('Delete');
+	await expect(diamonds(page)).toHaveCount(1);
+	await expect(page.getByRole('button', { name: /^Aggiungi keyframe/ })).toBeFocused();
+});
+
 test('keyframes, trims and playhead stay on their time at any width', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1200 });
 	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });

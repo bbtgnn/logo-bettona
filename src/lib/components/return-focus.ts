@@ -1,7 +1,7 @@
 import { tick } from 'svelte';
 
 /** Where the focus may go: what is not in the page, hidden, off or inert is passed over. */
-export type Place = () => Element | null | undefined;
+export type Place = () => Element | null | undefined | false;
 
 const find = (attribute: string, value: string) =>
 	document.querySelector(`[${attribute}="${CSS.escape(value)}"]`);
