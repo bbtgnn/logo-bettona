@@ -2,7 +2,7 @@
 
 Data: 2026-12-29 · Versione: `main` = `ff93e8c`, costruita come quella pubblicata · Strumento: Impeccable 4.13.16 (`critique` sulle quattro sezioni, `audit` su tutta l'app).
 
-**Corretti:** 1, 8, 17, 18, 20, 21, 79 (PR 1); 2, 3, 4, 6, 48, 49, 50, 51 (PR 2); 5, 61, 62, 63, 64, 65, 66 (PR 3); 7, 38, 39, 43, 44, 53, 67, 77 (PR 4), con il 44 non ancora verificato in Illustrator. Fuori elenco, corretto il 2026-12-30: dopo aver ricaricato la pagina a metà animazione, il marchio restava a quel fotogramma con il cursore all'inizio. Con la PR 3 anche un difetto trovato dopo la 2: a 1280×720 gli avvisi coprivano i comandi del keyframe. Fuori elenco, corretto il 2026-12-30: nell'editor dei punti di un anello, il primo trascinamento di una curva di base spostava il punto di 62 px in più. Del 69 è tradotto il pulsante del pannello ("Toggle Sidebar"); il resto è aperto.
+**Corretti:** 1, 8, 17, 18, 20, 21, 79 (PR 1); 2, 3, 4, 6, 48, 49, 50, 51 (PR 2); 5, 61, 62, 63, 64, 65, 66 (PR 3); 7, 38, 39, 43, 44, 53, 67, 77 (PR 4); il 44 è stato provato in Illustrator il 2026-12-30. Fuori elenco, corretto il 2026-12-30: dopo aver ricaricato la pagina a metà animazione, il marchio restava a quel fotogramma con il cursore all'inizio. Con la PR 3 anche un difetto trovato dopo la 2: a 1280×720 gli avvisi coprivano i comandi del keyframe. Fuori elenco, corretto il 2026-12-30: nell'editor dei punti di un anello, il primo trascinamento di una curva di base spostava il punto di 62 px in più. Del 69 è tradotto il pulsante del pannello ("Toggle Sidebar"); il resto è aperto.
 
 **✔** = riprodotto una seconda volta, a parte, dopo la revisione. Senza segno = visto o misurato da un revisore. (noto) = già in `CONCERNS.md`.
 
@@ -135,4 +135,4 @@ Data: 2026-12-29 · Versione: `main` = `ff93e8c`, costruita come quella pubblica
 
 ## Non provato
 
-Safari e Firefox, tablet e telefoni veri, un lettore di schermo, Illustrator, il microfono vero.
+Safari e Firefox, tablet e telefoni veri, un lettore di schermo, il microfono vero.

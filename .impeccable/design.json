@@ -1,0 +1,419 @@
+{
+	"schemaVersion": 2,
+	"generatedAt": "2026-12-30T13:48:16.937Z",
+	"title": "Design System: logo-bettona",
+	"extensions": {
+		"colorMeta": {
+			"background": {
+				"role": "neutral",
+				"displayName": "Sheet",
+				"canonical": "oklch(1 0 0)",
+				"tonalRamp": [
+					"oklch(0.15 0 0)",
+					"oklch(0.27 0 0)",
+					"oklch(0.38 0 0)",
+					"oklch(0.5 0 0)",
+					"oklch(0.61 0 0)",
+					"oklch(0.73 0 0)",
+					"oklch(0.84 0 0)",
+					"oklch(0.95 0 0)"
+				]
+			},
+			"sidebar": {
+				"role": "neutral",
+				"displayName": "Table Edge",
+				"canonical": "oklch(0.985 0 0)",
+				"tonalRamp": [
+					"oklch(0.15 0 0)",
+					"oklch(0.27 0 0)",
+					"oklch(0.38 0 0)",
+					"oklch(0.5 0 0)",
+					"oklch(0.61 0 0)",
+					"oklch(0.73 0 0)",
+					"oklch(0.84 0 0)",
+					"oklch(0.95 0 0)"
+				]
+			},
+			"muted": {
+				"role": "neutral",
+				"displayName": "Pressed Paper",
+				"canonical": "oklch(0.97 0 0)",
+				"tonalRamp": [
+					"oklch(0.15 0 0)",
+					"oklch(0.27 0 0)",
+					"oklch(0.38 0 0)",
+					"oklch(0.5 0 0)",
+					"oklch(0.61 0 0)",
+					"oklch(0.73 0 0)",
+					"oklch(0.84 0 0)",
+					"oklch(0.95 0 0)"
+				]
+			},
+			"border": {
+				"role": "neutral",
+				"displayName": "Hairline",
+				"canonical": "oklch(0.922 0 0)",
+				"tonalRamp": [
+					"oklch(0.15 0 0)",
+					"oklch(0.27 0 0)",
+					"oklch(0.38 0 0)",
+					"oklch(0.5 0 0)",
+					"oklch(0.61 0 0)",
+					"oklch(0.73 0 0)",
+					"oklch(0.84 0 0)",
+					"oklch(0.95 0 0)"
+				]
+			},
+			"muted-foreground": {
+				"role": "neutral",
+				"displayName": "Pencil",
+				"canonical": "oklch(0.556 0 0)",
+				"tonalRamp": [
+					"oklch(0.15 0 0)",
+					"oklch(0.27 0 0)",
+					"oklch(0.38 0 0)",
+					"oklch(0.5 0 0)",
+					"oklch(0.61 0 0)",
+					"oklch(0.73 0 0)",
+					"oklch(0.84 0 0)",
+					"oklch(0.95 0 0)"
+				]
+			},
+			"primary": {
+				"role": "primary",
+				"displayName": "Ink",
+				"canonical": "oklch(0.205 0 0)",
+				"tonalRamp": [
+					"oklch(0.15 0 0)",
+					"oklch(0.27 0 0)",
+					"oklch(0.38 0 0)",
+					"oklch(0.5 0 0)",
+					"oklch(0.61 0 0)",
+					"oklch(0.73 0 0)",
+					"oklch(0.84 0 0)",
+					"oklch(0.95 0 0)"
+				]
+			},
+			"primary-foreground": {
+				"role": "neutral",
+				"displayName": "Light Ink",
+				"canonical": "oklch(0.985 0 0)",
+				"tonalRamp": [
+					"oklch(0.15 0 0)",
+					"oklch(0.27 0 0)",
+					"oklch(0.38 0 0)",
+					"oklch(0.5 0 0)",
+					"oklch(0.61 0 0)",
+					"oklch(0.73 0 0)",
+					"oklch(0.84 0 0)",
+					"oklch(0.95 0 0)"
+				]
+			},
+			"foreground": {
+				"role": "neutral",
+				"displayName": "Deep Ink",
+				"canonical": "oklch(0.145 0 0)",
+				"tonalRamp": [
+					"oklch(0.15 0 0)",
+					"oklch(0.27 0 0)",
+					"oklch(0.38 0 0)",
+					"oklch(0.5 0 0)",
+					"oklch(0.61 0 0)",
+					"oklch(0.73 0 0)",
+					"oklch(0.84 0 0)",
+					"oklch(0.95 0 0)"
+				]
+			},
+			"destructive": {
+				"role": "signal",
+				"displayName": "Error Red",
+				"canonical": "oklch(0.577 0.245 27.325)",
+				"tonalRamp": [
+					"oklch(0.15 0.086 27.325)",
+					"oklch(0.27 0.147 27.325)",
+					"oklch(0.38 0.208 27.325)",
+					"oklch(0.5 0.245 27.325)",
+					"oklch(0.61 0.245 27.325)",
+					"oklch(0.73 0.221 27.325)",
+					"oklch(0.84 0.135 27.325)",
+					"oklch(0.95 0.044 27.325)"
+				]
+			},
+			"signal-selection": {
+				"role": "signal",
+				"displayName": "Selection Blue",
+				"canonical": "oklch(0.746 0.16 232.661)",
+				"tonalRamp": [
+					"oklch(0.15 0.056 232.661)",
+					"oklch(0.27 0.096 232.661)",
+					"oklch(0.38 0.136 232.661)",
+					"oklch(0.5 0.160 232.661)",
+					"oklch(0.61 0.160 232.661)",
+					"oklch(0.73 0.144 232.661)",
+					"oklch(0.84 0.088 232.661)",
+					"oklch(0.95 0.029 232.661)"
+				]
+			},
+			"signal-trim": {
+				"role": "signal",
+				"displayName": "Trim Amber",
+				"canonical": "oklch(0.828 0.189 84.429)",
+				"tonalRamp": [
+					"oklch(0.15 0.066 84.429)",
+					"oklch(0.27 0.113 84.429)",
+					"oklch(0.38 0.161 84.429)",
+					"oklch(0.5 0.189 84.429)",
+					"oklch(0.61 0.189 84.429)",
+					"oklch(0.73 0.170 84.429)",
+					"oklch(0.84 0.104 84.429)",
+					"oklch(0.95 0.034 84.429)"
+				]
+			},
+			"signal-level": {
+				"role": "signal",
+				"displayName": "Level Green",
+				"canonical": "oklch(0.723 0.219 149.579)",
+				"tonalRamp": [
+					"oklch(0.15 0.077 149.579)",
+					"oklch(0.27 0.131 149.579)",
+					"oklch(0.38 0.186 149.579)",
+					"oklch(0.5 0.219 149.579)",
+					"oklch(0.61 0.219 149.579)",
+					"oklch(0.73 0.197 149.579)",
+					"oklch(0.84 0.120 149.579)",
+					"oklch(0.95 0.039 149.579)"
+				]
+			}
+		},
+		"typographyMeta": {
+			"display": {
+				"displayName": "Display",
+				"purpose": "the name of the app on About. Nowhere else."
+			},
+			"headline": {
+				"displayName": "Headline",
+				"purpose": "the titles of About."
+			},
+			"title": {
+				"displayName": "Title",
+				"purpose": "the sections of the panel, the name of a ring."
+			},
+			"body": {
+				"displayName": "Body",
+				"purpose": "everything in the tool: names of controls, values, notes, notices. Long texts on About use 0.875rem and stay under 75 characters a line."
+			},
+			"label": {
+				"displayName": "Label",
+				"purpose": "buttons, the name of an effect."
+			}
+		},
+		"shadows": [
+			{
+				"name": "shadow-md",
+				"value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+				"purpose": "menus and notices."
+			},
+			{
+				"name": "shadow-lg",
+				"value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+				"purpose": "the side panels that choose a curve, and the enlarged preview beside them."
+			}
+		],
+		"motion": [
+			{
+				"name": "colour",
+				"value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+				"purpose": "Hover and selection."
+			},
+			{
+				"name": "panel",
+				"value": "200ms linear",
+				"purpose": "The panel opens and closes."
+			},
+			{
+				"name": "navigation",
+				"value": "300ms cubic-bezier(0.4, 0, 0.2, 1)",
+				"purpose": "The line slides to the new section."
+			}
+		],
+		"breakpoints": [
+			{
+				"name": "phone",
+				"value": "(width < 40rem) or ((width < 48rem) and (orientation: portrait))"
+			},
+			{
+				"name": "md",
+				"value": "48rem"
+			}
+		]
+	},
+	"components": [
+		{
+			"name": "Default Button",
+			"kind": "button",
+			"refersTo": "button-default",
+			"description": "The one primary action of a view.",
+			"html": "<button class=\"ds-default\">Usa nel marchio</button>",
+			"css": ".ds-default { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; font: 500 0.75rem/1rem 'JetBrains Mono Variable', monospace; border: 1px solid transparent; border-radius: 0.25rem; padding: 0 0.625rem; height: 1.75rem; cursor: pointer; transition: background-color 150ms; background: var(--primary); color: var(--primary-foreground); height: 2rem; } .ds-default:hover { background: var(--foreground); } .ds-default:active { transform: translateY(1px); } .ds-default:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-default:disabled { opacity: 0.5; cursor: default; }"
+		},
+		{
+			"name": "Outline Button",
+			"kind": "button",
+			"refersTo": "button-outline",
+			"description": "The usual button.",
+			"html": "<button class=\"ds-outline\">Svuota marchio</button>",
+			"css": ".ds-outline { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; font: 500 0.75rem/1rem 'JetBrains Mono Variable', monospace; border: 1px solid transparent; border-radius: 0.25rem; padding: 0 0.625rem; height: 1.75rem; cursor: pointer; transition: background-color 150ms; background: var(--background); color: var(--foreground); border-color: oklch(0.64 0 0); } .ds-outline:hover { background: var(--muted); } .ds-outline:active { transform: translateY(1px); } .ds-outline:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-outline:disabled { opacity: 0.5; cursor: default; }"
+		},
+		{
+			"name": "Ghost Button",
+			"kind": "button",
+			"refersTo": "button-ghost",
+			"description": "Icons and secondary actions in a row.",
+			"html": "<button class=\"ds-ghost\">Rinomina</button>",
+			"css": ".ds-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; font: 500 0.75rem/1rem 'JetBrains Mono Variable', monospace; border: 1px solid transparent; border-radius: 0.25rem; padding: 0 0.625rem; height: 1.75rem; cursor: pointer; transition: background-color 150ms; background: transparent; color: var(--foreground); } .ds-ghost:hover { background: var(--muted); } .ds-ghost:active { transform: translateY(1px); } .ds-ghost:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-ghost:disabled { opacity: 0.5; cursor: default; }"
+		},
+		{
+			"name": "Field",
+			"kind": "input",
+			"refersTo": "field",
+			"description": "A value typed by hand; it accepts what the slider does not reach.",
+			"html": "<input class=\"ds-field\" type=\"number\" value=\"8\" aria-label=\"Copie\">",
+			"css": ".ds-field { font: 400 0.75rem/1rem 'JetBrains Mono Variable', monospace; width: 5rem; height: 1.75rem; box-sizing: border-box; padding: 0.25rem 0.625rem; border: 1px solid oklch(0.64 0 0); border-radius: 0.25rem; background: transparent; color: var(--foreground); font-variant-numeric: tabular-nums; } .ds-field:hover { border-color: var(--foreground); } .ds-field:focus-visible, .ds-field:active { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-field:disabled { opacity: 0.5; }"
+		},
+		{
+			"name": "Slider",
+			"kind": "input",
+			"refersTo": "slider-range",
+			"description": "Name, value and slider at full width.",
+			"html": "<label class=\"ds-slider\"><span class=\"ds-slider-name\">Copie</span><input class=\"ds-slider-input\" type=\"range\" min=\"3\" max=\"24\" value=\"8\"></label>",
+			"css": ".ds-slider { display: flex; flex-direction: column; gap: 0.375rem; width: 16rem; font: 400 0.75rem/1rem 'JetBrains Mono Variable', monospace; color: var(--foreground); } .ds-slider-input { appearance: none; -webkit-appearance: none; width: 100%; height: 1.5rem; margin: 0; background: linear-gradient(var(--primary), var(--primary)) 0 50% / 24% 0.25rem no-repeat, linear-gradient(oklch(0.64 0 0), oklch(0.64 0 0)) 0 50% / 100% 0.25rem no-repeat; cursor: pointer; } .ds-slider-input::-webkit-slider-thumb { -webkit-appearance: none; width: 0.75rem; height: 0.75rem; border: 1px solid var(--foreground); border-radius: 0.25rem; background: var(--background); } .ds-slider-input:hover::-webkit-slider-thumb { background: var(--muted); } .ds-slider-input:active::-webkit-slider-thumb { background: var(--foreground); } .ds-slider-input:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }"
+		},
+		{
+			"name": "Section Navigation",
+			"kind": "nav",
+			"refersTo": "nav-item-active",
+			"description": "The four sections, always in the same order.",
+			"html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" href=\"#p\">Tracciati</a><a class=\"ds-nav-item\" href=\"#e\" aria-current=\"page\">Anelli</a><a class=\"ds-nav-item\" href=\"#c\">Composizione</a><a class=\"ds-nav-item\" href=\"#a\">Animazione</a></nav>",
+			"css": ".ds-nav { display: flex; gap: 0.75rem; padding: 0.25rem; background: var(--sidebar); } .ds-nav-item { font: 400 0.75rem/1rem 'JetBrains Mono Variable', monospace; padding: 0.375rem 0.25rem; border-bottom: 2px solid transparent; text-decoration: none; color: var(--muted-foreground); transition: color 150ms; } .ds-nav-item:hover, .ds-nav-item:active { color: var(--foreground); } .ds-nav-item:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-nav-item[aria-current] { color: var(--foreground); font-weight: 600; border-bottom-color: var(--primary); }"
+		},
+		{
+			"name": "Ring Row",
+			"kind": "card",
+			"refersTo": "ring-row",
+			"description": "A ring, picked up as a whole; selected, its line becomes Deep Ink.",
+			"html": "<button class=\"ds-ring\" aria-pressed=\"true\"><svg class=\"ds-ring-curve\" viewBox=\"0 0 24 20\" aria-hidden=\"true\"><path d=\"M2 5c6 0 10 10 15 10s2-10 5-10\"/></svg><span class=\"ds-ring-name\">Anello 1</span><span class=\"ds-ring-exc\">*1</span><span class=\"ds-ring-colour\"></span></button>",
+			"css": ".ds-ring { display: flex; align-items: center; gap: 0.375rem; width: 16rem; padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: 0.25rem; background: var(--background); color: var(--foreground); font: 500 0.875rem/1.25rem 'JetBrains Mono Variable', monospace; cursor: pointer; } .ds-ring:hover, .ds-ring:active { background: var(--muted); } .ds-ring[aria-pressed='true'] { border-color: var(--foreground); } .ds-ring:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-ring-curve { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; } .ds-ring-name { flex: 1; text-align: left; } .ds-ring-exc { font-size: 0.75rem; font-weight: 400; } .ds-ring-colour { width: 0.75rem; height: 0.75rem; border: 1px solid oklch(0.64 0 0); border-radius: 0.25rem; background: #000; }"
+		},
+		{
+			"name": "Keyframe",
+			"kind": "custom",
+			"refersTo": "keyframe",
+			"description": "A diamond on the row of a Track; selected, it has a Selection Blue ring.",
+			"html": "<div class=\"ds-track\"><button class=\"ds-key\" style=\"left: 25%\" aria-label=\"Keyframe\"></button><button class=\"ds-key\" style=\"left: 70%\" aria-label=\"Keyframe\" aria-pressed=\"true\"></button></div>",
+			"css": ".ds-track { position: relative; width: 16rem; height: 2rem; border-radius: 0.25rem; background: var(--muted); } .ds-key { position: absolute; top: 50%; width: 0.75rem; height: 0.75rem; padding: 0; border: 0; background: var(--foreground); transform: translate(-50%, -50%) rotate(45deg); cursor: grab; } .ds-key:hover { background: var(--primary); } .ds-key:active { cursor: grabbing; } .ds-key[aria-pressed='true'] { box-shadow: 0 0 0 2px oklch(0.746 0.16 232.661); } .ds-key:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }"
+		},
+		{
+			"name": "Notice",
+			"kind": "custom",
+			"refersTo": "notice",
+			"description": "The answer to an action, with Undo.",
+			"html": "<div class=\"ds-notice\" role=\"status\"><span>Anello eliminato</span><button class=\"ds-notice-action\">Annulla</button></div>",
+			"css": ".ds-notice { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.25rem 0.25rem 0.75rem; border: 1px solid var(--border); border-radius: 0.25rem; background: var(--background); color: var(--foreground); font: 400 0.75rem/1rem 'JetBrains Mono Variable', monospace; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); } .ds-notice-action { font: 500 0.75rem/1rem 'JetBrains Mono Variable', monospace; height: 1.5rem; padding: 0 0.5rem; border: 1px solid oklch(0.64 0 0); border-radius: 0.25rem; background: var(--background); color: var(--foreground); cursor: pointer; } .ds-notice-action:hover { background: var(--muted); } .ds-notice-action:active { transform: translateY(1px); } .ds-notice-action:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }"
+		}
+	],
+	"narrative": {
+		"northStar": "The Drafting Table",
+		"overview": "A white sheet, black ink, tools at the edges. The mark lies on the sheet and is the largest and darkest thing in sight. Everything else is there to change it: the panel on one side, a thin header above, the timeline below. When a designer looks up from a slider, the eye must land on the mark without searching.\n\nThe tools are quiet, not weak. They are drawn in thin lines and small text, but they are always where they were, they say their value, and they can be read and hit without effort. In a doubtful case the quieter solution wins: a space before a line, a line before a box, a word before a badge. The one thing that quiet never costs is legibility: a control that disappears is a defect.\n\nThe interface has no colour of its own, because colour belongs to the mark. The designer chooses it, judges it and exports it, and a tinted tool beside it would falsify the judgement.",
+		"keyCharacteristics": [
+			"White ground, black ink, greys without a hue.",
+			"The mark as large as the window allows, with nothing over it.",
+			"One typeface, JetBrains Mono, at small sizes with tabular figures.",
+			"Thin lines and spaces in place of boxes and shadows.",
+			"Corners just softened, 4 px, the same everywhere.",
+			"Colour only for four signals."
+		],
+		"rules": [
+			{
+				"name": "The Ink Rule",
+				"body": "Solid black goes to the mark first. In the interface it says only that something is on (chosen, filled, checked) or that this is the one primary action of the view. Where you are is said by a line, not by a black block. Test: half close your eyes; if anything competes with the mark, it has too much ink.",
+				"section": "colors"
+			},
+			{
+				"name": "The Four Signals Rule",
+				"body": "Interface colour means selection, trim, audio level or error. One hue for one meaning, never as decoration, and never the only sign: a shape, a position or a word says the same thing.",
+				"section": "colors"
+			},
+			{
+				"name": "The Readable Grey Rule",
+				"body": "Text is at least 4.5:1 on the ground it sits on: on Pressed Paper, use Deep Ink. The edge of a control, a handle and the focus mark are at least 3:1: on these grounds, no grey lighter than oklch(0.64 0 0).",
+				"section": "colors"
+			},
+			{
+				"name": "The One Voice Rule",
+				"body": "One family, two sizes in the tool. Order comes from position and space first, then from weight. No second typeface, no capitals set as decoration, no wide tracking.",
+				"section": "typography"
+			},
+			{
+				"name": "The 12 Pixel Floor",
+				"body": "No text under 0.75rem, on any screen. If it does not fit, shorten the words or give it another line.",
+				"section": "typography"
+			},
+			{
+				"name": "The Weight Means Something Rule",
+				"body": "Titles and buttons are 500. In the tool, 600 is kept for a state: the section you are in, a value that is an Exception.",
+				"section": "typography"
+			},
+			{
+				"name": "The Mark Takes the Room Rule",
+				"body": "The mark is shown whole and as large as the free room allows. A new tool takes its place at the edge, never over the mark. What must appear over it is temporary and can be dismissed.",
+				"section": "layout"
+			},
+			{
+				"name": "The Reach Rule",
+				"body": "A target is at least 24 × 24 px with a mouse and 44 × 44 px with a finger. The drawing may be smaller than its target: a 12 px handle on a 44 px area is fine.",
+				"section": "layout"
+			},
+			{
+				"name": "The Flat Sheet Rule",
+				"body": "Nothing that stays on the page has a shadow: no cards, no buttons, no active section, not the Tela.",
+				"section": "elevation"
+			},
+			{
+				"name": "The Four Pixel Rule",
+				"body": "Buttons, fields, sliders, checkboxes, menus, rows, cards and notices all have 0.25rem corners. No second radius for larger things, no pills. Where parts touch in one bar, only the outer corners are softened.",
+				"section": "shapes"
+			},
+			{
+				"name": "The Square Tela Rule",
+				"body": "The Tela is shown with the corners it is exported with: square, at every size. In Anelli the mark lies straight on the page, with no frame. In Composizione and Animazione a line marks the edge of the Tela, because there the edge is information: it says where the file ends.",
+				"section": "shapes"
+			},
+			{
+				"name": "The Line Before Box Rule",
+				"body": "To separate, try a space, then a Hairline, then a box. A box is for a thing you can pick up, switch on or choose as a whole (a ring, an effect, a palette). Never a box in a box.",
+				"section": "shapes"
+			}
+		],
+		"dos": [
+			"Do keep the mark the largest and darkest thing on the screen.",
+			"Do use one radius, 0.25rem, and square corners for the Tela.",
+			"Do separate with a space, then with a Hairline, and only then with a box.",
+			"Do use Ink for what is on and for the one primary action of a view.",
+			"Do show the value of a control beside its name, in tabular figures.",
+			"Do check contrast on the real ground: 4.5:1 for text, 3:1 for edges, handles and focus.",
+			"Do draw every icon from Phosphor, regular weight, 12 to 16 px beside text, one meaning each.",
+			"Do give every control the words of `CONTEXT.md`, in both languages."
+		],
+		"donts": [
+			"Don't give the interface a brand colour, a tinted grey or a coloured button.",
+			"Don't let the browser's blue through on sliders, checkboxes, radios or focus.",
+			"Don't use Selection Blue, Trim Amber, Level Green or Error Red for anything but their meaning.",
+			"Don't put a shadow on what stays on the page, or a box in a box.",
+			"Don't turn a button into underlined text to make it quieter: a button keeps its edge, a ring keeps its box, so that they can be recognised as things to press and to pick up.",
+			"Don't write under 0.75rem, or in Pencil on Pressed Paper.",
+			"Don't use a character or an emoji as an icon.",
+			"Don't use the `.dark` theme or the `chart-*` colours of `layout.css`: they came with the component library and are not part of this system.",
+			"Don't put anything permanent over the mark."
+		]
+	}
+}
