@@ -237,6 +237,7 @@
 	"colors_background_hint": "Proposto: si applica da Composizione → Sfondo.",
 	"colors_delete_palette": "Elimina tavolozza",
 	"colors_new_palette": "Nuova tavolozza",
+	"colors_invalid": "«{word}» non è un colore. Esempio: #264653, #2a9d8f",
 	"colors_reshuffle": "Rimescola",
 	"tracciati_default_group": "Curve di base",
 	"tracciati_mine_group": "Curve personalizzate",

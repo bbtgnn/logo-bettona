@@ -16,21 +16,35 @@
 	const active = $derived(activePaletteIndex());
 	const activePalette = $derived(composition.fullPalettes[active]);
 
-	// What is being typed; the palette changes only on Enter or when the field is left,
-	// so a colour written halfway never recolours the rings.
-	let draft = $state<string | null>(null);
-	const shown = $derived(draft ?? activePalette?.colors.join(', ') ?? '');
+	const errorId = $props.id();
+
+	// What is being typed, and for which palette; the palette changes only on Enter or when the
+	// field is left, so a colour written halfway never recolours the rings. A text with a word
+	// that is not a colour stays here, with that word, until it is corrected or left behind.
+	let typed = $state<{ palette: number; text: string; wrong: string | null } | null>(null);
+	const draft = $derived(typed?.palette === active ? typed : null);
+	const shown = $derived(draft?.text ?? activePalette?.colors.join(', ') ?? '');
 
 	function commit() {
-		if (draft === null) return;
-		const colors = parseHexColors(draft);
-		draft = null;
-		updateFullPalette(active, { colors });
+		if (!draft) return;
+		const { colors, wrong } = parseHexColors(draft.text);
+		typed = wrong === null ? null : { ...draft, wrong };
+		if (colors.length > 0) updateFullPalette(active, { colors });
 	}
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Enter') commit();
-		else if (e.key === 'Escape') draft = null;
+		else if (e.key === 'Escape') typed = null;
+	}
+
+	/** Goes to another palette: what was typed for this one does not follow, nor waits. */
+	function leaveFor(change: () => void) {
+		typed = null;
+		change();
+	}
+
+	function deletePalette(index: number) {
+		leaveFor(() => removeFullPalette(index));
 	}
 </script>
 
@@ -42,10 +56,11 @@
 				? 'border-foreground bg-muted'
 				: 'border-border hover:border-muted-foreground'}"
 			role="button"
+			data-testid="palette-row-{i}"
 			tabindex="0"
 			aria-pressed={active === i}
-			onclick={() => setActivePalette(i)}
-			onkeydown={(e) => e.key === 'Enter' && setActivePalette(i)}
+			onclick={() => leaveFor(() => setActivePalette(i))}
+			onkeydown={(e) => e.key === 'Enter' && leaveFor(() => setActivePalette(i))}
 		>
 			<div class="flex flex-1 flex-wrap gap-1">
 				{#each palette.colors as color, k (k)}
@@ -62,9 +77,10 @@
 				disabled={composition.fullPalettes.length <= 1}
 				onclick={(e) => {
 					e.stopPropagation();
-					removeFullPalette(i);
+					deletePalette(i);
 				}}
 				aria-label={m.colors_delete_palette()}
+				data-testid="palette-delete-{i}"
 			>
 				<Trash size={12} />
 			</Button>
@@ -75,13 +91,25 @@
 		<div class="flex flex-col gap-1.5 pt-1">
 			<Input
 				value={shown}
-				oninput={(e) => (draft = e.currentTarget.value)}
+				oninput={(e) => (typed = { palette: active, text: e.currentTarget.value, wrong: null })}
 				onblur={commit}
 				{onkeydown}
 				placeholder="#000000, #ffffff"
 				class="font-mono text-xs"
 				data-testid="palette-colors-input"
+				aria-invalid={draft?.wrong ? 'true' : undefined}
+				aria-describedby={draft?.wrong ? errorId : undefined}
 			/>
+			{#if draft?.wrong}
+				<p
+					id={errorId}
+					class="text-xs wrap-anywhere text-destructive"
+					role="alert"
+					data-testid="palette-colors-error"
+				>
+					{m.colors_invalid({ word: draft.wrong })}
+				</p>
+			{/if}
 			<div class="flex flex-wrap gap-1">
 				{#each activePalette.colors as color, k (k)}
 					<div
@@ -95,7 +123,12 @@
 		</div>
 	{/if}
 
-	<Button variant="outline" size="sm" class="w-full gap-1 text-xs" onclick={() => addFullPalette()}>
+	<Button
+		variant="outline"
+		size="sm"
+		class="w-full gap-1 text-xs"
+		onclick={() => leaveFor(addFullPalette)}
+	>
 		<Plus size={12} />
 		{m.colors_new_palette()}
 	</Button>

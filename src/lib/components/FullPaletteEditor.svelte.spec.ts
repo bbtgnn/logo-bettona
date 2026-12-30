@@ -43,6 +43,64 @@ describe('FullPaletteEditor', () => {
 		expect(composition.fullPalettes[0].colors).toEqual(['#aa0000', '#00bb00']);
 	});
 
+	describe('a text that is not a palette', () => {
+		const field = () => page.getByTestId('palette-colors-input');
+		const error = () => page.getByTestId('palette-colors-error');
+		const type = async (text: string, key = '{Enter}') => {
+			await userEvent.fill(field(), text);
+			await userEvent.keyboard(key);
+		};
+
+		it('changes nothing, stays in the field, and says which word is wrong', async () => {
+			render(FullPaletteEditor);
+			await type('#ff0000, blu, #00ff00');
+			await expect.element(error()).toHaveTextContent('“blu” is not a color');
+			await expect.element(field()).toHaveValue('#ff0000, blu, #00ff00');
+			await expect.element(field()).toHaveAttribute('aria-invalid', 'true');
+			expect(field().element().getAttribute('aria-describedby')).toBe(error().element().id);
+			expect(composition.fullPalettes[0].colors).toEqual(['#aa0000', '#00bb00']);
+			expect(composition.rings.map((r) => r.color)).toEqual(['#aa0000', '#00bb00']);
+		});
+
+		it('is applied once corrected, and the message goes', async () => {
+			render(FullPaletteEditor);
+			await type('rosso', '{Tab}');
+			await expect.element(error()).toBeInTheDocument();
+			await type('#ff0000 #0000ff');
+			await expect.element(error()).not.toBeInTheDocument();
+			await expect.element(field()).toHaveValue('#ff0000, #0000ff');
+			await expect.element(field()).not.toHaveAttribute('aria-invalid');
+			expect(composition.fullPalettes[0].colors).toEqual(['#ff0000', '#0000ff']);
+		});
+
+		it('goes away with Escape, and an empty field shows the saved colours', async () => {
+			render(FullPaletteEditor);
+			await type('rosso');
+			await userEvent.keyboard('{Escape}');
+			await expect.element(field()).toHaveValue('#aa0000, #00bb00');
+			await expect.element(error()).not.toBeInTheDocument();
+			await type('');
+			await expect.element(field()).toHaveValue('#aa0000, #00bb00');
+			expect(composition.fullPalettes[0].colors).toEqual(['#aa0000', '#00bb00']);
+		});
+
+		it('is neither shown for nor given to another palette', async () => {
+			composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
+			render(FullPaletteEditor);
+			const row = (i: number) => page.getByTestId(`palette-row-${i}`);
+			await userEvent.fill(field(), 'rosso');
+			await row(1).click();
+			await expect.element(field()).toHaveValue('#111111');
+			await expect.element(error()).not.toBeInTheDocument();
+			await row(0).click();
+			await expect.element(field()).toHaveValue('#aa0000, #00bb00');
+			expect(composition.fullPalettes.map((p) => p.colors)).toEqual([
+				['#aa0000', '#00bb00'],
+				['#111111']
+			]);
+		});
+	});
+
 	it('a palette with the same colour twice shows both swatches', async () => {
 		composition.fullPalettes = [{ colors: ['#000000', '#000000'] }];
 		render(FullPaletteEditor);
