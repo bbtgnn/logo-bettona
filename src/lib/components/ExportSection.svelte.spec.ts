@@ -4,8 +4,12 @@ import { render } from 'vitest-browser-svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { previewPresenter } from './preview-presenter.svelte';
 import ExportSection from './ExportSection.svelte';
+import { animationState, scrubTo, setAnimationDurationSec } from '$lib/state/animation';
 import { colorMode } from '$lib/state/composition';
 import { exportStatus } from '$lib/state/export-status.svelte';
+import { project, ring, track } from '$lib/state/fixtures/curve-project';
+import { keyframes } from '$lib/state/keyframes.svelte';
+import { setLayoutMode } from '$lib/state/layout.svelte';
 import { background, setBackgroundColor, setIncludeBackground } from '$lib/state/background.svelte';
 import {
 	setDestination,
@@ -24,7 +28,10 @@ describe('ExportSection', () => {
 		originalColorMode = colorMode.mode;
 		originalBackgroundColor = background.color;
 		originalInclude = background.include;
+		project([ring('a', 'builtin-1', 'builtin-0')]); // first: it undoes everything
 		setIncludeBackground(true);
+		setAnimationDurationSec(3);
+		scrubTo(0);
 		switchLocale('en');
 		await page.viewport(1280, 800);
 	});
@@ -36,6 +43,8 @@ describe('ExportSection', () => {
 		exportStatus.preparing = null;
 		setDestination('screen');
 		setScreenFormat('post-square');
+		setLayoutMode('single');
+		scrubTo(0);
 	});
 
 	it('renders SVG/PNG buttons, without resolution or background controls', async () => {
@@ -92,6 +101,64 @@ describe('ExportSection', () => {
 			png.mockRestore();
 			click.mockRestore();
 		}
+	});
+
+	it('says layout and background', async () => {
+		setLayoutMode('pattern');
+		setBackgroundColor('#3366cc');
+		render(ExportSection);
+		const contents = page.getByTestId('export-contents');
+		await expect.element(contents).toHaveTextContent('Pattern · background #3366CC');
+		setIncludeBackground(false);
+		await expect.element(contents).toHaveTextContent('Pattern · no background');
+		switchLocale('it');
+		setLayoutMode('kaleidoscope');
+		await expect.element(contents).toHaveTextContent('Caleidoscopio · senza sfondo');
+	});
+
+	describe('which frame comes out', () => {
+		const line = () => page.getByText(/^Frame at/);
+		const toStart = () => page.getByRole('button', { name: 'Go to the start' });
+		function animated() {
+			keyframes.addKeyframe(track('a'), { time: 0, value: 0 });
+			keyframes.addKeyframe(track('a'), { time: 1, value: 1 });
+			keyframes.setTrackEnabled(track('a'), true);
+			scrubTo(0.4);
+		}
+
+		it('says it, and goes back to the start', async () => {
+			animated();
+			render(ExportSection);
+			await expect.element(line()).toHaveTextContent('Frame at 1.2 s of the animation.');
+			await userEvent.click(toStart());
+			await expect.element(line()).not.toBeInTheDocument();
+			expect(animationState.progress).toBe(0);
+			// The button went away with its line: the keyboard goes on from the next one.
+			await expect.element(page.getByRole('button', { name: 'Export SVG' })).toHaveFocus();
+		});
+
+		it('writes the time in the language of the app', async () => {
+			animated();
+			switchLocale('it');
+			render(ExportSection);
+			await expect.element(page.getByText("Fotogramma a 1,2 s dell'animazione.")).toBeVisible();
+		});
+
+		it('says nothing when nothing is animated', async () => {
+			scrubTo(0.4);
+			render(ExportSection);
+			await expect.element(page.getByTestId('export-contents')).toBeInTheDocument();
+			expect(line().query()).toBeNull();
+		});
+
+		it('goes away also with a track that starts later', async () => {
+			animated();
+			keyframes.setTrackInPoint(track('a'), 1 / 3);
+			render(ExportSection);
+			await userEvent.click(toStart());
+			await expect.element(line()).not.toBeInTheDocument();
+			expect(animationState.progress).toBe(0);
+		});
 	});
 
 	it('sums up a screen tela in px', async () => {

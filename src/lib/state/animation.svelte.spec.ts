@@ -816,6 +816,28 @@ describe('removeRing also deletes the ring tracks', () => {
 	});
 });
 
+describe('stillFrameSec', () => {
+	beforeEach(() => vi.resetModules());
+
+	it('is the time of the frame on screen, once something is animated and it is not the first', async () => {
+		const animation = await import('./animation');
+		const { keyframes } = await import('./keyframes.svelte');
+		const SCALE = 'kaleidoscope.scale';
+		animation.setAnimationDurationSec(3);
+		animation.scrubTo(0.4);
+		expect(animation.stillFrameSec()).toBeNull();
+
+		keyframes.addKeyframe(SCALE, { time: 0, value: 1 });
+		keyframes.addKeyframe(SCALE, { time: 1, value: 3 });
+		expect(animation.stillFrameSec()).toBeNull(); // its track is off
+		keyframes.setTrackEnabled(SCALE, true);
+		expect(animation.stillFrameSec()).toBeCloseTo(1.2, 10);
+
+		animation.scrubTo(0);
+		expect(animation.stillFrameSec()).toBeNull();
+	});
+});
+
 describe('leaveAnimation', () => {
 	beforeEach(() => vi.resetModules());
 	afterEach(() => vi.unstubAllGlobals());

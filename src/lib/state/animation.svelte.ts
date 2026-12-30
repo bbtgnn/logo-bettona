@@ -511,6 +511,15 @@ export function turnSec(): number {
 	return turnMs() / 1000;
 }
 
+/**
+ * Where in the animation the frame of the still views is, in seconds: null when it is the first
+ * one, or when nothing is animated and there is no frame to speak of.
+ */
+export function stillFrameSec(): number | null {
+	if (animationState.progress === 0 || !keyframes.hasEnabledTracks()) return null;
+	return (animationState.progress * durationMs()) / 1000;
+}
+
 /** The turn being played for a video, if any: whom each frame is for, and who waits for the end. */
 let turn: { onFrame: (elapsedMs: number) => void; end: (whole: boolean) => void } | null = null;
 

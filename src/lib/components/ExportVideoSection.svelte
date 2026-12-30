@@ -12,7 +12,7 @@
 		turnSec
 	} from '$lib/state/animation';
 	import { exportStatus } from '$lib/state/export-status.svelte';
-	import { currentLocale } from '$lib/state/locale.svelte';
+	import { formatSeconds } from '$lib/state/locale.svelte';
 	import { telaVideoSize } from '$lib/state/tela.svelte';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
 
@@ -21,10 +21,7 @@
 
 	const summary = $derived(
 		m.export_video_summary({
-			seconds: new Intl.NumberFormat(currentLocale(), {
-				minimumFractionDigits: 1,
-				maximumFractionDigits: 2
-			}).format(turnSec()),
+			seconds: formatSeconds(turnSec()),
 			fps: animationState.fps,
 			...telaVideoSize()
 		})
