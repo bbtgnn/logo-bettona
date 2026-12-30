@@ -60,10 +60,13 @@ export function highlightedRingId(): string | null {
 	return exists(selection.selectedId) ? selection.selectedId : null;
 }
 
+/** Opens the cards of these rings and selects the first of them. */
+export function openRings(ids: string[]): void {
+	selectRing(ids[0] ?? null);
+	for (const id of ids) setRingExpanded(id, true);
+}
+
 /** A click on the canvas: selects the ring under it and opens its card; on no ring, deselects. */
 export function openRingFromCanvas(id: string | null): void {
-	selectRing(id);
-	if (id === null) return;
-	const index = composition.rings.findIndex((ring) => ring.id === id);
-	if (index >= 0) setRingExpanded(index, true);
+	openRings(id === null ? [] : [id]);
 }

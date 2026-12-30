@@ -122,8 +122,8 @@ describe('preview-presenter selection', () => {
 		composition.rings = [ring('a'), ring('b')];
 		selectRing(null);
 		hoverRing(null);
-		setRingExpanded(0, false);
-		setRingExpanded(1, false);
+		setRingExpanded('a', false);
+		setRingExpanded('b', false);
 	});
 
 	afterEach(() => {
@@ -174,7 +174,7 @@ describe('preview-presenter selection', () => {
 		mount('mark');
 		pointer('click', 'b');
 		expect(selection.selectedId).toBe('b');
-		expect(isRingExpanded(1)).toBe(true);
+		expect(isRingExpanded('b')).toBe(true);
 	});
 
 	it('a moved and resized layout does not move the rings in the mark view', () => {

@@ -71,12 +71,12 @@
 	}
 
 	$effect(() => {
-		open = isRingExpanded(index);
+		open = isRingExpanded(ring.id);
 	});
 
 	// Closing the selected ring's card is done with it: the whole mark shows again.
 	function handleOpenChange(value: boolean) {
-		setRingExpanded(index, value);
+		setRingExpanded(ring.id, value);
 		if (!value && selected) selectRing(null);
 	}
 

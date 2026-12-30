@@ -56,8 +56,8 @@ describe('Editor page', () => {
 			[ring('one', 'a'), { ...ring('two', 'a'), name: 'Petali' }],
 			[curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] })]
 		);
-		setRingExpanded(0, true);
-		setRingExpanded(1, true);
+		setRingExpanded('one', true);
+		setRingExpanded('two', true);
 		render(EditorPage);
 		const panel = page.getByTestId('curve-editor-panel');
 		await page.getByTestId('ring-shape-edit-0').click();
@@ -71,7 +71,7 @@ describe('Editor page', () => {
 
 	it('closes the panel when its ring is deleted', async () => {
 		project([ring('one', 'a')], [curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] })]);
-		setRingExpanded(0, true);
+		setRingExpanded('one', true);
 		render(EditorPage);
 		await page.getByTestId('ring-shape-edit-0').click();
 		await expect.element(page.getByTestId('curve-editor-panel')).toBeInTheDocument();

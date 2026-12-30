@@ -23,13 +23,14 @@ export function normalizeColorMode(data: unknown): ColorModeState {
 	return { mode, palette };
 }
 
-export type CompositionUiState = { expandedRings: Record<number, boolean> };
+/** The cards of the rings, by ring id: a card follows its ring when the order changes. */
+export type CompositionUiState = { expandedRings: Record<string, boolean> };
 
 export function normalizeUiState(data: unknown): CompositionUiState {
-	const expandedRings: Record<number, boolean> = {};
+	const expandedRings: Record<string, boolean> = {};
 	if (isRecord(data) && isRecord(data.expandedRings)) {
 		for (const [key, value] of Object.entries(data.expandedRings)) {
-			if (typeof value === 'boolean') expandedRings[Number(key)] = value;
+			if (typeof value === 'boolean') expandedRings[key] = value;
 		}
 	}
 	return { expandedRings };

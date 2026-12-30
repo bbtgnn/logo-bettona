@@ -121,7 +121,8 @@
 
 	/** "Go to Rings": the card of the new ring opens, if Undo has not taken it away. */
 	function openRing(index: number) {
-		if (composition.rings[index]) setRingExpanded(index, true);
+		const ring = composition.rings[index];
+		if (ring) setRingExpanded(ring.id, true);
 		goto(resolve('/editor'));
 	}
 

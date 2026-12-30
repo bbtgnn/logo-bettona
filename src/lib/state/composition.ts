@@ -37,11 +37,13 @@ function clamp01(value: number): number {
 export { composition };
 
 // Open/closed panels stay out of the undo history.
+// Version 2: the open cards are kept by ring id; those saved by position start closed.
 export const uiState = createPersisted<CompositionUiState>({
 	key: 'composition-ui',
-	version: 1,
+	version: 2,
 	initial: { expandedRings: {} },
 	normalize: normalizeUiState,
+	migrations: { 1: () => ({ expandedRings: {} }) },
 	undoable: false
 });
 
@@ -330,10 +332,14 @@ export function setRingCopiesOverride(index: number, value: number | null) {
 	);
 }
 
-export function setRingExpanded(index: number, expanded: boolean) {
-	uiState.expandedRings = { ...uiState.expandedRings, [index]: expanded };
+/** Opens or closes the card of a ring. Only open cards are kept, of rings that are there. */
+export function setRingExpanded(ringId: string, expanded: boolean) {
+	const open = composition.rings.filter(({ id }) =>
+		id === ringId ? expanded : isRingExpanded(id)
+	);
+	uiState.expandedRings = Object.fromEntries(open.map(({ id }) => [id, true]));
 }
 
-export function isRingExpanded(index: number): boolean {
-	return uiState.expandedRings[index] ?? false;
+export function isRingExpanded(ringId: string): boolean {
+	return uiState.expandedRings[ringId] ?? false;
 }

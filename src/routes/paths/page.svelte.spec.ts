@@ -132,7 +132,7 @@ describe('Tracciati v2 page', () => {
 		await page.getByTestId('tracciati-apply').click();
 		await page.getByTestId('apply-confirm').click();
 		toasts.items.at(-1)!.secondaryAction!.run();
-		expect(isRingExpanded(1)).toBe(true);
+		expect(isRingExpanded(composition.rings[1].id)).toBe(true);
 		expect(goto).toHaveBeenCalledWith(resolve('/editor'));
 	});
 
