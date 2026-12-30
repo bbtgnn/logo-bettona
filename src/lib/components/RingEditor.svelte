@@ -136,7 +136,8 @@
 	class={[
 		'mb-2 rounded border bg-background',
 		selected && 'border-foreground',
-		hovered && 'bg-muted'
+		// Pencil cannot be read on Pressed Paper: there every such text is Deep Ink.
+		hovered && 'bg-muted [--muted-foreground:var(--foreground)]'
 	]}
 	draggable="true"
 	role="listitem"
@@ -188,7 +189,7 @@
 				</span>
 				{#if beside !== null}
 					<span
-						class={['min-w-0 truncate font-normal', !hovered && 'text-muted-foreground']}
+						class="min-w-0 truncate font-normal text-muted-foreground"
 						title={beside}
 						data-testid="ring-curve-name-{index}"
 					>
