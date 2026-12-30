@@ -575,6 +575,27 @@ describe('preview-presenter export', () => {
 			}
 		});
 
+		it('preview, PNG and SVG of a Caleidoscopio are the same picture', async () => {
+			setLayoutMode('kaleidoscope');
+			const { presenter, canvas, cleanup } = mountPresenter();
+			try {
+				await withCapturedDownloads(async (caught, blobs) => {
+					for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+					presenter.exportPng({ includeBackground: true });
+					presenter.exportSvg({ includeBackground: true });
+					const svg = `data:image/svg+xml,${encodeURIComponent(await blobs[0].text())}`;
+					const [preview, png, vector] = [
+						await pixelsOf(canvas, 600),
+						await pixelsOf(caught[0].href, 600),
+						await pixelsOf(svg, 600)
+					];
+					expect([samePicture(preview, png), samePicture(png, vector)]).toEqual([true, true]);
+				});
+			} finally {
+				cleanup();
+			}
+		});
+
 		it('kaleidoscope PNG is background.color where nothing is drawn', async () => {
 			// No rings: the whole tile is empty, so the centre (inside the circular mask) shows
 			// only the background.
@@ -638,13 +659,10 @@ describe('preview-presenter export', () => {
 		function difference(a: ImageData, b: ImageData): number {
 			expect([a.width, a.height]).toEqual([b.width, b.height]);
 			let sum = 0;
-			// Over the background colour: outside the kaleidoscope's circle the screen has none.
-			const channel = ({ data }: ImageData, i: number, c: number) =>
-				data[i + c] * (data[i + 3] / 255) + [255, 204, 0][c] * (1 - data[i + 3] / 255);
 			for (let i = 0; i < a.data.length; i += 4) {
-				for (const c of [0, 1, 2]) sum += Math.abs(channel(a, i, c) - channel(b, i, c));
+				for (const c of [0, 1, 2, 3]) sum += Math.abs(a.data[i + c] - b.data[i + c]);
 			}
-			return sum / ((a.data.length / 4) * 3);
+			return sum / a.data.length;
 		}
 
 		async function withSurface(

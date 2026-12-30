@@ -91,7 +91,11 @@ const baseParams: KaleidoscopeParams = {
 
 describe('kaleidoscopeLayout', () => {
 	it('centers the disc in a non-square frame and sizes it to the shorter side', () => {
-		const layout = kaleidoscopeLayout(baseParams, { width: 800, height: 300 }, { width: 100, height: 100 });
+		const layout = kaleidoscopeLayout(
+			baseParams,
+			{ width: 800, height: 300 },
+			{ width: 100, height: 100 }
+		);
 		expect(layout.center).toEqual({ x: 400, y: 150 });
 		// disc diameter = min(800,300) = 300 → clipRadius = 300 * 1.5
 		expect(layout.clipRadius).toBe(450);
@@ -100,22 +104,55 @@ describe('kaleidoscopeLayout', () => {
 	});
 
 	it('derives one sector per clamped count, mirroring even indices', () => {
-		const layout = kaleidoscopeLayout({ ...baseParams, sectors: 7 }, { width: 600, height: 600 }, { width: 1, height: 1 });
+		const layout = kaleidoscopeLayout(
+			{ ...baseParams, sectors: 7 },
+			{ width: 600, height: 600 },
+			{ width: 1, height: 1 }
+		);
 		expect(layout.sectors).toHaveLength(6);
 		expect(layout.sectors[0].mirror).toBe(true);
 		expect(layout.sectors[1].mirror).toBe(false);
 		expect(layout.sectors[1].rotationRad).toBeCloseTo(wedgeAngle(6), 10);
 	});
 
+	it('the overlap of the wedges is the same part of the picture at any size from 600 px up', () => {
+		const apexAt = (width: number, height: number) =>
+			kaleidoscopeLayout(baseParams, { width, height }, { width: 1, height: 1 }).wedgeApexX;
+		expect(apexAt(2160, 2700) / apexAt(480, 600)).toBeCloseTo(4.5, 10);
+		// Never under half a pixel: under that the line comes back.
+		expect(apexAt(200, 300)).toBe(apexAt(480, 600));
+	});
+
 	it('scales the tile by its aspect against the shorter side', () => {
 		// vbW=100 vbH=50, tileSize 0.5, size 600, maxSide 100 → drawW=300, drawH=150
-		const layout = kaleidoscopeLayout(baseParams, { width: 600, height: 600 }, { width: 100, height: 50 });
+		const layout = kaleidoscopeLayout(
+			baseParams,
+			{ width: 600, height: 600 },
+			{ width: 100, height: 50 }
+		);
 		expect(layout.tile.drawW).toBeCloseTo(300, 10);
 		expect(layout.tile.drawH).toBeCloseTo(150, 10);
 	});
 
+	it('moves the point of the wedges back, so that each edge is half a pixel further out', () => {
+		for (const sectors of [4, 8, 24]) {
+			const layout = kaleidoscopeLayout(
+				{ ...baseParams, sectors },
+				{ width: 600, height: 600 },
+				{ width: 1, height: 1 }
+			);
+			expect(layout.wedgeApexX).toBeLessThan(0);
+			// Distance of the centre from an edge that leaves the point at half the wedge's angle.
+			expect(-layout.wedgeApexX * Math.sin(layout.wedgeAngleRad / 2)).toBeCloseTo(0.5, 10);
+		}
+	});
+
 	it('emits background and mask only when enabled', () => {
-		const off = kaleidoscopeLayout(baseParams, { width: 600, height: 600 }, { width: 1, height: 1 });
+		const off = kaleidoscopeLayout(
+			baseParams,
+			{ width: 600, height: 600 },
+			{ width: 1, height: 1 }
+		);
 		expect(off.background).toBeNull();
 		expect(off.circularMask).toBeNull();
 		const on = kaleidoscopeLayout(
@@ -140,13 +177,27 @@ describe('renderKaleidoscopeToCanvas', () => {
 
 	it('paints background when drawBackground is true', () => {
 		const ctx = makeRecordingCtx() as ReturnType<typeof makeRecordingCtx>;
-		renderKaleidoscopeToCanvas(ctx, {} as CanvasImageSource, 100, 100, { ...baseParams, drawBackground: true }, { width: 600, height: 600 });
+		renderKaleidoscopeToCanvas(
+			ctx,
+			{} as CanvasImageSource,
+			100,
+			100,
+			{ ...baseParams, drawBackground: true },
+			{ width: 600, height: 600 }
+		);
 		expect(ctx.calls.fillRect).toBe(1);
 	});
 
 	it('applies the circular mask when enabled', () => {
 		const ctx = makeRecordingCtx() as ReturnType<typeof makeRecordingCtx>;
-		renderKaleidoscopeToCanvas(ctx, {} as CanvasImageSource, 100, 100, { ...baseParams, circularMask: true }, { width: 600, height: 600 });
+		renderKaleidoscopeToCanvas(
+			ctx,
+			{} as CanvasImageSource,
+			100,
+			100,
+			{ ...baseParams, circularMask: true },
+			{ width: 600, height: 600 }
+		);
 		expect(ctx.calls.fill).toBeGreaterThanOrEqual(1);
 	});
 
@@ -177,7 +228,10 @@ describe('renderKaleidoscopeToCanvas', () => {
 		} as unknown as CanvasRenderingContext2D;
 
 		// Non-square canvas 800x300, kaleidoscope diameter 300.
-		renderKaleidoscopeToCanvas(ctx, {} as CanvasImageSource, 100, 100, baseParams, { width: 800, height: 300 });
+		renderKaleidoscopeToCanvas(ctx, {} as CanvasImageSource, 100, 100, baseParams, {
+			width: 800,
+			height: 300
+		});
 
 		// First per-sector translate must be the canvas center, not (150,150).
 		expect(translates[0]).toEqual([400, 150]);
@@ -207,7 +261,10 @@ describe('renderKaleidoscopeToCanvas', () => {
 			clearRect() {},
 			drawImage() {}
 		} as unknown as CanvasRenderingContext2D;
-		renderKaleidoscopeToCanvas(ctx, {} as CanvasImageSource, 100, 100, baseParams, { width: 600, height: 600 });
+		renderKaleidoscopeToCanvas(ctx, {} as CanvasImageSource, 100, 100, baseParams, {
+			width: 600,
+			height: 600
+		});
 		expect(translates[0]).toEqual([300, 300]);
 	});
 });
@@ -228,8 +285,8 @@ describe('extractSvgParts', () => {
 describe('generateKaleidoscopeSVG', () => {
 	it('emits one wedge clip use per sector and repeat² tile uses each', () => {
 		const out = generateKaleidoscopeSVG(tileSvg, baseParams, { width: 600, height: 600 });
-		expect((out.match(/clip-path="url\(#kaleido-wedge\)"/g) ?? [])).toHaveLength(6);
-		expect((out.match(/<use href="#kaleido-tile"/g) ?? [])).toHaveLength(6 * 4);
+		expect(out.match(/clip-path="url\(#kaleido-wedge\)"/g) ?? []).toHaveLength(6);
+		expect(out.match(/<use href="#kaleido-tile"/g) ?? []).toHaveLength(6 * 4);
 	});
 
 	it('mirrors even sectors and includes background + mask when enabled', () => {
@@ -249,8 +306,12 @@ describe('generateKaleidoscopeSVG', () => {
 			'<svg viewBox="0,0,100,50" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="50" fill="#0f0"/></svg>';
 		const spacedTile =
 			'<svg viewBox="0  0   100   50" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="50" fill="#0f0"/></svg>';
-		expect(generateKaleidoscopeSVG(commaTile, baseParams, { width: 600, height: 600 })).toContain('height="150.0000"');
-		expect(generateKaleidoscopeSVG(spacedTile, baseParams, { width: 600, height: 600 })).toContain('height="150.0000"');
+		expect(generateKaleidoscopeSVG(commaTile, baseParams, { width: 600, height: 600 })).toContain(
+			'height="150.0000"'
+		);
+		expect(generateKaleidoscopeSVG(spacedTile, baseParams, { width: 600, height: 600 })).toContain(
+			'height="150.0000"'
+		);
 	});
 
 	it('escapes the background color before interpolating into the fill attribute', () => {
