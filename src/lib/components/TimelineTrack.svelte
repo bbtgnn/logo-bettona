@@ -39,6 +39,8 @@
 	const inPoint = $derived(trk?.inPoint ?? 0);
 	const outPoint = $derived(trk?.outPoint ?? 1);
 
+	const timeOf = (progress: number) => formatSeconds(progress * animationState.durationSec);
+
 	function add(time: number) {
 		const id = addKeyframeAt(param, time);
 		onselect?.(id);
@@ -67,7 +69,7 @@
 			variant="outline"
 			size="sm"
 			class="h-6 w-6 shrink-0 p-0"
-			aria-label={m.timeline_add_keyframe()}
+			aria-label="{m.timeline_add_keyframe()} · {label}"
 			onclick={() => add(animationState.progress)}
 		>
 			+
@@ -76,7 +78,7 @@
 			variant="ghost"
 			size="sm"
 			class="h-6 w-6 shrink-0 p-0"
-			aria-label="{m.timeline_remove_track()}: {label}"
+			aria-label="{m.timeline_remove_track()} · {label}"
 			title={m.timeline_remove_track()}
 			data-testid="track-remove-{paramId}"
 			onclick={() => onremove?.()}
@@ -103,7 +105,8 @@
 			<button
 				type="button"
 				data-testid="kf-{kf.id}"
-				aria-label={m.timeline_keyframe()}
+				aria-label={m.timeline_keyframe_at({ time: timeOf(kf.time), label })}
+				aria-pressed={kf.id === selectedId}
 				class="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border bg-foreground {kf.id ===
 				selectedId
 					? 'ring-2 ring-signal-selection'
@@ -144,7 +147,7 @@
 			data-testid="trim-in-{paramId}"
 			role="slider"
 			tabindex="-1"
-			aria-label={m.timeline_trim_in()}
+			aria-label="{m.timeline_trim_in()} · {label}"
 			aria-valuemin={0}
 			aria-valuemax={1}
 			aria-valuenow={inPoint}
@@ -165,7 +168,7 @@
 			data-testid="trim-out-{paramId}"
 			role="slider"
 			tabindex="-1"
-			aria-label={m.timeline_trim_out()}
+			aria-label="{m.timeline_trim_out()} · {label}"
 			aria-valuemin={0}
 			aria-valuemax={1}
 			aria-valuenow={outPoint}
@@ -191,7 +194,7 @@
 				class="pointer-events-none absolute -top-4 z-30 -translate-x-1/2 rounded bg-signal-selection px-1 text-[10px] leading-tight text-foreground"
 				style="left: {percentOf(selectedKf.time)}"
 			>
-				{formatSeconds(selectedKf.time * animationState.durationSec)}
+				{timeOf(selectedKf.time)}
 			</span>
 		{/if}
 	</div>

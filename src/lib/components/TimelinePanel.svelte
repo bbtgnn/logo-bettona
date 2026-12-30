@@ -382,12 +382,18 @@
 					{m.timeline_alternate()}
 				</label>
 				<div class="flex items-center gap-0.5 rounded-md bg-muted/40 p-0.5">
-					<Button variant={view === 'tracks' ? 'default' : 'ghost'} size="sm" onclick={showTracks}>
+					<Button
+						variant={view === 'tracks' ? 'default' : 'ghost'}
+						size="sm"
+						aria-pressed={view === 'tracks'}
+						onclick={showTracks}
+					>
 						{m.timeline_view_tracks()}
 					</Button>
 					<Button
 						variant={view === 'graph' ? 'default' : 'ghost'}
 						size="sm"
+						aria-pressed={view === 'graph'}
 						onclick={() => (view = 'graph')}
 					>
 						{m.timeline_view_graph()}

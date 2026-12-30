@@ -610,7 +610,7 @@ describe('TimelinePanel', () => {
 			project([ring('a', 'builtin-0', 'builtin-1')], [], ['a']);
 			render(TimelinePanel);
 			const row = page.getByTestId('track-ring.a.morphT');
-			await userEvent.click(row.getByRole('button', { name: 'Keyframe', exact: true }));
+			await userEvent.click(row.getByRole('button', { name: /^Keyframe at / }));
 			await expect.element(value()).toBeInTheDocument();
 			removeRing(0);
 			await expect.element(page.getByTestId('timeline-empty')).toBeInTheDocument();

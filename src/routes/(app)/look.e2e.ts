@@ -181,7 +181,7 @@ test('the edge of a control can be seen', async ({ page }) => {
 		'[data-slot=button].bg-background, input:not([type=range], [type=file], :checked), select';
 	for (const section of ['editor', 'composition', 'animate'] as const) {
 		await openSection(page, section);
-		if (section === 'editor') await page.getByRole('button', { name: 'Anello 1' }).click();
+		if (section === 'editor') await page.getByRole('button', { name: /^Anello 1/ }).click();
 		const controls = await looks(page, outlined);
 		expect(controls.length, section).toBeGreaterThan(1);
 		expect(
@@ -285,7 +285,7 @@ test('the focus is a 2 px line, wherever Tab goes', async ({ page }) => {
 	}, kept);
 	await openBettona(page);
 	await page.addStyleTag({ content: '* { transition: none !important; }' });
-	await page.getByRole('button', { name: 'Anello 1' }).click();
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
 	for (const section of SECTIONS) {
 		await openSection(page, section);
 		if (section === 'animate') await expect(page.getByTestId('kf-k0.5')).toBeVisible();
@@ -323,7 +323,7 @@ test('the item in use in a menu has the line too', async ({ page }) => {
 
 test('texts on the grey row can be read', async ({ page }) => {
 	await openBettona(page);
-	await page.getByRole('button', { name: 'Anello 1' }).click();
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
 	const row = page.getByTestId('ring-row-0');
 	await expect(row.getByTestId('ring-height-0-input')).toBeVisible();
 	await page.mouse.move(0, 0);

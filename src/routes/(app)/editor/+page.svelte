@@ -67,7 +67,7 @@
 				{m.editor_no_rings()}
 			</p>
 		{:else}
-			<div class="space-y-0.5">
+			<div class="space-y-0.5" role="list">
 				{#each composition.rings as ring, i (ring.id)}
 					<RingEditor
 						{ring}

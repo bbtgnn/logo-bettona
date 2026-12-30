@@ -47,7 +47,7 @@
 				variant="ghost"
 				size="icon"
 				class="h-6 w-6"
-				aria-label={m.mark_reset()}
+				aria-label="{m.mark_reset()} · {label}"
 				title={m.mark_reset()}
 				onclick={onreset}
 				data-testid="{testid}-reset"

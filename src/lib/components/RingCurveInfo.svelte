@@ -3,7 +3,7 @@
 	import { composition } from '$lib/state/composition';
 	import { curveUses, detachRingCurve, findCurve, type CurveSlot } from '$lib/state/curve-links';
 	import { curveName } from '$lib/state/curve-name';
-	import { ringNames } from '$lib/state/ring-label';
+	import { ringLabel, ringNames } from '$lib/state/ring-label';
 	import { m } from '$lib/paraglide/messages';
 	import type { Ring } from '$lib/types';
 	import type { Snippet } from 'svelte';
@@ -68,6 +68,7 @@
 			<Button
 				variant="outline"
 				size="sm"
+				aria-label="{m.curve_detach()} · {ringLabel(ring, index)}"
 				title={m.curve_detach_hint()}
 				disabled={!curve.builtin && otherUses.length === 0}
 				onclick={() => detachRingCurve(index, curveSlot)}

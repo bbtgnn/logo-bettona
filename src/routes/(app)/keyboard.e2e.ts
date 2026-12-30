@@ -124,3 +124,71 @@ test('the title follows the language', async ({ page }) => {
 		await expect(page).toHaveTitle(`${SECTIONS[section].name} — logo-bettona`);
 	}
 });
+
+/**
+ * The controls a screen reader would tell apart by nothing: same kind and same name inside the
+ * same named group; and those without a name.
+ */
+async function lookalikes(page: Page): Promise<string[]> {
+	const kinds = new Set(
+		'button link slider spinbutton textbox combobox checkbox radio switch ColorWell'.split(' ')
+	);
+	const session = await page.context().newCDPSession(page);
+	const { nodes } = await session.send('Accessibility.getFullAXTree');
+	await session.detach();
+	const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+	const groupOf = (node: (typeof nodes)[number]): string => {
+		for (let up = byId.get(node.parentId!); up; up = byId.get(up.parentId!)) {
+			if (up.role?.value === 'group' && up.name?.value) return `[${up.name.value}] `;
+		}
+		return '';
+	};
+	const names = nodes
+		.filter((node) => !node.ignored && kinds.has(node.role?.value))
+		.map((node) => `${groupOf(node)}${node.role!.value} «${node.name?.value ?? ''}»`);
+	expect(names.length).toBeGreaterThan(20);
+	return names.filter((name, i) => name.endsWith('«»') || names.indexOf(name) !== i);
+}
+
+test('no two controls have the same name', async ({ page }) => {
+	await openBettona(page);
+	for (const ring of ['Anello 1', 'Anello 2']) {
+		await page.getByRole('button', { name: new RegExp(`^${ring}`) }).click();
+		await expect(page.getByRole('group', { name: ring, exact: true })).toBeVisible();
+	}
+	// Two exceptions in one card: two ways back.
+	await page.getByTestId('ring-copies-0-input').fill('12');
+	await page.getByTestId('ring-copies-0-input').press('Enter');
+	await expect(page.getByTestId('ring-copies-0-reset')).toBeVisible();
+	await expect(page.getByTestId('ring-height-0-reset')).toBeVisible();
+	await expect(page.getByRole('list').filter({ has: page.getByTestId('ring-row-3') })).toHaveCount(
+		1
+	);
+
+	for (const section of Object.keys(SECTIONS) as Section[]) {
+		await openSection(page, section);
+		if (section === 'paths') {
+			// Two curves of one's own, for their buttons too.
+			for (const i of [0, 1]) await page.getByTestId(`base-copy-builtin-${i}`).click();
+			await expect(page.getByTestId(/^custom-delete-/)).toHaveCount(2);
+		}
+		if (section === 'animate') await expect(page.getByTestId(/^track-remove-/)).toHaveCount(4);
+		expect(await lookalikes(page), section).toEqual([]);
+	}
+});
+
+test('what is chosen in the timeline is said', async ({ page }) => {
+	await openBettona(page);
+	await openSection(page, 'animate');
+	const tracks = page.getByRole('button', { name: 'Tracce' });
+	const graph = page.getByRole('button', { name: 'Grafico' });
+	await expect(tracks).toHaveAttribute('aria-pressed', 'true');
+	await expect(graph).toHaveAttribute('aria-pressed', 'false');
+
+	const last = page.getByRole('button', { name: 'Keyframe a 3s · Anello 1 · Miscela' });
+	await expect(last).toHaveAttribute('aria-pressed', 'false');
+	await last.click();
+	await expect(last).toHaveAttribute('aria-pressed', 'true');
+	await graph.click();
+	await expect(graph).toHaveAttribute('aria-pressed', 'true');
+});

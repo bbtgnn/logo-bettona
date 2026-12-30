@@ -77,7 +77,7 @@ const loop = (page: Page) => page.getByTestId('timeline-loop');
 const alternate = (page: Page) => page.getByTestId('timeline-alternate');
 const value = (page: Page) => page.getByTestId('timeline-value-input');
 const diamonds = (page: Page) =>
-	page.getByTestId(`track-${ROTATION}`).getByRole('button', { name: 'Keyframe', exact: true });
+	page.getByTestId(`track-${ROTATION}`).getByRole('button', { name: /^Keyframe a/ });
 const running = (page: Page, is: boolean) =>
 	expect(play(page)).toHaveAttribute('aria-pressed', String(is));
 
@@ -190,7 +190,7 @@ test('a parameter with a stopwatch in the sidebar leaves the timeline, and Annul
 	const stopwatch = page.getByRole('button', { name: 'Anima Onda audio · Intensità' });
 	await stopwatch.click();
 	const track = page.getByTestId('track-audioBars.waveAmplitudeGain');
-	const keyframe = track.getByRole('button', { name: 'Keyframe', exact: true });
+	const keyframe = track.getByRole('button', { name: /^Keyframe a/ });
 	await expect(keyframe).toHaveCount(1);
 	await stepCloses(page);
 

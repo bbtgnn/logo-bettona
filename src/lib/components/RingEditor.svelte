@@ -55,6 +55,7 @@
 	const curve = $derived(findCurve(ring.curveId));
 	const hasShape = $derived(curve !== null);
 	const shapeName = $derived(curve && curveName(curve));
+	const label = $derived(ringLabel(ring, index));
 	const beside = $derived(curveBeside(ring, index, shapeName));
 	const exceptions = $derived(ringExceptionCount(ring, index));
 	const selected = $derived(selection.selectedId === ring.id);
@@ -113,6 +114,7 @@
 	<Button
 		variant="outline"
 		size="sm"
+		aria-label="{m.curve_change()} · {label}"
 		onclick={() => (libraryOpen = true)}
 		data-testid="ring-shape-change-{index}"
 	>
@@ -122,6 +124,7 @@
 		<Button
 			variant="outline"
 			size="sm"
+			aria-label="{m.curve_edit()} · {label}"
 			onclick={() => onedit?.(ring.id)}
 			data-testid="ring-shape-edit-{index}"
 		>
@@ -156,7 +159,7 @@
 		<div class="flex items-center gap-1 px-2 py-1.5">
 			<button
 				class="cursor-grab text-muted-foreground hover:text-foreground"
-				aria-label={m.editor_ring_drag()}
+				aria-label="{m.editor_ring_drag()} · {label}"
 			>
 				<DotsSixVertical size={16} />
 			</button>
@@ -181,11 +184,8 @@
 					></span>
 				{/if}
 				<!-- Where there is no room for both, the curve is the one that is cut. -->
-				<span
-					class={beside === null ? 'min-w-0 truncate' : 'shrink-0'}
-					title={ringLabel(ring, index)}
-				>
-					{ringLabel(ring, index)}
+				<span class={beside === null ? 'min-w-0 truncate' : 'shrink-0'} title={label}>
+					{label}
 				</span>
 				{#if beside !== null}
 					<span
@@ -216,7 +216,7 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
 					class="inline-flex h-6 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
-					aria-label={m.editor_ring_actions()}
+					aria-label="{m.editor_ring_actions()} · {label}"
 					data-testid="ring-menu-{index}"
 				>
 					<DotsThree size={16} weight="bold" />
@@ -238,7 +238,7 @@
 			</DropdownMenu.Root>
 		</div>
 
-		<Collapsible.CollapsibleContent class="space-y-3 px-3 pb-3">
+		<Collapsible.CollapsibleContent role="group" aria-label={label} class="space-y-3 px-3 pb-3">
 			<div class="flex flex-col gap-1">
 				<Label for="ring-name-{index}" class="text-xs">{m.editor_ring_name()}</Label>
 				<Input

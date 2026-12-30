@@ -183,7 +183,7 @@
 									variant="ghost"
 									size="icon"
 									class="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
-									aria-label={m.tracciati_duplicate_to_edit()}
+									aria-label="{m.tracciati_duplicate_to_edit()} · {curveName(entry)}"
 									title={m.tracciati_duplicate_to_edit()}
 									data-testid="base-copy-{entry.id}"
 									onclick={() => duplicateToEdit(entry)}

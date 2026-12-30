@@ -20,6 +20,7 @@
 		onselect: (id: string) => void;
 	} = $props();
 
+	const name = $derived(curveName(entry));
 	let renaming = $state(false);
 
 	function commitRename(value: string) {
@@ -64,14 +65,14 @@
 				onclick={() => onselect(entry.id)}
 			>
 				<PathThumbnail path={entry.path} size={20} />
-				<span class="truncate">{curveName(entry)}</span>
+				<span class="truncate">{name}</span>
 				<CurveUses curveId={entry.id} />
 			</button>
 			<Button
 				variant="ghost"
 				size="icon"
 				class="h-7 w-7 text-muted-foreground hover:text-foreground"
-				aria-label={m.tracciati_curve_name()}
+				aria-label="{m.tracciati_rename()} · {name}"
 				data-testid="custom-rename-{entry.id}"
 				onclick={() => (renaming = true)}
 			>
@@ -82,7 +83,7 @@
 			variant="ghost"
 			size="icon"
 			class="h-7 w-7 text-muted-foreground hover:text-foreground"
-			aria-label={m.tracciati_duplicate()}
+			aria-label="{m.tracciati_duplicate()} · {name}"
 			data-testid="custom-duplicate-{entry.id}"
 			onclick={() => onselect(duplicateEntry(entry).id)}
 		>
@@ -92,7 +93,7 @@
 			variant="ghost"
 			size="icon"
 			class="h-7 w-7 text-muted-foreground hover:text-destructive"
-			aria-label={m.common_delete()}
+			aria-label="{m.common_delete()} · {name}"
 			data-testid="custom-delete-{entry.id}"
 			onclick={() => deleteCurveWithUndo(entry)}
 		>
