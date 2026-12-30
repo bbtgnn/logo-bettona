@@ -192,3 +192,69 @@ test('what is chosen in the timeline is said', async ({ page }) => {
 	await graph.click();
 	await expect(graph).toHaveAttribute('aria-pressed', 'true');
 });
+
+test.describe('rings', () => {
+	/** The curves of the rings, from the inside: they tell the rings apart when they move. */
+	const order = (page: Page) => page.getByTestId(/^ring-curve-name-/).allTextContents();
+	const trimmed = async (page: Page) => (await order(page)).map((name) => name.trim());
+	const handle = (page: Page, n: number) =>
+		page.getByRole('button', { name: `Sposta: trascina o usa le frecce · Anello ${n}` });
+	const MARK = ['Curva 2', 'Curva 4', 'Curva 6', 'Curva 8'];
+
+	test('move with the arrows on their handle, a step of Undo each', async ({ page }) => {
+		await openBettona(page);
+		await expect.poll(() => trimmed(page)).toEqual(MARK);
+		await handle(page, 1).focus();
+		await page.keyboard.press('ArrowDown');
+		await expect.poll(() => trimmed(page)).toEqual(['Curva 4', 'Curva 2', 'Curva 6', 'Curva 8']);
+		await expect(handle(page, 2)).toBeFocused();
+		await expect(page.getByRole('status').filter({ hasText: 'ora è il numero' })).toHaveText(
+			"Anello 2 · Curva 2: ora è il numero 2 di 4, dall'interno"
+		);
+		await page.keyboard.press('ArrowDown');
+		await expect.poll(() => trimmed(page)).toEqual(['Curva 4', 'Curva 6', 'Curva 2', 'Curva 8']);
+		await expect(handle(page, 3)).toBeFocused();
+
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(() => trimmed(page)).toEqual(['Curva 4', 'Curva 2', 'Curva 6', 'Curva 8']);
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect.poll(() => trimmed(page)).toEqual(MARK);
+	});
+
+	test('stay where they are at the ends, without a step of Undo', async ({ page }) => {
+		await openBettona(page);
+		await page.reload(); // the steps are those of this visit
+		await handle(page, 1).focus();
+		await page.keyboard.press('ArrowUp');
+		await expect(handle(page, 1)).toBeFocused();
+		await handle(page, 4).focus();
+		await page.keyboard.press('ArrowDown');
+		await expect(handle(page, 4)).toBeFocused();
+		await page.waitForTimeout(500); // a step closes after 400 ms
+		expect(await trimmed(page)).toEqual(MARK);
+		await expect(page.getByTestId('history-undo')).toBeDisabled();
+	});
+
+	test('move from their menu', async ({ page }) => {
+		await openBettona(page);
+		const inwards = page.getByRole('menuitem', { name: "Sposta verso l'interno" });
+		const outwards = page.getByRole('menuitem', { name: "Sposta verso l'esterno" });
+		await page.getByTestId('ring-menu-1').focus();
+		await page.keyboard.press('Enter');
+		await expect(outwards).toBeEnabled();
+		await inwards.focus();
+		await page.keyboard.press('Enter');
+		await expect.poll(() => trimmed(page)).toEqual(['Curva 4', 'Curva 2', 'Curva 6', 'Curva 8']);
+		await expect(page.getByTestId('ring-menu-0')).toBeFocused();
+
+		await page.keyboard.press('Enter');
+		await expect(inwards).toBeDisabled();
+		await expect(outwards).toBeEnabled();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menu')).toHaveCount(0);
+		await page.getByTestId('ring-menu-3').focus();
+		await page.keyboard.press('Enter');
+		await expect(outwards).toBeDisabled();
+		await expect(inwards).toBeEnabled();
+	});
+});

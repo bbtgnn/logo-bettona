@@ -1,10 +1,21 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import * as DropdownMenu from '$lib/shadcn/ui/dropdown-menu/index.js';
-	import { CaretDown, CaretRight, Copy, Trash, DotsSixVertical, DotsThree } from 'phosphor-svelte';
+	import {
+		ArrowDown,
+		ArrowUp,
+		CaretDown,
+		CaretRight,
+		Copy,
+		Trash,
+		DotsSixVertical,
+		DotsThree
+	} from 'phosphor-svelte';
+	import { arrowOf } from '$lib/actions/arrow-keys';
 	import {
 		renameRing,
 		setRingExpanded,
@@ -38,6 +49,8 @@
 	let {
 		ring,
 		index,
+		last = false,
+		onmove,
 		ondragstart,
 		ondragover,
 		ondrop,
@@ -45,6 +58,10 @@
 	}: {
 		ring: Ring;
 		index: number;
+		/** The outermost ring: it cannot move outwards. */
+		last?: boolean;
+		/** Moves the ring to another place, without the mouse. */
+		onmove?: (to: number) => void;
 		/** Opens the points editor of the ring's shape (by ring id), in the page's panel. */
 		onedit?: (ringId: string) => void;
 		ondragstart?: (e: DragEvent) => void;
@@ -74,6 +91,21 @@
 	function duplicate() {
 		const copy = duplicateRing(index);
 		if (copy !== null) openRings([copy]);
+	}
+
+	let handle = $state<HTMLElement>();
+
+	// From the inside to the outside, as the list goes down.
+	async function moveWithArrows(e: KeyboardEvent) {
+		const arrow = arrowOf(e);
+		if (!arrow || arrow.dy === 0) return;
+		e.preventDefault(); // the panel does not scroll
+		const to = index - arrow.dy;
+		if (to < 0 || (last && to > index)) return;
+		onmove?.(to);
+		// The row changes place in the page, which takes the focus away.
+		await tick();
+		handle?.focus();
 	}
 
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
@@ -158,6 +190,9 @@
 	<Collapsible.Collapsible bind:open onOpenChange={handleOpenChange}>
 		<div class="flex items-center gap-1 px-2 py-1.5">
 			<button
+				bind:this={handle}
+				type="button"
+				onkeydown={moveWithArrows}
 				class="cursor-grab text-muted-foreground hover:text-foreground"
 				aria-label="{m.editor_ring_drag()} · {label}"
 			>
@@ -225,6 +260,22 @@
 					<DropdownMenu.Item onSelect={duplicate} data-testid="ring-duplicate-{index}">
 						<Copy size={14} />
 						{m.editor_ring_duplicate()}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item
+						disabled={index === 0}
+						onSelect={() => onmove?.(index - 1)}
+						data-testid="ring-inwards-{index}"
+					>
+						<ArrowUp size={14} />
+						{m.editor_ring_inwards()}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item
+						disabled={last}
+						onSelect={() => onmove?.(index + 1)}
+						data-testid="ring-outwards-{index}"
+					>
+						<ArrowDown size={14} />
+						{m.editor_ring_outwards()}
 					</DropdownMenu.Item>
 					<DropdownMenu.Item
 						variant="destructive"

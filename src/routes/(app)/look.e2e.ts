@@ -316,7 +316,7 @@ test('the item in use in a menu has the line too', async ({ page }) => {
 	await page.keyboard.press('Enter');
 	await expect(page.getByTestId('ring-duplicate-0')).toBeFocused();
 	expect(await focusLine(page)).toEqual({ what: 'ring-duplicate-0', wrong: null });
-	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('End');
 	await expect(page.getByTestId('ring-delete-0')).toBeFocused();
 	expect(await focusLine(page)).toEqual({ what: 'ring-delete-0', wrong: null });
 });
