@@ -50,6 +50,7 @@
 	}
 </script>
 
+<svelte:head><title>{m.editor_page_title()}</title></svelte:head>
 <svelte:window onkeydown={handleKeydown} />
 
 <MarkSection />

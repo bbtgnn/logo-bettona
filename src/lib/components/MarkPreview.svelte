@@ -5,6 +5,7 @@
 	import { markScene } from '$lib/state/mark-scene';
 	import type { ApplyTarget } from '$lib/state/path-library';
 	import { background as compositionBackground } from '$lib/state/background.svelte';
+	import { m } from '$lib/paraglide/messages';
 	import { paperCanvas } from './paper-canvas.svelte';
 
 	let {
@@ -46,6 +47,7 @@
 	height={size}
 	style:width="{size}px"
 	class="h-auto! max-w-full rounded border"
-	aria-hidden="true"
+	role="img"
+	aria-label={m.preview_label()}
 	data-testid="mark-preview"
 ></canvas>

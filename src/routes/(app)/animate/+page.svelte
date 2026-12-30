@@ -30,6 +30,8 @@
 	});
 </script>
 
+<svelte:head><title>{m.animate_page_title()}</title></svelte:head>
+
 <!-- A change of source or effect would end up in the video. -->
 <div
 	inert={exportStatus.rendering}

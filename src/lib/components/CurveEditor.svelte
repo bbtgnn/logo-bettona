@@ -462,7 +462,13 @@
 				{failed ? m.curve_editor_failed() : m.curve_editor_empty()}
 			</span>
 		{/if}
-		<canvas {@attach setupCanvas} width={size} height={size}></canvas>
+		<canvas
+			{@attach setupCanvas}
+			width={size}
+			height={size}
+			role="img"
+			aria-label={m.curve_drawing()}
+		></canvas>
 	</div>
 
 	{#if !readonly}

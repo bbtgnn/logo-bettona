@@ -144,7 +144,8 @@
 	}
 </script>
 
-<svelte:head><title>{m.paths_page_title()}</title></svelte:head>
+<!-- The language is named because this is outside what a change of it draws again. -->
+<svelte:head><title>{m.paths_page_title({}, { locale: currentLocale() })}</title></svelte:head>
 
 {#key currentLocale()}
 	<AppShell bind:open={panelOpen}>
@@ -153,12 +154,14 @@
 				<SidebarNav />
 
 				<Collapsible.Collapsible bind:open={baseOpen}>
-					<Collapsible.CollapsibleTrigger
-						class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
-					>
-						{#if baseOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
-						{m.tracciati_default_group()}
-					</Collapsible.CollapsibleTrigger>
+					<h2>
+						<Collapsible.CollapsibleTrigger
+							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
+						>
+							{#if baseOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
+							{m.tracciati_default_group()}
+						</Collapsible.CollapsibleTrigger>
+					</h2>
 					<Collapsible.CollapsibleContent
 						class="flex flex-col gap-1 p-1"
 						data-testid="tracciati-base-list"
@@ -193,12 +196,14 @@
 				</Collapsible.Collapsible>
 
 				<Collapsible.Collapsible bind:open={customOpen}>
-					<Collapsible.CollapsibleTrigger
-						class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
-					>
-						{#if customOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
-						{m.tracciati_mine_group()}
-					</Collapsible.CollapsibleTrigger>
+					<h2>
+						<Collapsible.CollapsibleTrigger
+							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
+						>
+							{#if customOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
+							{m.tracciati_mine_group()}
+						</Collapsible.CollapsibleTrigger>
+					</h2>
 					<Collapsible.CollapsibleContent
 						class="flex flex-col gap-1.5 p-1"
 						data-testid="tracciati-custom-list"
@@ -243,6 +248,7 @@
 		{/snippet}
 
 		<main class="flex flex-1 flex-col items-center justify-center gap-4 p-6">
+			<h1 class="sr-only">{m.nav_paths()}</h1>
 			{#if selected}
 				<div
 					bind:this={preview}

@@ -24,6 +24,9 @@
 				? 'layout'
 				: 'mark'
 	);
+	const sectionName = $derived(
+		{ animation: m.nav_animate, layout: m.nav_composition, mark: m.nav_editor }[view]
+	);
 </script>
 
 {#key currentLocale()}
@@ -38,6 +41,8 @@
 		{/snippet}
 
 		<main class="flex flex-1 items-center justify-center p-4" data-testid="app-canvas">
+			<!-- Here and not in the panel, which can be closed. -->
+			<h1 class="sr-only">{sectionName()}</h1>
 			{#if composition.rings.length === 0}
 				<EmptyMark
 					firstDoor={{

@@ -105,5 +105,11 @@
 	{#if !template}
 		<span class="text-xs text-muted-foreground">{m.animate_preview_no_shape()}</span>
 	{/if}
-	<canvas {@attach paperCanvas(draw)} width="200" height="200" class="h-full w-full"></canvas>
+	<canvas
+		{@attach paperCanvas(draw)}
+		width="200"
+		height="200"
+		class="h-full w-full"
+		aria-hidden="true"
+	></canvas>
 </div>
