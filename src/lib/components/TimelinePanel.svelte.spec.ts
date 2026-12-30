@@ -371,7 +371,7 @@ describe('TimelinePanel', () => {
 			await add(SECTORS);
 			const [kf] = keyframes.tracks[SECTORS].keyframes;
 			expect([kf.time, kf.value]).toEqual([0.4, 8]);
-			await expect.element(page.getByTestId(`kf-${kf.id}`)).toHaveClass(/ring-sky-400/);
+			await expect.element(page.getByTestId(`kf-${kf.id}`)).toHaveClass(/ring-signal-selection/);
 			await expect.element(value()).toHaveValue(8);
 		});
 

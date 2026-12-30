@@ -1,10 +1,11 @@
 import paper from 'paper';
+import { CANVAS_COLORS } from '$lib/color/canvas-colors';
 
 /** The id of the curve drawn as a possible new ring, outside the mark. */
 export const CANDIDATE_RING_ID = 'mark-preview-candidate';
 
 const DIMMED_OPACITY = 0.25;
-const CANDIDATE_STYLE = { strokeColor: '#64748b', strokeWidth: 1.5, dashArray: [6, 4] };
+const CANDIDATE_STYLE = { strokeColor: CANVAS_COLORS.pencil, strokeWidth: 1.5, dashArray: [6, 4] };
 
 /**
  * Shows which rings use a curve: they stay as drawn, the other rings fade. The candidate

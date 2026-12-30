@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { CANVAS_COLORS } from '$lib/color/canvas-colors';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { animationState, audioSource, clearAudioFile, loadAudioFile } from '$lib/state/animation';
 	import { m } from '$lib/paraglide/messages';
@@ -69,13 +70,15 @@
 		const re = (region.end / duration) * width;
 
 		// region highlight
-		ctx.fillStyle = 'rgba(99,102,241,0.15)';
+		ctx.globalAlpha = 0.15;
+		ctx.fillStyle = CANVAS_COLORS.selection;
 		ctx.fillRect(rs, 0, re - rs, height);
+		ctx.globalAlpha = 1;
 
 		// waveform peaks
 		const midY = height / 2;
 		const bucketW = width / peaks.length;
-		ctx.fillStyle = '#a1a1aa';
+		ctx.fillStyle = CANVAS_COLORS.line;
 		for (let b = 0; b < peaks.length; b++) {
 			const x = Math.floor(b * bucketW);
 			const topY = midY * (1 - peaks[b].max);
@@ -85,7 +88,7 @@
 
 		// playhead
 		const px = (audioSource.getCurrentTime() / duration) * width;
-		ctx.strokeStyle = '#f43f5e';
+		ctx.strokeStyle = CANVAS_COLORS.ink;
 		ctx.lineWidth = 1.5;
 		ctx.beginPath();
 		ctx.moveTo(px, 0);
@@ -94,7 +97,7 @@
 
 		// region handles
 		const handleW = 3;
-		ctx.fillStyle = 'rgba(99,102,241,0.8)';
+		ctx.fillStyle = CANVAS_COLORS.selection;
 		ctx.fillRect(rs - handleW / 2, 0, handleW, height);
 		ctx.fillRect(re - handleW / 2, 0, handleW, height);
 	}

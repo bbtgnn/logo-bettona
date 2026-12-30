@@ -109,7 +109,7 @@
 					aria-valuemax={100}
 					aria-valuenow={levelPercent}
 				>
-					<div class="h-full rounded bg-green-500" style:width="{levelPercent}%"></div>
+					<div class="h-full rounded bg-signal-level" style:width="{levelPercent}%"></div>
 				</div>
 			</div>
 		{/if}

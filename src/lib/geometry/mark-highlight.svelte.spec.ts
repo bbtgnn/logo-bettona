@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import paper from 'paper';
+import { CANVAS_COLORS } from '$lib/color/canvas-colors';
 import { CANDIDATE_RING_ID, highlightRings } from './mark-highlight';
 
 let scope: paper.PaperScope;
@@ -34,7 +35,7 @@ describe('highlightRings', () => {
 		const candidate = ringItem(CANDIDATE_RING_ID);
 		highlightRings(drawn, new Set());
 		expect(candidate.fillColor).toBeNull();
-		expect(candidate.strokeColor?.toCSS(true)).toBe('#64748b');
+		expect(candidate.strokeColor?.toCSS(true)).toBe(CANVAS_COLORS.pencil);
 		expect(candidate.strokeWidth).toBe(1.5);
 		expect(candidate.dashArray).toEqual([6, 4]);
 		expect(candidate.opacity).toBe(1);
