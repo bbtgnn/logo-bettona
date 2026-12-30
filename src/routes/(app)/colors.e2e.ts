@@ -131,6 +131,18 @@ for (const scheme of ['monochrome', 'palette'] as const) {
 	});
 }
 
+test('a wrong colour in the field does not take away the next click', async ({ page }) => {
+	await open(page, saved(4, june), mode(2, 'palette'));
+	const field = page.getByTestId('palette-colors-input');
+	const palettes = page.getByTestId(/^palette-row/);
+	await expect(palettes).toHaveCount(1);
+	// Leaving the field shows the message while the button is being pressed: it must not move.
+	await field.fill('#ff0000, verdeacqua, #00ff00');
+	await page.getByRole('button', { name: 'Nuova tavolozza' }).click();
+	await expect(palettes).toHaveCount(2);
+	await expect(page.getByTestId('palette-colors-error')).toHaveCount(0);
+});
+
 test('Riapplica schema gives the scheme colours and keeps exceptions', async ({ page }) => {
 	const off = [
 		{ color: '#123456' },

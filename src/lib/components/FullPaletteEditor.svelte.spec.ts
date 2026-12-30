@@ -137,6 +137,15 @@ describe('FullPaletteEditor', () => {
 		expect(composition.rings.map((r) => r.color)).toEqual(['#aa0000', '#00bb00']);
 	});
 
+	it('shows only the beginning of a very long wrong word', async () => {
+		render(FullPaletteEditor);
+		await userEvent.fill(page.getByTestId('palette-colors-input'), 'x'.repeat(300));
+		await userEvent.keyboard('{Enter}');
+		await expect
+			.element(page.getByTestId('palette-colors-error'))
+			.toHaveTextContent(`“${'x'.repeat(20)}…” is not a color`);
+	});
+
 	it('deleting a palette gives a notice that undoes it', async () => {
 		composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
 		render(FullPaletteEditor);

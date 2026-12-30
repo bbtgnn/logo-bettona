@@ -45,6 +45,9 @@
 	function deletePalette(index: number) {
 		deleteWithUndo(m.toast_palette_deleted(), () => removeFullPalette(index));
 	}
+
+	/** The message keeps to two lines, whatever was pasted. */
+	const shortened = (word: string) => (word.length > 20 ? `${word.slice(0, 20)}…` : word);
 </script>
 
 <div class="flex flex-col gap-2">
@@ -102,25 +105,29 @@
 				aria-invalid={draft?.wrong ? 'true' : undefined}
 				aria-describedby={draft?.wrong ? errorId : undefined}
 			/>
-			{#if draft?.wrong}
-				<p
-					id={errorId}
-					class="text-xs wrap-anywhere text-destructive"
-					role="alert"
-					data-testid="palette-colors-error"
-				>
-					{m.colors_invalid({ word: draft.wrong })}
-				</p>
-			{/if}
-			<div class="flex flex-wrap gap-1">
-				{#each activePalette.colors as color, k (k)}
-					<div
-						class="h-5 w-5 rounded border border-input"
-						style="background-color: {color}"
-						title={color}
-						data-testid="palette-swatch"
-					></div>
-				{/each}
+			<!-- The message takes the place of the swatches, in the same room: leaving the field
+			     shows it, and the button being pressed below must not move away. -->
+			<div class="grid min-h-8 *:[grid-area:1/1]">
+				<div class={['flex flex-wrap content-start gap-1', draft?.wrong && 'invisible']}>
+					{#each activePalette.colors as color, k (k)}
+						<div
+							class="h-5 w-5 rounded border border-input"
+							style="background-color: {color}"
+							title={color}
+							data-testid="palette-swatch"
+						></div>
+					{/each}
+				</div>
+				{#if draft?.wrong}
+					<p
+						id={errorId}
+						class="text-xs wrap-anywhere text-destructive"
+						role="alert"
+						data-testid="palette-colors-error"
+					>
+						{m.colors_invalid({ word: shortened(draft.wrong) })}
+					</p>
+				{/if}
 			</div>
 		</div>
 	{/if}
