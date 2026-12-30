@@ -5,7 +5,7 @@ import { switchLocale } from '$lib/state/locale.svelte';
 import { previewPresenter } from './preview-presenter.svelte';
 import ExportSection from './ExportSection.svelte';
 import { animationState, scrubTo, setAnimationDurationSec } from '$lib/state/animation';
-import { colorMode } from '$lib/state/composition';
+import { colorMode, composition } from '$lib/state/composition';
 import { exportStatus } from '$lib/state/export-status.svelte';
 import { project, ring, track } from '$lib/state/fixtures/curve-project';
 import { keyframes } from '$lib/state/keyframes.svelte';
@@ -159,6 +159,18 @@ describe('ExportSection', () => {
 			await expect.element(line()).not.toBeInTheDocument();
 			expect(animationState.progress).toBe(0);
 		});
+	});
+
+	it('an empty mark cannot be exported, and it says why', async () => {
+		composition.rings = [];
+		render(ExportSection);
+		const buttons = ['Export SVG', 'Export PNG'].map((name) => page.getByRole('button', { name }));
+		const reason = page.getByText('The mark is empty: add a ring in Rings.');
+		await expect.element(reason).toBeVisible();
+		for (const button of buttons) await expect.element(button).toBeDisabled();
+		composition.rings = [ring('a', 'builtin-1')];
+		for (const button of buttons) await expect.element(button).toBeEnabled();
+		await expect.element(reason).not.toBeInTheDocument();
 	});
 
 	it('sums up a screen tela in px', async () => {

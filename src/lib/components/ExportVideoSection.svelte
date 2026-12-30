@@ -11,6 +11,7 @@
 		setVideoFormat,
 		turnSec
 	} from '$lib/state/animation';
+	import { composition } from '$lib/state/composition';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { formatSeconds } from '$lib/state/locale.svelte';
 	import { telaVideoSize } from '$lib/state/tela.svelte';
@@ -35,6 +36,7 @@
 		return m.export_video_with_song({ name: audioFileName ?? '' });
 	});
 
+	const empty = $derived(composition.rings.length === 0);
 	// As Play in the timeline: it says what to do, until something moves.
 	let refused = $state(false);
 	const problem = $derived(refused ? playProblem() : null);
@@ -91,14 +93,21 @@
 				bind:ref={exportButton}
 				variant="outline"
 				data-testid="export-video"
-				disabled={exportStatus.rendering || formats.length === 0 || audioPending() !== null}
+				disabled={empty ||
+					exportStatus.rendering ||
+					formats.length === 0 ||
+					audioPending() !== null}
 				onclick={start}
 			>
 				{m.export_video()}
 			</Button>
 			<!-- Always there, for a screen reader to notice what appears in it. -->
 			<p role="status" class="text-xs font-medium">
-				{#if problem}{problem === 'nothing' ? m.timeline_nothing() : m.timeline_one_keyframe()}{/if}
+				{#if empty}
+					{m.export_empty()}
+				{:else if problem}
+					{problem === 'nothing' ? m.timeline_nothing() : m.timeline_one_keyframe()}
+				{/if}
 			</p>
 
 			<p class="text-[10px] text-muted-foreground">

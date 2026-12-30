@@ -40,6 +40,31 @@ test('a new profile starts empty with two doors', async ({ page }) => {
 	await expect(page.getByTestId('tracciati-base-list')).toBeVisible();
 });
 
+test('an empty mark cannot be exported: the section says why', async ({ page }) => {
+	await freshProfile(page);
+	const reason = page.getByText('Il marchio è vuoto: aggiungi un anello in Anelli.');
+	const buttons = {
+		'nav-composition': ['Esporta SVG', 'Esporta PNG'],
+		'nav-animate': ['Esporta video']
+	};
+	// The section's title and the video's button have the same name: the button is the last.
+	const button = (name: string) => page.getByRole('button', { name, exact: true }).last();
+	for (const [section, names] of Object.entries(buttons)) {
+		await page.getByTestId(section).click();
+		await reason.scrollIntoViewIfNeeded();
+		await expect(reason).toBeInViewport();
+		for (const name of names) await expect(button(name)).toBeDisabled();
+	}
+
+	await page.getByTestId('app-canvas').getByTestId('empty-mark-bettona').click();
+	await expect(reason).toHaveCount(0);
+	await expect(button('Esporta video')).toBeEnabled();
+	await page.getByTestId('nav-composition').click();
+	const download = page.waitForEvent('download');
+	await button('Esporta PNG').click();
+	expect((await download).suggestedFilename()).toBe('marchio-singolo-1080x1080.png');
+});
+
 test('the Bettona mark plays at once', async ({ page }) => {
 	await freshProfile(page);
 	await page.getByTestId('empty-mark-bettona').click();

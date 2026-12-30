@@ -5,6 +5,7 @@
 	import type { StillKind } from '$lib/export/file-name';
 	import { scrubTo, stillFrameSec } from '$lib/state/animation';
 	import { background } from '$lib/state/background.svelte';
+	import { composition } from '$lib/state/composition';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { LAYOUT_LABELS, layout } from '$lib/state/layout.svelte';
 	import { formatSeconds } from '$lib/state/locale.svelte';
@@ -30,6 +31,7 @@
 			: m.export_contents_transparent({ layout: layoutName });
 	});
 	const frameSec = $derived(stillFrameSec());
+	const empty = $derived(composition.rings.length === 0);
 
 	const KINDS = [
 		{ kind: 'svg', label: m.preview_export_svg },
@@ -77,13 +79,16 @@
 					<Button
 						variant="outline"
 						class="flex-1"
-						disabled={exportStatus.rendering || exportStatus.preparing !== null}
+						disabled={empty || exportStatus.rendering || exportStatus.preparing !== null}
 						onclick={(e) => start(kind, e.currentTarget)}
 					>
 						{exportStatus.preparing === kind ? m.export_preparing() : label()}
 					</Button>
 				{/each}
 			</div>
+			{#if empty}
+				<p class="text-xs font-medium">{m.export_empty()}</p>
+			{/if}
 			<p class="text-[10px] text-muted-foreground">{m.composition_export_hint()}</p>
 		</div>
 	{/snippet}
