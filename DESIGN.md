@@ -88,10 +88,12 @@ components:
     backgroundColor: '{colors.background}'
     rounded: '{rounded.base}'
     size: '0.75rem'
-  nav-active:
-    backgroundColor: '{colors.primary}'
-    textColor: '{colors.primary-foreground}'
-    rounded: '{rounded.base}'
+  nav-item:
+    textColor: '{colors.muted-foreground}'
+    typography: '{typography.body}'
+    padding: '0.375rem 0.25rem'
+  nav-item-active:
+    textColor: '{colors.foreground}'
   panel-section-title:
     textColor: '{colors.foreground}'
     typography: '{typography.title}'
@@ -144,7 +146,7 @@ Ink on paper: pure neutral greys (chroma 0), plus four signals that appear only 
 
 ### Primary
 
-- **Ink** (`primary`, oklch(0.205 0 0)): the solid black of the interface. The active section, the filled part of a slider, a checked box, the one primary action of a view.
+- **Ink** (`primary`, oklch(0.205 0 0)): the solid black of the interface. The filled part of a slider, a checked box, the chosen button among exclusive ones, the line under the active section, the one primary action of a view.
 
 ### Neutral
 
@@ -164,7 +166,7 @@ Ink on paper: pure neutral greys (chroma 0), plus four signals that appear only 
 
 ### Named Rules
 
-**The Ink Rule.** Solid black goes to the mark first. In the interface it says only that something is on (active, filled, checked) or that this is the one primary action of the view. Test: half close your eyes; if anything competes with the mark, it has too much ink.
+**The Ink Rule.** Solid black goes to the mark first. In the interface it says only that something is on (chosen, filled, checked) or that this is the one primary action of the view. Where you are is said by a line, not by a black block. Test: half close your eyes; if anything competes with the mark, it has too much ink.
 
 **The Four Signals Rule.** Interface colour means selection, trim, audio level or error. One hue for one meaning, never as decoration, and never the only sign: a shape, a position or a word says the same thing.
 
@@ -275,7 +277,7 @@ The most used tool. The name on the left, the value in a field on the right, the
 
 ### Navigation
 
-Four sections, always in the same order, in one bar at the top of the panel. The one you are in is Ink with light text in weight 600; the others are Pencil, straight on Table Edge. The marker under the active section slides to the new one in 300ms.
+Four sections, always in the same order, in one row at the top of the panel, with no box around them. The one you are in is Deep Ink in weight 600, with a 2 px line in Ink under it; the others are Pencil. All four lie straight on Table Edge. The line slides to the new section in 300ms.
 
 ### Ring Row
 
@@ -295,7 +297,7 @@ The answer to an action, under the header and beside the panel, never on the con
 
 ### Motion
 
-Movement explains where something went, nothing else. Colours change in 150ms, the panel opens in 200ms, the marker of the navigation slides in 300ms (`cubic-bezier(0.4, 0, 0.2, 1)`). Nothing in the interface moves by itself: in this app, what is animated is the mark. With "reduce motion" on, things are simply in their new place.
+Movement explains where something went, nothing else. Colours change in 150ms, the panel opens in 200ms, the line of the navigation slides in 300ms (`cubic-bezier(0.4, 0, 0.2, 1)`). Nothing in the interface moves by itself: in this app, what is animated is the mark. With "reduce motion" on, things are simply in their new place.
 
 ## Do's and Don'ts
 
@@ -316,6 +318,7 @@ Movement explains where something went, nothing else. Colours change in 150ms, t
 - **Don't** let the browser's blue through on sliders, checkboxes, radios or focus.
 - **Don't** use Selection Blue, Trim Amber, Level Green or Error Red for anything but their meaning.
 - **Don't** put a shadow on what stays on the page, or a box in a box.
+- **Don't** turn a button into underlined text to make it quieter: a button keeps its edge, a ring keeps its box, so that they can be recognised as things to press and to pick up.
 - **Don't** write under 0.75rem, or in Pencil on Pressed Paper.
 - **Don't** use a character or an emoji as an icon.
 - **Don't** use the `.dark` theme or the `chart-*` colours of `layout.css`: they came with the component library and are not part of this system.
@@ -336,7 +339,7 @@ What the code does today against the rules above, as of 2026-12-30. Remove a row
 | Points, keyframes and trim handles are 6 to 17 px targets                                                   | The Reach Rule                                 | 59     | 6   |
 | Texts at 10 and 11 px: navigation, notes, "Avanzate", times                                                 | The 12 Pixel Floor                             | 60     | 6   |
 | The Tela has 10 px corners on screen, and a frame in Anelli too                                             | The Square Tela Rule                           |        | 7   |
-| The marker of the navigation has a shadow                                                                   | The Flat Sheet Rule                            |        | 7   |
+| The active section is a black block with a shadow, in a box                                                 | Navigation, in Components; the Ink Rule        |        | 7   |
 | Small headings in Tracciati and in the side panels are 600                                                  | The Weight Means Something Rule                |        | 7   |
 | ⏱, × and + are characters, and the languages have flags; an Exception is reset with the icon of Undo        | Icons from Phosphor, one meaning each          | 73     | 7   |
 | Panels still slide with "reduce motion" on                                                                  | Motion, in Components                          | 80     | 7   |

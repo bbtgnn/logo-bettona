@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-30T13:46:59.067Z",
+	"generatedAt": "2026-12-30T13:48:16.937Z",
 	"title": "Design System: logo-bettona",
 	"extensions": {
 		"colorMeta": {
@@ -233,7 +233,7 @@
 			{
 				"name": "navigation",
 				"value": "300ms cubic-bezier(0.4, 0, 0.2, 1)",
-				"purpose": "The marker slides to the new section."
+				"purpose": "The line slides to the new section."
 			}
 		],
 		"breakpoints": [
@@ -291,10 +291,10 @@
 		{
 			"name": "Section Navigation",
 			"kind": "nav",
-			"refersTo": "nav-active",
+			"refersTo": "nav-item-active",
 			"description": "The four sections, always in the same order.",
 			"html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" href=\"#p\">Tracciati</a><a class=\"ds-nav-item\" href=\"#e\" aria-current=\"page\">Anelli</a><a class=\"ds-nav-item\" href=\"#c\">Composizione</a><a class=\"ds-nav-item\" href=\"#a\">Animazione</a></nav>",
-			"css": ".ds-nav { display: flex; gap: 0.25rem; padding: 0.25rem; border: 1px solid var(--border); border-radius: 0.25rem; } .ds-nav-item { font: 400 0.75rem/1rem 'JetBrains Mono Variable', monospace; flex: 1; padding: 0.375rem 0.5rem; border-radius: 0.25rem; text-align: center; text-decoration: none; color: var(--muted-foreground); transition: color 150ms; } .ds-nav-item:hover { color: var(--foreground); } .ds-nav-item:active { background: var(--muted); } .ds-nav-item:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-nav-item[aria-current] { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }"
+			"css": ".ds-nav { display: flex; gap: 0.75rem; padding: 0.25rem; background: var(--sidebar); } .ds-nav-item { font: 400 0.75rem/1rem 'JetBrains Mono Variable', monospace; padding: 0.375rem 0.25rem; border-bottom: 2px solid transparent; text-decoration: none; color: var(--muted-foreground); transition: color 150ms; } .ds-nav-item:hover, .ds-nav-item:active { color: var(--foreground); } .ds-nav-item:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-nav-item[aria-current] { color: var(--foreground); font-weight: 600; border-bottom-color: var(--primary); }"
 		},
 		{
 			"name": "Ring Row",
@@ -335,7 +335,7 @@
 		"rules": [
 			{
 				"name": "The Ink Rule",
-				"body": "Solid black goes to the mark first. In the interface it says only that something is on (active, filled, checked) or that this is the one primary action of the view. Test: half close your eyes; if anything competes with the mark, it has too much ink.",
+				"body": "Solid black goes to the mark first. In the interface it says only that something is on (chosen, filled, checked) or that this is the one primary action of the view. Where you are is said by a line, not by a black block. Test: half close your eyes; if anything competes with the mark, it has too much ink.",
 				"section": "colors"
 			},
 			{
@@ -409,6 +409,7 @@
 			"Don't let the browser's blue through on sliders, checkboxes, radios or focus.",
 			"Don't use Selection Blue, Trim Amber, Level Green or Error Red for anything but their meaning.",
 			"Don't put a shadow on what stays on the page, or a box in a box.",
+			"Don't turn a button into underlined text to make it quieter: a button keeps its edge, a ring keeps its box, so that they can be recognised as things to press and to pick up.",
 			"Don't write under 0.75rem, or in Pencil on Pressed Paper.",
 			"Don't use a character or an emoji as an icon.",
 			"Don't use the `.dark` theme or the `chart-*` colours of `layout.css`: they came with the component library and are not part of this system.",
