@@ -67,6 +67,8 @@ type Store = {
 	 */
 	flush: (needed?: boolean) => boolean;
 	asConversion: (change: () => void) => void;
+	/** Before a change of `asLoaded`; what it answers is called after. */
+	loading: () => () => void;
 };
 
 const stores: Store[] = [];
@@ -115,6 +117,17 @@ export function asConversion(state: object, change: () => void): void {
 	const store = storeOf.get(state);
 	if (store) store.asConversion(change);
 	else change();
+}
+
+/**
+ * Runs a `change` to what was loaded that every load makes again, in any store: the values it
+ * leaves count as the saved ones. So opening the app writes nothing, which would also reach the
+ * other tabs; they are saved with the next real change of their store.
+ */
+export function asLoaded(change: () => void): void {
+	const loaded = stores.map((store) => store.loading());
+	change();
+	for (const done of loaded) done();
 }
 
 if (typeof window !== 'undefined') {
@@ -264,6 +277,15 @@ export function createPersisted<T extends object>(options: PersistedOptions<T>):
 			const waiting = untrack(() => (pending?.converted === serialized() ? pending : null));
 			change();
 			if (waiting) waiting.converted = untrack(serialized);
+		},
+		loading: () => {
+			const settled = untrack(() => serialized() === (pending?.converted ?? lastSaved));
+			return () => {
+				if (!settled) return; // a real change is waiting to be written: this goes with it
+				const next = untrack(serialized);
+				if (pending) pending.converted = next;
+				else lastSaved = next;
+			};
 		}
 	};
 	stores.push(store);

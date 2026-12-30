@@ -29,6 +29,33 @@ test('the project comes back identical after a reload', async ({ page }) => {
 	await expect(page.getByTestId('layout-kaleidoscope')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a project left halfway through its animation opens at the first frame', async ({ page }) => {
+	await page.goto('/editor');
+	await page.getByTestId('empty-mark-bettona').click();
+	await page.getByTestId('nav-composition').click();
+	const canvas = page.getByTestId('app-canvas').locator('canvas').first();
+	const picture = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+	const saved = () => page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), SAVED_KEYS);
+	await expect(canvas).toBeVisible();
+	await page.waitForTimeout(300); // the view transition
+	const firstFrame = await picture();
+
+	await page.getByTestId('nav-animate').click();
+	await page.getByTestId('timeline-play').click();
+	await page.waitForTimeout(800);
+	await page.getByTestId('timeline-play').click(); // pause
+	await page.getByTestId('nav-composition').click();
+	await expect(page.getByTestId('export-frame')).toBeVisible();
+	expect((await picture()) === firstFrame).toBe(false);
+	const before = await saved();
+
+	await page.reload();
+	await expect(page.getByTestId('export-contents')).toBeVisible();
+	await expect(page.getByTestId('export-frame')).toHaveCount(0);
+	await expect.poll(async () => (await picture()) === firstFrame).toBe(true);
+	expect(await saved()).toEqual(before); // opening saves nothing, and moves no other tab
+});
+
 test('playing writes nothing until pause, and an old save keeps its backup', async ({ page }) => {
 	const handle = (dx: number) => ({ dx, dy: 0 });
 	const legacyKeyframes = JSON.stringify({

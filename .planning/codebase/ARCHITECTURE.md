@@ -22,6 +22,7 @@ Every store that survives a reload is made by `createPersisted` (`persisted.svel
 - **Loading:** `migrations` upgrade old versions, then `normalize` makes any data valid. The raw value is copied to `bettona-backup:<key>:v<n>` before an automatic rewrite.
 - **Writing:** an effect writes on change. `holdWritesWhile` pauses all writes during playback; hidden or closed pages flush.
 - **Order:** `savedAfter` makes `composition` always written after `path-library` ([ADR 0006](../../docs/adr/0006-shapes-live-in-the-library.md)).
+- **Opening:** the playhead is not saved, the values its keyframes applied are. `animation.svelte.ts` puts them back to the first frame at load, inside `asLoaded`: that counts as already saved, so opening the app writes nothing.
 - **Other tabs:** their writes are applied live, except for `bettona-animation`. Data from a newer version stops this tab from saving that store (`savedData.outdated`, shown by `OutdatedTabNotice.svelte`).
 - **Undo:** stores join `history.svelte.ts`, which compares JSON snapshots. Left out: the open cards (`composition-ui`), and in `bettona-animation` the audio source and the song's name. Changes settle into a step after 400 ms or at the end of a drag. `withoutHistory` is for changes the app makes on its own; `suspendHistoryWhile` covers playback and video recording.
 
