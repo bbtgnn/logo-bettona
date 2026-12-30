@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
@@ -44,5 +44,20 @@ describe('MonochromePaletteEditor', () => {
 		expect(notice.message).toBe('Palette deleted');
 		notice.action!.run();
 		expect(composition.monochromePalettes[1]).toEqual(other);
+	});
+
+	it('deleting another palette with the keyboard leaves the one in use', async () => {
+		const [kept] = composition.monochromePalettes;
+		composition.monochromePalettes = [
+			kept,
+			{ primary: '#ff0000', secondary: '#00ff00', background: '#0000ff' }
+		];
+		render(MonochromePaletteEditor);
+		(page.getByTestId('palette-delete-1').element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+		expect(composition.monochromePalettes).toEqual([kept]);
+		toasts.items.at(-1)!.action!.run();
+		expect(composition.monochromePalettes).toHaveLength(2);
+		expect(colorMode.palette).toBe(0);
 	});
 });

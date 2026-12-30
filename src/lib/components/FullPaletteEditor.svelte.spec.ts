@@ -102,6 +102,19 @@ describe('FullPaletteEditor', () => {
 		});
 	});
 
+	it('deleting another palette with the keyboard leaves the one in use, and the rings', async () => {
+		composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
+		render(FullPaletteEditor);
+		(page.getByTestId('palette-delete-1').element() as HTMLElement).focus();
+		await userEvent.keyboard('{Enter}');
+		expect(composition.fullPalettes.map((p) => p.colors)).toEqual([['#aa0000', '#00bb00']]);
+		expect(composition.rings.map((r) => r.color)).toEqual(['#aa0000', '#00bb00']);
+		toasts.items.at(-1)!.action!.run();
+		expect(composition.fullPalettes).toHaveLength(2);
+		expect(colorMode.palette).toBe(0);
+		expect(composition.rings.map((r) => r.color)).toEqual(['#aa0000', '#00bb00']);
+	});
+
 	it('deleting a palette gives a notice that undoes it', async () => {
 		composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
 		render(FullPaletteEditor);

@@ -61,7 +61,10 @@
 			tabindex="0"
 			aria-pressed={active === i}
 			onclick={() => leaveFor(() => setActivePalette(i))}
-			onkeydown={(e) => e.key === 'Enter' && leaveFor(() => setActivePalette(i))}
+			onkeydown={(e) => {
+				// Not when the key is for the bin inside the row.
+				if (e.key === 'Enter' && e.target === e.currentTarget) leaveFor(() => setActivePalette(i));
+			}}
 		>
 			<div class="flex flex-1 flex-wrap gap-1">
 				{#each palette.colors as color, k (k)}

@@ -27,7 +27,10 @@
 			tabindex="0"
 			aria-pressed={active === i}
 			onclick={() => setActivePalette(i)}
-			onkeydown={(e) => e.key === 'Enter' && setActivePalette(i)}
+			onkeydown={(e) => {
+				// Not when the key is for the bin inside the row.
+				if (e.key === 'Enter' && e.target === e.currentTarget) setActivePalette(i);
+			}}
 		>
 			<div class="flex flex-1 gap-1">
 				<div
