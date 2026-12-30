@@ -11,7 +11,8 @@ const DESKTOP: Size = [1280, 720];
 const SECTIONS = ['paths', 'editor', 'composition', 'animate'] as const;
 type Section = (typeof SECTIONS)[number];
 
-test.use({ hasTouch: true });
+// As a phone is: the canvases are drawn at twice their size.
+test.use({ hasTouch: true, deviceScaleFactor: 2 });
 
 let errors: string[] = [];
 test.beforeEach(({ page }) => {
@@ -88,8 +89,15 @@ for (const size of [[1024, 768], TABLET, [768, 1024], PHONE, [360, 640], SMALL_P
 		for (const section of SECTIONS) {
 			await goTo(page, section);
 			await expect(panel(page)).toBeInViewport();
-			const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-			expect(pageWidth, section).toBeLessThanOrEqual(size[0]);
+			// Nothing to scroll sideways, neither the page nor what scrolls by itself in it.
+			const tooWide = await page.evaluate(() =>
+				[
+					document.documentElement,
+					document.querySelector('[data-testid=app-content]')!,
+					document.querySelector('[data-testid=sidebar-content]')!
+				].map((e) => e.scrollWidth - e.clientWidth)
+			);
+			expect(tooWide, section).toEqual([0, 0, 0]);
 			for (const [name, item] of [
 				['panel-toggle', toggle(page)],
 				['Undo', page.getByTestId('history-undo')],
@@ -252,3 +260,96 @@ for (const size of [DESKTOP, PHONE]) {
 		}
 	});
 }
+
+/** Opens every closed part of the panel, also the ones that were inside a closed one. */
+async function unfold(page: Page) {
+	const closed = panel(page).locator('[aria-expanded="false"]:not([aria-haspopup])');
+	for (let i = 0; i < 40 && (await closed.count()) > 0; i++) await closed.first().click();
+	await expect(closed).toHaveCount(0);
+}
+
+/** What sticks out of the panel or of its own box, and the titles that touch their note. */
+function cutInPanel(page: Page): Promise<string[]> {
+	return panel(page).evaluate((aside) => {
+		const edge = aside.getBoundingClientRect();
+		const found: string[] = [];
+		const nameOf = (e: HTMLElement) =>
+			(e.getAttribute('aria-label') || e.innerText || e.dataset.testid || e.tagName)
+				.trim()
+				.replace(/\s+/g, ' ')
+				.slice(0, 40);
+		for (const e of aside.querySelectorAll<HTMLElement>(
+			'button, a, input, select, canvas, h2, label, span, p'
+		)) {
+			const box = e.getBoundingClientRect();
+			if (box.width < 2 || e.closest('.sr-only') || !e.checkVisibility()) continue;
+			if (box.right > edge.right || box.left < edge.left) found.push(`out: ${nameOf(e)}`);
+			// Without a text of its own it cannot lose a piece of it: a slider's handle is a larger
+			// target than it looks.
+			const isText = e.innerText?.trim() && getComputedStyle(e).display !== 'inline';
+			if (isText && e.scrollWidth > e.clientWidth + 1) {
+				found.push(`cut: ${nameOf(e)} (${e.clientWidth} of ${e.scrollWidth})`);
+			}
+		}
+		for (const line of aside.querySelectorAll('[data-testid^="effect-card-"] > div:first-child')) {
+			const [title, note] = line.children;
+			if (!note) continue;
+			const text = document.createRange();
+			text.selectNodeContents(title);
+			const [a, b] = [text.getBoundingClientRect(), note.getBoundingClientRect()];
+			if (a.right > b.left && a.bottom > b.top) found.push(`touches: ${title.textContent}`);
+		}
+		return found;
+	});
+}
+
+for (const size of [TABLET, PHONE, SMALL_PHONE]) {
+	test(`no text or button is cut in the panel (${size.join('×')})`, async ({ page }) => {
+		await open(page, 'paths', size);
+		for (const section of SECTIONS) {
+			await goTo(page, section);
+			await unfold(page);
+			expect(await cutInPanel(page), section).toEqual([]);
+		}
+	});
+}
+
+test('the points editor is whole', async ({ page }) => {
+	await open(page, 'editor', TABLET);
+	await unfold(page);
+	await page.getByTestId('ring-shape-edit-0').click();
+	const editor = page.getByTestId('curve-editor-panel');
+	for (const [width, height] of [TABLET, PHONE, [360, 640], SMALL_PHONE] as Size[]) {
+		await page.setViewportSize({ width, height });
+		await settled(page);
+		await expect
+			.poll(async () => {
+				const [inside, around] = [await box(editor.locator('canvas')), await box(panel(page))];
+				return inside.left >= around.left && inside.right <= around.right;
+			}, `${width} px`)
+			.toBe(true);
+		const done = page.getByTestId('curve-editor-panel-done');
+		await done.scrollIntoViewIfNeeded();
+		await expectInWindow(page, done, `Fatto, ${width} px`);
+	}
+});
+
+test('Tracciati is whole on a small phone', async ({ page }) => {
+	await open(page, 'paths', SMALL_PHONE);
+	await togglePanel(page);
+	for (const testid of ['tracciati-editor', 'tracciati-in-mark']) {
+		for (const item of [
+			page.getByTestId(testid),
+			page.getByTestId(testid).locator('canvas').first()
+		]) {
+			const { left, right } = await box(item);
+			expect(left, testid).toBeGreaterThanOrEqual(0);
+			expect(right, testid).toBeLessThanOrEqual(SMALL_PHONE[0]);
+		}
+	}
+	// The same room, with no ring to show yet.
+	await page.getByTestId('history-undo').tap();
+	const empty = await box(page.getByTestId('tracciati-in-mark'));
+	expect(empty.left).toBeGreaterThanOrEqual(0);
+	expect(empty.right).toBeLessThanOrEqual(SMALL_PHONE[0]);
+});

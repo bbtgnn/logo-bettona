@@ -225,12 +225,12 @@
 
 		<main class="flex flex-1 flex-col items-center justify-center gap-4 p-6">
 			{#if selected}
-				<div class="flex flex-col items-center gap-4" data-testid="tracciati-preview">
+				<div class="flex max-w-full flex-col items-center gap-4" data-testid="tracciati-preview">
 					<p class="text-sm" data-testid="tracciati-curve-header">
 						{curveHeader(selected, users)}
 					</p>
-					<div class="flex flex-wrap items-start justify-center gap-6">
-						<section class="flex flex-col gap-2" data-testid="tracciati-editor">
+					<div class="flex max-w-full flex-wrap items-start justify-center gap-6">
+						<section class="flex max-w-full flex-col gap-2" data-testid="tracciati-editor">
 							<h2 class="text-xs font-semibold text-muted-foreground">
 								{m.tracciati_editor_title()}
 							</h2>
@@ -254,12 +254,14 @@
 								</Button>
 							{/if}
 						</section>
-						<section class="flex flex-col gap-2" data-testid="tracciati-in-mark">
+						<section class="flex max-w-full flex-col gap-2" data-testid="tracciati-in-mark">
 							<h2 class="text-xs font-semibold text-muted-foreground">
 								{m.tracciati_in_mark()}
 							</h2>
 							{#if composition.rings.length === 0}
-								<div class="flex size-[360px] items-center justify-center rounded border">
+								<div
+									class="flex aspect-square w-[360px] max-w-full items-center justify-center rounded border"
+								>
 									<EmptyMark
 										framed={false}
 										firstDoor={{

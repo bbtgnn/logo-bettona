@@ -29,8 +29,9 @@
 </script>
 
 <div class="flex flex-col gap-3 rounded border p-2" data-testid="effect-card-{layer}">
-	<div class="flex items-center gap-2 text-xs">
-		<label class="flex min-w-0 flex-1 items-center gap-2 font-medium" class:opacity-50={disabled}>
+	<!-- With little room the note goes under the title. -->
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+		<label class="flex grow items-center gap-2 font-medium" class:opacity-50={disabled}>
 			<input
 				type="checkbox"
 				data-testid="layer-toggle-{layer}"
@@ -41,7 +42,7 @@
 			{title}
 		</label>
 		{#if note}
-			<span class="shrink-0 text-[11px] text-muted-foreground">{note}</span>
+			<span class="text-[11px] text-muted-foreground">{note}</span>
 		{/if}
 	</div>
 

@@ -15,6 +15,7 @@
 		curveId: string;
 		/** When set, the mark as it would be with the curve applied there. */
 		target?: ApplyTarget;
+		/** Side of the drawing, in CSS px; with less room it is shown whole, smaller. */
 		size?: number;
 	} = $props();
 
@@ -44,8 +45,7 @@
 	width={size}
 	height={size}
 	style:width="{size}px"
-	style:height="{size}px"
-	class="rounded border"
+	class="h-auto! max-w-full rounded border"
 	aria-hidden="true"
 	data-testid="mark-preview"
 ></canvas>

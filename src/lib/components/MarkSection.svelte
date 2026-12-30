@@ -58,7 +58,7 @@
 				testid="mark-height"
 			/>
 		</div>
-		<div class="mt-3 flex gap-2">
+		<div class="mt-3 flex flex-wrap gap-2">
 			<Button
 				variant="outline"
 				size="sm"
