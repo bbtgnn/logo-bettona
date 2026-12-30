@@ -113,6 +113,29 @@ test('Stampa A4 at 300 DPI exports a 2480×3508 PNG and a 210×297 mm SVG', asyn
 	expect(root).toContain('height="297mm"');
 });
 
+test('a large sheet says that it is being made, then the name of its file', async ({ page }) => {
+	await open(page, '1:1');
+	await page.getByTestId('tela-destination-print').click();
+	await page.locator('#tela-print-format').selectOption('a3');
+	await page.locator('#tela-dpi').selectOption('600');
+	const button = page.getByRole('button', { name: 'Esporta PNG' });
+	// What the button says from the click on: a fast machine shows it for a moment only.
+	const said = await button.evaluateHandle((el) => {
+		const texts: string[] = [];
+		const note = () =>
+			texts.push(`${el.textContent?.trim()} ${(el as HTMLButtonElement).disabled}`);
+		const options = { childList: true, characterData: true, subtree: true, attributes: true };
+		new MutationObserver(note).observe(el, options);
+		return texts;
+	});
+	const png = await download(page, 'Esporta PNG', 'marchio-singolo-a3-600dpi.png');
+	expect(pngSize(png)).toEqual({ width: 7016, height: 9921 });
+	await expect(page.getByTestId('toast')).toHaveText('Esportato «marchio-singolo-a3-600dpi.png»');
+	expect(await said.jsonValue()).toContain('Preparo… true');
+	await expect(button).toBeEnabled();
+	await expect(button).toBeFocused();
+});
+
 test('the tela survives a reload and a change is undone with Cmd/Ctrl+Z', async ({ page }) => {
 	await open(page, '1:1');
 	await page.getByTestId('tela-destination-print').click();

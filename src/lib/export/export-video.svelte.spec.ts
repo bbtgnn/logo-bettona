@@ -132,7 +132,18 @@ describe('exportVideo', () => {
 		expect(drawn.length).toBeLessThanOrEqual(16);
 		expect(progress).toEqual([...progress].sort((a, b) => a - b));
 		expect(progress.at(-1)).toBeGreaterThan(0.7);
+		expect(toasts.items.map((t) => t.message)).toEqual([
+			`Exported “mark-single-1080x1080.${FORMAT}”`
+		]);
 		expectFree();
+	});
+
+	it('says that the turn is over while the file is being finished', async () => {
+		const over = exportVideo();
+		await turnOver();
+		await vi.waitFor(() => expect(exportStatus).toMatchObject({ rendering: true, progress: 1 }));
+		expect(saved).toEqual([]);
+		await over;
 	});
 
 	it('goes and comes back with the return trip', async () => {
@@ -243,7 +254,7 @@ describe('exportVideo', () => {
 			expect(toasts.items).toHaveLength(1);
 			surface.mockImplementation(videoSurface);
 			await exportVideo();
-			expect(toasts.items).toEqual([]);
+			expect(toasts.items.map((t) => t.message)).toEqual([`Exported “${saved[0].name}”`]);
 			expect(saved).toHaveLength(1);
 		});
 

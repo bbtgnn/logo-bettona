@@ -5,6 +5,7 @@ import { switchLocale } from '$lib/state/locale.svelte';
 import { previewPresenter } from './preview-presenter.svelte';
 import ExportSection from './ExportSection.svelte';
 import { colorMode } from '$lib/state/composition';
+import { exportStatus } from '$lib/state/export-status.svelte';
 import { background, setBackgroundColor, setIncludeBackground } from '$lib/state/background.svelte';
 import {
 	setDestination,
@@ -32,6 +33,7 @@ describe('ExportSection', () => {
 		colorMode.mode = originalColorMode;
 		setBackgroundColor(originalBackgroundColor);
 		setIncludeBackground(originalInclude);
+		exportStatus.preparing = null;
 		setDestination('screen');
 		setScreenFormat('post-square');
 	});
@@ -58,6 +60,37 @@ describe('ExportSection', () => {
 		} finally {
 			svg.mockRestore();
 			png.mockRestore();
+		}
+	});
+
+	it.each([
+		['png', 'Export SVG', 'Export PNG'],
+		['svg', 'Export PNG', 'Export SVG']
+	] as const)(
+		'while the %s is made its button says so, and both are off',
+		async (kind, other, own) => {
+			render(ExportSection);
+			exportStatus.preparing = kind;
+			await expect.element(page.getByRole('button', { name: 'Preparing…' })).toBeDisabled();
+			await expect.element(page.getByRole('button', { name: other })).toBeDisabled();
+			expect(page.getByRole('button', { name: own }).query()).toBeNull();
+			exportStatus.preparing = null;
+			await expect.element(page.getByRole('button', { name: own })).toBeEnabled();
+		}
+	);
+
+	it('gives the focus back to the button that was pressed', async () => {
+		const png = vi.spyOn(previewPresenter, 'pngFile').mockResolvedValue(new Blob(['x']));
+		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+		try {
+			render(ExportSection);
+			const button = page.getByRole('button', { name: 'Export PNG' });
+			await userEvent.click(button);
+			await vi.waitFor(() => expect(click).toHaveBeenCalledOnce());
+			await expect.element(button).toHaveFocus();
+		} finally {
+			png.mockRestore();
+			click.mockRestore();
 		}
 	});
 

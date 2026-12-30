@@ -33,4 +33,13 @@ describe('RecordingStatus', () => {
 		await stop.click();
 		expect(cancelVideoExport).toHaveBeenCalledOnce();
 	});
+
+	it('at the end it says that the video is being saved, and can still be stopped', async () => {
+		switchLocale('en');
+		render(RecordingStatus);
+		exportStatus.progress = 1;
+		await expect.element(page.getByText('Saving the video…')).toBeInTheDocument();
+		expect(page.getByText('Recording the video').query()).toBeNull();
+		await expect.element(page.getByTestId('export-video-cancel')).toBeEnabled();
+	});
 });

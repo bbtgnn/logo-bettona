@@ -17,7 +17,9 @@
 	<div class="flex max-w-80 min-w-0 grow flex-col gap-1">
 		<!-- On two lines, on the narrowest phone, it still takes no more room than the button. -->
 		<p class="text-[11px]/none text-muted-foreground tabular-nums">
-			{m.export_video_progress({ pct: percent })}
+			{exportStatus.progress >= 1
+				? m.export_video_saving()
+				: m.export_video_progress({ pct: percent })}
 		</p>
 		<div
 			class="h-1.5 overflow-hidden rounded bg-muted"

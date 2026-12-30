@@ -43,8 +43,8 @@ let cancel = stopAnimation;
 
 /**
  * Records one whole turn of the animation, with its audio, and saves the file. It takes as
- * long as the video; `exportStatus` follows it. A failure is said in a notice, which waits for
- * whoever went away meanwhile.
+ * long as the video; `exportStatus` follows it. A notice says the name of the file; a failure
+ * is said in one that waits for whoever went away meanwhile.
  */
 export async function exportVideo(): Promise<void> {
 	const format = chosenVideoFormat();
@@ -112,10 +112,14 @@ export async function exportVideo(): Promise<void> {
 		if (failure) throw failure;
 		if (whole) {
 			// The turn is over, and the playhead back in its place: only the file is left to drop.
+			exportStatus.progress = 1;
 			let wanted = true;
 			cancel = () => (wanted = false);
 			const file = await recorder!.finish();
-			if (wanted) saveFile(file, name);
+			if (wanted) {
+				saveFile(file, name);
+				showToast({ message: m.export_done({ name }) });
+			}
 		}
 	} catch (e) {
 		console.error(e);
