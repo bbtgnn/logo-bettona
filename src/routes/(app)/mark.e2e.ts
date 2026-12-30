@@ -133,3 +133,21 @@ test('a height typed key by key is the height', async ({ page }) => {
 	await field.press('Enter');
 	await expect.poll(async () => (await stored(page)).data.ringHeight).toBe(0.3);
 });
+
+const ringsSection = (page: Page) => page.getByRole('button', { name: /^Anelli \(/ });
+/** The name field of Anello 1: seen only when its card, and the section, are open. */
+const firstCard = (page: Page) => page.getByTestId('ring-name-0');
+
+test('a click on a ring of the mark opens its card, even with the Rings section closed', async ({
+	page
+}) => {
+	await open(page, juneV3);
+	const clickFirstRing = () => canvas(page).click(); // the centre of the mark
+	await clickFirstRing();
+	await expect(firstCard(page)).toBeInViewport();
+	// Closed while the ring is still selected: the same click opens it again.
+	await ringsSection(page).click();
+	await expect(firstCard(page)).toBeHidden();
+	await clickFirstRing();
+	await expect(firstCard(page)).toBeInViewport();
+});

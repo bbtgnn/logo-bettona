@@ -93,9 +93,11 @@
 		};
 	}
 
-	// A ring picked on the canvas opens here: bring its card into view. The card's content
-	// takes its height some time after it opens, so wait for it, or only the header shows.
+	// A ring opened from elsewhere (the mark, an exception of Marchio) opens here: bring its
+	// card into view, also when it was open already. The card's content takes its height some
+	// time after it opens, so wait for it, or only the header shows.
 	function revealWhenSelected(el: HTMLElement) {
+		void selection.openings; // read, so that each opening from elsewhere runs this again
 		if (!selected || !open) return;
 		const observer = new ResizeObserver(() => {
 			const content = el.querySelector('[data-slot="collapsible-content"]');

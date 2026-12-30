@@ -2,7 +2,8 @@ import { composition, setRingExpanded } from './composition';
 
 /**
  * The ring picked in the Anelli list or on the canvas, the one under the pointer, the one
- * whose arrival shape is being edited, and the curve chosen in Tracciati.
+ * whose arrival shape is being edited, whether the Rings section is open, and the curve
+ * chosen in Tracciati.
  * Plain state: it is not saved and never becomes an undo step.
  */
 export const selection = $state<{
@@ -10,6 +11,10 @@ export const selection = $state<{
 	hoveredId: string | null;
 	/** The ring whose arrival shape is in the points editor: the still canvas shows it there. */
 	editedArrivalId: string | null;
+	/** Whether the Rings section, with the cards, is open in Anelli. */
+	ringsOpen: boolean;
+	/** Grows at each `openRings`: the card of the selected ring comes into view again. */
+	openings: number;
 	/** The curve chosen in Tracciati; one that is gone gives way to the choice before it. */
 	curveId: string | null;
 	/** The choices before `curveId`, the latest last, each curve once. */
@@ -18,6 +23,8 @@ export const selection = $state<{
 	selectedId: null,
 	hoveredId: null,
 	editedArrivalId: null,
+	ringsOpen: true,
+	openings: 0,
 	curveId: null,
 	earlierCurveIds: []
 });
@@ -60,10 +67,13 @@ export function highlightedRingId(): string | null {
 	return exists(selection.selectedId) ? selection.selectedId : null;
 }
 
-/** Opens the cards of these rings and selects the first of them. */
+/** Opens the cards of these rings, selects the first of them and brings it into view. */
 export function openRings(ids: string[]): void {
 	selectRing(ids[0] ?? null);
+	if (ids.length === 0) return;
 	for (const id of ids) setRingExpanded(id, true);
+	selection.ringsOpen = true;
+	selection.openings += 1;
 }
 
 /** A click on the canvas: selects the ring under it and opens its card; on no ring, deselects. */

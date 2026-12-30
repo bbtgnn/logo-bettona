@@ -3,16 +3,13 @@
 	import { CaretDown, CaretRight } from 'phosphor-svelte';
 	import type { Snippet } from 'svelte';
 
-	//
-
-	let open = $state(true);
-
 	type Props = {
+		open?: boolean;
 		trigger: Snippet<[{ open: boolean }]>;
 		content: Snippet<[{ open: boolean }]>;
 	};
 
-	let { trigger, content }: Props = $props();
+	let { open = $bindable(true), trigger, content }: Props = $props();
 </script>
 
 <Collapsible.Collapsible bind:open>
