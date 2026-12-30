@@ -118,7 +118,7 @@ test('Includi off gives a transparent PNG, on gives the colour', async ({ page }
 test('changing palette in Anelli leaves the background', async ({ page }) => {
 	await open(page, { mode: 'monochrome', palette: 1 });
 	await page.getByTestId('nav-editor').click();
-	const palettes = page.locator('[role="button"][aria-pressed]');
+	const palettes = page.getByRole('button', { name: /^(Tavolozza|Palette) \d/ });
 	await palettes.first().click();
 	await expect(palettes.first()).toHaveAttribute('aria-pressed', 'true');
 	await expect
