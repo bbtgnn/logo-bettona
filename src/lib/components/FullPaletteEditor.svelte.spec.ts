@@ -102,6 +102,28 @@ describe('FullPaletteEditor', () => {
 		});
 	});
 
+	it('a wrong text is not shown for the palette that Undo puts back in its place', async () => {
+		composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
+		render(FullPaletteEditor);
+		const field = page.getByTestId('palette-colors-input');
+		const error = page.getByTestId('palette-colors-error');
+		await page.getByTestId('palette-delete-0').click();
+		await expect.element(field).toHaveValue('#111111');
+		await userEvent.fill(field, '#ff0000, blu');
+		await userEvent.keyboard('{Enter}');
+		await expect.element(error).toBeInTheDocument();
+
+		toasts.items.at(-1)!.action!.run();
+		await expect.element(field).toHaveValue('#aa0000, #00bb00');
+		await expect.element(error).not.toBeInTheDocument();
+		await userEvent.click(field);
+		await userEvent.keyboard('{Enter}');
+		expect(composition.fullPalettes.map((p) => p.colors)).toEqual([
+			['#aa0000', '#00bb00'],
+			['#111111']
+		]);
+	});
+
 	it('deleting another palette with the keyboard leaves the one in use, and the rings', async () => {
 		composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
 		render(FullPaletteEditor);

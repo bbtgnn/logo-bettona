@@ -16,36 +16,34 @@
 
 	const active = $derived(activePaletteIndex());
 	const activePalette = $derived(composition.fullPalettes[active]);
+	const saved = $derived(activePalette?.colors.join(', ') ?? '');
 
 	const errorId = $props.id();
 
-	// What is being typed, and for which palette; the palette changes only on Enter or when the
-	// field is left, so a colour written halfway never recolours the rings. A text with a word
-	// that is not a colour stays here, with that word, until it is corrected or left behind.
-	let typed = $state<{ palette: number; text: string; wrong: string | null } | null>(null);
-	const draft = $derived(typed?.palette === active ? typed : null);
-	const shown = $derived(draft?.text ?? activePalette?.colors.join(', ') ?? '');
+	// What is being typed; the palette changes only on Enter or when the field is left, so a
+	// colour written halfway never recolours the rings. A text with a word that is not a colour
+	// stays here, with that word, until it is corrected. It is lost when the palette in the
+	// field is another one, or has other colours: by choice, by deletion, by Undo.
+	let draft = $derived.by<{ text: string; wrong: string | null } | null>(() => {
+		void [active, saved];
+		return null;
+	});
+	const shown = $derived(draft?.text ?? saved);
 
 	function commit() {
 		if (!draft) return;
 		const { colors, wrong } = parseHexColors(draft.text);
-		typed = wrong === null ? null : { ...draft, wrong };
+		draft = wrong === null ? null : { ...draft, wrong };
 		if (colors.length > 0) updateFullPalette(active, { colors });
 	}
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Enter') commit();
-		else if (e.key === 'Escape') typed = null;
-	}
-
-	/** Goes to another palette: what was typed for this one does not follow, nor waits. */
-	function leaveFor(change: () => void) {
-		typed = null;
-		change();
+		else if (e.key === 'Escape') draft = null;
 	}
 
 	function deletePalette(index: number) {
-		leaveFor(() => deleteWithUndo(m.toast_palette_deleted(), () => removeFullPalette(index)));
+		deleteWithUndo(m.toast_palette_deleted(), () => removeFullPalette(index));
 	}
 </script>
 
@@ -60,10 +58,10 @@
 			data-testid="palette-row-{i}"
 			tabindex="0"
 			aria-pressed={active === i}
-			onclick={() => leaveFor(() => setActivePalette(i))}
+			onclick={() => setActivePalette(i)}
 			onkeydown={(e) => {
 				// Not when the key is for the bin inside the row.
-				if (e.key === 'Enter' && e.target === e.currentTarget) leaveFor(() => setActivePalette(i));
+				if (e.key === 'Enter' && e.target === e.currentTarget) setActivePalette(i);
 			}}
 		>
 			<div class="flex flex-1 flex-wrap gap-1">
@@ -95,7 +93,7 @@
 		<div class="flex flex-col gap-1.5 pt-1">
 			<Input
 				value={shown}
-				oninput={(e) => (typed = { palette: active, text: e.currentTarget.value, wrong: null })}
+				oninput={(e) => (draft = { text: e.currentTarget.value, wrong: null })}
 				onblur={commit}
 				{onkeydown}
 				placeholder="#000000, #ffffff"
@@ -127,12 +125,7 @@
 		</div>
 	{/if}
 
-	<Button
-		variant="outline"
-		size="sm"
-		class="w-full gap-1 text-xs"
-		onclick={() => leaveFor(addFullPalette)}
-	>
+	<Button variant="outline" size="sm" class="w-full gap-1 text-xs" onclick={() => addFullPalette()}>
 		<Plus size={12} />
 		{m.colors_new_palette()}
 	</Button>
