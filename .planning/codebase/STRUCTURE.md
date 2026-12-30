@@ -13,7 +13,7 @@ src/
 │   ├── animation/        keyframe math, timeline geometry (pure)
 │   ├── color/            colour schemes applied to rings (pure)
 │   ├── components/       everything on screen, and the presenter
-│   ├── export/           video: recorder, MP4 lengths, the export itself
+│   ├── export/           files: PNG and SVG, video (recorder, MP4 lengths), names, saving
 │   ├── geometry/         shapes, layouts, formats (no state)
 │   ├── state/            stores, history, animation, curves
 │   │   └── animation-drivers/   audio source, wave, zones, demo, runtime
@@ -46,6 +46,8 @@ src/
 - `composition.ts`: rings, palettes, colour scheme. `composition-persistence.svelte.ts`: how they are saved, and every old format.
 - `curve-links.ts`: which ring uses which curve, and what a change to a curve does. `curve-actions.ts`: the same, with notices.
 - `ring-curves.ts`, `ring-label.ts`, `ring-exceptions.ts`: a ring resolved, named, and compared with the mark.
+
+**Files** (`src/lib/export/`): `export-still.ts` (PNG and SVG), `export-video.ts`, `file-name.ts` (what every file is called), `save-file.ts` (the only place that starts a download).
 
 **Other stores:** `tela.svelte.ts`, `layout.svelte.ts`, `background.svelte.ts`, `kaleidoscope.svelte.ts`, `keyframes.svelte.ts`, `animation.svelte.ts`. Not saved: `selection.svelte.ts`, `toasts.svelte.ts`, `export-status.svelte.ts`, `screen.svelte.ts` (whether the screen counts as a phone).
 

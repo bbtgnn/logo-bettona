@@ -45,7 +45,7 @@ How the mark is laid out in the Tela (`layout.svelte.ts`): **Singolo** places on
 _Avoid_: mode, view (that is what a section shows: `PreviewView`).
 
 **Background**:
-The colour behind the composition, a setting of its own (`background.svelte.ts`) and valid with every colour scheme. A palette only proposes one.
+The colour behind the composition, a setting of its own (`background.svelte.ts`) and valid with every colour scheme. It fills the whole Tela in every Layout, on screen and in the files. A palette only proposes one.
 _Avoid_: palette background (for what is painted).
 
 **Path / Path codec**:
