@@ -126,14 +126,14 @@ export type VideoSurface = {
 
 /**
  * Owns the visible preview canvas: the paper.js composition render, the offscreen
- * kaleidoscope tile, the rAF kaleidoscope loop, and SVG export. The canvas has exactly
+ * kaleidoscope tile, the rAF kaleidoscope loop, and the pictures that are exported. The canvas has exactly
  * one writer at a time — the composition $effect (Singolo and Pattern) yields while
  * kaleidoscope mode runs its own loop — and that arbitration, the tile-snapshot lifecycle,
  * and the rAF lifecycle all live here instead of being spread across the component's effects.
  *
  * `attach` is a Svelte attachment for the <canvas>, given a getter for the view to show. It
- * wires the reactive effects and returns the teardown. `exportSvg` and `exportPng` always
- * draw the Composizione view, whatever is on screen.
+ * wires the reactive effects and returns the teardown. `svgFile` and `pngFile` always draw the
+ * Composizione view, whatever is on screen; who asks for a file names and saves it (export-still.ts).
  */
 export function createPreviewPresenter() {
 	let scope: paper.PaperScope | undefined;
@@ -177,8 +177,8 @@ export function createPreviewPresenter() {
 	}
 
 	/** Draws the kaleidoscope's source, a square of `px`: the same picture at any size. */
-	function drawTile(target: paper.PaperScope, px: number, view: PreviewView) {
-		pipeline!.render({
+	function drawTile(target: paper.PaperScope, px: number, view: PreviewView): RenderResult {
+		return pipeline!.render({
 			scope: target,
 			viewport: { width: px, height: px, padding: (TILE_PADDING * px) / TILE_PX },
 			...sceneFor(view),
@@ -215,34 +215,17 @@ export function createPreviewPresenter() {
 		});
 	}
 
-	function downloadSvg(svgData: string, filename: string) {
-		const blob = new Blob([svgData], { type: 'image/svg+xml' });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = filename;
-		a.click();
-		URL.revokeObjectURL(url);
-	}
-
-	function downloadDataUrl(dataUrl: string, filename: string) {
-		const a = document.createElement('a');
-		a.href = dataUrl;
-		a.download = filename;
-		a.click();
-	}
-
-	function exportKaleidoscopeSvg(includeBackground: boolean) {
-		renderTile('layout');
+	function kaleidoscopeSvg(includeBackground: boolean): string | null {
+		ensureTileScope();
+		const { renderedCount } = drawTile(tileScope!, TILE_PX, 'layout');
+		if (renderedCount === 0) return null;
 		tileScope!.activate();
 		const tileSvg = tileScope!.project.exportSVG({ asString: true }) as string;
-		// The tela at screen size, whatever the visible canvas shows now.
-		const frame = baseCanvasSize();
 		const params = kaleidoParams({
 			drawBackground: includeBackground ? kaleidoscope.drawBackground : false
 		});
-		const svg = generateKaleidoscopeSVG(tileSvg, params, frame);
-		downloadSvg(setSvgSize(svg, telaSvgSize()), 'kaleidoscope.svg');
+		// The tela at screen size, whatever the visible canvas shows now.
+		return generateKaleidoscopeSVG(tileSvg, params, baseCanvasSize());
 	}
 
 	/** Draws a flat view: the mark, repeated over the tela when the layout is Pattern. */
@@ -262,61 +245,79 @@ export function createPreviewPresenter() {
 		return result;
 	}
 
-	/** Name of an exported file of a flat layout, without its extension. */
-	const flatName = () => (layout.mode === 'pattern' ? 'pattern' : 'composition');
-
-	function exportSvg(opts?: { includeBackground?: boolean }) {
-		const includeBackground = opts?.includeBackground ?? true;
-
-		if (layout.mode === 'kaleidoscope') {
-			exportKaleidoscopeSvg(includeBackground);
-			return;
-		}
-
-		if (!pipeline) return;
+	function flatSvg(includeBackground: boolean): string | null {
 		const { width, height } = baseCanvasSize();
 		const off = new paper.PaperScope();
 		off.setup(document.createElement('canvas'));
 		// Off screen, so the visible canvas never flickers.
 		const { renderedCount } = drawFlat(off, { width, height }, 'layout');
-		if (renderedCount === 0) return;
+		if (renderedCount === 0) return null;
 		clipToView(off);
 		if (includeBackground) paintBackground(off);
-		const svgData = off.project.exportSVG({ asString: true }) as string;
+		const svg = off.project.exportSVG({ asString: true }) as string;
 		off.project.clear();
-		downloadSvg(setSvgSize(svgData, telaSvgSize()), `${flatName()}.svg`);
+		return svg;
 	}
 
-	// The PNG has the exact size of the tela (screen pixels, or the sheet at its DPI).
-	function exportPng(opts: { includeBackground: boolean }) {
-		const { includeBackground } = opts;
+	/** Composizione as an SVG file; null when the mark is empty. */
+	function svgFile({ includeBackground }: { includeBackground: boolean }): Blob | null {
+		if (!pipeline) return null;
+		const svg =
+			layout.mode === 'kaleidoscope'
+				? kaleidoscopeSvg(includeBackground)
+				: flatSvg(includeBackground);
+		if (svg === null) return null;
+		return new Blob([setSvgSize(svg, telaSvgSize())], { type: 'image/svg+xml' });
+	}
+
+	/** Encodes what the canvas shows now, off the page's own thread; null when it cannot. */
+	const encodePng = (canvas: HTMLCanvasElement) =>
+		new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+
+	/**
+	 * Composizione as a PNG file of the exact size of the tela (screen pixels, or the sheet at its
+	 * DPI); null when the mark is empty, or when the device cannot make a canvas this large.
+	 */
+	async function pngFile({
+		includeBackground
+	}: {
+		includeBackground: boolean;
+	}): Promise<Blob | null> {
+		if (!pipeline) return null;
 		const { width, height } = telaPixelSize();
 
 		if (layout.mode === 'kaleidoscope') {
-			const off = Object.assign(document.createElement('canvas'), { width, height });
-			const ctx = off.getContext('2d');
-			if (!ctx) return;
+			const out = Object.assign(document.createElement('canvas'), { width, height });
+			const ctx = out.getContext('2d');
+			if (!ctx) return null;
 			const px = tilePixels({ width, height });
 			const tile = createPaperCanvas({ width: px, height: px });
-			drawTile(tile.scope, px, 'layout');
-			const params = kaleidoParams({
-				drawBackground: includeBackground ? kaleidoscope.drawBackground : false
-			});
-			renderKaleidoscopeToCanvas(ctx, tile.canvas, px, px, params, { width, height });
-			tile.dispose();
-			downloadDataUrl(off.toDataURL('image/png'), 'kaleidoscope.png');
-			return;
+			try {
+				const { renderedCount } = drawTile(tile.scope, px, 'layout');
+				if (renderedCount === 0) return null;
+				const params = kaleidoParams({
+					drawBackground: includeBackground ? kaleidoscope.drawBackground : false
+				});
+				renderKaleidoscopeToCanvas(ctx, tile.canvas, px, px, params, { width, height });
+			} finally {
+				tile.dispose();
+			}
+			return encodePng(out);
 		}
 
-		// Flat: render the composition off screen at the scaled size, so the PNG is independent
-		// of the visible canvas (no flicker, free resolution scaling). The canvas starts
-		// transparent → background off yields a transparent PNG.
+		// Flat: off screen at the full size, so the PNG is independent of the visible canvas. The
+		// canvas starts transparent → background off yields a transparent PNG.
 		const off = createPaperCanvas({ width, height });
-		drawFlat(off.scope, { width, height }, 'layout');
-		if (includeBackground) paintBackground(off.scope);
-		off.scope.view.update();
-		downloadDataUrl(off.canvas.toDataURL('image/png'), `${flatName()}.png`);
-		off.dispose();
+		try {
+			const { renderedCount } = drawFlat(off.scope, { width, height }, 'layout');
+			if (renderedCount === 0) return null;
+			if (includeBackground) paintBackground(off.scope);
+			off.scope.view.update();
+			// The browser takes the picture at once: the canvas can go before the file is ready.
+			return encodePng(off.canvas);
+		} finally {
+			off.dispose();
+		}
 	}
 
 	/**
@@ -501,15 +502,15 @@ export function createPreviewPresenter() {
 
 	return {
 		attach,
-		exportSvg,
-		exportPng,
+		svgFile,
+		pngFile,
 		videoSurface
 	};
 }
 
 /**
  * The single presenter instance bound to the app's one visible canvas. PreviewCanvas
- * (main pane) attaches it; ExportSection (Composition sidebar) drives static export
- * off the same instance so the export logic is shared, not duplicated.
+ * (main pane) attaches it; the exports (export-still.ts, export-video.ts) ask the same
+ * instance for their pictures.
  */
 export const previewPresenter = createPreviewPresenter();

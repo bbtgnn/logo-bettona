@@ -16,6 +16,7 @@ import {
 import { exportStatus } from '$lib/state/export-status.svelte';
 import { project, ring } from '$lib/state/fixtures/curve-project';
 import { keyframes } from '$lib/state/keyframes.svelte';
+import { switchLocale } from '$lib/state/locale.svelte';
 import { setScreenFormat } from '$lib/state/tela.svelte';
 import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 import { cancelVideoExport, chosenVideoFormat, exportVideo } from './export-video';
@@ -30,6 +31,7 @@ let unmount: () => void;
 
 beforeEach(() => {
 	saved = [];
+	switchLocale('en');
 	vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
 		this: HTMLAnchorElement
 	) {
@@ -118,7 +120,7 @@ describe('exportVideo', () => {
 		await Promise.all([exportVideo(), exportVideo()]);
 		clearInterval(watch);
 
-		expect(saved.map((s) => s.name)).toEqual([`animation.${FORMAT}`]);
+		expect(saved.map((s) => s.name)).toEqual([`mark-single-1080x1080.${FORMAT}`]);
 		const video = await read();
 		expect([video.width, video.height]).toEqual([1080, 1080]);
 		expect(video.duration).toBeGreaterThan(0.4);
@@ -196,6 +198,7 @@ describe('exportVideo', () => {
 		await over;
 		const video = await read();
 		expect([video.width, video.height]).toEqual([1080, 1080]);
+		expect(saved[0].name).toContain('-1080x1080.');
 	});
 
 	describe('that goes wrong', () => {

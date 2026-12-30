@@ -45,30 +45,19 @@ describe('ExportSection', () => {
 		expect(page.getByLabelText('Background color').query()).toBeNull();
 	});
 
-	it('Export SVG and PNG pass the saved include flag', async () => {
-		const svg = vi.spyOn(previewPresenter, 'exportSvg').mockImplementation(() => {});
-		const png = vi.spyOn(previewPresenter, 'exportPng').mockImplementation(() => {});
+	it.each([[true], [false]])('both buttons follow Include background: %s', async (include) => {
+		const svg = vi.spyOn(previewPresenter, 'svgFile').mockReturnValue(null);
+		const png = vi.spyOn(previewPresenter, 'pngFile').mockResolvedValue(null);
 		try {
-			setIncludeBackground(false);
+			setIncludeBackground(include);
 			render(ExportSection);
 			await userEvent.click(page.getByRole('button', { name: 'Export SVG' }));
-			expect(svg).toHaveBeenCalledWith({ includeBackground: false });
+			await vi.waitFor(() => expect(svg).toHaveBeenCalledWith({ includeBackground: include }));
 			await userEvent.click(page.getByRole('button', { name: 'Export PNG' }));
-			expect(png).toHaveBeenCalledWith({ includeBackground: false });
+			await vi.waitFor(() => expect(png).toHaveBeenCalledWith({ includeBackground: include }));
 		} finally {
 			svg.mockRestore();
 			png.mockRestore();
-		}
-	});
-
-	it('Export SVG calls the shared presenter with the include-background flag', async () => {
-		const spy = vi.spyOn(previewPresenter, 'exportSvg').mockImplementation(() => {});
-		try {
-			render(ExportSection);
-			await userEvent.click(page.getByRole('button', { name: 'Export SVG' }));
-			expect(spy).toHaveBeenCalledWith({ includeBackground: true });
-		} finally {
-			spy.mockRestore();
 		}
 	});
 

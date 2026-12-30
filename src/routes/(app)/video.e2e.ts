@@ -152,7 +152,7 @@ for (const format of ['mp4', 'webm'] as const) {
 		const there = await time(page).inputValue();
 
 		const video = await exported(page, { frames: 60 });
-		expect(video.name).toBe(`animation.${format}`);
+		expect(video.name).toBe(`marchio-singolo-1080x1920.${format}`);
 		expect([video.width, video.height]).toEqual([1080, 1920]);
 		expect(Math.abs(video.duration - 2)).toBeLessThan(0.1);
 		expect(video.sound).toBeNull();
@@ -199,8 +199,9 @@ test('a sheet has its proportions, without DPI', async ({ page }) => {
 		'canvas-format': tela({ destination: 'print', printFormat: 'a5', dpi: 600 }),
 		'bettona-animation': { durationSec: 1, fps: 30 }
 	});
-	const { width, height } = await exported(page);
+	const { name, width, height } = await exported(page);
 	expect([width, height]).toEqual([1354, 1920]);
+	expect(name).toMatch(/^marchio-singolo-1354x1920\./);
 });
 
 test('the song is in the video, which lasts as the timeline', async ({ page }) => {

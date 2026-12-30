@@ -151,6 +151,7 @@
 	"preview_export_svg": "Export SVG",
 	"preview_export_png": "Export PNG",
 	"preview_include_background": "Include background",
+	"export_file_mark": "mark",
 	"export_video": "Export video",
 	"export_video_summary": "{seconds} s · {fps} fps · {width} × {height} px",
 	"export_video_there_and_back": "There and back: it lasts twice the timeline.",

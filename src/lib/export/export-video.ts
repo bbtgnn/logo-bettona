@@ -12,6 +12,8 @@ import {
 import { exportStatus } from '$lib/state/export-status.svelte';
 import { telaVideoSize } from '$lib/state/tela.svelte';
 import { dismissToast, showToast } from '$lib/state/toasts.svelte';
+import { exportFileName } from './file-name';
+import { saveFile } from './save-file';
 import {
 	recordCanvas,
 	supportedVideoFormats,
@@ -21,21 +23,11 @@ import {
 
 /** A screen's frames come a little early or late: less than this is on time. */
 const JITTER_MS = 4;
-/** Safari reads a download after the click. */
-const KEEP_FILE_MS = 10_000;
 
 /** The format a video comes out in: the one asked for, else one this browser records, if any. */
 export function chosenVideoFormat(): VideoFormat | null {
 	const formats = supportedVideoFormats();
 	return formats.find((f) => f === animationState.videoFormat) ?? formats[0] ?? null;
-}
-
-function save(file: Blob, name: string): void {
-	const link = document.createElement('a');
-	link.href = URL.createObjectURL(file);
-	link.download = name;
-	link.click();
-	setTimeout(() => URL.revokeObjectURL(link.href), KEEP_FILE_MS);
 }
 
 function pageShown(): Promise<void> {
@@ -64,6 +56,7 @@ export async function exportVideo(): Promise<void> {
 
 	// All read once: another tab can change the tela meanwhile.
 	const size = telaVideoSize();
+	const name = exportFileName(format);
 	const { fps } = animationState;
 	const durationMs = turnSec() * 1000;
 	const lastFrame = Math.max(1, Math.round((durationMs * fps) / 1000)) - 1;
@@ -122,7 +115,7 @@ export async function exportVideo(): Promise<void> {
 			let wanted = true;
 			cancel = () => (wanted = false);
 			const file = await recorder!.finish();
-			if (wanted) save(file, `animation.${format}`);
+			if (wanted) saveFile(file, name);
 		}
 	} catch (e) {
 		console.error(e);

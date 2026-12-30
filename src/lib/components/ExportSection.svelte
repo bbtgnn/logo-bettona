@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
-	import { previewPresenter } from './preview-presenter.svelte';
+	import { exportStill } from '$lib/export/export-still';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
-	import { background } from '$lib/state/background.svelte';
 	import { tela, telaMmLabel, telaPixelSize } from '$lib/state/tela.svelte';
 
 	const png = $derived(telaPixelSize());
@@ -33,7 +32,7 @@
 					variant="outline"
 					class="flex-1"
 					disabled={exportStatus.rendering}
-					onclick={() => previewPresenter.exportSvg({ includeBackground: background.include })}
+					onclick={() => exportStill('svg')}
 				>
 					{m.preview_export_svg()}
 				</Button>
@@ -41,7 +40,7 @@
 					variant="outline"
 					class="flex-1"
 					disabled={exportStatus.rendering}
-					onclick={() => previewPresenter.exportPng({ includeBackground: background.include })}
+					onclick={() => exportStill('png')}
 				>
 					{m.preview_export_png()}
 				</Button>
