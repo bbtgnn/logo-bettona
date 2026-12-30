@@ -53,6 +53,17 @@
 				)
 			: ''
 	);
+	const notes = $derived.by(() => {
+		const list: string[] = [];
+		if (curve?.builtin) list.push(m.curve_panel_base());
+		else if (otherRings) list.push(m.curve_panel_shared({ rings: otherRings }));
+		if (inBothShapes) list.push(m.curve_panel_both());
+		return list;
+	});
+	// During a drag, the notes there were at its start. They are above the canvas: one that goes
+	// away, as at the first edit of a base curve, would move it under the pointer, and the point
+	// with it.
+	let heldNotes = $state.raw<string[] | null>(null);
 	let error = $state<RingCurveError | null>(null);
 
 	// A base curve keeps no options of its own: they live here until the first edit makes
@@ -143,22 +154,16 @@
 			</Button>
 		</div>
 
-		{#if curve?.builtin}
-			<p class="rounded border bg-muted/40 p-2 text-xs">{m.curve_panel_base()}</p>
-		{:else if otherRings}
-			<p class="rounded border bg-muted/40 p-2 text-xs">
-				{m.curve_panel_shared({ rings: otherRings })}
-			</p>
-		{/if}
-		{#if inBothShapes}
-			<p class="rounded border bg-muted/40 p-2 text-xs">{m.curve_panel_both()}</p>
-		{/if}
+		{#each heldNotes ?? notes as note (note)}
+			<p class="rounded border bg-muted/40 p-2 text-xs">{note}</p>
+		{/each}
 
 		<CurveEditor
 			templatePath={curve?.path ?? null}
 			onchange={edit}
 			{gridOptions}
 			ongridoptionschange={setGridOptions}
+			ondragging={(dragging) => (heldNotes = dragging ? notes : null)}
 			size={360}
 		/>
 

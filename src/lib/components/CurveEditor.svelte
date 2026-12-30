@@ -28,6 +28,7 @@
 		onchange,
 		gridOptions,
 		ongridoptionschange,
+		ondragging,
 		size = 320,
 		readonly = false
 	}: {
@@ -35,6 +36,8 @@
 		onchange?: (path: Path) => void;
 		gridOptions: GridOptions;
 		ongridoptionschange?: (opts: GridOptions) => void;
+		/** A drag begins, before its first edit, or ends: until then the canvas must not move. */
+		ondragging?: (dragging: boolean) => void;
 		/** The largest side of the square canvas, in CSS px: it takes the width it has, up to this. */
 		size?: number;
 		/** Draws the curve without points or handles, and without grid controls. */
@@ -81,6 +84,7 @@
 		let isDragging = $state(false);
 		const setDragging = (v: boolean) => {
 			isDragging = v;
+			ondragging?.(v);
 		};
 
 		const scope = new paper.PaperScope();
