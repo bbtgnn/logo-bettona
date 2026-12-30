@@ -26,8 +26,8 @@
 	--destructive: oklch(0.577 0.245 27.325);
 	/* With the red above, the only colours of the interface: one meaning each (DESIGN.md). */
 	--signal-selection: oklch(0.588 0.158 241.966);
-	--signal-trim: oklch(0.666 0.179 58.318);
-	--signal-level: oklch(0.627 0.194 149.214);
+	--signal-trim: oklch(0.655 0.179 58.318);
+	--signal-level: oklch(0.615 0.194 149.214);
 	--border: oklch(0.922 0 0);
 	/* The edge of what is pressed, filled in or dragged: 3:1 on the grounds of the page. */
 	--input: oklch(0.64 0 0);

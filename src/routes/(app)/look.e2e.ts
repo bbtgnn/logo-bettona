@@ -3,6 +3,13 @@ import { expect, test, type Page } from '@playwright/test';
 /** The look decided in DESIGN.md, read from the computed styles of the real page. */
 
 const SECTIONS = ['paths', 'editor', 'composition', 'animate'] as const;
+/** Something only that section has: the address changes a moment before the page does. */
+const LANDMARKS = {
+	paths: 'tracciati-base-list',
+	editor: 'mark-copies-input',
+	composition: 'export-summary',
+	animate: 'timeline-play'
+};
 const FOUR_PIXELS = '4px';
 
 /** Opens Anelli, in Italian, with the Bettona mark: rings 1 and 3 are white. */
@@ -16,6 +23,7 @@ async function openBettona(page: Page) {
 async function openSection(page: Page, section: (typeof SECTIONS)[number]) {
 	await page.getByTestId(`nav-${section}`).click();
 	await expect(page).toHaveURL(new RegExp(`/${section}$`));
+	await expect(page.getByTestId(LANDMARKS[section])).toBeVisible();
 }
 
 type Look = { what: string; radius: string; edge: number; fill: number };
@@ -170,4 +178,23 @@ test('the edge of a control can be seen', async ({ page }) => {
 	const tracks = await looks(page, '[data-slot=slider-track]');
 	expect(tracks.length).toBeGreaterThan(3);
 	expect(tracks.filter(({ fill }) => fill < 3)).toEqual([]);
+});
+
+test('the signals can be seen on the darkest ground', async ({ page }) => {
+	await openBettona(page);
+	await page.evaluate(() => {
+		const ground = document.createElement('div');
+		ground.className = 'bg-muted';
+		for (const signal of ['selection', 'trim', 'level']) {
+			const mark = document.createElement('div');
+			mark.className = `bg-signal-${signal}`;
+			mark.dataset.testid = `signal-${signal}`;
+			mark.style.height = '4px';
+			ground.append(mark);
+		}
+		document.body.append(ground);
+	});
+	const signals = await looks(page, '[data-testid^=signal-]');
+	expect(signals).toHaveLength(3);
+	expect(signals.filter(({ fill }) => fill < 3).map(({ what }) => what)).toEqual([]);
 });
