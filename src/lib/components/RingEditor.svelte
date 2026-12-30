@@ -25,7 +25,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import { resolveRingColor } from '$lib/color/ring-color';
 	import { ringExceptionCount } from '$lib/state/ring-exceptions';
-	import { hoverRing, selectRing, selection } from '$lib/state/selection.svelte';
+	import { hoverRing, openRings, selectRing, selection } from '$lib/state/selection.svelte';
 	import { ringPathErrorText } from './ring-path-error';
 	import PathThumbnail from './PathThumbnail.svelte';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
@@ -64,6 +64,12 @@
 	function deleteRing() {
 		const name = ringLabel(ring, index);
 		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
+	}
+
+	/** The copy goes right after this ring, or over it in the mark: it opens, to be told apart. */
+	function duplicate() {
+		const copy = duplicateRing(index);
+		if (copy !== null) openRings([copy]);
 	}
 
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
@@ -200,10 +206,7 @@
 					<DotsThree size={16} weight="bold" />
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" class="w-auto">
-					<DropdownMenu.Item
-						onSelect={() => duplicateRing(index)}
-						data-testid="ring-duplicate-{index}"
-					>
+					<DropdownMenu.Item onSelect={duplicate} data-testid="ring-duplicate-{index}">
 						<Copy size={14} />
 						{m.editor_ring_duplicate()}
 					</DropdownMenu.Item>

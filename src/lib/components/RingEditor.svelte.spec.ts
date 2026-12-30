@@ -4,7 +4,7 @@ import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import RingEditor from './RingEditor.svelte';
 import type { Path, Ring } from '$lib/types';
-import { composition, setRingExpanded, uiState } from '$lib/state/composition';
+import { composition, isRingExpanded, setRingExpanded, uiState } from '$lib/state/composition';
 import { animationState, setLayerEnabled, stopAnimation, togglePlay } from '$lib/state/animation';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { toasts } from '$lib/state/toasts.svelte';
@@ -284,6 +284,18 @@ describe('RingEditor', () => {
 			await page.getByRole('button', { name: 'Ring actions' }).click();
 			await page.getByTestId('ring-duplicate-0').click();
 			expect(composition.rings).toHaveLength(2);
+		});
+
+		it('selects and opens the copy, and leaves the original as it was', async () => {
+			composition.rings = [plainRing('r'), plainRing('b')];
+			setRingExpanded('r', false);
+			selectRing('r');
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await page.getByTestId('ring-menu-0').click();
+			await page.getByTestId('ring-duplicate-0').click();
+			const copy = composition.rings[1].id;
+			expect(selection.selectedId).toBe(copy);
+			expect(composition.rings.map((r) => isRingExpanded(r.id))).toEqual([false, true, false]);
 		});
 
 		it('selects the ring when its row is clicked', async () => {

@@ -167,6 +167,36 @@ test('Cmd/Ctrl+Z in a text field is left to the field', async ({ page }) => {
 	await expect(page.getByTestId('ring-row-1')).toHaveCount(0);
 });
 
+test('the copy of a ring shows itself, and its card follows it to another place', async ({
+	page
+}) => {
+	await page.goto('/editor');
+	await page.getByTestId('empty-mark-bettona').click();
+	const rows = page.getByRole('listitem');
+	const nameField = (index: number) => page.getByTestId(`ring-name-${index}`);
+	await expect(rows).toHaveCount(4);
+	await page.getByTestId('ring-menu-3').click();
+	await page.getByTestId('ring-duplicate-3').click();
+	await expect(rows).toHaveCount(5);
+	await expect(rows.nth(4)).toHaveAttribute('aria-current', 'true');
+	// The whole card, down to its last control, once it has finished opening.
+	await expect(nameField(4)).toBeInViewport();
+	await expect(page.getByTestId('ring-color-4-state')).toBeInViewport({ ratio: 1 });
+	await expect(nameField(3)).toBeHidden();
+
+	// While the menu closes, Playwright scrolls the list to look for the handle, then scrolls
+	// it again with the button pressed: that starts no drag.
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await rows.nth(4).getByRole('button', { name: 'Drag to reorder' }).dragTo(rows.nth(1));
+	await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
+	await expect(nameField(1)).toBeVisible();
+	await expect(nameField(4)).toBeHidden();
+
+	await page.reload();
+	await expect(nameField(1)).toBeVisible();
+	await expect(nameField(4)).toBeHidden();
+});
+
 test('undo works after moving to another section', async ({ page }) => {
 	await seed(page);
 	await page.getByTestId('ring-menu-0').click();

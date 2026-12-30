@@ -213,10 +213,10 @@ function copyName(name: string): string {
 	return freeName((n) => `${base} ${n}`, taken, 2);
 }
 
-/** Adds a copy of the ring right after it. The copy uses the same curves. */
-export function duplicateRing(index: number) {
+/** Adds a copy of the ring right after it, with the same curves. Gives the id of the copy. */
+export function duplicateRing(index: number): string | null {
 	const src = composition.rings[index];
-	if (!src) return;
+	if (!src) return null;
 	const name = src.name?.trim();
 	const clone: Ring = {
 		...src,
@@ -230,6 +230,7 @@ export function duplicateRing(index: number) {
 	const rings = [...composition.rings];
 	rings.splice(index + 1, 0, clone);
 	composition.rings = rings;
+	return clone.id;
 }
 
 export function updateRing(index: number, patch: Partial<Ring>) {

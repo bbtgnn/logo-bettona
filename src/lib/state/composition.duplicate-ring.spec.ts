@@ -17,9 +17,15 @@ describe('duplicateRing', () => {
 
 	it('inserts a clone right after the source with a new id', () => {
 		const sourceId = composition.rings[0].id;
-		duplicateRing(0);
+		const copyId = duplicateRing(0);
 		expect(composition.rings).toHaveLength(3);
 		expect(composition.rings[1].id).not.toBe(sourceId);
+		expect(composition.rings[1].id).toBe(copyId);
+	});
+
+	it('of a ring that is not there makes nothing', () => {
+		expect(duplicateRing(5)).toBeNull();
+		expect(composition.rings).toHaveLength(2);
 	});
 
 	it('clones dedicated params and the increment override', () => {
