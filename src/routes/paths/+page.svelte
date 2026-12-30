@@ -8,6 +8,7 @@
 	import AppShell from '$lib/components/AppShell.svelte';
 	import CustomCurveItem from '$lib/components/CustomCurveItem.svelte';
 	import CurveEditor from '$lib/components/CurveEditor.svelte';
+	import { curveInList, focusSoon } from '$lib/components/return-focus';
 	import MarkPreview from '$lib/components/MarkPreview.svelte';
 	import EmptyMark from '$lib/components/EmptyMark.svelte';
 	import PathThumbnail from '$lib/components/PathThumbnail.svelte';
@@ -80,8 +81,10 @@
 
 	/** Base curves cannot change: editing one starts from a copy of it. */
 	function duplicateToEdit(entry: PathLibraryEntry) {
-		show(duplicateEntry(entry).id);
+		const { id } = duplicateEntry(entry);
+		show(id);
 		customOpen = true;
+		focusSoon(curveInList(id));
 	}
 
 	function handleCreate() {

@@ -111,6 +111,7 @@
 			class="w-full justify-start text-muted-foreground"
 			onclick={() => goto(resolve('/paths'))}
 			data-testid="rings-add"
+			data-add-ring
 		>
 			<Plus size={14} />
 			{m.editor_ring_add()}

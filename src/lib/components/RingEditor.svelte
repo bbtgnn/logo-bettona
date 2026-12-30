@@ -39,6 +39,7 @@
 	import { ringExceptionCount } from '$lib/state/ring-exceptions';
 	import { hoverRing, openRings, selectRing, selection } from '$lib/state/selection.svelte';
 	import { ringPathErrorText } from './ring-path-error';
+	import { addRingButton, focusSoon, ringTitle } from './return-focus';
 	import PathThumbnail from './PathThumbnail.svelte';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
@@ -82,15 +83,29 @@
 	let libraryOpen = $state(false);
 	let libraryApplyError = $state<RingCurveError | null>(null);
 
+	/** What was chosen in the menu moves the focus: the menu does not take it back to its button. */
+	let focusMoves = false;
+
+	function handleMenuClosed(e: Event) {
+		if (focusMoves) e.preventDefault();
+		focusMoves = false;
+	}
+
 	function deleteRing() {
+		focusMoves = true;
 		const name = ringLabelWithCurve(ring, index, shapeName);
 		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
+		const near = composition.rings[index] ?? composition.rings.at(-1);
+		focusSoon(near ? ringTitle(near.id) : addRingButton, addRingButton);
 	}
 
 	/** The copy goes right after this ring, or over it in the mark: it opens, to be told apart. */
 	function duplicate() {
 		const copy = duplicateRing(index);
-		if (copy !== null) openRings([copy]);
+		if (copy === null) return;
+		focusMoves = true;
+		openRings([copy]);
+		focusSoon(ringTitle(copy));
 	}
 
 	let handle = $state<HTMLElement>();
@@ -201,6 +216,7 @@
 			<Collapsible.CollapsibleTrigger
 				class="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-medium hover:text-foreground"
 				onclick={() => selectRing(ring.id)}
+				data-ring-title={ring.id}
 			>
 				{#if open}
 					<CaretDown size={14} class="shrink-0" />
@@ -256,7 +272,7 @@
 				>
 					<DotsThree size={16} weight="bold" />
 				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="end" class="w-auto">
+				<DropdownMenu.Content align="end" class="w-auto" onCloseAutoFocus={handleMenuClosed}>
 					<DropdownMenu.Item onSelect={duplicate} data-testid="ring-duplicate-{index}">
 						<Copy size={14} />
 						{m.editor_ring_duplicate()}

@@ -12,6 +12,7 @@
 	} from '$lib/state/composition';
 	import { parseHexColors } from '$lib/color/apply';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
+	import { focusSoon } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 
 	const active = $derived(activePaletteIndex());
@@ -42,15 +43,18 @@
 		else if (e.key === 'Escape') draft = null;
 	}
 
+	let list = $state<HTMLElement>();
+
 	function deletePalette(index: number) {
 		deleteWithUndo(m.toast_palette_deleted(), () => removeFullPalette(index));
+		focusSoon(() => list?.querySelector('[aria-pressed="true"]'));
 	}
 
 	/** The message keeps to two lines, whatever was pasted. */
 	const shortened = (word: string) => (word.length > 20 ? `${word.slice(0, 20)}…` : word);
 </script>
 
-<div class="flex flex-col gap-2">
+<div bind:this={list} class="flex flex-col gap-2">
 	{#each composition.fullPalettes as palette, i (i)}
 		<!-- The bin is beside the button of its palette, not in it. -->
 		<div

@@ -1,13 +1,33 @@
 <script lang="ts">
 	import XIcon from 'phosphor-svelte/lib/X';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
+	import { focusSoon } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 	import { dismissToast, toasts } from '$lib/state/toasts.svelte';
+
+	let box = $state<HTMLElement>();
+	/** What had the focus before it came into a notice. */
+	let before: Element | null = null;
+
+	function onfocusin(e: FocusEvent) {
+		const from = e.relatedTarget as Element | null;
+		if (!from || !box?.contains(from)) before = from;
+	}
+
+	/** Runs a button of a notice, which goes away with it. */
+	function press(id: number, run?: () => void) {
+		const inUse = box?.contains(document.activeElement);
+		run?.();
+		dismissToast(id);
+		if (inUse) focusSoon(() => before);
+	}
 </script>
 
 <!-- Under the header, over the edge of the mark: elsewhere it would cover controls. Beside the
      panel, not on it (layout.css), but above the side panels that open over the page (z-50). -->
 <div
+	bind:this={box}
+	{onfocusin}
 	aria-live="polite"
 	class="pointer-events-none fixed top-[calc(4.5rem+var(--strip,0px))] right-0 left-(--panel-room) z-60 flex flex-col items-center gap-2 px-4"
 >
@@ -23,10 +43,7 @@
 					variant="outline"
 					size="xs"
 					data-testid="toast-action"
-					onclick={() => {
-						action.run();
-						dismissToast(toast.id);
-					}}
+					onclick={() => press(toast.id, action.run)}
 				>
 					{action.label}
 				</Button>
@@ -37,10 +54,7 @@
 					variant="outline"
 					size="xs"
 					data-testid="toast-secondary-action"
-					onclick={() => {
-						secondary.run();
-						dismissToast(toast.id);
-					}}
+					onclick={() => press(toast.id, secondary.run)}
 				>
 					{secondary.label}
 				</Button>
@@ -50,7 +64,7 @@
 				size="icon-xs"
 				data-testid="toast-dismiss"
 				aria-label={m.toast_dismiss()}
-				onclick={() => dismissToast(toast.id)}
+				onclick={() => press(toast.id)}
 			>
 				<XIcon />
 			</Button>

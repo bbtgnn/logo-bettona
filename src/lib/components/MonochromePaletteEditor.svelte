@@ -11,13 +11,21 @@
 		removeMonochromePalette
 	} from '$lib/state/composition';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
+	import { focusSoon } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 
 	const id = $props.id();
 	const active = $derived(activePaletteIndex());
+
+	let list = $state<HTMLElement>();
+
+	function deletePalette(index: number) {
+		deleteWithUndo(m.toast_palette_deleted(), () => removeMonochromePalette(index));
+		focusSoon(() => list?.querySelector('[aria-pressed="true"]'));
+	}
 </script>
 
-<div class="flex flex-col gap-2">
+<div bind:this={list} class="flex flex-col gap-2">
 	{#each composition.monochromePalettes as palette, i (i)}
 		<!-- The bin is beside the button of its palette, not in it. -->
 		<div
@@ -55,7 +63,7 @@
 				size="icon"
 				class="h-5 w-5 flex-shrink-0 text-muted-foreground hover:text-destructive"
 				disabled={composition.monochromePalettes.length <= 1}
-				onclick={() => deleteWithUndo(m.toast_palette_deleted(), () => removeMonochromePalette(i))}
+				onclick={() => deletePalette(i)}
 				aria-label={m.colors_delete_palette_n({ n: i + 1 })}
 				data-testid="palette-delete-{i}"
 			>

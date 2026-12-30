@@ -2,6 +2,7 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import { Trash, Copy, PencilSimple } from 'phosphor-svelte';
+	import { curveInList, focusSoon } from './return-focus';
 	import PathThumbnail from './PathThumbnail.svelte';
 	import CurveUses from './CurveUses.svelte';
 	import { renameEntry, duplicateEntry } from '$lib/state/path-library';
@@ -30,6 +31,31 @@
 		renameEntry(entry.id, value);
 	}
 
+	let row = $state<HTMLElement>();
+	let pencil = $state<HTMLElement | null>(null);
+
+	function onkeydown(e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+		if (e.key === 'Enter') commitRename(e.currentTarget.value);
+		else if (e.key === 'Escape') renaming = false;
+		else return;
+		// Or the pencil, with the focus by then, would be pressed by the same key.
+		e.preventDefault();
+		focusSoon(() => pencil);
+	}
+
+	function duplicate() {
+		const { id } = duplicateEntry(entry);
+		onselect(id);
+		focusSoon(curveInList(id));
+	}
+
+	function remove() {
+		// The first button of the row beside is its name or, before the first curve, "New curve".
+		const beside = row?.nextElementSibling ?? row?.previousElementSibling;
+		deleteCurveWithUndo(entry);
+		focusSoon(() => beside?.querySelector('button'));
+	}
+
 	// Focus + select the rename field as soon as it mounts (when `renaming` flips on).
 	function autofocus(node: HTMLInputElement) {
 		node.focus();
@@ -38,6 +64,7 @@
 </script>
 
 <div
+	bind:this={row}
 	class="rounded-md border"
 	class:border-primary={selected}
 	data-testid="custom-curve-{entry.id}"
@@ -51,15 +78,13 @@
 				aria-label={m.tracciati_curve_name()}
 				class="h-7 flex-1 text-xs"
 				onblur={(e) => commitRename((e.target as HTMLInputElement).value)}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') commitRename((e.target as HTMLInputElement).value);
-					else if (e.key === 'Escape') renaming = false;
-				}}
+				{onkeydown}
 			/>
 		{:else}
 			<button
 				type="button"
 				data-testid="custom-name-{entry.id}"
+				data-curve-name={entry.id}
 				aria-current={selected ? 'true' : undefined}
 				class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs hover:bg-muted"
 				onclick={() => onselect(entry.id)}
@@ -69,6 +94,7 @@
 				<CurveUses curveId={entry.id} />
 			</button>
 			<Button
+				bind:ref={pencil}
 				variant="ghost"
 				size="icon"
 				class="h-7 w-7 text-muted-foreground hover:text-foreground"
@@ -85,7 +111,7 @@
 			class="h-7 w-7 text-muted-foreground hover:text-foreground"
 			aria-label="{m.tracciati_duplicate()} · {name}"
 			data-testid="custom-duplicate-{entry.id}"
-			onclick={() => onselect(duplicateEntry(entry).id)}
+			onclick={duplicate}
 		>
 			<Copy size={14} />
 		</Button>
@@ -95,7 +121,7 @@
 			class="h-7 w-7 text-muted-foreground hover:text-destructive"
 			aria-label="{m.common_delete()} · {name}"
 			data-testid="custom-delete-{entry.id}"
-			onclick={() => deleteCurveWithUndo(entry)}
+			onclick={remove}
 		>
 			<Trash size={14} />
 		</Button>
