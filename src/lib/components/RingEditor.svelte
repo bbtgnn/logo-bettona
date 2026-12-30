@@ -185,7 +185,7 @@
 				>
 			{/if}
 			<span
-				class="size-3 shrink-0 rounded border"
+				class="size-3 shrink-0 rounded border border-input"
 				style:background-color={resolveRingColor(ring)}
 				aria-hidden="true"
 				data-color={resolveRingColor(ring)}

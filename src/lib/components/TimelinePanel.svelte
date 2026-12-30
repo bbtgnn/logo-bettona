@@ -301,7 +301,7 @@
 					<input
 						type="text"
 						aria-label={m.timeline_current_time()}
-						class="h-7 w-20 rounded border bg-background px-1 text-center text-xs tabular-nums"
+						class="h-7 w-20 rounded border border-input bg-background px-1 text-center text-xs tabular-nums"
 						value={editingTime ? timeBuffer : formatTimecode(currentSec, animationState.fps)}
 						onfocus={onTimeFocus}
 						oninput={(e) => (timeBuffer = (e.target as HTMLInputElement).value)}

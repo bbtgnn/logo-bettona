@@ -50,7 +50,7 @@
 			<div class="flex flex-1 flex-wrap gap-1">
 				{#each palette.colors as color, k (k)}
 					<div
-						class="h-5 w-5 flex-shrink-0 rounded border border-border"
+						class="h-5 w-5 flex-shrink-0 rounded border border-input"
 						style="background-color: {color}"
 					></div>
 				{/each}
@@ -85,7 +85,7 @@
 			<div class="flex flex-wrap gap-1">
 				{#each activePalette.colors as color, k (k)}
 					<div
-						class="h-5 w-5 rounded border border-border"
+						class="h-5 w-5 rounded border border-input"
 						style="background-color: {color}"
 						title={color}
 						data-testid="palette-swatch"

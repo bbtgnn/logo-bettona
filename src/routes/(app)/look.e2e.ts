@@ -147,3 +147,27 @@ test('no control has the blue of the browser', async ({ page }) => {
 	await page.getByTestId('apply-target-existing-0').click();
 	expect(await hues(page, '[type=radio]')).toEqual([]);
 });
+
+test('the edge of a control can be seen', async ({ page }) => {
+	await openBettona(page);
+	const outlined =
+		'[data-slot=button].bg-background, input:not([type=range], [type=file], :checked), select';
+	for (const section of ['editor', 'composition', 'animate'] as const) {
+		await openSection(page, section);
+		if (section === 'editor') await page.getByRole('button', { name: 'Anello 1' }).click();
+		const controls = await looks(page, outlined);
+		expect(controls.length, section).toBeGreaterThan(1);
+		expect(
+			controls.filter(({ edge }) => edge < 3).map(({ what, edge }) => `${what} ${edge.toFixed(2)}`),
+			section
+		).toEqual([]);
+	}
+
+	await openSection(page, 'editor');
+	const white = await looks(page, '[data-testid=ring-swatch-2]');
+	const thumbs = await looks(page, '[data-slot=slider-thumb]');
+	expect([...white, ...thumbs].filter(({ edge }) => edge < 3)).toEqual([]);
+	const tracks = await looks(page, '[data-slot=slider-track]');
+	expect(tracks.length).toBeGreaterThan(3);
+	expect(tracks.filter(({ fill }) => fill < 3)).toEqual([]);
+});
