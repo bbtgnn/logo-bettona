@@ -10,6 +10,7 @@
 		updateMonochromePalette,
 		removeMonochromePalette
 	} from '$lib/state/composition';
+	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { m } from '$lib/paraglide/messages';
 
 	const active = $derived(activePaletteIndex());
@@ -52,9 +53,10 @@
 				disabled={composition.monochromePalettes.length <= 1}
 				onclick={(e) => {
 					e.stopPropagation();
-					removeMonochromePalette(i);
+					deleteWithUndo(m.toast_palette_deleted(), () => removeMonochromePalette(i));
 				}}
 				aria-label={m.colors_delete_palette()}
+				data-testid="palette-delete-{i}"
 			>
 				<Trash size={12} />
 			</Button>

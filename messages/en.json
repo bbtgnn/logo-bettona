@@ -277,6 +277,7 @@
 	"toast_undo": "Undo",
 	"toast_curve_deleted": "Curve “{name}” deleted",
 	"toast_ring_deleted": "{name} deleted",
+	"toast_palette_deleted": "Palette deleted",
 	"toast_base_curve_copied": "“{curve}” is a base curve: {ring} now uses “{copy}”",
 	"toast_arrival_removed": "Arrival shape removed: it had a different number of points ({rings})",
 	"toast_curve_deleted_in_use": "Curve “{name}” deleted. Own copy for: {rings}",

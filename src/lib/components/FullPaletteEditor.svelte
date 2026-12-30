@@ -11,6 +11,7 @@
 		removeFullPalette
 	} from '$lib/state/composition';
 	import { parseHexColors } from '$lib/color/apply';
+	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { m } from '$lib/paraglide/messages';
 
 	const active = $derived(activePaletteIndex());
@@ -44,7 +45,7 @@
 	}
 
 	function deletePalette(index: number) {
-		leaveFor(() => removeFullPalette(index));
+		leaveFor(() => deleteWithUndo(m.toast_palette_deleted(), () => removeFullPalette(index)));
 	}
 </script>
 

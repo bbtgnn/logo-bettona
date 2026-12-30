@@ -277,6 +277,7 @@
 	"toast_undo": "Annulla",
 	"toast_curve_deleted": "Curva «{name}» eliminata",
 	"toast_ring_deleted": "{name} eliminato",
+	"toast_palette_deleted": "Tavolozza eliminata",
 	"toast_base_curve_copied": "«{curve}» è una curva di base: {ring} ora usa «{copy}»",
 	"toast_arrival_removed": "Forma di arrivo tolta: aveva un altro numero di punti ({rings})",
 	"toast_curve_deleted_in_use": "Curva «{name}» eliminata. Copia propria per: {rings}",

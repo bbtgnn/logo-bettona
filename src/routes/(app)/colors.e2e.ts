@@ -4,7 +4,7 @@ const BLACK = '#000000';
 const WHITE = '#ffffff';
 const PALETTE = ['#aa0000', '#00bb00', '#0000cc'];
 
-const settings = {
+const settings = () => ({
 	baseRadius: 5,
 	ringIncrement: 2,
 	copies: 8,
@@ -12,7 +12,7 @@ const settings = {
 	aspectRatio: '1:1',
 	monochromePalettes: [{ primary: BLACK, secondary: WHITE, background: WHITE }],
 	fullPalettes: [{ colors: PALETTE }]
-};
+});
 const curves = [1, 3, 5, 7];
 
 type SavedRing = { id: string; color: string; colorOverride?: string };
@@ -22,7 +22,7 @@ function saved(version: number, rings: Array<{ color: string; colorOverride?: st
 	return {
 		$version: version,
 		data: {
-			...settings,
+			...settings(),
 			rings: rings.map((r, i) => ({
 				id: `r${i}`,
 				curveId: `builtin-${curves[i]}`,
@@ -106,6 +106,30 @@ test('a ring colour exception, back to the scheme, and Undo', async ({ page }) =
 	await page.getByTestId('history-undo').click();
 	await expect(page.getByTestId('ring-color-1-state')).toHaveText('*');
 });
+
+for (const scheme of ['monochrome', 'palette'] as const) {
+	test(`Undo gives back a deleted palette in use and the ring colours (${scheme})`, async ({
+		page
+	}) => {
+		const composition = saved(4, june);
+		composition.data.monochromePalettes.push({
+			primary: '#ff0000',
+			secondary: '#00ff00',
+			background: WHITE
+		});
+		composition.data.fullPalettes.push({ colors: ['#101010', '#202020'] });
+		await open(page, composition, mode(2, scheme));
+		const before = await storedRings(page);
+		await page.getByTestId('palette-delete-0').click();
+		await expect(page.getByTestId('toast')).toContainText('Tavolozza eliminata');
+		await expect
+			.poll(async () => (await storedRings(page)).map((r) => r.color))
+			.not.toEqual(before.map((r) => r.color));
+		await page.getByTestId('toast-action').click();
+		await expect.poll(async () => storedRings(page)).toEqual(before);
+		await expect(page.getByTestId(/^palette-delete/)).toHaveCount(2);
+	});
+}
 
 test('Riapplica schema gives the scheme colours and keeps exceptions', async ({ page }) => {
 	const off = [

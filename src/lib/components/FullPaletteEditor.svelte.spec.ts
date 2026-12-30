@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import FullPaletteEditor from './FullPaletteEditor.svelte';
 import { colorMode, composition } from '$lib/state/composition';
 import { switchLocale } from '$lib/state/locale.svelte';
+import { toasts } from '$lib/state/toasts.svelte';
 
 const ring = (id: string, color: string) => ({
 	id,
@@ -99,6 +100,21 @@ describe('FullPaletteEditor', () => {
 				['#111111']
 			]);
 		});
+	});
+
+	it('deleting a palette gives a notice that undoes it', async () => {
+		composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
+		render(FullPaletteEditor);
+		await page.getByTestId('palette-delete-0').click();
+		expect(composition.fullPalettes.map((p) => p.colors)).toEqual([['#111111']]);
+		const notice = toasts.items.at(-1)!;
+		expect(notice.message).toBe('Palette deleted');
+		notice.action!.run();
+		expect(composition.fullPalettes.map((p) => p.colors)).toEqual([
+			['#aa0000', '#00bb00'],
+			['#111111']
+		]);
+		expect(composition.rings.map((r) => r.color)).toEqual(['#aa0000', '#00bb00']);
 	});
 
 	it('a palette with the same colour twice shows both swatches', async () => {
