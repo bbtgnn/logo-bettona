@@ -1,4 +1,5 @@
 import { page, userEvent } from 'vitest/browser';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import type { Path } from '$lib/types';
@@ -79,6 +80,35 @@ describe('CurveEditorPanel', () => {
 		expect(findCurve('builtin-0')!.path).toEqual(TRIANGLE);
 		await expect.element(panel()).toHaveTextContent('Edit “Curve 1 (copy)”');
 	});
+
+	it.each(['shape', 'arrival'] as const)(
+		'nothing moves under the pointer when a drag makes the copy of a base curve (%s)',
+		async (slot) => {
+			project([ring('one', 'builtin-0', 'builtin-0')]);
+			pathLibrary.entries = pathLibrary.entries.map((e) =>
+				e.id === 'builtin-0' ? { ...e, path: TRIANGLE } : e
+			);
+			render(CurveEditorPanel, { ringId: 'one', slot, onclose: vi.fn() });
+			const canvas = panel().element().querySelector('canvas')!;
+			const { left, top } = canvas.getBoundingClientRect();
+			const send = (target: EventTarget, type: string, x: number, y: number) =>
+				target.dispatchEvent(
+					new MouseEvent(type, { clientX: left + x, clientY: top + y, bubbles: true, buttons: 1 })
+				);
+			const used = () => composition.rings[0][slot === 'shape' ? 'curveId' : 'arrivalCurveId'];
+
+			send(canvas, 'mousedown', 180, 98);
+			send(document, 'mousemove', 190, 108);
+			await expect.poll(used).not.toBe('builtin-0');
+			await tick();
+			expect(canvas.getBoundingClientRect().top).toBe(top);
+			await expect.element(panel()).toHaveTextContent(m.curve_panel_base());
+
+			send(document, 'mouseup', 190, 108);
+			await expect.element(panel()).not.toHaveTextContent(m.curve_panel_base());
+			await expect.element(panel()).toHaveTextContent('Edit “Curve 1 (copy)”');
+		}
+	);
 
 	it('grid switches work on a base curve, and its copy keeps them', async () => {
 		project([ring('one', 'builtin-0')]);

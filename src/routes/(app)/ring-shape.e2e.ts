@@ -8,23 +8,27 @@ const ARCH: Shape = {
 };
 
 /** Two rings on the user curve "Arco", in Italian, on Anelli with the first card open. */
-async function seed(page: Page) {
+async function seed(
+	page: Page,
+	curve: { id: string; name: string; builtin?: boolean } = { id: 'u1', name: 'Arco' }
+) {
 	await page.goto('/editor');
 	await expect(page.getByTestId('nav-editor')).toBeVisible();
-	await page.evaluate((arch) => {
+	const entry = { createdAt: 1, path: ARCH, ...curve };
+	await page.evaluate((entry) => {
 		localStorage.clear();
 		localStorage.setItem('PARAGLIDE_LOCALE', 'it');
 		localStorage.setItem(
 			'path-library',
 			JSON.stringify({
 				$version: 2,
-				data: { entries: [{ id: 'u1', name: 'Arco', createdAt: 1, path: arch }] }
+				data: { entries: [entry] }
 			})
 		);
 		const ring = (id: string) => ({
 			id,
 			color: '#000000',
-			curveId: 'u1',
+			curveId: entry.id,
 			arrivalCurveId: null,
 			morphT: 0,
 			ringHeight: 0.12
@@ -44,10 +48,10 @@ async function seed(page: Page) {
 				}
 			})
 		);
-	}, ARCH);
+	}, entry);
 	await page.reload();
 	await page.getByRole('button', { name: 'Anello 1', exact: true }).click();
-	await expect(page.getByTestId('ring-curve-info-0')).toContainText('Arco');
+	await expect(page.getByTestId('ring-curve-info-0')).toContainText(entry.name);
 }
 
 const stored = (page: Page) =>
@@ -136,3 +140,29 @@ test('closing the sidebar takes the panel with it', async ({ page }) => {
 	await page.getByTestId('panel-toggle').click();
 	await expect(panel(page)).toBeInViewport();
 });
+
+for (const [width, height] of [
+	[1280, 720],
+	[390, 844]
+]) {
+	test(`the first drag of a base curve leaves the point under the pointer (${width}×${height})`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height });
+		// A base curve with the shape of the arch, so that the drag knows where its points are.
+		await seed(page, { id: 'builtin-0', name: 'Curva 1', builtin: true });
+		await page.getByTestId('ring-shape-edit-0').click();
+		await expect(panel(page)).toContainText('la prima modifica crea una copia');
+
+		const canvas = panel(page).locator('canvas');
+		const scale = ((await canvas.boundingBox())!.width - 32) / 160;
+		await dragFirstAnchor(page, canvas, -40);
+		await expect(panel(page)).toContainText('Modifica «Curva 1 (copia)»');
+		await expect(panel(page)).not.toContainText('la prima modifica crea una copia');
+
+		const copy = (await stored(page)).rings[0].curveId;
+		const [x, y] = (await pathOf(page, copy))!.crds;
+		expect(Math.abs(x - 20) * scale).toBeLessThan(1.5);
+		expect(Math.abs(y - (150 - 40 / scale)) * scale).toBeLessThan(1.5);
+	});
+}
