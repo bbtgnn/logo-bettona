@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import paper from 'paper';
 import { createPreviewPresenter, type PreviewView } from './preview-presenter.svelte';
@@ -13,6 +13,7 @@ import {
 } from '$lib/state/tela.svelte';
 import { background, setBackgroundColor } from '$lib/state/background.svelte';
 import { setLayerEnabled } from '$lib/state/animation';
+import { DEFAULT_KALEIDOSCOPE, kaleidoscope } from '$lib/state/kaleidoscope.svelte';
 import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
@@ -26,27 +27,29 @@ const SHAPE: Path = {
 	crds: [0, 0, 100, 0, 100, 50, 0, 50]
 };
 
-// Capture downloads: PNG sets anchor.href to a data: URL; SVG sets it to a blob: URL
-// created from a Blob we capture via URL.createObjectURL.
-function withCapturedDownloads(
-	fn: (caught: { href: string; name: string }[], blobs: Blob[]) => Promise<void>
-) {
-	const caught: { href: string; name: string }[] = [];
-	const blobs: Blob[] = [];
-	const origClick = HTMLAnchorElement.prototype.click;
-	const origCreate = URL.createObjectURL;
-	HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-		caught.push({ href: this.href, name: this.download });
-	};
-	URL.createObjectURL = ((b: Blob) => {
-		blobs.push(b);
-		return 'blob:mock';
-	}) as typeof URL.createObjectURL;
-	return Promise.resolve(fn(caught, blobs)).finally(() => {
-		HTMLAnchorElement.prototype.click = origClick;
-		URL.createObjectURL = origCreate;
+type Presenter = ReturnType<typeof createPreviewPresenter>;
+
+function dataUrlOf(file: Blob): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(reader.result as string);
+		reader.onerror = () => reject(reader.error);
+		reader.readAsDataURL(file);
 	});
 }
+/** The PNG the presenter makes, as a data: URL; empty when it makes none. */
+async function pngOf(presenter: Presenter, includeBackground: boolean): Promise<string> {
+	const file = await presenter.pngFile({ includeBackground });
+	if (file) expect(file.type).toBe('image/png');
+	return file ? dataUrlOf(file) : '';
+}
+/** The SVG the presenter makes, as text; empty when it makes none. */
+async function svgOf(presenter: Presenter, includeBackground: boolean): Promise<string> {
+	const file = presenter.svgFile({ includeBackground });
+	if (file) expect(file.type).toBe('image/svg+xml');
+	return file ? file.text() : '';
+}
+const asUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
 function mountPresenter(view: PreviewView = 'layout') {
 	const canvas = document.createElement('canvas');
@@ -136,19 +139,11 @@ describe('preview-presenter export', () => {
 
 	async function exportBoth(view: PreviewView) {
 		const { presenter, cleanup } = mountPresenter(view);
-		let png = '';
-		let svg = '';
 		try {
-			await withCapturedDownloads(async (caught, blobs) => {
-				presenter.exportPng({ includeBackground: true });
-				presenter.exportSvg({ includeBackground: true });
-				png = caught[0].href;
-				svg = await blobs[0].text();
-			});
+			return { png: await pngOf(presenter, true), svg: await svgOf(presenter, true) };
 		} finally {
 			cleanup();
 		}
-		return { png, svg };
 	}
 
 	it.each([['single'], ['pattern'], ['kaleidoscope']] as const)(
@@ -186,24 +181,10 @@ describe('preview-presenter export', () => {
 		expect(selected.svg).not.toContain('opacity');
 	});
 
-	it('exports a PNG named composition.png in flat mode', async () => {
-		const { presenter, cleanup } = mountPresenter();
-		await withCapturedDownloads(async (caught) => {
-			presenter.exportPng({ includeBackground: true });
-			expect(caught.some((c) => c.name === 'composition.png')).toBe(true);
-		});
-		cleanup();
-	});
-
 	async function pngSize(): Promise<{ w: number; h: number }> {
 		const { presenter, cleanup } = mountPresenter();
 		try {
-			let size = { w: 0, h: 0 };
-			await withCapturedDownloads(async (caught) => {
-				presenter.exportPng({ includeBackground: true });
-				size = await dataUrlSize(caught[0].href);
-			});
-			return size;
+			return await dataUrlSize(await pngOf(presenter, true));
 		} finally {
 			cleanup();
 		}
@@ -212,11 +193,7 @@ describe('preview-presenter export', () => {
 	async function svgRoot(): Promise<Element> {
 		const { presenter, cleanup } = mountPresenter();
 		try {
-			let text = '';
-			await withCapturedDownloads(async (_caught, blobs) => {
-				presenter.exportSvg({ includeBackground: true });
-				text = await blobs[blobs.length - 1].text();
-			});
+			const text = await svgOf(presenter, true);
 			return new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
 		} finally {
 			cleanup();
@@ -286,15 +263,9 @@ describe('preview-presenter export', () => {
 		setScreenFormat('post-portrait');
 		const { presenter, cleanup } = mountPresenter();
 		try {
-			await withCapturedDownloads(async (caught) => {
-				presenter.exportPng({ includeBackground: true });
-				setLayoutMode('kaleidoscope');
-				presenter.exportPng({ includeBackground: true });
-				expect(await Promise.all(caught.map((c) => dataUrlSize(c.href)))).toEqual([
-					{ w: 1080, h: 1350 },
-					{ w: 1080, h: 1350 }
-				]);
-			});
+			expect(await dataUrlSize(await pngOf(presenter, true))).toEqual({ w: 1080, h: 1350 });
+			setLayoutMode('kaleidoscope');
+			expect(await dataUrlSize(await pngOf(presenter, true))).toEqual({ w: 1080, h: 1350 });
 		} finally {
 			cleanup();
 			Object.defineProperty(window, 'devicePixelRatio', ratio);
@@ -311,11 +282,7 @@ describe('preview-presenter export', () => {
 	}> {
 		const { presenter, cleanup } = mountPresenter();
 		try {
-			let href = '';
-			await withCapturedDownloads(async (caught) => {
-				presenter.exportPng({ includeBackground: false });
-				href = caught[0].href;
-			});
+			const href = await pngOf(presenter, false);
 			const img = new Image();
 			await new Promise((res, rej) => {
 				img.onload = res;
@@ -350,11 +317,7 @@ describe('preview-presenter export', () => {
 	async function svgMarkBounds(): Promise<{ side: number; cx: number; cy: number }> {
 		const { presenter, cleanup } = mountPresenter();
 		try {
-			let text = '';
-			await withCapturedDownloads(async (_caught, blobs) => {
-				presenter.exportSvg({ includeBackground: false });
-				text = await blobs[blobs.length - 1].text();
-			});
+			const text = await svgOf(presenter, false);
 			const host = document.createElement('div');
 			host.innerHTML = text;
 			document.body.appendChild(host);
@@ -406,21 +369,11 @@ describe('preview-presenter export', () => {
 		expect(Math.abs(png.cy - 960)).toBeLessThanOrEqual(2);
 	});
 
-	/** The PNG and the SVG exported without background, with their file names. */
+	/** The PNG and the SVG without background. */
 	async function exportStill() {
 		const { presenter, cleanup } = mountPresenter();
 		try {
-			let png = '';
-			let svg = '';
-			let names: string[] = [];
-			await withCapturedDownloads(async (caught, blobs) => {
-				presenter.exportPng({ includeBackground: false });
-				presenter.exportSvg({ includeBackground: false });
-				png = caught[0].href;
-				svg = (await blobs[0]?.text()) ?? '';
-				names = caught.map((c) => c.name);
-			});
-			return { png, svg, names };
+			return { png: await pngOf(presenter, false), svg: await svgOf(presenter, false) };
 		} finally {
 			cleanup();
 		}
@@ -428,8 +381,7 @@ describe('preview-presenter export', () => {
 
 	it('the pattern PNG is a regular grid up to the edges', async () => {
 		setLayoutMode('pattern');
-		const { png, names } = await exportStill();
-		expect(names[0]).toBe('pattern.png');
+		const { png } = await exportStill();
 		// 25 % of 1080 px plus 10 % of that: a mark every 297 px.
 		const pixels = await pixelsOf(png);
 		expect(repeatsEvery(pixels, 297)).toBe(true);
@@ -448,8 +400,7 @@ describe('preview-presenter export', () => {
 
 	it('the pattern SVG holds the mark once and uses it 25 times', async () => {
 		setLayoutMode('pattern');
-		const { svg, names } = await exportStill();
-		expect(names[1]).toBe('pattern.svg');
+		const { svg } = await exportStill();
 		expect(svg.match(/<symbol\b/g)).toHaveLength(1);
 		expect(svg.match(/<use\b/g)).toHaveLength(25);
 		expect(svg.match(/<svg\b[^>]*>/)![0]).toContain('width="1080"');
@@ -457,9 +408,8 @@ describe('preview-presenter export', () => {
 
 	/** The SVG and the PNG of one export are the same picture, at the PNG's size. */
 	async function sameInBoth({ png, svg }: { png: string; svg: string }): Promise<boolean> {
-		const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
 		const pixels = await pixelsOf(png);
-		return samePicture(await pixelsOf(url, pixels.width), pixels);
+		return samePicture(await pixelsOf(asUrl(svg), pixels.width), pixels);
 	}
 	const count = (text: string, tag: string) =>
 		text.match(new RegExp(`<${tag}\\b`, 'g'))?.length ?? 0;
@@ -507,42 +457,47 @@ describe('preview-presenter export', () => {
 		setLayoutMode('pattern');
 		const { presenter, cleanup } = mountPresenter();
 		try {
-			await withCapturedDownloads(async (_caught, blobs) => {
-				presenter.exportSvg({ includeBackground: true });
-				const root = new DOMParser().parseFromString(await blobs[0].text(), 'image/svg+xml');
-				const rect = root.getElementById('preview-background');
-				expect(rect).not.toBeNull();
-				expect(rect!.closest('[clip-path]')).toBeNull();
-			});
+			const root = new DOMParser().parseFromString(await svgOf(presenter, true), 'image/svg+xml');
+			const rect = root.getElementById('preview-background');
+			expect(rect).not.toBeNull();
+			expect(rect!.closest('[clip-path]')).toBeNull();
 		} finally {
 			cleanup();
 		}
 	});
 
-	it('an empty mark exports no pattern SVG', async () => {
-		setLayoutMode('pattern');
-		composition.rings = [];
-		const { names } = await exportStill();
-		expect(names).toEqual(['pattern.png']);
+	it.each([['single'], ['pattern'], ['kaleidoscope']] as const)(
+		'%s: an empty mark makes no file at all, not even its background',
+		async (mode) => {
+			setLayoutMode(mode);
+			composition.rings = [];
+			expect(await exportBoth('layout')).toEqual({ png: '', svg: '' });
+		}
+	);
+
+	it('a canvas the device cannot make gives no file', async () => {
+		// What a browser does past its largest canvas: no error, and nothing to encode.
+		const toBlob = vi
+			.spyOn(HTMLCanvasElement.prototype, 'toBlob')
+			.mockImplementation((callback) => callback(null));
+		const { presenter, cleanup } = mountPresenter();
+		try {
+			expect(await presenter.pngFile({ includeBackground: true })).toBeNull();
+		} finally {
+			toBlob.mockRestore();
+			cleanup();
+		}
 	});
 
 	it('flat SVG with background off omits the preview-background rect', async () => {
 		const { presenter, cleanup } = mountPresenter();
-		await withCapturedDownloads(async (_caught, blobs) => {
-			presenter.exportSvg({ includeBackground: false });
-			const text = await blobs[blobs.length - 1].text();
-			expect(text).not.toContain('preview-background');
-		});
+		expect(await svgOf(presenter, false)).not.toContain('preview-background');
 		cleanup();
 	});
 
 	it('flat SVG with background on keeps the preview-background rect', async () => {
 		const { presenter, cleanup } = mountPresenter();
-		await withCapturedDownloads(async (_caught, blobs) => {
-			presenter.exportSvg({ includeBackground: true });
-			const text = await blobs[blobs.length - 1].text();
-			expect(text).toContain('preview-background');
-		});
+		expect(await svgOf(presenter, true)).toContain('preview-background');
 		cleanup();
 	});
 	describe('the background', () => {
@@ -562,33 +517,41 @@ describe('preview-presenter export', () => {
 		it('flat SVG paints background.color, also in Tavolozza', async () => {
 			const { presenter, cleanup } = mountPresenter();
 			try {
-				await withCapturedDownloads(async (_caught, blobs) => {
-					presenter.exportSvg({ includeBackground: true });
-					const text = await blobs[blobs.length - 1].text();
-					const rect = new DOMParser()
-						.parseFromString(text, 'image/svg+xml')
-						.getElementById('preview-background');
-					expect(rect?.getAttribute('fill')).toBe('#3366cc');
-				});
+				const rect = new DOMParser()
+					.parseFromString(await svgOf(presenter, true), 'image/svg+xml')
+					.getElementById('preview-background');
+				expect(rect?.getAttribute('fill')).toBe('#3366cc');
+			} finally {
+				cleanup();
+			}
+		});
+
+		it('preview, PNG and SVG of a Caleidoscopio are the same picture', async () => {
+			setLayoutMode('kaleidoscope');
+			const { presenter, canvas, cleanup } = mountPresenter();
+			try {
+				for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+				const [preview, png, vector] = [
+					await pixelsOf(canvas, 600),
+					await pixelsOf(await pngOf(presenter, true), 600),
+					await pixelsOf(asUrl(await svgOf(presenter, true)), 600)
+				];
+				expect([samePicture(preview, png), samePicture(png, vector)]).toEqual([true, true]);
 			} finally {
 				cleanup();
 			}
 		});
 
 		it('kaleidoscope PNG is background.color where nothing is drawn', async () => {
-			// No rings: the whole tile is empty, so the centre (inside the circular mask) shows
-			// only the background.
-			composition.rings = [];
+			// One small tile in the middle: near the top, inside the circle, nothing is drawn.
 			setLayoutMode('kaleidoscope');
+			Object.assign(kaleidoscope, { repeat: 1, tileSize: 0.3 });
 			const { presenter, cleanup } = mountPresenter();
 			try {
-				await withCapturedDownloads(async (caught) => {
-					presenter.exportPng({ includeBackground: true });
-					expect(await pixelAt(caught[0].href, 540, 540)).toEqual([51, 102, 204, 255]);
-					presenter.exportPng({ includeBackground: false });
-					expect((await pixelAt(caught[1].href, 540, 540))[3]).toBe(0);
-				});
+				expect(await pixelAt(await pngOf(presenter, true), 540, 100)).toEqual([51, 102, 204, 255]);
+				expect((await pixelAt(await pngOf(presenter, false), 540, 100))[3]).toBe(0);
 			} finally {
+				Object.assign(kaleidoscope, DEFAULT_KALEIDOSCOPE);
 				cleanup();
 			}
 		});
@@ -602,22 +565,18 @@ describe('preview-presenter export', () => {
 		setLayoutMode('kaleidoscope');
 		const { presenter, cleanup } = mountPresenter();
 		try {
-			await withCapturedDownloads(async (caught, blobs) => {
-				presenter.exportPng({ includeBackground: true });
-				presenter.exportSvg({ includeBackground: true });
-				const svg = `data:image/svg+xml,${encodeURIComponent(await blobs[0].text())}`;
-				const [png, vector] = [await pixelsOf(caught[0].href), await pixelsOf(svg, 2480)];
-				// Greys between the black ring and the white background: only along its edges.
-				const greys = ({ data }: ImageData) => {
-					let count = 0;
-					for (let i = 0; i < data.length; i += 4) {
-						if (data[i + 3] === 255 && data[i] > 40 && data[i] < 215) count++;
-					}
-					return count;
-				};
-				expect(greys(vector)).toBeGreaterThan(1000);
-				expect(greys(png) / greys(vector)).toBeLessThan(1.6);
-			});
+			const png = await pixelsOf(await pngOf(presenter, true));
+			const vector = await pixelsOf(asUrl(await svgOf(presenter, true)), 2480);
+			// Greys between the black ring and the white background: only along its edges.
+			const greys = ({ data }: ImageData) => {
+				let count = 0;
+				for (let i = 0; i < data.length; i += 4) {
+					if (data[i + 3] === 255 && data[i] > 40 && data[i] < 215) count++;
+				}
+				return count;
+			};
+			expect(greys(vector)).toBeGreaterThan(1000);
+			expect(greys(png) / greys(vector)).toBeLessThan(1.6);
 		} finally {
 			cleanup();
 		}
@@ -638,13 +597,10 @@ describe('preview-presenter export', () => {
 		function difference(a: ImageData, b: ImageData): number {
 			expect([a.width, a.height]).toEqual([b.width, b.height]);
 			let sum = 0;
-			// Over the background colour: outside the kaleidoscope's circle the screen has none.
-			const channel = ({ data }: ImageData, i: number, c: number) =>
-				data[i + c] * (data[i + 3] / 255) + [255, 204, 0][c] * (1 - data[i + 3] / 255);
 			for (let i = 0; i < a.data.length; i += 4) {
-				for (const c of [0, 1, 2]) sum += Math.abs(channel(a, i, c) - channel(b, i, c));
+				for (const c of [0, 1, 2, 3]) sum += Math.abs(a.data[i + c] - b.data[i + c]);
 			}
-			return sum / ((a.data.length / 4) * 3);
+			return sum / a.data.length;
 		}
 
 		async function withSurface(

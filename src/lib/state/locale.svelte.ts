@@ -15,6 +15,14 @@ export function currentLocale(): Locale {
 	return current;
 }
 
+/** Seconds as the current language writes them, with one or two decimals: 1,25 in Italian. */
+export function formatSeconds(seconds: number): string {
+	return new Intl.NumberFormat(current, {
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 2
+	}).format(seconds);
+}
+
 // reload:false keeps app state alive; we drive re-render via {#key currentLocale()}.
 // Also update <html lang> since no server set it for the static export.
 export function switchLocale(next: Locale): void {

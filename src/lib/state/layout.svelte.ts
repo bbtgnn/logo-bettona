@@ -8,6 +8,7 @@ import {
 	type Arrangement,
 	type PatternParams
 } from '$lib/geometry/pattern';
+import { m } from '$lib/paraglide/messages';
 import { kaleidoscope } from './kaleidoscope.svelte';
 import { telaProportion } from './tela.svelte';
 import { createPersisted } from './persisted.svelte';
@@ -19,9 +20,15 @@ import { isRecord } from './persisted-codec';
  * live in kaleidoscope.svelte.ts).
  */
 export type LayoutMode = 'single' | 'pattern' | 'kaleidoscope';
+/** How each layout is called, in the current language. */
+export const LAYOUT_LABELS: Record<LayoutMode, () => string> = {
+	single: m.composition_layout_single,
+	pattern: m.composition_layout_pattern,
+	kaleidoscope: m.composition_layout_kaleidoscope
+};
 export type LayoutState = { mode: LayoutMode; single: Placement; pattern: PatternParams };
 
-const MODES: LayoutMode[] = ['single', 'pattern', 'kaleidoscope'];
+export const LAYOUT_MODES: LayoutMode[] = ['single', 'pattern', 'kaleidoscope'];
 const DEFAULT_SINGLE: Placement = { size: 1, offsetX: 0, offsetY: 0 };
 
 const numberOr = (value: unknown, fallback: number): number =>
@@ -33,7 +40,7 @@ export function normalizeLayout(data: unknown): LayoutState {
 	const s = isRecord(d.single) ? d.single : {};
 	const p = isRecord(d.pattern) ? d.pattern : {};
 	return {
-		mode: MODES.includes(d.mode as LayoutMode) ? (d.mode as LayoutMode) : 'single',
+		mode: LAYOUT_MODES.includes(d.mode as LayoutMode) ? (d.mode as LayoutMode) : 'single',
 		single: {
 			size: clampSize(numberOr(s.size, DEFAULT_SINGLE.size)),
 			offsetX: clampOffset(numberOr(s.offsetX, DEFAULT_SINGLE.offsetX)),
@@ -86,7 +93,7 @@ export function createLayoutStore(key: string): LayoutState {
 export const layout = createLayoutStore('bettona-layout');
 
 export function setLayoutMode(mode: LayoutMode) {
-	if (MODES.includes(mode)) layout.mode = mode;
+	if (LAYOUT_MODES.includes(mode)) layout.mode = mode;
 }
 export function setSingleSize(n: number) {
 	layout.single.size = clampSize(n);

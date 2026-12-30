@@ -4,15 +4,9 @@
 	import SinglePanel from './SinglePanel.svelte';
 	import PatternPanel from './PatternPanel.svelte';
 	import KaleidoscopePanel from './KaleidoscopePanel.svelte';
-	import { layout, setLayoutMode, type LayoutMode } from '$lib/state/layout.svelte';
+	import { LAYOUT_LABELS, layout, LAYOUT_MODES, setLayoutMode } from '$lib/state/layout.svelte';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { m } from '$lib/paraglide/messages';
-
-	const MODES: { mode: LayoutMode; label: () => string }[] = [
-		{ mode: 'single', label: m.composition_layout_single },
-		{ mode: 'pattern', label: m.composition_layout_pattern },
-		{ mode: 'kaleidoscope', label: m.composition_layout_kaleidoscope }
-	];
 
 	// A change of mode while a video records would switch who draws the canvas mid-recording.
 	const locked = $derived(exportStatus.rendering);
@@ -27,7 +21,7 @@
 		<div class="flex flex-col gap-1.5">
 			<span class="text-xs">{m.composition_layout_mode()}</span>
 			<div class="flex gap-1" role="group" aria-label={m.composition_layout_mode()}>
-				{#each MODES as { mode, label } (mode)}
+				{#each LAYOUT_MODES as mode (mode)}
 					<Button
 						variant={layout.mode === mode ? 'default' : 'outline'}
 						size="sm"
@@ -37,7 +31,7 @@
 						disabled={locked}
 						onclick={() => setLayoutMode(mode)}
 					>
-						{label()}
+						{LAYOUT_LABELS[mode]()}
 					</Button>
 				{/each}
 			</div>

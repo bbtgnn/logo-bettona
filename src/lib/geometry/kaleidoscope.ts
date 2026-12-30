@@ -51,6 +51,16 @@ export function carpetTileOffsets(repeat: number, tileW: number, tileH: number):
 	return offsets;
 }
 
+/**
+ * How far each edge of a wedge goes past its neighbour's, as a part of the frame's longer side:
+ * half a pixel in the preview, whose longer side is 600. Two wedges that only touch are both half
+ * transparent along the edge they share, and what is behind them shows as a line. A part and not
+ * a number of pixels, so that a PNG of any size and the SVG are the picture of the preview.
+ */
+const SEAM_OVERLAP = 0.5 / 600;
+/** Under this many pixels the line comes back. */
+const MIN_SEAM_OVERLAP = 0.5;
+
 /** Output frame in pixels; the disc diameter is the shorter side. */
 export type KaleidoscopeFrame = { width: number; height: number };
 /** Intrinsic size of the source tile — bitmap pixels (canvas) or viewBox units (SVG). */
@@ -70,6 +80,11 @@ export type KaleidoscopeLayout = {
 	globalRotationDeg: number;
 	center: { x: number; y: number };
 	wedgeAngleRad: number;
+	/**
+	 * Where the point of a wedge is, on the wedge's own axis, before the sector turns: a little
+	 * behind the centre, so that both edges move out by the overlap and stay parallel.
+	 */
+	wedgeApexX: number;
 	clipRadius: number;
 	sectors: { rotationRad: number; mirror: boolean }[];
 	inner: { offsetPx: number; tileRotationDeg: number; scale: number };
@@ -89,6 +104,7 @@ export function kaleidoscopeLayout(
 	// The disc fills the shorter side; it is centered in the (possibly non-square) frame
 	// so the export matches the on-screen render instead of cropping to a square.
 	const size = Math.min(frame.width, frame.height);
+	const overlap = Math.max(MIN_SEAM_OVERLAP, SEAM_OVERLAP * Math.max(frame.width, frame.height));
 	const cx = frame.width / 2;
 	const cy = frame.height / 2;
 	const maxSide = Math.max(tile.width, tile.height) || 1;
@@ -107,9 +123,14 @@ export function kaleidoscopeLayout(
 		globalRotationDeg: params.globalRotation,
 		center: { x: cx, y: cy },
 		wedgeAngleRad: wedge,
+		wedgeApexX: -overlap / Math.sin(wedge / 2),
 		clipRadius: size * 1.5,
 		sectors,
-		inner: { offsetPx: params.offsetDistance * size, tileRotationDeg: params.tileRotation, scale: params.scale },
+		inner: {
+			offsetPx: params.offsetDistance * size,
+			tileRotationDeg: params.tileRotation,
+			scale: params.scale
+		},
 		tile: { drawW, drawH },
 		carpet: carpetTileOffsets(params.repeat, drawW, drawH),
 		carpetRotationDeg: params.carpetRotation,
@@ -126,14 +147,10 @@ export function renderKaleidoscopeToCanvas(
 	frame: KaleidoscopeFrame
 ): void {
 	const layout = kaleidoscopeLayout(params, frame, { width: tileW, height: tileH });
-	const { center, wedgeAngleRad: wedge, clipRadius, inner, tile: tileBox } = layout;
+	const { center, wedgeAngleRad: wedge, wedgeApexX, clipRadius, inner, tile: tileBox } = layout;
 	const { drawW, drawH } = tileBox;
 
 	ctx.clearRect(0, 0, layout.width, layout.height);
-	if (layout.background !== null) {
-		ctx.fillStyle = layout.background;
-		ctx.fillRect(0, 0, layout.width, layout.height);
-	}
 
 	ctx.save();
 	if (layout.globalRotationDeg) {
@@ -148,8 +165,8 @@ export function renderKaleidoscopeToCanvas(
 		ctx.rotate(sector.rotationRad);
 
 		ctx.beginPath();
-		ctx.moveTo(0, 0);
-		ctx.arc(0, 0, clipRadius, -wedge / 2, wedge / 2);
+		ctx.moveTo(wedgeApexX, 0);
+		ctx.arc(wedgeApexX, 0, clipRadius, -wedge / 2, wedge / 2);
 		ctx.closePath();
 		ctx.clip();
 
@@ -181,6 +198,15 @@ export function renderKaleidoscopeToCanvas(
 		ctx.fill();
 		ctx.restore();
 	}
+
+	// Last, and behind what is drawn: the mask above would cut the background away too.
+	if (layout.background !== null) {
+		ctx.save();
+		ctx.globalCompositeOperation = 'destination-over';
+		ctx.fillStyle = layout.background;
+		ctx.fillRect(0, 0, layout.width, layout.height);
+		ctx.restore();
+	}
 }
 
 // Minimal escaping for values interpolated into SVG attribute strings. Current
@@ -206,6 +232,12 @@ export function extractSvgParts(svg: string): { inner: string; viewBox: string }
 	return { inner, viewBox };
 }
 
+/**
+ * Opaque to the eye, but under 1: a browser then paints a wedge apart and cuts it once. At 1 it
+ * cuts each shape on its own, and along the edge a dark ring shows through the light one over it.
+ */
+const WHOLE = 0.9999;
+
 export function generateKaleidoscopeSVG(
 	tileSvg: string,
 	params: KaleidoscopeParams,
@@ -217,7 +249,7 @@ export function generateKaleidoscopeSVG(
 	const vbW = Number(vbWStr) || 1;
 	const vbH = Number(vbHStr) || 1;
 	const layout = kaleidoscopeLayout(params, frame, { width: vbW, height: vbH });
-	const { center, clipRadius: clipR, inner: innerBox, tile: tileBox } = layout;
+	const { center, wedgeApexX: apexX, clipRadius: clipR, inner: innerBox, tile: tileBox } = layout;
 	const { drawW, drawH } = tileBox;
 	const cx = center.x;
 	const cy = center.y;
@@ -225,10 +257,10 @@ export function generateKaleidoscopeSVG(
 	const radToDeg = (rad: number) => (rad * 180) / Math.PI;
 	const f = (n: number) => n.toFixed(4);
 
-	// Wedge clip path (centered at origin, the per-sector group translates to center).
-	const x0 = clipR * Math.cos(-wedgeRad / 2);
+	// Wedge clip path (around the origin, the per-sector group translates to center).
+	const x0 = apexX + clipR * Math.cos(-wedgeRad / 2);
 	const y0 = clipR * Math.sin(-wedgeRad / 2);
-	const x1 = clipR * Math.cos(wedgeRad / 2);
+	const x1 = apexX + clipR * Math.cos(wedgeRad / 2);
 	const y1 = clipR * Math.sin(wedgeRad / 2);
 	const largeArc = wedgeRad > Math.PI ? 1 : 0;
 
@@ -237,7 +269,7 @@ export function generateKaleidoscopeSVG(
 			const rot = layout.carpetRotationDeg ? ` rotate(${f(layout.carpetRotationDeg)})` : '';
 			return (
 				`<g transform="translate(${f(off.x)},${f(off.y)})${rot}">` +
-				`<use href="#kaleido-tile" x="${f(-drawW / 2)}" y="${f(-drawH / 2)}" width="${f(drawW)}" height="${f(drawH)}"/>` +
+				`<use xlink:href="#kaleido-tile" x="${f(-drawW / 2)}" y="${f(-drawH / 2)}" width="${f(drawW)}" height="${f(drawH)}"/>` +
 				`</g>`
 			);
 		})
@@ -248,7 +280,7 @@ export function generateKaleidoscopeSVG(
 		const mirror = sector.mirror ? '<g transform="scale(-1,1)">' : '<g>';
 		sectorsSvg +=
 			`<g transform="translate(${f(cx)},${f(cy)}) rotate(${f(radToDeg(sector.rotationRad))})">` +
-			`<g clip-path="url(#kaleido-wedge)">` +
+			`<g clip-path="url(#kaleido-wedge)" opacity="${WHOLE}">` +
 			mirror +
 			`<g transform="translate(${f(innerBox.offsetPx)},0) rotate(${f(innerBox.tileRotationDeg)}) scale(${f(innerBox.scale)})">` +
 			carpet +
@@ -258,7 +290,7 @@ export function generateKaleidoscopeSVG(
 	const defs =
 		`<defs>` +
 		`<symbol id="kaleido-tile" viewBox="${viewBox}" overflow="visible">${inner}</symbol>` +
-		`<clipPath id="kaleido-wedge"><path d="M 0,0 L ${f(x0)},${f(y0)} A ${f(clipR)},${f(clipR)} 0 ${largeArc} 1 ${f(x1)},${f(y1)} Z"/></clipPath>` +
+		`<clipPath id="kaleido-wedge"><path d="M ${f(apexX)},0 L ${f(x0)},${f(y0)} A ${f(clipR)},${f(clipR)} 0 ${largeArc} 1 ${f(x1)},${f(y1)} Z"/></clipPath>` +
 		(layout.circularMask
 			? `<clipPath id="kaleido-outer"><circle cx="${f(layout.circularMask.x)}" cy="${f(layout.circularMask.y)}" r="${f(layout.circularMask.r)}"/></clipPath>`
 			: '') +
@@ -274,7 +306,7 @@ export function generateKaleidoscopeSVG(
 	const maskOpen = layout.circularMask ? '<g clip-path="url(#kaleido-outer)">' : '<g>';
 
 	return (
-		`<svg width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}" xmlns="http://www.w3.org/2000/svg">` +
+		`<svg width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">` +
 		defs +
 		bg +
 		globalOpen +

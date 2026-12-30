@@ -55,11 +55,13 @@ const selectedText = (page: Page, id: string) =>
 		return s.options[s.selectedIndex]?.textContent?.trim();
 	});
 
-/** Clicks an export button and returns the downloaded file. */
-async function download(page: Page, name: string): Promise<Buffer> {
+/** Clicks an export button and returns the downloaded file, which must have this name. */
+async function download(page: Page, button: string, name: string): Promise<Buffer> {
 	const event = page.waitForEvent('download');
-	await page.getByRole('button', { name }).click();
-	return readFile(await (await event).path());
+	await page.getByRole('button', { name: button }).click();
+	const file = await event;
+	expect(file.suggestedFilename()).toBe(name);
+	return readFile(await file.path());
 }
 
 /** A PNG's size from its IHDR chunk. */
@@ -93,7 +95,8 @@ test('an old 4:5 canvas opens as the portrait post and exports 1080×1350', asyn
 	await pressed(page, 'tela-destination-screen');
 	expect(await selectedText(page, 'tela-screen-format')).toBe('1080×1350 · Post verticale');
 	await expect(page.getByTestId('export-summary')).toHaveText('PNG 1080 × 1350 px · SVG');
-	expect(pngSize(await download(page, 'Esporta PNG'))).toEqual({ width: 1080, height: 1350 });
+	const png = await download(page, 'Esporta PNG', 'marchio-singolo-1080x1350.png');
+	expect(pngSize(png)).toEqual({ width: 1080, height: 1350 });
 });
 
 test('Stampa A4 at 300 DPI exports a 2480×3508 PNG and a 210×297 mm SVG', async ({ page }) => {
@@ -102,11 +105,35 @@ test('Stampa A4 at 300 DPI exports a 2480×3508 PNG and a 210×297 mm SVG', asyn
 	await page.locator('#tela-print-format').selectOption('a4');
 	await page.locator('#tela-dpi').selectOption('300');
 	await expect(page.getByText('SVG in mm: 210 × 297 (pronto per la stampa)')).toBeVisible();
-	expect(pngSize(await download(page, 'Esporta PNG'))).toEqual({ width: 2480, height: 3508 });
-	const svg = (await download(page, 'Esporta SVG')).toString('utf8');
+	const png = await download(page, 'Esporta PNG', 'marchio-singolo-a4-300dpi.png');
+	expect(pngSize(png)).toEqual({ width: 2480, height: 3508 });
+	const svg = (await download(page, 'Esporta SVG', 'marchio-singolo-a4.svg')).toString('utf8');
 	const root = svg.match(/<svg\b[^>]*>/)![0];
 	expect(root).toContain('width="210mm"');
 	expect(root).toContain('height="297mm"');
+});
+
+test('a large sheet says that it is being made, then the name of its file', async ({ page }) => {
+	await open(page, '1:1');
+	await page.getByTestId('tela-destination-print').click();
+	await page.locator('#tela-print-format').selectOption('a3');
+	await page.locator('#tela-dpi').selectOption('600');
+	const button = page.getByRole('button', { name: 'Esporta PNG' });
+	// What the button says from the click on: a fast machine shows it for a moment only.
+	const said = await button.evaluateHandle((el) => {
+		const texts: string[] = [];
+		const note = () =>
+			texts.push(`${el.textContent?.trim()} ${(el as HTMLButtonElement).disabled}`);
+		const options = { childList: true, characterData: true, subtree: true, attributes: true };
+		new MutationObserver(note).observe(el, options);
+		return texts;
+	});
+	const png = await download(page, 'Esporta PNG', 'marchio-singolo-a3-600dpi.png');
+	expect(pngSize(png)).toEqual({ width: 7016, height: 9921 });
+	await expect(page.getByTestId('toast')).toHaveText('Esportato «marchio-singolo-a3-600dpi.png»');
+	expect(await said.jsonValue()).toContain('Preparo… true');
+	await expect(button).toBeEnabled();
+	await expect(button).toBeFocused();
 });
 
 test('the tela survives a reload and a change is undone with Cmd/Ctrl+Z', async ({ page }) => {

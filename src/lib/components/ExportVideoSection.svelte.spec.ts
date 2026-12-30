@@ -14,7 +14,8 @@ import {
 	setVideoFormat
 } from '$lib/state/animation';
 import { exportStatus } from '$lib/state/export-status.svelte';
-import { project } from '$lib/state/fixtures/curve-project';
+import { composition } from '$lib/state/composition';
+import { project, ring } from '$lib/state/fixtures/curve-project';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { setDestination, setPrintFormat, setScreenFormat } from '$lib/state/tela.svelte';
 
@@ -38,7 +39,7 @@ const button = () => page.getByTestId('export-video');
 
 beforeEach(() => {
 	switchLocale('it');
-	project([]);
+	project([ring('a', 'builtin-1')]);
 	exportVideo.mockReset().mockImplementation(() => {
 		exportStatus.rendering = true;
 		exportStatus.progress = 0;
@@ -168,6 +169,19 @@ describe('ExportVideoSection', () => {
 		expect(exportVideo).not.toHaveBeenCalled();
 		await expect.element(status).toHaveTextContent('Niente da animare');
 		setLayerEnabled('audioBars', true);
+		await expect.element(status).toHaveTextContent('');
+	});
+
+	it('an empty mark cannot be exported, and it says why', async () => {
+		composition.rings = [];
+		render(ExportVideoSection);
+		const status = page.getByRole('status');
+		await expect
+			.element(status)
+			.toHaveTextContent('Il marchio è vuoto: aggiungi un anello in Anelli.');
+		await expect.element(button()).toBeDisabled();
+		composition.rings = [ring('a', 'builtin-1')];
+		await expect.element(button()).toBeEnabled();
 		await expect.element(status).toHaveTextContent('');
 	});
 

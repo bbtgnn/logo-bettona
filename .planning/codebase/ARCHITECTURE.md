@@ -31,16 +31,18 @@ Every store that survives a reload is made by `createPersisted` (`persisted.svel
 2. The presenter chooses a view per section: `mark` (Anelli: the plain mark), `layout` (Composizione: still), `animation` (Animazione: with audio effects). `poseFor` says what each view leaves out.
 3. `createRenderPipeline().render()` draws the rings with paper.js. Per ring: `composeRingTemplate` (morph, then wave, in template space), then `buildRingPath` (bend to polar space, then zones; [ADR 0001](../../docs/adr/0001-zone-deformation-lives-in-polar-space.md)).
 4. The **Layout** follows: `placement` for Singolo; `patternOffsets` + `repeatMark` for Pattern; for Caleidoscopio a square tile drawn off screen and mirrored by `renderKaleidoscopeToCanvas` (`generateKaleidoscopeSVG` for SVG).
-5. The **Background** is painted behind.
+5. The **Background** fills the whole Tela, behind the mark. In Caleidoscopio it is painted last, under what is already there (`destination-over`): the preview, the PNG and the SVG have the same colour outside the circle too.
+
+**The wedges of the kaleidoscope overlap a little** (`SEAM_OVERLAP`, a part of the longer side): two that only touch show a line of what is behind them. In the SVG each wedge also has an opacity of 0.9999, which makes a program draw it whole before cutting it.
 
 The visible canvas has one writer at a time: a reactive effect for Singolo and Pattern, a frame loop for the kaleidoscope.
 
 ## Files
 
-All are drawn off screen, at the size of the **Tela**, never copied from the visible canvas.
+All are drawn off screen, at the size of the **Tela**, never copied from the visible canvas. The presenter makes the picture (`pngFile`, `svgFile`), and answers null when it cannot; `exportStill` and `exportVideo` ask for it, save it with `saveFile`, and say in a notice how it went. `exportFileName` gives the name: a mark, the layout, the size, in the language of the app (`marchio-pattern-a3-600dpi.png`).
 
-- **PNG:** `telaPixelSize()`: screen pixels, or the sheet at its resolution.
-- **SVG:** `telaSvgSize()`: px, or mm for Stampa. The drawing is cut at the edges (`clipToView`).
+- **PNG:** `telaPixelSize()`: screen pixels, or the sheet at its resolution. A large sheet keeps the page busy: `exportStatus.preparing` is on screen first.
+- **SVG:** `telaSvgSize()`: px, or mm for Stampa. The drawing is cut at the edges (`clipToView`). Shapes are cited with `xlink:href`, the form that older drawing programs read too.
 - **Video:** `exportVideo()` plays one whole turn (`playTurn`) and records it in real time. `videoSurface` draws each frame at `telaVideoSize()`; `recordCanvas` turns them into MP4 or WebM; `fixTrackDurations` corrects the lengths Chrome writes in an MP4. A hidden page pauses both.
 
 ## Time

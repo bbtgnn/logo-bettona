@@ -12,6 +12,8 @@ import {
 import { exportStatus } from '$lib/state/export-status.svelte';
 import { telaVideoSize } from '$lib/state/tela.svelte';
 import { dismissToast, showToast } from '$lib/state/toasts.svelte';
+import { exportFileName } from './file-name';
+import { saveFile } from './save-file';
 import {
 	recordCanvas,
 	supportedVideoFormats,
@@ -21,21 +23,11 @@ import {
 
 /** A screen's frames come a little early or late: less than this is on time. */
 const JITTER_MS = 4;
-/** Safari reads a download after the click. */
-const KEEP_FILE_MS = 10_000;
 
 /** The format a video comes out in: the one asked for, else one this browser records, if any. */
 export function chosenVideoFormat(): VideoFormat | null {
 	const formats = supportedVideoFormats();
 	return formats.find((f) => f === animationState.videoFormat) ?? formats[0] ?? null;
-}
-
-function save(file: Blob, name: string): void {
-	const link = document.createElement('a');
-	link.href = URL.createObjectURL(file);
-	link.download = name;
-	link.click();
-	setTimeout(() => URL.revokeObjectURL(link.href), KEEP_FILE_MS);
 }
 
 function pageShown(): Promise<void> {
@@ -51,8 +43,8 @@ let cancel = stopAnimation;
 
 /**
  * Records one whole turn of the animation, with its audio, and saves the file. It takes as
- * long as the video; `exportStatus` follows it. A failure is said in a notice, which waits for
- * whoever went away meanwhile.
+ * long as the video; `exportStatus` follows it. A notice says the name of the file; a failure
+ * is said in one that waits for whoever went away meanwhile.
  */
 export async function exportVideo(): Promise<void> {
 	const format = chosenVideoFormat();
@@ -64,6 +56,7 @@ export async function exportVideo(): Promise<void> {
 
 	// All read once: another tab can change the tela meanwhile.
 	const size = telaVideoSize();
+	const name = exportFileName(format);
 	const { fps } = animationState;
 	const durationMs = turnSec() * 1000;
 	const lastFrame = Math.max(1, Math.round((durationMs * fps) / 1000)) - 1;
@@ -119,10 +112,14 @@ export async function exportVideo(): Promise<void> {
 		if (failure) throw failure;
 		if (whole) {
 			// The turn is over, and the playhead back in its place: only the file is left to drop.
+			exportStatus.progress = 1;
 			let wanted = true;
 			cancel = () => (wanted = false);
 			const file = await recorder!.finish();
-			if (wanted) save(file, `animation.${format}`);
+			if (wanted) {
+				saveFile(file, name);
+				showToast({ message: m.export_done({ name }) });
+			}
 		}
 	} catch (e) {
 		console.error(e);
