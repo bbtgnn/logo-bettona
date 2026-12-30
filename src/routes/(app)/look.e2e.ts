@@ -165,9 +165,12 @@ test('no field takes the blue of the browser when it is used', async ({ page }) 
 		const count = await fields.count();
 		expect(count, section).toBeGreaterThan(1);
 		for (let i = 0; i < count; i++) {
-			await fields.nth(i).focus();
-			await page.waitForTimeout(200); // the colours of a field change in 150 ms
-			expect(await hues(page, ':focus'), `${section}, field ${i}`).toEqual([]);
+			// Again if needed: SvelteKit takes the focus away when a change of section ends.
+			await expect(async () => {
+				await fields.nth(i).focus();
+				await page.waitForTimeout(200); // the colours of a field change in 150 ms
+				expect(await hues(page, ':focus'), `${section}, field ${i}`).toEqual([]);
+			}).toPass({ timeout: 3000 });
 		}
 	}
 });
