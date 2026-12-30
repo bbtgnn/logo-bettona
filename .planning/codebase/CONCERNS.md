@@ -8,6 +8,7 @@
 - **Firefox: the video export has never been tried.** `video-recorder.ts` has a branch for it.
 - **Open cards follow the position, not the ring** (`composition-ui`, `expandedRings`): after reordering or deleting rings, another card may be the open one. Fixing it changes the saved format.
 - **A trimmed track gives no value before its start,** so the setting keeps the last one it had: two exports in a row can begin differently. `keyframes.ts`, `sampleTrack`.
+- **After a reload the mark can be at another frame than the playhead.** The playhead goes back to the start; the values its keyframes had applied (blend, kaleidoscope) are saved, and nothing applies the ones of the first instant. Paused at 1.2 s and reloaded, Animazione and Composizione show the frame at 1.2 s, the files too, and Composizione does not say which frame it is (`stillFrameSec`). Stop, or moving the playhead, puts it right. Applying the keyframes at load would write saved data on opening. `animation.svelte.ts`.
 - **In a hidden tab the song goes on** past the end of the timeline or of its region, until the tab comes back: frames stop there, sound does not.
 - **A WebM can still lose its last frames** on a computer that takes more than about 40 ms to encode one: the wait before the stop is 0.4 s (`WIND_DOWN_MS`, `video-recorder.ts`), and up to 9 frames were seen behind.
 - **WebM: a microphone lost in the first instants** of a recording (seen at 0.04 s) can leave a file of 110 bytes, saved as if it were good. MP4 does not do it. `video-recorder.ts`.
