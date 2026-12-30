@@ -340,6 +340,7 @@ What the code does today against the rules above, as of 2026-12-30. Remove a row
 | Texts at 10 and 11 px: navigation, notes, "Avanzate", times                                            | The 12 Pixel Floor                      | 60     | 6   |
 | The Tela has a frame in Anelli too                                                                     | The Square Tela Rule                    |        | 7   |
 | The sliders of Animazione are the browser's, in black: their shape changes from one browser to another | Sliders, in Components                  |        | 7   |
+| The switches of Griglia and Aggancia are pills                                                         | The Four Pixel Rule                     |        | 7   |
 | The active section is a black block with a shadow, in a box                                            | Navigation, in Components; the Ink Rule |        | 7   |
 | Small headings in Tracciati and in the side panels are 600                                             | The Weight Means Something Rule         |        | 7   |
 | ⏱, × and + are characters, and the languages have flags; an Exception is reset with the icon of Undo   | Icons from Phosphor, one meaning each   | 73     | 7   |
