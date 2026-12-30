@@ -51,6 +51,7 @@ test('an empty mark cannot be exported: the section says why', async ({ page }) 
 	const button = (name: string) => page.getByRole('button', { name, exact: true }).last();
 	for (const [section, names] of Object.entries(buttons)) {
 		await page.getByTestId(section).click();
+		await expect(button(names[0])).toBeVisible(); // the section before says the same words
 		await reason.scrollIntoViewIfNeeded();
 		await expect(reason).toBeInViewport();
 		for (const name of names) await expect(button(name)).toBeDisabled();

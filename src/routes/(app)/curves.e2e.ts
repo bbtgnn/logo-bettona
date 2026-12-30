@@ -123,10 +123,14 @@ async function openCard(page: Page, name: string) {
 	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
 }
 
-/** Closes the notice about the converted project, so that the next one is alone. */
+/** Closes the notices of the converted project and of an export, so that the next one is alone. */
 async function dismissNotices(page: Page) {
-	for (const close of await page.getByTestId('toast-dismiss').all()) await close.click();
-	await expect(page.getByTestId('toast')).toHaveCount(0);
+	const close = page.getByTestId('toast-dismiss');
+	await expect(async () => {
+		// One at a time, from the first: the others move up when it goes.
+		if ((await close.count()) > 0) await close.first().click({ timeout: 1000 });
+		await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 100 });
+	}).toPass();
 }
 
 /** Opens the points editor of a curve in Tracciati and returns its canvas. */
