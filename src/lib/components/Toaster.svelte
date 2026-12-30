@@ -5,16 +5,18 @@
 	import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 </script>
 
+<!-- Under the header, over the edge of the mark: elsewhere it would cover controls. Beside the
+     panel, not on it (layout.css), but above the side panels that open over the page (z-50). -->
 <div
 	aria-live="polite"
-	class="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4"
+	class="pointer-events-none fixed top-[calc(4.5rem+var(--strip,0px))] right-0 left-(--panel-room) z-60 flex flex-col items-center gap-2 px-4"
 >
 	{#each toasts.items as toast (toast.id)}
 		<div
 			data-testid="toast"
 			class="pointer-events-auto flex items-center gap-2 border border-border bg-popover py-1 pr-1 pl-3 text-xs text-popover-foreground shadow-md"
 		>
-			<span>{toast.message}</span>
+			<span class="min-w-0">{toast.message}</span>
 			{#if toast.action && (toast.action.available?.() ?? true)}
 				{@const action = toast.action}
 				<Button

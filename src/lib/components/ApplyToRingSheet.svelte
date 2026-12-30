@@ -53,7 +53,11 @@
 </script>
 
 <Sheet.Root bind:open>
-	<Sheet.Content side="right" class="w-[420px] overflow-y-auto sm:w-[480px]">
+	<!-- On a phone, the whole width. -->
+	<Sheet.Content
+		side="right"
+		class="w-[420px] overflow-y-auto sm:w-[480px] phone:data-[side=right]:w-full phone:data-[side=right]:max-w-none"
+	>
 		{#if entry}
 			<Sheet.Header>
 				<Sheet.Title>{m.apply_title({ name: curveName(entry) })}</Sheet.Title>
@@ -82,8 +86,11 @@
 
 					{#each rings as ring, i (ring.id)}
 						{@const now = drawableRing(ring).templatePath}
+						{@const drops = arrivalWouldDrop(i, entry.id)}
+						<!-- On a phone the name has a line of its own, beside the choice: shapes and warning
+						     go below it. -->
 						<label
-							class="flex items-center gap-3 rounded border p-2 text-sm hover:bg-muted"
+							class="flex items-center gap-3 rounded border p-2 text-sm hover:bg-muted phone:flex-wrap phone:gap-y-1.5"
 							data-testid="apply-target-existing-{i}"
 						>
 							<input
@@ -93,10 +100,13 @@
 								checked={selected === i}
 								onchange={() => (selected = i)}
 							/>
-							<span class="min-w-0 flex-1 truncate" title={ringTitle(ring, i)}>
+							<span
+								class="min-w-0 flex-1 truncate phone:basis-[calc(100%-1.75rem)] phone:wrap-break-word phone:whitespace-normal"
+								title={ringTitle(ring, i)}
+							>
 								{ringTitle(ring, i)}
 							</span>
-							<span class="flex shrink-0 items-center gap-1">
+							<span class="flex shrink-0 items-center gap-1 phone:ml-7">
 								<span
 									class="flex size-7 items-center justify-center rounded border bg-muted/40"
 									data-testid="apply-shape-now-{i}"
@@ -111,8 +121,13 @@
 									<PathThumbnail path={entry.path} size={24} />
 								</span>
 							</span>
-							<span class="w-14 shrink-0 text-right text-xs font-medium text-destructive">
-								{#if arrivalWouldDrop(i, entry.id)}
+							<span
+								class={[
+									'w-14 shrink-0 text-right text-xs font-medium text-destructive',
+									!drops && 'phone:hidden'
+								]}
+							>
+								{#if drops}
 									<span title={m.apply_morph_warning_hint()} data-testid="apply-morph-warning-{i}"
 										>{m.apply_morph_warning()}</span
 									>

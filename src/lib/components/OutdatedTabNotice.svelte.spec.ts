@@ -29,6 +29,10 @@ describe('OutdatedTabNotice', () => {
 		await expect.element(notice.getByRole('button')).toHaveTextContent('Ricarica la pagina');
 		expect(notice.getByRole('button').elements()).toHaveLength(1);
 
+		// The page leaves it its room, also when a narrow screen breaks the text in two lines.
+		const strip = () => document.body.style.getPropertyValue('--strip');
+		await expect.poll(strip).toBe(`${(notice.element() as HTMLElement).offsetHeight}px`);
+
 		switchLocale('en');
 		await expect.element(notice).toHaveTextContent('changes here are no longer saved');
 	});

@@ -354,7 +354,7 @@ test('keyframes, trims and playhead stay on their time at any width', async ({ p
 		['zoom in', () => page.getByRole('button', { name: 'Zoom avanti' }).click()],
 		['zoom out', () => page.getByRole('button', { name: 'Zoom indietro' }).click()],
 		['1280 px', () => page.setViewportSize({ width: 1280, height: 1200 })],
-		['no sidebar', () => page.locator('[data-slot="sidebar-trigger"]').click()]
+		['no sidebar', () => page.getByTestId('panel-toggle').click()]
 	];
 	expect(await places()).toEqual([0, 100, 100, 50]);
 	for (const [name, change] of steps) {
@@ -643,6 +643,8 @@ for (const [width, height] of [
 		await openBettona(page);
 		await page.setViewportSize({ width, height });
 		await page.goto('/animate');
+		// On a phone the panel takes the lower half of the window.
+		if (width < 768) await page.getByTestId('panel-toggle').click();
 		await page.getByRole('button', { name: 'Grafico', exact: true }).click();
 		await page.locator('[data-testid^="graph-pt-"]').last().click();
 		await expect(inspector(page)).toBeVisible();

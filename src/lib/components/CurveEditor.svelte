@@ -35,11 +35,15 @@
 		onchange?: (path: Path) => void;
 		gridOptions: GridOptions;
 		ongridoptionschange?: (opts: GridOptions) => void;
-		/** Side of the square canvas, in CSS px. */
+		/** The largest side of the square canvas, in CSS px: it takes the width it has, up to this. */
 		size?: number;
 		/** Draws the curve without points or handles, and without grid controls. */
 		readonly?: boolean;
 	} = $props();
+
+	// The canvas is as wide as its box; 0 while the box is not in sight.
+	let boxWidth = $state(0);
+	const side = $derived(boxWidth > 0 ? Math.min(size, boxWidth) : size);
 
 	let advancedOpen = $state(false);
 	// Whether the last shape could not be drawn: the editor says so and waits for the next one.
@@ -90,15 +94,17 @@
 			ongridoptionschange?.({ ...gridOptions, frame });
 		}
 
-		// While dragging, the edits that come back as `templatePath` must not reset Paper
-		// mid-gesture: the redraw waits for the end of it. Everything it needs is read before
+		// While dragging, the edits that come back as `templatePath`, or a box that changes width,
+		// must not reset Paper mid-gesture: the redraw waits for the end of it. Everything it needs is read before
 		// the check, because an effect forgets what a run did not read: the editor would stop
 		// following its curve, and the next drag would write the old shape over it.
 		$effect(() => {
 			const path = templatePath;
 			const opts = gridOptions; // visible/density/snap — redraw when any change
 			const editable = !readonly;
+			const canvasSize = new paper.Size(side, side);
 			if (isDragging) return;
+			scope.view.viewSize = canvasSize;
 			// An error left to go up would stop the whole page, not this drawing alone.
 			try {
 				// The handlers are looked up at each edit, so they need no redraw and are never stale.
@@ -441,8 +447,10 @@
 
 <div class="flex flex-col gap-2" data-testid="curve-editor">
 	<div
-		class="relative flex aspect-square max-w-full items-center justify-center overflow-hidden rounded border bg-muted/50"
+		bind:offsetWidth={boxWidth}
+		class="relative flex aspect-square items-center justify-center overflow-hidden rounded border bg-muted/50"
 		style:width="{size}px"
+		style:max-width="100%"
 	>
 		{#if failed || !templatePath}
 			<span class="absolute text-xs text-muted-foreground">

@@ -334,3 +334,92 @@ test('editor and mark sit side by side on a 1280 × 720 screen, without scrollin
 	expect(scrollHeight).toBeLessThanOrEqual(innerHeight);
 	await expect(page.getByTestId('tracciati-apply')).toBeInViewport();
 });
+
+const PHONE = { width: 390, height: 844 };
+const panelToggle = (page: Page) => page.getByTestId('panel-toggle');
+
+/** The panel is out of the way, and the curve with this name is there to look at. */
+async function expectInSight(page: Page, name: string) {
+	await expect(panelToggle(page)).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.getByTestId('app-panel')).not.toBeInViewport();
+	await expect(header(page)).toContainText(name);
+	await expect(header(page)).toBeInViewport({ ratio: 1 });
+	await expect(page.getByTestId('tracciati-editor')).toBeInViewport({ ratio: 1 });
+	// Nor is it under the header of the page.
+	const pageHeader = (await page.locator('header').boundingBox())!;
+	const curveHeader = (await header(page).boundingBox())!;
+	expect(curveHeader.y).toBeGreaterThanOrEqual(pageHeader.y + pageHeader.height);
+	await expect(panelToggle(page)).toBeFocused();
+}
+
+test('on a phone the chosen curve comes into sight', async ({ page }) => {
+	await page.setViewportSize(PHONE);
+	await seed(page, [ring('r1', 'builtin-0')]);
+	const list = page.getByTestId('sidebar-content');
+	const fourth = page.getByTestId('base-curve-builtin-3');
+	// Looking at the mark, further down: the curve must come back into sight.
+	await page.getByTestId('tracciati-apply').scrollIntoViewIfNeeded();
+	await list.evaluate((e) => (e.scrollTop = 60));
+	await fourth.click();
+	await expectInSight(page, 'Curva 4');
+
+	// Opened again: as it was, with the choice marked. The same choice closes it too.
+	await panelToggle(page).click();
+	await expect(fourth).toHaveAttribute('aria-current', 'true');
+	expect(await list.evaluate((e) => e.scrollTop)).toBe(60);
+	await fourth.click();
+	await expectInSight(page, 'Curva 4');
+
+	await panelToggle(page).click();
+	await page.getByTestId('tracciati-create').click();
+	await expectInSight(page, 'Nuova curva 1');
+
+	await panelToggle(page).click();
+	await page.getByTestId('base-copy-builtin-3').click();
+	await expectInSight(page, 'Curva 4 (copia)');
+
+	await panelToggle(page).click();
+	const choosing = page.waitForEvent('filechooser');
+	await page.getByTestId('tracciati-import').click();
+	await (
+		await choosing
+	).setFiles({
+		name: 'onda.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L10 10 L20 0"/></svg>'
+		)
+	});
+	await expectInSight(page, 'onda');
+});
+
+for (const [width, height] of [
+	[820, 1180],
+	[844, 390]
+]) {
+	test(`the panel beside the curve stays when one is chosen (${width}×${height})`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height });
+		await seed(page, [ring('r1', 'builtin-0')]);
+		await page.getByTestId('base-curve-builtin-3').click();
+		await expect(header(page)).toContainText('Curva 4');
+		await page.getByTestId('tracciati-create').click();
+		await expect(header(page)).toContainText('curva personalizzata');
+		await expect(panelToggle(page)).toHaveAttribute('aria-expanded', 'true');
+		await expect(page.getByTestId('app-panel')).toBeInViewport({ ratio: 0.99 });
+	});
+}
+
+test('on a phone renaming or deleting a curve leaves the panel open', async ({ page }) => {
+	await page.setViewportSize(PHONE);
+	await seed(page, [], [{ id: 'u1', name: 'Arco', path: ARCH }]);
+	await page.getByTestId('custom-rename-u1').click();
+	await page.getByTestId('custom-rename-input-u1').fill('Onda');
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('custom-name-u1')).toContainText('Onda');
+	await expect(panelToggle(page)).toHaveAttribute('aria-expanded', 'true');
+	await page.getByTestId('custom-delete-u1').click();
+	await expect(page.getByTestId('custom-curve-u1')).toHaveCount(0);
+	await expect(panelToggle(page)).toHaveAttribute('aria-expanded', 'true');
+});

@@ -129,10 +129,10 @@ test('closing the sidebar takes the panel with it', async ({ page }) => {
 	await page.getByTestId('ring-shape-edit-0').click();
 	await expect(panel(page)).toBeInViewport();
 
-	await page.locator('[data-slot="sidebar-trigger"]').click();
+	await page.getByTestId('panel-toggle').click();
 	await expect(panel(page)).not.toBeInViewport();
 	await expect(markCanvas(page)).toBeInViewport({ ratio: 1 });
 
-	await page.locator('[data-slot="sidebar-trigger"]').click();
+	await page.getByTestId('panel-toggle').click();
 	await expect(panel(page)).toBeInViewport();
 });

@@ -17,9 +17,7 @@ const emptyChildren = createRawSnippet(() => ({ render: () => '<span></span>' })
 
 describe('(app) shell layout', () => {
 	beforeEach(async () => {
-		// The shadcn Sidebar renders an off-canvas Sheet (closed by default) below the
-		// `md` breakpoint, which would hide sidebar content from the DOM entirely.
-		// Force a desktop-sized viewport so the sidebar's inline content renders.
+		// On a desktop: on a phone the panel comes from below, and may close by itself.
 		await page.viewport(1280, 800);
 	});
 

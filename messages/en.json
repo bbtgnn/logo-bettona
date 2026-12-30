@@ -3,6 +3,7 @@
 	"header_undo": "Undo",
 	"header_redo": "Redo",
 	"header_about": "About",
+	"header_panel": "Panel",
 	"header_language": "lan",
 	"editor_base_radius": "Base radius",
 	"editor_canvas": "Canvas",

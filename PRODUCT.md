@@ -53,7 +53,7 @@ The files go on to other tools: SVG to Illustrator, PNG to social and print, vid
 - 3A: the background is independent of the palette.
 - 4A: three layouts: Singolo, Pattern, Caleidoscopio.
 
-**Undecided:** how much of the tool a phone must offer (all of it, or viewing and light edits). The current interface was designed for desktop.
+**A phone offers the whole tool** (decided 2026-12-30), not a reduced version: the panel comes from below and the mark stays in sight above it. Precise work with a finger on small targets is not there yet (defects 54 and 59 of `docs/reports/2026-12-29-critica-ui-ux.md`).
 
 ## Brand Commitments
 

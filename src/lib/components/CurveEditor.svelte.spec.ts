@@ -25,7 +25,8 @@ describe('CurveEditor grid controls', () => {
 		await expect.poll(() => hidden('grid-density-slider')).toBe(false);
 	});
 
-	it('draws at the size it is given', async () => {
+	it('draws at the size it is given, where there is room', async () => {
+		await page.viewport(1280, 720);
 		const { container } = render(CurveEditor, {
 			templatePath: PATH,
 			gridOptions: DEFAULT_GRID_OPTIONS,
@@ -229,6 +230,117 @@ describe('CurveEditor after a drag', () => {
 		await expect.element(page.getByText(m.curve_editor_failed())).not.toBeInTheDocument();
 		await drag(container, { x: 160, y: 88 }, { x: 200, y: 120 });
 		expect(onchange).toHaveBeenCalled();
+	});
+});
+
+describe('CurveEditor in a narrow box', () => {
+	// 200 × 100. In a box of 300 it is drawn at 1.34: the first point is at (16, 217), the top at
+	// (150, 83), the last point at (284, 217).
+	const TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 100, 0, 200, 100] };
+	type Point = { x: number; y: number };
+
+	/** An editor of 360 px at most, in a box narrower than that. */
+	function mount(width: number) {
+		const box = document.createElement('div');
+		box.style.width = `${width}px`;
+		document.body.append(box);
+		const onchange = vi.fn((path: Path) => {
+			props.templatePath = path;
+		});
+		const ongridoptionschange = vi.fn((options: GridOptions) => {
+			props.gridOptions = options;
+		});
+		const props = $state({
+			templatePath: TRIANGLE,
+			gridOptions: { ...DEFAULT_GRID_OPTIONS } as GridOptions,
+			onchange,
+			ongridoptionschange,
+			size: 360
+		});
+		render(CurveEditor, { target: box, props });
+		return { box, canvas: box.querySelector('canvas')!, onchange, ongridoptionschange };
+	}
+
+	/** A mouse event at a place of the canvas: at that very place, which a simulated drag rounds. */
+	function send(target: EventTarget, type: string, canvas: HTMLCanvasElement, { x, y }: Point) {
+		const { left, top } = canvas.getBoundingClientRect();
+		const at = { clientX: left + x, clientY: top + y };
+		target.dispatchEvent(new MouseEvent(type, { ...at, bubbles: true, buttons: 1 }));
+	}
+
+	/** The middle of the point drawn near `at`: the only white on the canvas. */
+	function pointNear(canvas: HTMLCanvasElement, at: Point): Point | null {
+		const ratio = canvas.width / canvas.getBoundingClientRect().width;
+		const { data, width } = canvas
+			.getContext('2d')!
+			.getImageData(0, 0, canvas.width, canvas.height);
+		const white: Point[] = [];
+		for (let i = 0; i < data.length; i += 4) {
+			if (Math.min(data[i], data[i + 1], data[i + 2], data[i + 3]) < 255) continue;
+			const x = (((i / 4) % width) + 0.5) / ratio;
+			const y = (Math.floor(i / 4 / width) + 0.5) / ratio;
+			if (Math.hypot(x - at.x, y - at.y) < 12) white.push({ x, y });
+		}
+		if (white.length === 0) return null;
+		const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+		return { x: mean(white.map((p) => p.x)), y: mean(white.map((p) => p.y)) };
+	}
+
+	function expectPointAt(canvas: HTMLCanvasElement, at: Point) {
+		const drawn = pointNear(canvas, at);
+		expect(drawn, `a point near ${at.x}, ${at.y}`).not.toBeNull();
+		expect(Math.hypot(drawn!.x - at.x, drawn!.y - at.y)).toBeLessThan(1);
+	}
+
+	it('the whole curve is drawn in a narrow box', async () => {
+		const { box, canvas } = mount(300);
+		await expect.poll(() => canvas.getBoundingClientRect().width).toBe(300);
+		expect(canvas.getBoundingClientRect().height).toBe(300);
+		expect(canvas.getBoundingClientRect().right).toBeLessThanOrEqual(
+			box.getBoundingClientRect().right
+		);
+		expectPointAt(canvas, { x: 16, y: 217 });
+		expectPointAt(canvas, { x: 150, y: 83 });
+		expectPointAt(canvas, { x: 284, y: 217 });
+	});
+
+	it('a point is dragged to where it is released in a narrow box', async () => {
+		const { canvas, onchange } = mount(300);
+		await expect.poll(() => canvas.getBoundingClientRect().width).toBe(300);
+		send(canvas, 'mousedown', canvas, { x: 284, y: 217 });
+		send(document, 'mousemove', canvas, { x: 230, y: 150 });
+		send(document, 'mouseup', canvas, { x: 230, y: 150 });
+		expect(onchange).toHaveBeenCalled();
+		await expect.poll(() => pointNear(canvas, { x: 230, y: 150 })).not.toBeNull();
+		expectPointAt(canvas, { x: 230, y: 150 });
+	});
+
+	it('it changes size only after a drag', async () => {
+		const { box, canvas, onchange, ongridoptionschange } = mount(300);
+		const width = () => canvas.getBoundingClientRect().width;
+		await expect.poll(width).toBe(300);
+		const frames = async (count: number) => {
+			for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame);
+		};
+
+		send(canvas, 'mousedown', canvas, { x: 150, y: 83 });
+		box.style.width = '260px';
+		await frames(4);
+		expect(width()).toBe(300);
+		send(document, 'mousemove', canvas, { x: 170, y: 110 });
+		send(document, 'mouseup', canvas, { x: 170, y: 110 });
+		await expect.poll(width).toBe(260);
+		await frames(4);
+
+		// (170, 110) in the curve's units: 200 of them take 268 px.
+		expect(onchange).toHaveBeenCalledTimes(1);
+		const { crds } = onchange.mock.lastCall![0];
+		expect(crds[2]).toBeCloseTo((170 - 16) / 1.34, 1);
+		expect(crds[3]).toBeCloseTo((110 - 16) / 1.34 - 50, 1);
+		expect([...crds.slice(0, 2), ...crds.slice(4)]).toEqual([0, 100, 200, 100]);
+		expect(ongridoptionschange).toHaveBeenCalledTimes(1);
+		// The same point, now that 200 units take 228 px.
+		expectPointAt(canvas, { x: 16 + crds[2] * 1.14, y: 16 + (crds[3] + 50) * 1.14 });
 	});
 });
 

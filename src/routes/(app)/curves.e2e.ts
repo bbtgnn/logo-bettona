@@ -123,7 +123,7 @@ async function openCard(page: Page, name: string) {
 	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
 }
 
-/** Closes the notice about the converted project: it covers the bottom of the sidebar. */
+/** Closes the notice about the converted project, so that the next one is alone. */
 async function dismissNotices(page: Page) {
 	for (const close of await page.getByTestId('toast-dismiss').all()) await close.click();
 	await expect(page.getByTestId('toast')).toHaveCount(0);

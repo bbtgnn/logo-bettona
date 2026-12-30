@@ -1,6 +1,6 @@
 # Structure
 
-**Analysis date:** 2026-12-28
+**Analysis date:** 2026-12-30
 
 ```
 messages/                 it.json and en.json: every text of the app
@@ -17,7 +17,7 @@ src/
 │   ├── geometry/         shapes, layouts, formats (no state)
 │   ├── state/            stores, history, animation, curves
 │   │   └── animation-drivers/   audio source, wave, zones, demo, runtime
-│   ├── shadcn/           vendored interface pieces: do not edit by hand
+│   ├── shadcn/           vendored interface pieces: do not edit by hand (`ui/sidebar` is unused: see AppShell)
 │   └── paraglide/        generated from messages/, not in git
 └── routes/
     ├── paths/            Tracciati
@@ -27,7 +27,9 @@ src/
 
 ## Where things are
 
-**A section's sidebar** is its page plus these components:
+**Around every section:** `AppShell` (header, content, and the panel that is beside or below), `AppHeader`, `RecordingStatus` (in the header while a video is recorded), `SidebarNav` (the four tabs), `Toaster`, `OutdatedTabNotice`.
+
+**A section's panel** is its page plus these components:
 
 | Section      | Page                             | Main components                                                                                                                                                           |
 | ------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -45,7 +47,7 @@ src/
 - `curve-links.ts`: which ring uses which curve, and what a change to a curve does. `curve-actions.ts`: the same, with notices.
 - `ring-curves.ts`, `ring-label.ts`, `ring-exceptions.ts`: a ring resolved, named, and compared with the mark.
 
-**Other stores:** `tela.svelte.ts`, `layout.svelte.ts`, `background.svelte.ts`, `kaleidoscope.svelte.ts`, `keyframes.svelte.ts`, `animation.svelte.ts`. Not saved: `selection.svelte.ts`, `toasts.svelte.ts`, `export-status.svelte.ts`.
+**Other stores:** `tela.svelte.ts`, `layout.svelte.ts`, `background.svelte.ts`, `kaleidoscope.svelte.ts`, `keyframes.svelte.ts`, `animation.svelte.ts`. Not saved: `selection.svelte.ts`, `toasts.svelte.ts`, `export-status.svelte.ts`, `screen.svelte.ts` (whether the screen counts as a phone).
 
 ## Where to add things
 

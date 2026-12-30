@@ -1,6 +1,6 @@
 # Architecture
 
-**Analysis date:** 2026-12-28
+**Analysis date:** 2026-12-30
 
 A client-only SvelteKit app. State lives in reactive objects saved in the browser; one presenter turns that state into pictures, on screen and in every file. Words in **bold** are defined in [`CONTEXT.md`](../../CONTEXT.md).
 
@@ -62,4 +62,10 @@ Every slider that can be animated is an `AnimatableParam` with a stable id (`kal
 
 ## Pages
 
-`/` goes to `/paths`. `/paths` builds its own sidebar and header; `/editor`, `/composition` and `/animate` share `(app)/+layout.svelte`: sidebar, canvas, and the timeline on `/animate`. `/about` stands alone. Changing language redraws the page (`{#key currentLocale()}`) and keeps the state.
+`/` goes to `/paths`. `/editor`, `/composition` and `/animate` share `(app)/+layout.svelte`: panel, canvas, and the timeline on `/animate`. `/about` stands alone. Changing language redraws the page (`{#key currentLocale()}`) and keeps the state.
+
+**Every section is an `AppShell`:** header, content, and a panel with the section's controls. The panel is beside the content: 40 % of the window, from 320 to 448 px. On a **phone** it comes from below, over 55 % of the height, and the content scrolls above it. "Phone" means one thing everywhere: narrower than 48rem and upright, **or** narrower than 40rem whatever its height, `phone:` in CSS and `phone.current` in code (`state/screen.svelte.ts`). A phone lying down has the panel beside the mark, when there is room for both; a desktop window at 400 % zoom counts as a phone.
+
+- **The panel is never destroyed.** Closed, it is moved out of the window and made `inert`: Tab skips it, and what is open, chosen or scrolled in it is there when it comes back. Only CSS places it, so turning the phone loses nothing either.
+- **What is fixed to the window** follows two CSS variables: `--strip`, the height of the notice about an outdated tab (set on the body by `OutdatedTabNotice`), and `--panel-room`, the width of the open panel beside the content (`layout.css`). Notices (`Toaster`) go under the header, over the content.
+- **While a video is recorded** the header shows how far it is and the button that stops it (`RecordingStatus`), in place of commands that are locked then.

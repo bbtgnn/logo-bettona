@@ -1,11 +1,11 @@
 <script lang="ts">
-	import * as SidebarUI from '$lib/shadcn/ui/sidebar/index.js';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import paper from 'paper';
+	import { tick } from 'svelte';
 	import { CaretDown, CaretRight, Copy, Plus, UploadSimple } from 'phosphor-svelte';
 	import SidebarNav from '$lib/components/SidebarNav.svelte';
-	import AppHeader from '$lib/components/AppHeader.svelte';
+	import AppShell from '$lib/components/AppShell.svelte';
 	import CustomCurveItem from '$lib/components/CustomCurveItem.svelte';
 	import CurveEditor from '$lib/components/CurveEditor.svelte';
 	import MarkPreview from '$lib/components/MarkPreview.svelte';
@@ -27,6 +27,7 @@
 	import { ringsUsingCurve } from '$lib/state/curve-links';
 	import { ringNames } from '$lib/state/ring-label';
 	import { chooseCurve, chosenCurve } from '$lib/state/selection.svelte';
+	import { phone } from '$lib/state/screen.svelte';
 	import { DEFAULT_GRID_OPTIONS, type PathLibraryEntry } from '$lib/types';
 	import { showToast } from '$lib/state/toasts.svelte';
 	import { ringPathErrorText } from '$lib/components/ring-path-error';
@@ -36,6 +37,7 @@
 	import { importSvg, type SvgImportError } from '$lib/geometry/svg-import';
 	import { currentLocale } from '$lib/state/locale.svelte';
 
+	let panelOpen = $state(true);
 	let baseOpen = $state(true);
 	let customOpen = $state(true);
 
@@ -56,14 +58,28 @@
 		return [curveName(entry), kind, use].join(' · ');
 	}
 
+	let preview = $state<HTMLElement>();
+
+	/**
+	 * Chooses a curve and brings it into sight: on a phone the panel takes the room of the
+	 * editor, so it closes, and AppShell moves the focus to the button that opens it again.
+	 */
+	async function show(id: string) {
+		chooseCurve(id);
+		if (!phone.current) return;
+		panelOpen = false;
+		await tick();
+		preview?.scrollIntoView();
+	}
+
 	/** Base curves cannot change: editing one starts from a copy of it. */
 	function duplicateToEdit(entry: PathLibraryEntry) {
-		chooseCurve(duplicateEntry(entry).id);
+		show(duplicateEntry(entry).id);
 		customOpen = true;
 	}
 
 	function handleCreate() {
-		chooseCurve(createCurveFromArc().id);
+		show(createCurveFromArc().id);
 		customOpen = true;
 	}
 
@@ -90,7 +106,7 @@
 			showToast({ message: importErrorText[result.reason]({ file: file.name }) });
 			return;
 		}
-		chooseCurve(addCurve({ name: curveNameFromFile(file.name), path: result.path }).id);
+		show(addCurve({ name: curveNameFromFile(file.name), path: result.path }).id);
 		customOpen = true;
 		if (result.found > 1) showToast({ message: m.toast_svg_one_of({ count: result.found }) });
 	}
@@ -124,9 +140,9 @@
 <svelte:head><title>{m.paths_page_title()}</title></svelte:head>
 
 {#key currentLocale()}
-	<SidebarUI.SidebarProvider>
-		<SidebarUI.Sidebar>
-			<SidebarUI.SidebarContent class="flex flex-col gap-2 p-2">
+	<AppShell bind:open={panelOpen}>
+		{#snippet panel()}
+			<div class="flex flex-col gap-2 p-2">
 				<SidebarNav />
 
 				<Collapsible.Collapsible bind:open={baseOpen}>
@@ -147,7 +163,7 @@
 									data-testid="base-curve-{entry.id}"
 									aria-current={selected?.id === entry.id ? 'true' : undefined}
 									class="flex min-w-0 flex-1 items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted"
-									onclick={() => chooseCurve(entry.id)}
+									onclick={() => show(entry.id)}
 								>
 									<PathThumbnail path={entry.path} size={28} />
 									<span class="min-w-0 flex-1 truncate">{curveName(entry)}</span>
@@ -212,90 +228,88 @@
 							/>
 						</div>
 						{#each mine as entry (entry.id)}
-							<CustomCurveItem
-								{entry}
-								selected={selected?.id === entry.id}
-								onselect={chooseCurve}
-							/>
+							<CustomCurveItem {entry} selected={selected?.id === entry.id} onselect={show} />
 						{/each}
 					</Collapsible.CollapsibleContent>
 				</Collapsible.Collapsible>
-			</SidebarUI.SidebarContent>
-		</SidebarUI.Sidebar>
+			</div>
+		{/snippet}
 
-		<SidebarUI.SidebarInset>
-			<AppHeader />
-
-			<main class="flex flex-1 flex-col items-center justify-center gap-4 p-6">
-				{#if selected}
-					<div class="flex flex-col items-center gap-4" data-testid="tracciati-preview">
-						<p class="text-sm" data-testid="tracciati-curve-header">
-							{curveHeader(selected, users)}
-						</p>
-						<div class="flex flex-wrap items-start justify-center gap-6">
-							<section class="flex flex-col gap-2" data-testid="tracciati-editor">
-								<h2 class="text-xs font-semibold text-muted-foreground">
-									{m.tracciati_editor_title()}
-								</h2>
-								<CurveEditor
-									templatePath={selected.path}
-									readonly={selected.builtin === true}
-									onchange={(path) => editLibraryCurve(selected.id, path)}
-									gridOptions={selected.gridOptions ?? DEFAULT_GRID_OPTIONS}
-									ongridoptionschange={(o) => updateEntryGridOptions(selected.id, o)}
-									size={360}
-								/>
-								{#if selected.builtin}
-									<p class="text-xs text-muted-foreground">{m.tracciati_base_readonly()}</p>
-									<Button
-										variant="outline"
-										size="sm"
-										data-testid="tracciati-duplicate-to-edit"
-										onclick={() => duplicateToEdit(selected)}
-									>
-										{m.tracciati_duplicate_to_edit()}
-									</Button>
+		<main class="flex flex-1 flex-col items-center justify-center gap-4 p-6">
+			{#if selected}
+				<div
+					bind:this={preview}
+					class="flex max-w-full scroll-mt-6 flex-col items-center gap-4"
+					data-testid="tracciati-preview"
+				>
+					<p class="text-sm" data-testid="tracciati-curve-header">
+						{curveHeader(selected, users)}
+					</p>
+					<div class="flex max-w-full flex-wrap items-start justify-center gap-6">
+						<section class="flex max-w-full flex-col gap-2" data-testid="tracciati-editor">
+							<h2 class="text-xs font-semibold text-muted-foreground">
+								{m.tracciati_editor_title()}
+							</h2>
+							<CurveEditor
+								templatePath={selected.path}
+								readonly={selected.builtin === true}
+								onchange={(path) => editLibraryCurve(selected.id, path)}
+								gridOptions={selected.gridOptions ?? DEFAULT_GRID_OPTIONS}
+								ongridoptionschange={(o) => updateEntryGridOptions(selected.id, o)}
+								size={360}
+							/>
+							{#if selected.builtin}
+								<p class="text-xs text-muted-foreground">{m.tracciati_base_readonly()}</p>
+								<Button
+									variant="outline"
+									size="sm"
+									data-testid="tracciati-duplicate-to-edit"
+									onclick={() => duplicateToEdit(selected)}
+								>
+									{m.tracciati_duplicate_to_edit()}
+								</Button>
+							{/if}
+						</section>
+						<section class="flex max-w-full flex-col gap-2" data-testid="tracciati-in-mark">
+							<h2 class="text-xs font-semibold text-muted-foreground">
+								{m.tracciati_in_mark()}
+							</h2>
+							{#if composition.rings.length === 0}
+								<div
+									class="flex aspect-square w-[360px] max-w-full items-center justify-center rounded border"
+								>
+									<EmptyMark
+										framed={false}
+										firstDoor={{
+											label: m.tracciati_apply(),
+											detail: m.tracciati_becomes_first_ring(),
+											testid: 'tracciati-apply',
+											onclick: handleUse
+										}}
+									/>
+								</div>
+							{:else}
+								<MarkPreview curveId={selected.id} size={360} />
+								{#if users.length === 0}
+									<p class="text-xs text-muted-foreground">{m.tracciati_candidate_hint()}</p>
 								{/if}
-							</section>
-							<section class="flex flex-col gap-2" data-testid="tracciati-in-mark">
-								<h2 class="text-xs font-semibold text-muted-foreground">
-									{m.tracciati_in_mark()}
-								</h2>
-								{#if composition.rings.length === 0}
-									<div class="flex size-[360px] items-center justify-center rounded border">
-										<EmptyMark
-											framed={false}
-											firstDoor={{
-												label: m.tracciati_apply(),
-												detail: m.tracciati_becomes_first_ring(),
-												testid: 'tracciati-apply',
-												onclick: handleUse
-											}}
-										/>
-									</div>
-								{:else}
-									<MarkPreview curveId={selected.id} size={360} />
-									{#if users.length === 0}
-										<p class="text-xs text-muted-foreground">{m.tracciati_candidate_hint()}</p>
-									{/if}
-								{/if}
-							</section>
-						</div>
-						<!-- On an empty mark this action is the first door of "In the mark". -->
-						{#if composition.rings.length > 0}
-							<Button data-testid="tracciati-apply" onclick={handleUse}>
-								{m.tracciati_apply()}
-							</Button>
-						{/if}
+							{/if}
+						</section>
 					</div>
-					<ApplyToRingSheet
-						bind:open={applyOpen}
-						entry={selected}
-						rings={composition.rings}
-						onapply={handleApply}
-					/>
-				{/if}
-			</main>
-		</SidebarUI.SidebarInset>
-	</SidebarUI.SidebarProvider>
+					<!-- On an empty mark this action is the first door of "In the mark". -->
+					{#if composition.rings.length > 0}
+						<Button data-testid="tracciati-apply" onclick={handleUse}>
+							{m.tracciati_apply()}
+						</Button>
+					{/if}
+				</div>
+				<ApplyToRingSheet
+					bind:open={applyOpen}
+					entry={selected}
+					rings={composition.rings}
+					onapply={handleApply}
+				/>
+			{/if}
+		</main>
+	</AppShell>
 {/key}
