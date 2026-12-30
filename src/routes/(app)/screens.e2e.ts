@@ -531,3 +531,80 @@ for (const size of [DESKTOP, PHONE, SMALL_PHONE]) {
 		expect(await Promise.all(parts.map(box))).toEqual(before);
 	});
 }
+
+/** Four points: the Bettona mark's arrival shapes have three, so they would go. */
+const ZIGZAG_SVG =
+	'<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L5 10 L15 10 L20 0"/></svg>';
+
+/**
+ * "Usa questa curva" for a new curve, on the Bettona mark: ring 1 has no arrival shape to lose,
+ * ring 2 has a long name, and rings 2 to 4 would lose their arrival shape.
+ */
+async function openApplySheet(page: Page, size: Size) {
+	await open(page, 'editor', size);
+	await expect.poll(() => page.evaluate(() => localStorage.getItem('composition'))).toContain('"r');
+	await page.evaluate(() => {
+		const saved = JSON.parse(localStorage.getItem('composition')!);
+		saved.data.rings[0].arrivalCurveId = null;
+		saved.data.rings[1].name = 'Petali interni larghi';
+		localStorage.setItem('composition', JSON.stringify(saved));
+	});
+	await page.reload();
+	await expect(page.getByTestId('ring-row-1')).toContainText('Petali interni larghi');
+	await goTo(page, 'paths');
+	await page.getByTestId('tracciati-import-input').setInputFiles({
+		name: 'Zigzag.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from(ZIGZAG_SVG)
+	});
+	await expect(page.getByTestId('tracciati-curve-header')).toContainText('Zigzag');
+	await page.getByTestId('tracciati-apply').scrollIntoViewIfNeeded();
+	await page.getByTestId('tracciati-apply').tap();
+	await expect(page.getByTestId('apply-confirm')).toBeVisible();
+	await settled(page);
+}
+
+const ringTitle = (page: Page, index: number) =>
+	page.getByTestId(`apply-target-existing-${index}`).getByText(/^Anello/);
+
+for (const size of [PHONE, SMALL_PHONE]) {
+	test(`ring names are whole when a curve is used (${size.join('×')})`, async ({ page }) => {
+		await openApplySheet(page, size);
+		await expect(ringTitle(page, 1)).toHaveText('Anello 2 «Petali interni larghi»');
+		for (const index of [0, 1, 2, 3]) {
+			await page.getByTestId(`apply-target-existing-${index}`).scrollIntoViewIfNeeded();
+			const lost = await ringTitle(page, index).evaluate((e) => e.scrollWidth - e.clientWidth);
+			expect(lost, `name ${index + 1}`).toBeLessThanOrEqual(0);
+			for (const part of ['apply-shape-now', 'apply-shape-next']) {
+				await expectInWindow(page, page.getByTestId(`${part}-${index}`), `${part} ${index + 1}`);
+			}
+			const warning = page.getByTestId(`apply-morph-warning-${index}`);
+			await expect(warning).toHaveCount(index === 0 ? 0 : 1);
+			if (index > 0) await expectInWindow(page, warning, `warning ${index + 1}`);
+		}
+		const confirm = page.getByTestId('apply-confirm');
+		await confirm.scrollIntoViewIfNeeded();
+		await expectInWindow(page, confirm, 'Applica');
+		expect(await isOnTop(confirm)).toBe(true);
+	});
+}
+
+test('beside the page each ring is on one line when a curve is used', async ({ page }) => {
+	await openApplySheet(page, DESKTOP);
+	for (const index of [0, 1, 2, 3]) {
+		const middles = [];
+		for (const part of [
+			ringTitle(page, index),
+			page.getByTestId(`apply-shape-now-${index}`),
+			page.getByTestId(`apply-shape-next-${index}`)
+		]) {
+			const { top, bottom } = await box(part);
+			middles.push((top + bottom) / 2);
+		}
+		expect(Math.max(...middles) - Math.min(...middles), `ring ${index + 1}`).toBeLessThan(2);
+	}
+	// In a column, whether the ring has the warning or not.
+	const shapes = [0, 1].map((index) => page.getByTestId(`apply-shape-now-${index}`));
+	const [first, second] = await Promise.all(shapes.map(box));
+	expect(first.left).toBe(second.left);
+});
