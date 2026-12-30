@@ -286,7 +286,17 @@ describe('generateKaleidoscopeSVG', () => {
 	it('emits one wedge clip use per sector and repeat² tile uses each', () => {
 		const out = generateKaleidoscopeSVG(tileSvg, baseParams, { width: 600, height: 600 });
 		expect(out.match(/clip-path="url\(#kaleido-wedge\)"/g) ?? []).toHaveLength(6);
-		expect(out.match(/<use href="#kaleido-tile"/g) ?? []).toHaveLength(6 * 4);
+		expect(out.match(/<use xlink:href="#kaleido-tile"/g) ?? []).toHaveLength(6 * 4);
+	});
+
+	it('refers to the tile as SVG 1.1 does', () => {
+		// Drawing programs older than SVG 2 do not know a plain `href`.
+		const out = generateKaleidoscopeSVG(tileSvg, baseParams, { width: 600, height: 600 });
+		expect(out.match(/^<svg[^>]*>/)![0]).toContain('xmlns:xlink="http://www.w3.org/1999/xlink"');
+		const uses = out.match(/<use[^>]*>/g) ?? [];
+		expect(uses).toHaveLength(6 * 4);
+		expect(uses.every((use) => use.includes(' xlink:href="#kaleido-tile"'))).toBe(true);
+		expect(out).not.toMatch(/\shref=/);
 	});
 
 	it('mirrors even sectors and includes background + mask when enabled', () => {

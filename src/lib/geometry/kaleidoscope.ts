@@ -263,7 +263,7 @@ export function generateKaleidoscopeSVG(
 			const rot = layout.carpetRotationDeg ? ` rotate(${f(layout.carpetRotationDeg)})` : '';
 			return (
 				`<g transform="translate(${f(off.x)},${f(off.y)})${rot}">` +
-				`<use href="#kaleido-tile" x="${f(-drawW / 2)}" y="${f(-drawH / 2)}" width="${f(drawW)}" height="${f(drawH)}"/>` +
+				`<use xlink:href="#kaleido-tile" x="${f(-drawW / 2)}" y="${f(-drawH / 2)}" width="${f(drawW)}" height="${f(drawH)}"/>` +
 				`</g>`
 			);
 		})
@@ -300,7 +300,7 @@ export function generateKaleidoscopeSVG(
 	const maskOpen = layout.circularMask ? '<g clip-path="url(#kaleido-outer)">' : '<g>';
 
 	return (
-		`<svg width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}" xmlns="http://www.w3.org/2000/svg">` +
+		`<svg width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">` +
 		defs +
 		bg +
 		globalOpen +
