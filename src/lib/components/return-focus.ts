@@ -56,7 +56,7 @@ export async function keepFocus(...places: Place[]): Promise<void> {
  * its row in the Morph card, or its title in Anelli. When the ring is gone too, to the first
  * one, or to the button that adds one.
  */
-export function returnFocus(opener: Element | null, ringId: string | null): void {
+export function returnFocus(opener: Element | null, ringId: string | null): Promise<void> {
 	const ofRing = ringId === null ? [] : [() => find('data-ring-row', ringId), ringTitle(ringId)];
-	focusFirst([() => opener, ...ofRing, firstRingTitle, addRingButton]);
+	return focusSoon(() => opener, ...ofRing, firstRingTitle, addRingButton);
 }

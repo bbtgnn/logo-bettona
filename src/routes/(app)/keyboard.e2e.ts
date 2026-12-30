@@ -457,3 +457,60 @@ test.describe('the focus goes', () => {
 		await expect(page.getByTestId('language-switcher')).toBeFocused();
 	});
 });
+
+test.describe('the points editor', () => {
+	const editor = (page: Page) => page.getByTestId('curve-editor-panel');
+	/** Opens the editor of a ring from the keyboard, and gives the button that did it. */
+	const WAYS = {
+		editor: async (page: Page) => {
+			await page.getByRole('button', { name: /^Anello 1/ }).click();
+			return page.getByTestId('ring-shape-edit-0');
+		},
+		animate: async (page: Page) => {
+			await openSection(page, 'animate');
+			await page.getByTestId('effect-advanced-morph').click();
+			return page.getByTestId('morph-edit-0');
+		}
+	};
+
+	for (const [section, way] of Object.entries(WAYS)) {
+		test(`leaves out what it covers, in ${section}`, async ({ page }) => {
+			await openBettona(page);
+			const opener = await way(page);
+			await put(opener);
+			await page.keyboard.press('Enter');
+			await expect(editor(page).getByRole('heading')).toBeFocused();
+
+			/** Where the focus is: in the editor, in the panel under it, or out of both. */
+			const where = () =>
+				page.evaluate(() => {
+					const element = document.activeElement!;
+					if (element.closest('[data-testid=curve-editor-panel]')) return 'editor';
+					return element.closest('#app-panel') ? 'covered' : 'out';
+				});
+			for (const key of ['Tab', 'Shift+Tab']) {
+				await put(editor(page).getByRole('heading'));
+				const places: string[] = ['editor'];
+				while (places.at(-1) === 'editor' && places.length < 40) {
+					await page.keyboard.press(key);
+					places.push(await where());
+				}
+				expect(places.at(-1), key).toBe('out');
+				if (key === 'Tab') expect(places.length).toBeGreaterThan(3);
+			}
+
+			// Hidden with the panel, it does not hear Escape.
+			await page.keyboard.press('ControlOrMeta+b');
+			await expect(page.locator('#app-panel')).toHaveAttribute('inert');
+			await page.keyboard.press('Escape');
+			await page.keyboard.press('ControlOrMeta+b');
+			await expect(page.locator('#app-panel')).not.toHaveAttribute('inert');
+			await expect(editor(page)).toBeVisible();
+
+			await page.keyboard.press('Escape');
+			await expect(editor(page)).toHaveCount(0);
+			await expect(opener).toBeFocused();
+			await expect(page.locator('#app-panel [inert]')).toHaveCount(0);
+		});
+	}
+});

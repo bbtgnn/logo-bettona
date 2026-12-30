@@ -63,16 +63,16 @@ describe('keepFocus', () => {
 });
 
 describe('returnFocus', () => {
-	it('goes to the opener, then to the ring, then to the first ring', () => {
+	it('goes to the opener, then to the ring, then to the first ring', async () => {
 		get('near').insertAdjacentHTML(
 			'afterend',
 			'<button id="one" data-ring-title="one">1</button><button id="two" data-ring-title="two">2</button>'
 		);
-		returnFocus(get('near'), 'two');
+		await returnFocus(get('near'), 'two');
 		expect(document.activeElement).toBe(get('near'));
-		returnFocus(document.body, 'two');
+		await returnFocus(document.body, 'two');
 		expect(document.activeElement).toBe(get('two'));
-		returnFocus(null, 'gone');
+		await returnFocus(null, 'gone');
 		expect(document.activeElement).toBe(get('one'));
 	});
 });
