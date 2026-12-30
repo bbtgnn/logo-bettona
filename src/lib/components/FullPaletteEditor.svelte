@@ -11,27 +11,43 @@
 		removeFullPalette
 	} from '$lib/state/composition';
 	import { parseHexColors } from '$lib/color/apply';
+	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { m } from '$lib/paraglide/messages';
 
 	const active = $derived(activePaletteIndex());
 	const activePalette = $derived(composition.fullPalettes[active]);
+	const saved = $derived(activePalette?.colors.join(', ') ?? '');
 
-	// What is being typed; the palette changes only on Enter or when the field is left,
-	// so a colour written halfway never recolours the rings.
-	let draft = $state<string | null>(null);
-	const shown = $derived(draft ?? activePalette?.colors.join(', ') ?? '');
+	const errorId = $props.id();
+
+	// What is being typed; the palette changes only on Enter or when the field is left, so a
+	// colour written halfway never recolours the rings. A text with a word that is not a colour
+	// stays here, with that word, until it is corrected. It is lost when the palette in the
+	// field is another one, or has other colours: by choice, by deletion, by Undo.
+	let draft = $derived.by<{ text: string; wrong: string | null } | null>(() => {
+		void [active, saved];
+		return null;
+	});
+	const shown = $derived(draft?.text ?? saved);
 
 	function commit() {
-		if (draft === null) return;
-		const colors = parseHexColors(draft);
-		draft = null;
-		updateFullPalette(active, { colors });
+		if (!draft) return;
+		const { colors, wrong } = parseHexColors(draft.text);
+		draft = wrong === null ? null : { ...draft, wrong };
+		if (colors.length > 0) updateFullPalette(active, { colors });
 	}
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Enter') commit();
 		else if (e.key === 'Escape') draft = null;
 	}
+
+	function deletePalette(index: number) {
+		deleteWithUndo(m.toast_palette_deleted(), () => removeFullPalette(index));
+	}
+
+	/** The message keeps to two lines, whatever was pasted. */
+	const shortened = (word: string) => (word.length > 20 ? `${word.slice(0, 20)}…` : word);
 </script>
 
 <div class="flex flex-col gap-2">
@@ -42,15 +58,19 @@
 				? 'border-foreground bg-muted'
 				: 'border-border hover:border-muted-foreground'}"
 			role="button"
+			data-testid="palette-row-{i}"
 			tabindex="0"
 			aria-pressed={active === i}
 			onclick={() => setActivePalette(i)}
-			onkeydown={(e) => e.key === 'Enter' && setActivePalette(i)}
+			onkeydown={(e) => {
+				// Not when the key is for the bin inside the row.
+				if (e.key === 'Enter' && e.target === e.currentTarget) setActivePalette(i);
+			}}
 		>
 			<div class="flex flex-1 flex-wrap gap-1">
 				{#each palette.colors as color, k (k)}
 					<div
-						class="h-5 w-5 flex-shrink-0 rounded-sm border border-border"
+						class="h-5 w-5 flex-shrink-0 rounded border border-input"
 						style="background-color: {color}"
 					></div>
 				{/each}
@@ -62,9 +82,10 @@
 				disabled={composition.fullPalettes.length <= 1}
 				onclick={(e) => {
 					e.stopPropagation();
-					removeFullPalette(i);
+					deletePalette(i);
 				}}
 				aria-label={m.colors_delete_palette()}
+				data-testid="palette-delete-{i}"
 			>
 				<Trash size={12} />
 			</Button>
@@ -75,22 +96,38 @@
 		<div class="flex flex-col gap-1.5 pt-1">
 			<Input
 				value={shown}
-				oninput={(e) => (draft = e.currentTarget.value)}
+				oninput={(e) => (draft = { text: e.currentTarget.value, wrong: null })}
 				onblur={commit}
 				{onkeydown}
 				placeholder="#000000, #ffffff"
 				class="font-mono text-xs"
 				data-testid="palette-colors-input"
+				aria-invalid={draft?.wrong ? 'true' : undefined}
+				aria-describedby={draft?.wrong ? errorId : undefined}
 			/>
-			<div class="flex flex-wrap gap-1">
-				{#each activePalette.colors as color, k (k)}
-					<div
-						class="h-5 w-5 rounded-sm border border-border"
-						style="background-color: {color}"
-						title={color}
-						data-testid="palette-swatch"
-					></div>
-				{/each}
+			<!-- The message takes the place of the swatches, in the same room: leaving the field
+			     shows it, and the button being pressed below must not move away. -->
+			<div class="grid min-h-8 *:[grid-area:1/1]">
+				<div class={['flex flex-wrap content-start gap-1', draft?.wrong && 'invisible']}>
+					{#each activePalette.colors as color, k (k)}
+						<div
+							class="h-5 w-5 rounded border border-input"
+							style="background-color: {color}"
+							title={color}
+							data-testid="palette-swatch"
+						></div>
+					{/each}
+				</div>
+				{#if draft?.wrong}
+					<p
+						id={errorId}
+						class="text-xs wrap-anywhere text-destructive"
+						role="alert"
+						data-testid="palette-colors-error"
+					>
+						{m.colors_invalid({ word: shortened(draft.wrong) })}
+					</p>
+				{/if}
 			</div>
 		</div>
 	{/if}

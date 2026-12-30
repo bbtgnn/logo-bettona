@@ -15,7 +15,7 @@ import { resolve } from '$app/paths';
 import { drawableRing } from '$lib/state/curve-links';
 import { LINE, PETAL, curve, ring } from '$lib/state/fixtures/curve-project';
 import { deleteCurveWithUndo } from '$lib/state/curve-actions';
-import { toasts } from '$lib/state/toasts.svelte';
+import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 import { newRingId } from '$lib/state/ring-id';
 import { selection } from '$lib/state/selection.svelte';
 import { history } from '$lib/state/history.svelte';
@@ -66,6 +66,30 @@ describe('Tracciati v2 page', () => {
 		await expect.element(page.getByTestId('apply-confirm')).toBeInTheDocument();
 	});
 
+	it('says who starts from the curve and who arrives at it, and draws the arrival', async () => {
+		project([ring('a', 'builtin-3', 'builtin-0'), ring('b', 'builtin-5')]);
+		render(PathsPage);
+		const header = page.getByTestId('tracciati-curve-header');
+		const arrival = page.getByTestId('tracciati-arrival-shown');
+		await page.getByTestId('base-curve-builtin-0').click();
+		await expect
+			.element(header)
+			.toHaveTextContent('Curve 1 · base curve · arrival shape of: Ring 1');
+		await expect.element(arrival).toHaveTextContent('With the arrival shape: Ring 1');
+
+		composition.rings = [composition.rings[0], ring('b', 'builtin-0', 'builtin-0')];
+		await expect
+			.element(header)
+			.toHaveTextContent(
+				'Curve 1 · base curve · used by: Ring 2 · arrival shape of: Ring 1, Ring 2'
+			);
+		await expect.element(arrival).toHaveTextContent('With the arrival shape: Ring 1');
+
+		await page.getByTestId('base-curve-builtin-3').click();
+		await expect.element(header).toHaveTextContent('Curve 4 · base curve · used by: Ring 1');
+		await expect.element(arrival).not.toBeInTheDocument();
+	});
+
 	it('on an empty mark, the first curve makes Ring 1 at once', async () => {
 		project([]);
 		render(PathsPage);
@@ -108,7 +132,7 @@ describe('Tracciati v2 page', () => {
 		await page.getByTestId('tracciati-apply').click();
 		await page.getByTestId('apply-confirm').click();
 		toasts.items.at(-1)!.secondaryAction!.run();
-		expect(isRingExpanded(1)).toBe(true);
+		expect(isRingExpanded(composition.rings[1].id)).toBe(true);
 		expect(goto).toHaveBeenCalledWith(resolve('/editor'));
 	});
 
@@ -179,7 +203,7 @@ describe('Tracciati v2 page', () => {
 			await page.getByTestId('custom-name-u1').click();
 			await expect
 				.element(header())
-				.toHaveTextContent('Petali · custom curve · used by: Ring 2, Onde');
+				.toHaveTextContent('Petali · custom curve · used by: Ring 2 · arrival shape of: Onde');
 		});
 
 		it('says when no ring uses the curve', async () => {
@@ -353,10 +377,11 @@ describe('Tracciati v2 page', () => {
 		it('says how many paths the file had, when it takes one of several', async () => {
 			render(PathsPage);
 			const input = page.getByTestId('tracciati-import-input');
-			const notices = toasts.items.length;
+			// Notices of earlier tests would go away by themselves in the middle of this one.
+			for (const { id } of toasts.items) dismissToast(id);
 			await userEvent.upload(input, new File([SVG], 'uno.svg', { type: 'image/svg+xml' }));
 			await expect.poll(() => custom()).toHaveLength(1);
-			expect(toasts.items).toHaveLength(notices);
+			expect(toasts.items).toHaveLength(0);
 
 			const two = SVG.replace('<path', '<circle r="9"/><path');
 			await userEvent.upload(input, new File([two], 'due.svg', { type: 'image/svg+xml' }));

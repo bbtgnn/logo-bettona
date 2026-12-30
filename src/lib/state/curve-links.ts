@@ -57,6 +57,13 @@ export function curveUses(id: string): CurveUse[] {
 	});
 }
 
+/** The rings that start from a curve and those that arrive at it, in ring order: a ring can be in both. */
+export function ringsByUse(id: string): { shape: number[]; arrival: number[] } {
+	const inSlot = (slot: CurveSlot) =>
+		curveUses(id).flatMap((use) => (use.slot === slot ? [use.index] : []));
+	return { shape: inSlot('shape'), arrival: inSlot('arrival') };
+}
+
 /** The rings that use a curve, as starting or arrival shape: in ring order, each once. */
 export function ringsUsingCurve(id: string): number[] {
 	return [...new Set(curveUses(id).map((use) => use.index))];

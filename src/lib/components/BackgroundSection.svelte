@@ -38,7 +38,7 @@
 					<input
 						type="color"
 						aria-label={m.composition_background_color()}
-						class="h-7 w-10 rounded border bg-background"
+						class="h-7 w-10 rounded border border-input bg-background"
 						value={background.color}
 						oninput={(e) => setBackgroundColor((e.target as HTMLInputElement).value)}
 					/>

@@ -14,7 +14,7 @@
 	{#each toasts.items as toast (toast.id)}
 		<div
 			data-testid="toast"
-			class="pointer-events-auto flex items-center gap-2 border border-border bg-popover py-1 pr-1 pl-3 text-xs text-popover-foreground shadow-md"
+			class="pointer-events-auto flex items-center gap-2 rounded border border-border bg-popover py-1 pr-1 pl-3 text-xs text-popover-foreground shadow-md"
 		>
 			<span class="min-w-0">{toast.message}</span>
 			{#if toast.action && (toast.action.available?.() ?? true)}

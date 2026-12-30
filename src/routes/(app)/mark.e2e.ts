@@ -94,7 +94,7 @@ test('the mark height changes every ring but the exceptions', async ({ page }) =
 
 test('an exception goes back to the mark', async ({ page }) => {
 	await open(page, juneV3);
-	await page.getByRole('button', { name: 'Anello 1', exact: true }).click();
+	await page.getByRole('button', { name: /^Anello 1\b/ }).click();
 	await expect(page.getByTestId('ring-height-0-state')).toHaveText('*');
 	await page.getByTestId('ring-height-0-reset').click();
 	await expect(page.getByTestId('ring-height-0-state')).toHaveText('eredita');
@@ -116,7 +116,7 @@ test('a save with values off the slider steps opens unchanged', async ({ page })
 		}
 	};
 	await open(page, offStep);
-	await page.getByRole('button', { name: 'Anello 2', exact: true }).click();
+	await page.getByRole('button', { name: /^Anello 2\b/ }).click();
 	await expect(page.getByTestId('ring-spacing-1-input')).toHaveValue('2.3');
 	await expect(page.getByTestId('mark-height-input')).toHaveValue('0.125');
 	await page.waitForTimeout(500);
@@ -132,4 +132,41 @@ test('a height typed key by key is the height', async ({ page }) => {
 	await field.pressSequentially('0.3');
 	await field.press('Enter');
 	await expect.poll(async () => (await stored(page)).data.ringHeight).toBe(0.3);
+});
+
+const ringsSection = (page: Page) => page.getByRole('button', { name: /^Anelli \(/ });
+/** The name field of Anello 1: seen only when its card, and the section, are open. */
+const firstCard = (page: Page) => page.getByTestId('ring-name-0');
+
+test('from an exception of the mark to the ring that makes it', async ({ page }) => {
+	await open(page, juneV3);
+	await ringsSection(page).click();
+	await expect(page.getByTestId('ring-row-0')).toBeHidden();
+
+	const exceptions = page.getByTestId('mark-exceptions-height');
+	await expect(exceptions).toHaveText('Eccezioni: 1');
+	await exceptions.click();
+	await expect(firstCard(page)).toBeInViewport();
+	await expect(page.getByTestId('ring-row-0')).toHaveAttribute('aria-current', 'true');
+
+	// Again, with everything open already but the card out of view.
+	await exceptions.scrollIntoViewIfNeeded();
+	await page.getByTestId('colors-reapply').scrollIntoViewIfNeeded();
+	await expect(firstCard(page)).not.toBeInViewport();
+	await exceptions.evaluate((button: HTMLElement) => button.click());
+	await expect(firstCard(page)).toBeInViewport();
+});
+
+test('a click on a ring of the mark opens its card, even with the Rings section closed', async ({
+	page
+}) => {
+	await open(page, juneV3);
+	const clickFirstRing = () => canvas(page).click(); // the centre of the mark
+	await clickFirstRing();
+	await expect(firstCard(page)).toBeInViewport();
+	// Closed while the ring is still selected: the same click opens it again.
+	await ringsSection(page).click();
+	await expect(firstCard(page)).toBeHidden();
+	await clickFirstRing();
+	await expect(firstCard(page)).toBeInViewport();
 });

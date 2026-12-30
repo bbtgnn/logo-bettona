@@ -20,12 +20,13 @@
 	import { applyCurveToRing } from '$lib/state/curve-actions';
 	import { findCurve, type RingCurveError } from '$lib/state/curve-links';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
-	import { ringLabel } from '$lib/state/ring-label';
+	import { curveName } from '$lib/state/curve-name';
+	import { curveBeside, ringLabel, ringLabelWithCurve } from '$lib/state/ring-label';
 	import { resolveRingCopies } from '$lib/geometry/ring-copies';
 	import { m } from '$lib/paraglide/messages';
 	import { resolveRingColor } from '$lib/color/ring-color';
 	import { ringExceptionCount } from '$lib/state/ring-exceptions';
-	import { hoverRing, selectRing, selection } from '$lib/state/selection.svelte';
+	import { hoverRing, openRings, selectRing, selection } from '$lib/state/selection.svelte';
 	import { ringPathErrorText } from './ring-path-error';
 	import PathThumbnail from './PathThumbnail.svelte';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
@@ -53,30 +54,34 @@
 
 	const curve = $derived(findCurve(ring.curveId));
 	const hasShape = $derived(curve !== null);
+	const shapeName = $derived(curve && curveName(curve));
+	const beside = $derived(curveBeside(ring, index, shapeName));
 	const exceptions = $derived(ringExceptionCount(ring, index));
 	const selected = $derived(selection.selectedId === ring.id);
 	const hovered = $derived(selection.hoveredId === ring.id);
 
-	let open = $state(false);
+	let open = $derived(isRingExpanded(ring.id));
 	let libraryOpen = $state(false);
 	let libraryApplyError = $state<RingCurveError | null>(null);
 
 	function deleteRing() {
-		const name = ringLabel(ring, index);
+		const name = ringLabelWithCurve(ring, index, shapeName);
 		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
+	}
+
+	/** The copy goes right after this ring, or over it in the mark: it opens, to be told apart. */
+	function duplicate() {
+		const copy = duplicateRing(index);
+		if (copy !== null) openRings([copy]);
 	}
 
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
 		libraryApplyError = applyCurveToRing(index, entry.id);
 	}
 
-	$effect(() => {
-		open = isRingExpanded(index);
-	});
-
 	// Closing the selected ring's card is done with it: the whole mark shows again.
 	function handleOpenChange(value: boolean) {
-		setRingExpanded(index, value);
+		setRingExpanded(ring.id, value);
 		if (!value && selected) selectRing(null);
 	}
 
@@ -87,9 +92,11 @@
 		};
 	}
 
-	// A ring picked on the canvas opens here: bring its card into view. The card's content
-	// takes its height some time after it opens, so wait for it, or only the header shows.
+	// A ring opened from elsewhere (the mark, an exception of Marchio) opens here: bring its
+	// card into view, also when it was open already. The card's content takes its height some
+	// time after it opens, so wait for it, or only the header shows.
 	function revealWhenSelected(el: HTMLElement) {
+		void selection.openings; // read, so that each opening from elsewhere runs this again
 		if (!selected || !open) return;
 		const observer = new ResizeObserver(() => {
 			const content = el.querySelector('[data-slot="collapsible-content"]');
@@ -172,8 +179,22 @@
 						data-testid="ring-thumb-empty-{index}"
 					></span>
 				{/if}
-				<span class="min-w-0 truncate" title={ringLabel(ring, index)}>{ringLabel(ring, index)}</span
+				<!-- Where there is no room for both, the curve is the one that is cut. -->
+				<span
+					class={beside === null ? 'min-w-0 truncate' : 'shrink-0'}
+					title={ringLabel(ring, index)}
 				>
+					{ringLabel(ring, index)}
+				</span>
+				{#if beside !== null}
+					<span
+						class={['min-w-0 truncate font-normal', !hovered && 'text-muted-foreground']}
+						title={beside}
+						data-testid="ring-curve-name-{index}"
+					>
+						{beside}
+					</span>
+				{/if}
 			</Collapsible.CollapsibleTrigger>
 			{#if exceptions > 0}
 				<span
@@ -185,7 +206,7 @@
 				>
 			{/if}
 			<span
-				class="size-3 shrink-0 rounded-sm border"
+				class="size-3 shrink-0 rounded border border-input"
 				style:background-color={resolveRingColor(ring)}
 				aria-hidden="true"
 				data-color={resolveRingColor(ring)}
@@ -200,10 +221,7 @@
 					<DotsThree size={16} weight="bold" />
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" class="w-auto">
-					<DropdownMenu.Item
-						onSelect={() => duplicateRing(index)}
-						data-testid="ring-duplicate-{index}"
-					>
+					<DropdownMenu.Item onSelect={duplicate} data-testid="ring-duplicate-{index}">
 						<Copy size={14} />
 						{m.editor_ring_duplicate()}
 					</DropdownMenu.Item>

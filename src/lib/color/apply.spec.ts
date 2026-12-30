@@ -10,24 +10,29 @@ import {
 } from './apply';
 
 describe('parseHexColors', () => {
-	it('parses valid 6-digit hex values', () => {
-		expect(parseHexColors('#ff0000, #00ff00')).toEqual(['#ff0000', '#00ff00']);
+	it.each([
+		['commas', '#264653, #2a9d8f'],
+		['spaces', '#264653 #2a9d8f'],
+		['new lines', '#264653\n#2a9d8f\n'],
+		['semicolons', '#264653;#2a9d8f'],
+		['nothing, as when lines are pasted into one', '#264653#2a9d8f'],
+		['commas, without the #', '264653, 2a9d8f']
+	])('reads colours separated by %s', (_, input) => {
+		expect(parseHexColors(input)).toEqual({ colors: ['#264653', '#2a9d8f'], wrong: null });
 	});
 
-	it('parses valid 3-digit hex values', () => {
-		expect(parseHexColors('#f00, #0f0')).toEqual(['#f00', '#0f0']);
+	it('reads a short colour, but only with its #', () => {
+		expect(parseHexColors('#f00, #0f0')).toEqual({ colors: ['#f00', '#0f0'], wrong: null });
+		expect(parseHexColors('#f00, bad')).toEqual({ colors: [], wrong: 'bad' });
 	});
 
-	it('skips invalid entries, keeps valid ones', () => {
-		expect(parseHexColors('#ff0000, notacolor, #0000ff')).toEqual(['#ff0000', '#0000ff']);
+	it('names the first word that is not a colour, and gives no colours', () => {
+		expect(parseHexColors('#ff0000, blu, #00ff00, verde')).toEqual({ colors: [], wrong: 'blu' });
+		expect(parseHexColors('#12345')).toEqual({ colors: [], wrong: '#12345' });
 	});
 
-	it('falls back to black/white when all entries are invalid', () => {
-		expect(parseHexColors('red, green, blue')).toEqual(['#000000', '#ffffff']);
-	});
-
-	it('falls back to black/white for empty input', () => {
-		expect(parseHexColors('')).toEqual(['#000000', '#ffffff']);
+	it('finds nothing, right or wrong, in an empty text', () => {
+		expect(parseHexColors(' , \n')).toEqual({ colors: [], wrong: null });
 	});
 });
 

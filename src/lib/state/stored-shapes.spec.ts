@@ -23,8 +23,8 @@ describe('stored shapes', () => {
 		});
 	});
 	it('keeps only boolean expanded flags', () => {
-		expect(normalizeUiState({ expandedRings: { 0: true, 1: 'yes', 2: false } })).toEqual({
-			expandedRings: { 0: true, 2: false }
+		expect(normalizeUiState({ expandedRings: { a: true, b: 'yes', c: false } })).toEqual({
+			expandedRings: { a: true, c: false }
 		});
 		expect(normalizeUiState(5)).toEqual({ expandedRings: {} });
 	});

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import paper from 'paper';
 	import type { Frame, GridOptions, Path } from '$lib/types';
+	import { CANVAS_COLORS } from '$lib/color/canvas-colors';
 	import { Slider } from '$lib/shadcn/ui/slider/index.js';
 	import { Switch } from '$lib/shadcn/ui/switch/index.js';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
@@ -13,11 +14,11 @@
 
 	const EDITOR_STYLE = {
 		anchor: { radius: 6, fillColor: 'white', strokeColor: 'black', strokeWidth: 1.5 },
-		handle: { radius: 4, fillColor: '#3b82f6' },
-		handleLine: { strokeColor: '#94a3b8', strokeWidth: 1 },
-		grid: { strokeColor: '#cbd5e1', strokeWidth: 1 },
+		handle: { radius: 4, fillColor: CANVAS_COLORS.ink },
+		handleLine: { strokeColor: CANVAS_COLORS.line, strokeWidth: 1 },
+		grid: { strokeColor: CANVAS_COLORS.grid, strokeWidth: 1 },
 		padding: 16,
-		paddingRect: { strokeColor: '#94a3b8', strokeWidth: 1 }
+		paddingRect: { strokeColor: CANVAS_COLORS.line, strokeWidth: 1 }
 	};
 
 	const GRID_MIN = 2;

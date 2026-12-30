@@ -10,11 +10,14 @@
 	import { resolve } from '$app/paths';
 	import { composition, reorderRings } from '$lib/state/composition';
 	import { m } from '$lib/paraglide/messages';
-	import { selectRing } from '$lib/state/selection.svelte';
+	import { selectRing, selection } from '$lib/state/selection.svelte';
 
 	let dragFromIndex: number | null = null;
 	/** The ring whose shape is open in the editor panel: one at a time. */
 	let editingRingId = $state<string | null>(null);
+
+	// Like the other sections, Rings is open at each visit.
+	selection.ringsOpen = true;
 
 	function handleDragStart(index: number) {
 		return (e: DragEvent) => {
@@ -51,7 +54,7 @@
 
 <MarkSection />
 
-<SidebarCollapsible>
+<SidebarCollapsible bind:open={selection.ringsOpen}>
 	{#snippet trigger()}
 		{m.editor_rings()}
 		<span class="font-normal text-muted-foreground">({m.editor_rings_order()})</span>

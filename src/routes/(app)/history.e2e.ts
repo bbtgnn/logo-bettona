@@ -76,7 +76,7 @@ async function seed(page: Page) {
 }
 
 async function openCard(page: Page) {
-	const trigger = page.getByRole('button', { name: 'Ring 1', exact: true });
+	const trigger = page.getByRole('button', { name: /^Ring 1\b/ });
 	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
 	await expect(page.getByTestId('ring-name-0')).toBeVisible();
 }
@@ -92,7 +92,9 @@ test('deleting a ring offers Undo, which brings it back with its animation', asy
 	await page.getByTestId('ring-delete-0').click();
 	await expect(page.getByTestId('ring-row-0')).toBeHidden();
 	await expect.poll(storedTracks).not.toContain('ring.r1.morphT');
-	await expect(page.getByTestId('toast').filter({ hasText: 'Ring 1 deleted' })).toBeVisible();
+	await expect(
+		page.getByTestId('toast').filter({ hasText: /Ring 1 · Curve \d+ deleted/ })
+	).toBeVisible();
 	await page.getByTestId('toast-action').click();
 	await expect(page.getByTestId('ring-row-0')).toBeVisible();
 	await expect.poll(storedTracks).toContain('ring.r1.morphT');
@@ -118,6 +120,23 @@ test('one drag on the height slider is one undo step', async ({ page }) => {
 
 	await page.getByTestId('history-undo').click();
 	await expect(thumb).toHaveAttribute('aria-valuenow', before!);
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+});
+
+test('the arrows of a number field change the mark at once, in one undo step', async ({ page }) => {
+	await seed(page);
+	const copies = page.getByTestId('mark-copies-input');
+	const stored = () =>
+		page.evaluate(() => JSON.parse(localStorage.getItem('composition')!).data.copies);
+	await expect(copies).toHaveValue('8');
+	await copies.focus();
+	for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
+	await expect(copies).toBeFocused();
+	await expect.poll(stored).toBe(13);
+
+	await page.getByTestId('history-undo').click();
+	await expect(copies).toHaveValue('8');
+	await expect.poll(stored).toBe(8);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
 });
 
@@ -148,6 +167,36 @@ test('Cmd/Ctrl+Z in a text field is left to the field', async ({ page }) => {
 	await page.locator('body').click();
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(page.getByTestId('ring-row-1')).toHaveCount(0);
+});
+
+test('the copy of a ring shows itself, and its card follows it to another place', async ({
+	page
+}) => {
+	await page.goto('/editor');
+	await page.getByTestId('empty-mark-bettona').click();
+	const rows = page.getByRole('listitem');
+	const nameField = (index: number) => page.getByTestId(`ring-name-${index}`);
+	await expect(rows).toHaveCount(4);
+	await page.getByTestId('ring-menu-3').click();
+	await page.getByTestId('ring-duplicate-3').click();
+	await expect(rows).toHaveCount(5);
+	await expect(rows.nth(4)).toHaveAttribute('aria-current', 'true');
+	// The whole card, down to its last control, once it has finished opening.
+	await expect(nameField(4)).toBeInViewport();
+	await expect(page.getByTestId('ring-color-4-state')).toBeInViewport({ ratio: 1 });
+	await expect(nameField(3)).toBeHidden();
+
+	// While the menu closes, Playwright scrolls the list to look for the handle, then scrolls
+	// it again with the button pressed: that starts no drag.
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await rows.nth(4).getByRole('button', { name: 'Drag to reorder' }).dragTo(rows.nth(1));
+	await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
+	await expect(nameField(1)).toBeVisible();
+	await expect(nameField(4)).toBeHidden();
+
+	await page.reload();
+	await expect(nameField(1)).toBeVisible();
+	await expect(nameField(4)).toBeHidden();
 });
 
 test('undo works after moving to another section', async ({ page }) => {

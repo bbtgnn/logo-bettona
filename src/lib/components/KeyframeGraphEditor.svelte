@@ -207,7 +207,7 @@
 						height="8"
 						class={[
 							'cursor-pointer fill-foreground',
-							kf.id === selectedId && 'stroke-sky-400 stroke-2'
+							kf.id === selectedId && 'stroke-signal-selection stroke-2'
 						]}
 						use:draggable={{
 							onStart: (e) => take(e, kf.id, xOf(kf.time), yOf(kf.value)),

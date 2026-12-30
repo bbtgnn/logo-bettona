@@ -10,6 +10,7 @@
 		updateMonochromePalette,
 		removeMonochromePalette
 	} from '$lib/state/composition';
+	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { m } from '$lib/paraglide/messages';
 
 	const active = $derived(activePaletteIndex());
@@ -26,21 +27,24 @@
 			tabindex="0"
 			aria-pressed={active === i}
 			onclick={() => setActivePalette(i)}
-			onkeydown={(e) => e.key === 'Enter' && setActivePalette(i)}
+			onkeydown={(e) => {
+				// Not when the key is for the bin inside the row.
+				if (e.key === 'Enter' && e.target === e.currentTarget) setActivePalette(i);
+			}}
 		>
 			<div class="flex flex-1 gap-1">
 				<div
-					class="h-5 w-5 flex-shrink-0 rounded-sm border border-border"
+					class="h-5 w-5 flex-shrink-0 rounded border border-input"
 					style="background-color: {palette.primary}"
 					title={m.colors_primary()}
 				></div>
 				<div
-					class="h-5 w-5 flex-shrink-0 rounded-sm border border-border"
+					class="h-5 w-5 flex-shrink-0 rounded border border-input"
 					style="background-color: {palette.secondary}"
 					title={m.colors_secondary()}
 				></div>
 				<div
-					class="h-5 w-5 flex-shrink-0 rounded-sm border border-border"
+					class="h-5 w-5 flex-shrink-0 rounded border border-input"
 					style="background-color: {palette.background}"
 					title={m.colors_background()}
 				></div>
@@ -52,9 +56,10 @@
 				disabled={composition.monochromePalettes.length <= 1}
 				onclick={(e) => {
 					e.stopPropagation();
-					removeMonochromePalette(i);
+					deleteWithUndo(m.toast_palette_deleted(), () => removeMonochromePalette(i));
 				}}
 				aria-label={m.colors_delete_palette()}
+				data-testid="palette-delete-{i}"
 			>
 				<Trash size={12} />
 			</Button>

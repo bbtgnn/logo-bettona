@@ -122,13 +122,28 @@ describe('preview-presenter selection', () => {
 		composition.rings = [ring('a'), ring('b')];
 		selectRing(null);
 		hoverRing(null);
-		setRingExpanded(0, false);
-		setRingExpanded(1, false);
+		setRingExpanded('a', false);
+		setRingExpanded('b', false);
 	});
 
 	afterEach(() => {
 		cleanup?.();
 		cleanup = undefined;
+	});
+
+	it('a white ring in evidence can be told from the white page', () => {
+		composition.rings = [{ ...ring('a'), colorOverride: '#ffffff' }];
+		mount('mark');
+		const tinted = () => {
+			const { data } = canvas!.getContext('2d')!.getImageData(0, 0, canvas!.width, canvas!.height);
+			let count = 0;
+			for (let i = 0; i < data.length; i += 4) if (data[i + 2] - data[i] > 60) count++;
+			return count;
+		};
+		expect(tinted()).toBe(0);
+		selectRing('a');
+		flushSync();
+		expect(tinted()).toBeGreaterThan(500);
 	});
 
 	it('dims the other rings around the selected one in the mark view', () => {
@@ -159,7 +174,7 @@ describe('preview-presenter selection', () => {
 		mount('mark');
 		pointer('click', 'b');
 		expect(selection.selectedId).toBe('b');
-		expect(isRingExpanded(1)).toBe(true);
+		expect(isRingExpanded('b')).toBe(true);
 	});
 
 	it('a moved and resized layout does not move the rings in the mark view', () => {

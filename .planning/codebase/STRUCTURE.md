@@ -47,6 +47,8 @@ src/
 - `curve-links.ts`: which ring uses which curve, and what a change to a curve does. `curve-actions.ts`: the same, with notices.
 - `ring-curves.ts`, `ring-label.ts`, `ring-exceptions.ts`: a ring resolved, named, and compared with the mark.
 
+**Colours of the interface:** the tokens of `src/routes/layout.css`, and for what a canvas draws the same values in `src/lib/color/canvas-colors.ts`. Nowhere else.
+
 **Files** (`src/lib/export/`): `export-still.ts` (PNG and SVG), `export-video.ts`, `file-name.ts` (what every file is called), `save-file.ts` (the only place that starts a download).
 
 **Other stores:** `tela.svelte.ts`, `layout.svelte.ts`, `background.svelte.ts`, `kaleidoscope.svelte.ts`, `keyframes.svelte.ts`, `animation.svelte.ts`. Not saved: `selection.svelte.ts`, `toasts.svelte.ts`, `export-status.svelte.ts`, `screen.svelte.ts` (whether the screen counts as a phone).

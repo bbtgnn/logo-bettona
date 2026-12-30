@@ -106,7 +106,7 @@
 				aria-label={m.timeline_keyframe()}
 				class="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border bg-foreground {kf.id ===
 				selectedId
-					? 'ring-2 ring-sky-400'
+					? 'ring-2 ring-signal-selection'
 					: ''} {hidden ? 'opacity-40' : ''}"
 				style="left: {percentOf(kf.time)}"
 				use:draggable={{
@@ -148,7 +148,7 @@
 			aria-valuemin={0}
 			aria-valuemax={1}
 			aria-valuenow={inPoint}
-			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-amber-400/70"
+			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-signal-trim"
 			style="left: {percentOf(inPoint)}"
 			use:draggable={{
 				onStart: (e) => e.stopPropagation(),
@@ -169,7 +169,7 @@
 			aria-valuemin={0}
 			aria-valuemax={1}
 			aria-valuenow={outPoint}
-			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-amber-400/70"
+			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-signal-trim"
 			style="left: {percentOf(outPoint)}"
 			use:draggable={{
 				onStart: (e) => e.stopPropagation(),
@@ -183,12 +183,12 @@
 		></div>
 		{#if selectedKf}
 			<div
-				class="pointer-events-none absolute top-0 bottom-0 w-px bg-sky-400/60"
+				class="pointer-events-none absolute top-0 bottom-0 w-px bg-signal-selection"
 				style="left: {percentOf(selectedKf.time)}"
 			></div>
 			<span
 				data-testid="kf-time"
-				class="pointer-events-none absolute -top-4 z-30 -translate-x-1/2 rounded bg-sky-400 px-1 text-[10px] leading-tight text-white"
+				class="pointer-events-none absolute -top-4 z-30 -translate-x-1/2 rounded bg-signal-selection px-1 text-[10px] leading-tight text-foreground"
 				style="left: {percentOf(selectedKf.time)}"
 			>
 				{formatSeconds(selectedKf.time * animationState.durationSec)}

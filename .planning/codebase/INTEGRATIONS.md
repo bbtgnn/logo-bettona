@@ -17,7 +17,7 @@ No server, no account, no analytics, no external call: nothing a person makes le
 | `composition-background` | 1       | background colour, and whether files include it    |
 | `bettona-keyframes`      | 1       | the timeline's tracks                              |
 | `bettona-animation`      | 1       | effects, duration, loop, source, video format      |
-| `composition-ui`         | 1       | which ring cards are open                          |
+| `composition-ui`         | 2       | which ring cards are open, by ring id              |
 | `PARAGLIDE_LOCALE`       |         | language, plain text                               |
 | `bettona-backup:…`       |         | the raw value of a key before the app converted it |
 

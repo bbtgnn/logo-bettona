@@ -49,7 +49,7 @@ describe('TimelineTrack', () => {
 		const id = keyframes.addKeyframe(ROT, { time: 0.5, value: 10 });
 		render(TimelineTrack, { param: rotation, selectedId: id });
 		const diamond = page.getByTestId(`kf-${id}`).element() as HTMLElement;
-		expect(diamond.className).toContain('ring-sky-400');
+		expect(diamond.className).toContain('ring-signal-selection');
 	});
 
 	it('shows the selected keyframe time in seconds', async () => {

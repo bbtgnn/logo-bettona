@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-30T13:48:16.937Z",
+	"generatedAt": "2026-12-30T15:14:11.058Z",
 	"title": "Design System: logo-bettona",
 	"extensions": {
 		"colorMeta": {
@@ -53,6 +53,21 @@
 				"role": "neutral",
 				"displayName": "Hairline",
 				"canonical": "oklch(0.922 0 0)",
+				"tonalRamp": [
+					"oklch(0.15 0 0)",
+					"oklch(0.27 0 0)",
+					"oklch(0.38 0 0)",
+					"oklch(0.5 0 0)",
+					"oklch(0.61 0 0)",
+					"oklch(0.73 0 0)",
+					"oklch(0.84 0 0)",
+					"oklch(0.95 0 0)"
+				]
+			},
+			"input": {
+				"role": "neutral",
+				"displayName": "Edge",
+				"canonical": "oklch(0.64 0 0)",
 				"tonalRamp": [
 					"oklch(0.15 0 0)",
 					"oklch(0.27 0 0)",
@@ -142,46 +157,46 @@
 			"signal-selection": {
 				"role": "signal",
 				"displayName": "Selection Blue",
-				"canonical": "oklch(0.746 0.16 232.661)",
+				"canonical": "oklch(0.588 0.158 241.966)",
 				"tonalRamp": [
-					"oklch(0.15 0.056 232.661)",
-					"oklch(0.27 0.096 232.661)",
-					"oklch(0.38 0.136 232.661)",
-					"oklch(0.5 0.160 232.661)",
-					"oklch(0.61 0.160 232.661)",
-					"oklch(0.73 0.144 232.661)",
-					"oklch(0.84 0.088 232.661)",
-					"oklch(0.95 0.029 232.661)"
+					"oklch(0.15 0.055 241.966)",
+					"oklch(0.27 0.095 241.966)",
+					"oklch(0.38 0.134 241.966)",
+					"oklch(0.5 0.158 241.966)",
+					"oklch(0.61 0.158 241.966)",
+					"oklch(0.73 0.142 241.966)",
+					"oklch(0.84 0.087 241.966)",
+					"oklch(0.95 0.028 241.966)"
 				]
 			},
 			"signal-trim": {
 				"role": "signal",
 				"displayName": "Trim Amber",
-				"canonical": "oklch(0.828 0.189 84.429)",
+				"canonical": "oklch(0.655 0.179 58.318)",
 				"tonalRamp": [
-					"oklch(0.15 0.066 84.429)",
-					"oklch(0.27 0.113 84.429)",
-					"oklch(0.38 0.161 84.429)",
-					"oklch(0.5 0.189 84.429)",
-					"oklch(0.61 0.189 84.429)",
-					"oklch(0.73 0.170 84.429)",
-					"oklch(0.84 0.104 84.429)",
-					"oklch(0.95 0.034 84.429)"
+					"oklch(0.15 0.063 58.318)",
+					"oklch(0.27 0.107 58.318)",
+					"oklch(0.38 0.152 58.318)",
+					"oklch(0.5 0.179 58.318)",
+					"oklch(0.61 0.179 58.318)",
+					"oklch(0.73 0.161 58.318)",
+					"oklch(0.84 0.098 58.318)",
+					"oklch(0.95 0.032 58.318)"
 				]
 			},
 			"signal-level": {
 				"role": "signal",
 				"displayName": "Level Green",
-				"canonical": "oklch(0.723 0.219 149.579)",
+				"canonical": "oklch(0.615 0.194 149.214)",
 				"tonalRamp": [
-					"oklch(0.15 0.077 149.579)",
-					"oklch(0.27 0.131 149.579)",
-					"oklch(0.38 0.186 149.579)",
-					"oklch(0.5 0.219 149.579)",
-					"oklch(0.61 0.219 149.579)",
-					"oklch(0.73 0.197 149.579)",
-					"oklch(0.84 0.120 149.579)",
-					"oklch(0.95 0.039 149.579)"
+					"oklch(0.15 0.068 149.214)",
+					"oklch(0.27 0.116 149.214)",
+					"oklch(0.38 0.165 149.214)",
+					"oklch(0.5 0.194 149.214)",
+					"oklch(0.61 0.194 149.214)",
+					"oklch(0.73 0.175 149.214)",
+					"oklch(0.84 0.107 149.214)",
+					"oklch(0.95 0.035 149.214)"
 				]
 			}
 		},
@@ -286,7 +301,7 @@
 			"refersTo": "slider-range",
 			"description": "Name, value and slider at full width.",
 			"html": "<label class=\"ds-slider\"><span class=\"ds-slider-name\">Copie</span><input class=\"ds-slider-input\" type=\"range\" min=\"3\" max=\"24\" value=\"8\"></label>",
-			"css": ".ds-slider { display: flex; flex-direction: column; gap: 0.375rem; width: 16rem; font: 400 0.75rem/1rem 'JetBrains Mono Variable', monospace; color: var(--foreground); } .ds-slider-input { appearance: none; -webkit-appearance: none; width: 100%; height: 1.5rem; margin: 0; background: linear-gradient(var(--primary), var(--primary)) 0 50% / 24% 0.25rem no-repeat, linear-gradient(oklch(0.64 0 0), oklch(0.64 0 0)) 0 50% / 100% 0.25rem no-repeat; cursor: pointer; } .ds-slider-input::-webkit-slider-thumb { -webkit-appearance: none; width: 0.75rem; height: 0.75rem; border: 1px solid var(--foreground); border-radius: 0.25rem; background: var(--background); } .ds-slider-input:hover::-webkit-slider-thumb { background: var(--muted); } .ds-slider-input:active::-webkit-slider-thumb { background: var(--foreground); } .ds-slider-input:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }"
+			"css": ".ds-slider { display: flex; flex-direction: column; gap: 0.375rem; width: 16rem; font: 400 0.75rem/1rem 'JetBrains Mono Variable', monospace; color: var(--foreground); } .ds-slider-input { appearance: none; -webkit-appearance: none; width: 100%; height: 1.5rem; margin: 0; background: linear-gradient(var(--primary), var(--primary)) 0 50% / 24% 0.25rem no-repeat, linear-gradient(oklch(0.64 0 0), oklch(0.64 0 0)) 0 50% / 100% 0.125rem no-repeat; cursor: pointer; } .ds-slider-input::-webkit-slider-thumb { -webkit-appearance: none; width: 0.75rem; height: 0.75rem; border: 1px solid var(--foreground); border-radius: 0.25rem; background: var(--background); } .ds-slider-input:hover::-webkit-slider-thumb { background: var(--muted); } .ds-slider-input:active::-webkit-slider-thumb { background: var(--foreground); } .ds-slider-input:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }"
 		},
 		{
 			"name": "Section Navigation",
@@ -301,8 +316,8 @@
 			"kind": "card",
 			"refersTo": "ring-row",
 			"description": "A ring, picked up as a whole; selected, its line becomes Deep Ink.",
-			"html": "<button class=\"ds-ring\" aria-pressed=\"true\"><svg class=\"ds-ring-curve\" viewBox=\"0 0 24 20\" aria-hidden=\"true\"><path d=\"M2 5c6 0 10 10 15 10s2-10 5-10\"/></svg><span class=\"ds-ring-name\">Anello 1</span><span class=\"ds-ring-exc\">*1</span><span class=\"ds-ring-colour\"></span></button>",
-			"css": ".ds-ring { display: flex; align-items: center; gap: 0.375rem; width: 16rem; padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: 0.25rem; background: var(--background); color: var(--foreground); font: 500 0.875rem/1.25rem 'JetBrains Mono Variable', monospace; cursor: pointer; } .ds-ring:hover, .ds-ring:active { background: var(--muted); } .ds-ring[aria-pressed='true'] { border-color: var(--foreground); } .ds-ring:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-ring-curve { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; } .ds-ring-name { flex: 1; text-align: left; } .ds-ring-exc { font-size: 0.75rem; font-weight: 400; } .ds-ring-colour { width: 0.75rem; height: 0.75rem; border: 1px solid oklch(0.64 0 0); border-radius: 0.25rem; background: #000; }"
+			"html": "<button class=\"ds-ring\" aria-pressed=\"true\"><svg class=\"ds-ring-curve\" viewBox=\"0 0 24 20\" aria-hidden=\"true\"><path d=\"M2 5c6 0 10 10 15 10s2-10 5-10\"/></svg><span class=\"ds-ring-name\">Anello 1 <span class=\"ds-ring-shape\">Curva 2</span></span><span class=\"ds-ring-exc\">*1</span><span class=\"ds-ring-colour\"></span></button>",
+			"css": ".ds-ring { display: flex; align-items: center; gap: 0.375rem; width: 16rem; padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: 0.25rem; background: var(--background); color: var(--foreground); font: 500 0.875rem/1.25rem 'JetBrains Mono Variable', monospace; cursor: pointer; } .ds-ring:hover, .ds-ring:active { background: var(--muted); } .ds-ring[aria-pressed='true'] { border-color: var(--foreground); } .ds-ring:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; } .ds-ring-curve { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; } .ds-ring-name { flex: 1; text-align: left; } .ds-ring-shape { font-weight: 400; color: var(--muted-foreground); } .ds-ring:hover .ds-ring-shape { color: inherit; } .ds-ring-exc { font-size: 0.75rem; font-weight: 400; } .ds-ring-colour { width: 0.75rem; height: 0.75rem; border: 1px solid oklch(0.64 0 0); border-radius: 0.25rem; background: #000; }"
 		},
 		{
 			"name": "Keyframe",
@@ -310,7 +325,7 @@
 			"refersTo": "keyframe",
 			"description": "A diamond on the row of a Track; selected, it has a Selection Blue ring.",
 			"html": "<div class=\"ds-track\"><button class=\"ds-key\" style=\"left: 25%\" aria-label=\"Keyframe\"></button><button class=\"ds-key\" style=\"left: 70%\" aria-label=\"Keyframe\" aria-pressed=\"true\"></button></div>",
-			"css": ".ds-track { position: relative; width: 16rem; height: 2rem; border-radius: 0.25rem; background: var(--muted); } .ds-key { position: absolute; top: 50%; width: 0.75rem; height: 0.75rem; padding: 0; border: 0; background: var(--foreground); transform: translate(-50%, -50%) rotate(45deg); cursor: grab; } .ds-key:hover { background: var(--primary); } .ds-key:active { cursor: grabbing; } .ds-key[aria-pressed='true'] { box-shadow: 0 0 0 2px oklch(0.746 0.16 232.661); } .ds-key:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }"
+			"css": ".ds-track { position: relative; width: 16rem; height: 2rem; border-radius: 0.25rem; background: var(--muted); } .ds-key { position: absolute; top: 50%; width: 0.75rem; height: 0.75rem; padding: 0; border: 0; background: var(--foreground); transform: translate(-50%, -50%) rotate(45deg); cursor: grab; } .ds-key:hover { background: var(--primary); } .ds-key:active { cursor: grabbing; } .ds-key[aria-pressed='true'] { box-shadow: 0 0 0 2px oklch(0.588 0.158 241.966); } .ds-key:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }"
 		},
 		{
 			"name": "Notice",
@@ -345,7 +360,7 @@
 			},
 			{
 				"name": "The Readable Grey Rule",
-				"body": "Text is at least 4.5:1 on the ground it sits on: on Pressed Paper, use Deep Ink. The edge of a control, a handle and the focus mark are at least 3:1: on these grounds, no grey lighter than oklch(0.64 0 0).",
+				"body": "Text is at least 4.5:1 on the ground it sits on: on Pressed Paper, use Deep Ink. The edge of a control, a handle and the focus mark are at least 3:1: no grey lighter than Edge.",
 				"section": "colors"
 			},
 			{

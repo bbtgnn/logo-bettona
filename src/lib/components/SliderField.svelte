@@ -1,12 +1,12 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { Slider } from '$lib/shadcn/ui/slider/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 
 	/**
 	 * A value set with a slider or typed. The field takes values the slider does not reach,
-	 * and reports what was typed on Enter or on leaving it; the setter it reports to keeps
-	 * the value within its own limits.
+	 * and reports what was typed on Enter or on leaving it, and an arrow at once; the setter it
+	 * reports to keeps the value within its own limits.
 	 */
 	let {
 		label,
@@ -38,20 +38,28 @@
 	// Float noise from steps (0.30000000000000004) is dropped; the stored value is not rounded.
 	const shown = $derived(draft ?? String(Number(value.toPrecision(12))));
 
-	function commit() {
+	async function commit(field: HTMLInputElement) {
 		if (draft === null) return;
 		const next = draft.trim() === '' ? Number.NaN : Number(draft);
 		draft = null;
 		if (Number.isFinite(next)) report?.(next);
+		// When the value is kept as it was, nothing changes for Svelte, and the field would go
+		// on showing what was asked for.
+		await tick();
+		if (draft === null && field.value !== shown) field.value = shown;
 	}
 
-	function oninput(e: Event) {
+	/** Typing, and taking it back, say how they change the text; the arrows of the field do not. */
+	const isTyping = (e: Event) => /^(insert|delete|history)/.test((e as InputEvent).inputType ?? '');
+
+	function oninput(e: Event & { currentTarget: HTMLInputElement }) {
 		if (draft === null) report = onchange;
-		draft = (e.target as HTMLInputElement).value;
+		draft = e.currentTarget.value;
+		if (!isTyping(e)) commit(e.currentTarget);
 	}
 
-	function onkeydown(e: KeyboardEvent) {
-		if (e.key === 'Enter') commit();
+	function onkeydown(e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+		if (e.key === 'Enter') commit(e.currentTarget);
 		else if (e.key === 'Escape') draft = null;
 	}
 
@@ -72,7 +80,8 @@
 			{step}
 			value={shown}
 			{oninput}
-			onblur={commit}
+			onblur={(e) => commit(e.currentTarget)}
+			onchange={(e) => commit(e.currentTarget)}
 			{onkeydown}
 			class="h-7 w-20 text-xs"
 			data-testid="{testid}-input"

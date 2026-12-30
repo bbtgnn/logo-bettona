@@ -4,7 +4,7 @@ import { flushSync } from 'svelte';
 import { render } from 'vitest-browser-svelte';
 import RingEditor from './RingEditor.svelte';
 import type { Path, Ring } from '$lib/types';
-import { composition, setRingExpanded } from '$lib/state/composition';
+import { composition, isRingExpanded, setRingExpanded, uiState } from '$lib/state/composition';
 import { animationState, setLayerEnabled, stopAnimation, togglePlay } from '$lib/state/animation';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { toasts } from '$lib/state/toasts.svelte';
@@ -40,7 +40,8 @@ describe('RingEditor', () => {
 		// Morph controls are only visible while no audio layer overrides the petal.
 		setLayerEnabled('audioBars', false);
 		setLayerEnabled('audioZones', false);
-		setRingExpanded(0, true);
+		// The first ring of every test starts open.
+		uiState.expandedRings = { a: true, r: true, 'test-ring': true };
 		selectRing(null);
 		hoverRing(null);
 		pathLibrary.entries = withBuiltinCurves([
@@ -142,7 +143,7 @@ describe('RingEditor', () => {
 
 	it('the innermost ring has no spacing', async () => {
 		composition.rings = [plainRing('a'), plainRing('b')];
-		setRingExpanded(1, true);
+		setRingExpanded('b', true);
 		render(RingEditor, { ring: composition.rings[0], index: 0 });
 		render(RingEditor, { ring: composition.rings[1], index: 1 });
 		expect(page.getByTestId('ring-spacing-0-state').query()).toBeNull();
@@ -151,7 +152,7 @@ describe('RingEditor', () => {
 
 	it('height, copies and spacing inherit from the mark until changed', async () => {
 		composition.rings = [plainRing('a'), plainRing('b')];
-		setRingExpanded(1, true);
+		setRingExpanded('b', true);
 		render(RingEditor, { ring: composition.rings[1], index: 1 });
 		for (const control of ['height', 'copies', 'spacing']) {
 			await expect
@@ -285,9 +286,41 @@ describe('RingEditor', () => {
 			expect(composition.rings).toHaveLength(2);
 		});
 
+		it('selects and opens the copy, and leaves the original as it was', async () => {
+			composition.rings = [plainRing('r'), plainRing('b')];
+			setRingExpanded('r', false);
+			selectRing('r');
+			render(RingEditor, { ring: composition.rings[0], index: 0 });
+			await page.getByTestId('ring-menu-0').click();
+			await page.getByTestId('ring-duplicate-0').click();
+			const copy = composition.rings[1].id;
+			expect(selection.selectedId).toBe(copy);
+			expect(composition.rings.map((r) => isRingExpanded(r.id))).toEqual([false, true, false]);
+		});
+
+		it('shows the curve beside a ring without a name, and in the notice of its deletion', async () => {
+			composition.rings = [
+				{ ...plainRing('r'), curveId: 'builtin-1' },
+				{ ...plainRing('b'), curveId: 'builtin-3' }
+			];
+			const { rerender } = await render(RingEditor, { ring: composition.rings[0], index: 0 });
+			const curve = page.getByTestId('ring-curve-name-0');
+			await expect.element(page.getByRole('button', { name: 'Ring 1 Curve 2' })).toBeVisible();
+			await expect.element(curve).toHaveTextContent('Curve 2');
+			await page.getByTestId('ring-menu-0').click();
+			await page.getByTestId('ring-delete-0').click();
+			expect(toasts.items.at(-1)!.message).toBe('Ring 1 · Curve 2 deleted');
+
+			await rerender({ ring: composition.rings[0], index: 0 });
+			await expect.element(page.getByRole('button', { name: 'Ring 1 Curve 4' })).toBeVisible();
+			await rerender({ ring: { ...composition.rings[0], name: 'Petali' }, index: 0 });
+			await expect.element(page.getByRole('button', { name: 'Petali' })).toBeVisible();
+			await expect.element(curve).not.toBeInTheDocument();
+		});
+
 		it('selects the ring when its row is clicked', async () => {
 			composition.rings = [plainRing('r')];
-			setRingExpanded(0, false);
+			setRingExpanded('r', false);
 			render(RingEditor, { ring: composition.rings[0], index: 0 });
 			await page.getByRole('button', { name: /Ring 1/ }).click();
 			expect(selection.selectedId).toBe('r');
@@ -306,7 +339,7 @@ describe('RingEditor', () => {
 
 		it('brings a card opened from the canvas into view once it has its full height', async () => {
 			composition.rings = [plainRing('r')];
-			setRingExpanded(0, false);
+			setRingExpanded('r', false);
 			const heights: number[] = [];
 			const original = Element.prototype.scrollIntoView;
 			Element.prototype.scrollIntoView = function (this: Element) {
@@ -326,7 +359,7 @@ describe('RingEditor', () => {
 
 		it('closing the selected ring card deselects it', async () => {
 			composition.rings = [plainRing('r')];
-			setRingExpanded(0, false);
+			setRingExpanded('r', false);
 			render(RingEditor, { ring: composition.rings[0], index: 0 });
 			const trigger = page.getByRole('button', { name: /Ring 1/ });
 			await trigger.click();

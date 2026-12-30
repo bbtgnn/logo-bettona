@@ -2,10 +2,20 @@ import type { FullPalette, MonochromePalette } from '$lib/types';
 
 const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
-export function parseHexColors(input: string): string[] {
-	const candidates = input.split(',').map((s) => s.trim());
-	const valid = candidates.filter((c) => HEX_RE.test(c));
-	return valid.length > 0 ? valid : ['#000000', '#ffffff'];
+/**
+ * Reads a list of colours typed or pasted: `#rgb`, `#rrggbb`, or `rrggbb` without the `#`,
+ * separated by commas, semicolons, spaces or new lines. A `#` begins a new word by itself,
+ * because lines pasted into a one-line field can be joined. All or nothing: `wrong` is the
+ * first word that is not a colour, and then there are no `colors`.
+ */
+export function parseHexColors(input: string): { colors: string[]; wrong: string | null } {
+	const words = input
+		.replaceAll('#', ' #')
+		.split(/[\s,;]+/)
+		.filter((word) => word !== '');
+	const colors = words.map((word) => (/^[0-9a-f]{6}$/i.test(word) ? `#${word}` : word));
+	const wrong = colors.find((color) => !HEX_RE.test(color)) ?? null;
+	return wrong === null ? { colors, wrong } : { colors: [], wrong };
 }
 
 export function applyMonochrome(palette: MonochromePalette, ringCount: number): string[] {

@@ -1,7 +1,13 @@
 import { CANDIDATE_RING_ID } from '$lib/geometry/mark-highlight';
 import type { DrawableComposition, DrawableRing } from '$lib/types';
 import { composition, newRing, nextRingColor } from './composition';
-import { arrivalWouldDrop, drawableComposition, findCurve, ringsUsingCurve } from './curve-links';
+import {
+	arrivalWouldDrop,
+	drawableComposition,
+	findCurve,
+	ringsByUse,
+	ringsUsingCurve
+} from './curve-links';
 import type { ApplyTarget } from './path-library';
 
 export type MarkScene = { mark: DrawableComposition; highlighted: Set<string> };
@@ -20,6 +26,15 @@ function candidate(mark: DrawableComposition, curveId: string): DrawableComposit
 		secondaryTemplatePath: null
 	};
 	return { ...mark, rings: [...mark.rings, ring] };
+}
+
+/**
+ * The rings that "In the mark" draws at the end of their morph: those that arrive at the curve
+ * and do not start from it. As they are, they would show another curve.
+ */
+export function ringsShownAtArrival(curveId: string): number[] {
+	const { shape, arrival } = ringsByUse(curveId);
+	return arrival.filter((index) => !shape.includes(index));
 }
 
 /**
@@ -45,8 +60,8 @@ export function markScene(curveId: string, target?: ApplyTarget): MarkScene {
 		return { mark: { ...mark, rings }, highlighted: new Set([ring.id]) };
 	}
 	const highlighted = new Set(ringsUsingCurve(curveId).map((index) => mark.rings[index].id));
-	return {
-		mark: highlighted.size > 0 ? mark : candidate(mark, curveId),
-		highlighted
-	};
+	if (highlighted.size === 0) return { mark: candidate(mark, curveId), highlighted };
+	const arrived = ringsShownAtArrival(curveId);
+	const rings = mark.rings.map((ring, i) => (arrived.includes(i) ? { ...ring, morphT: 1 } : ring));
+	return { mark: { ...mark, rings }, highlighted };
 }

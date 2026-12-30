@@ -19,6 +19,16 @@ describe('markScene', () => {
 		expect(scene.highlighted).toEqual(new Set(['a', 'c']));
 	});
 
+	it('in Tracciati, draws at its arrival the ring that only arrives at the curve', () => {
+		// ring() starts a ring that has an arrival shape half way.
+		project([ring('a', 'u1'), ring('b', 'u2', 'u1'), ring('c', 'u1', 'u1')], library());
+		const scene = markScene('u1');
+		expect(scene.mark.rings.map((r) => r.morphT)).toEqual([0, 1, 0.5]);
+		expect(scene.highlighted).toEqual(new Set(['a', 'b', 'c']));
+		expect(markScene('u2').mark.rings.map((r) => r.morphT)).toEqual([0, 0.5, 0.5]);
+		expect(composition.rings.map((r) => r.morphT)).toEqual([0, 0.5, 0.5]);
+	});
+
 	it('in Tracciati, adds an unused curve as a dashed new ring', () => {
 		project([{ ...ring('a', 'u1'), color: '#000000' }], library());
 		const scene = markScene('u2');
