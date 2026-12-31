@@ -13,6 +13,7 @@
 	import { toPaperPath, fromPaperPath } from '$lib/geometry/path-codec';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { m } from '$lib/paraglide/messages';
+	import { keepFocus } from './return-focus';
 	import CurvePointFields from './CurvePointFields.svelte';
 
 	const EDITOR_STYLE = {
@@ -78,17 +79,22 @@
 		return part === 'in' ? m.curve_handle_in({ n }) : m.curve_handle_out({ n });
 	}
 
+	/** A handle there would be lost, and on a smooth point the opposite one with it. */
+	function isOnAnchor({ segment, part }: PointRef, at: Pt): boolean {
+		const anchor = drawn?.points.find((p) => p.segment === segment && p.part === 'anchor');
+		if (!drawn || !anchor || part === 'anchor') return false;
+		return Math.hypot(at.x - anchor.x, at.y - anchor.y) < drawn.frame.side * 1e-6;
+	}
+
 	/** Moves a point where it is asked to, within the frame; where it is already, nothing is saved. */
 	function place(point: PointRef & Pt, to: Pt) {
 		if (!drawn) return;
 		const { x, y, side } = drawn.frame;
-		const within = (value: number, from: number) => Math.max(from, Math.min(value, from + side));
-		// An axis that is not asked to move stays, also for a handle out of the frame.
-		const next = {
-			x: to.x === point.x ? point.x : within(to.x, x),
-			y: to.y === point.y ? point.y : within(to.y, y)
-		};
-		if (next.x === point.x && next.y === point.y) return;
+		// A handle may be out of the frame already: it goes no further, and is not pulled in.
+		const within = (value: number, now: number, from: number) =>
+			Math.max(Math.min(from, now), Math.min(value, Math.max(from + side, now)));
+		const next = { x: within(to.x, point.x, x), y: within(to.y, point.y, y) };
+		if ((next.x === point.x && next.y === point.y) || isOnAnchor(point, next)) return;
 		drawn.move(point, next);
 		edits += 1;
 	}
@@ -108,10 +114,13 @@
 			if (gridOptions.snap) return from + lineFrom((value - from) / step, by) * step;
 			return value + by * step;
 		};
-		place(point, {
-			x: along(point.x, frame.x, arrow.dx * arrow.times),
-			y: along(point.y, frame.y, -arrow.dy * arrow.times)
+		const after = (times: number) => ({
+			x: along(point.x, frame.x, arrow.dx * times),
+			y: along(point.y, frame.y, -arrow.dy * times)
 		});
+		// A handle steps over its point.
+		const to = after(arrow.times);
+		place(point, isOnAnchor(point, to) ? after(arrow.times + 1) : to);
 	}
 
 	// --- Point transform helpers ---
@@ -312,15 +321,24 @@
 		function emitEdit() {
 			onframeCb(frame);
 			onchangeCb(fromPaperPath(paperPath));
+			const inUse = document.activeElement?.getAttribute('data-curve-point');
 			showPoints();
+			// A drag can flatten the handle that has the focus.
+			if (inUse) void keepFocus(() => pointButton(inUse.replace(/-.*/, '-anchor')));
 		}
 
 		// Taken at draw time: a drag can flatten a handle halfway.
 		const smoothNodes = segments.map(isSmooth);
 
-		// Shares of the canvas as it is drawn now: during a drag its box may change size.
-		const share = (value: number, from: number) =>
-			`${((gridLeft + (value - from) * scale) / viewBounds.width) * 100}%`;
+		const pointButton = (key: string) =>
+			scope.view.element.parentElement?.querySelector(`[data-curve-point="${key}"]`);
+
+		// Shares of the canvas as it is drawn now: during a drag its box may change size. What is
+		// out of it has its button on the edge, or the focus would be out of sight.
+		const share = (value: number, from: number) => {
+			const place = (gridLeft + (value - from) * scale) / viewBounds.width;
+			return `${Math.max(0, Math.min(place, 1)) * 100}%`;
+		};
 		function showPoints() {
 			drawn = {
 				points: curvePoints(paperPath),
@@ -337,9 +355,10 @@
 		function press(ref: PointRef) {
 			// Paper keeps the browser from taking the focus off a field: what is typed there, maybe
 			// for another point, is confirmed first.
+			// But after the drag begins: the edit must not move the canvas under the pointer.
+			setDragging(true);
 			const field = document.activeElement;
 			if (field instanceof HTMLInputElement) field.blur();
-			setDragging(true);
 			chosen = ref;
 		}
 
@@ -521,7 +540,7 @@
 <div class="flex flex-col gap-2" style:max-width="{size}px" data-testid="curve-editor">
 	<div
 		bind:offsetWidth={boxWidth}
-		class="relative flex aspect-square items-center justify-center overflow-hidden rounded border bg-muted/50"
+		class="relative flex aspect-square items-center justify-center overflow-clip rounded border bg-muted/50"
 		style:width="{size}px"
 		style:max-width="100%"
 	>
@@ -545,7 +564,7 @@
 			{#each drawn?.points ?? [] as point (`${point.segment}-${point.part}`)}
 				<button
 					type="button"
-					data-curve-point
+					data-curve-point="{point.segment}-{point.part}"
 					aria-label={nameOf(point)}
 					aria-pressed={isChosen(point)}
 					class="pointer-events-none absolute size-6 -translate-1/2 rounded-full"

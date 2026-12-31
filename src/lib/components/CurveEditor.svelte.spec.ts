@@ -369,6 +369,54 @@ describe('CurveEditor from the keyboard', () => {
 		await expect.element(field('Y')).toHaveValue(0);
 	});
 
+	it('a handle never ends on its point, where both would be lost', async () => {
+		const { container, props, onchange } = mount({ snap: true });
+		focusOn('Incoming handle of point 2');
+		await userEvent.keyboard('{ArrowRight}');
+		expect(crds(props).slice(4, 6)).toEqual([75, 0]);
+		await userEvent.keyboard('{ArrowRight}'); // the next line is the one of the point
+		expect(crds(props).slice(4, 6)).toEqual([125, 0]);
+		await expect.element(button('Incoming handle of point 2')).toHaveFocus();
+
+		// Point 1 is on the edge: there is no line further on.
+		onchange.mockClear();
+		focusOn('Outgoing handle of point 1');
+		await userEvent.keyboard('{ArrowLeft}');
+		expect(onchange).not.toHaveBeenCalled();
+		await userEvent.fill(field('X'), '0');
+		await userEvent.keyboard('{Enter}');
+		expect(onchange).not.toHaveBeenCalled();
+		await expect.element(field('X')).toHaveValue(20);
+		expect(names(container)).toHaveLength(6);
+	});
+
+	it('a handle dragged onto its point gives the focus to the point', async () => {
+		const { container } = mount({ snap: true });
+		focusOn('Outgoing handle of point 1');
+		const canvas = page.elementLocator(container.querySelector('canvas')!);
+		await userEvent.dragAndDrop(canvas, canvas, {
+			sourcePosition: { x: 45, y: 232 },
+			targetPosition: { x: 17, y: 232 }
+		});
+		expect(names(container)).toHaveLength(5);
+		await expect.element(button('Point 1')).toHaveFocus();
+	});
+
+	it('a handle out of the frame comes back by steps, and its button stays in sight', async () => {
+		const { props, onchange } = mount({ frame: { x: 0, y: -50, side: 200 } });
+		const crossing = [...ARCH.crds];
+		crossing[10] = 230;
+		props.templatePath = { ...ARCH, crds: crossing };
+		const handle = button('Incoming handle of point 3');
+		await expect.element(handle).toBeInTheDocument();
+		expect(parseFloat((handle.element() as HTMLElement).style.left)).toBe(100);
+		focusOn('Incoming handle of point 3');
+		await userEvent.keyboard('{ArrowRight}');
+		expect(onchange).not.toHaveBeenCalled();
+		await userEvent.keyboard('{ArrowLeft}');
+		expect(crds(props).slice(10, 12)).toEqual([228, 100]);
+	});
+
 	it('read-only has neither buttons nor fields', async () => {
 		const { container } = mount({}, true);
 		await expect.element(page.getByTestId('curve-editor')).toBeInTheDocument();
