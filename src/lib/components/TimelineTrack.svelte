@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { tick } from 'svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { keyframes } from '$lib/state/keyframes.svelte';
 	import {
@@ -21,7 +20,7 @@
 	import type { AnimatableParam } from '$lib/state/animatable-params';
 	import type { Keyframe } from '$lib/animation/keyframes';
 	import { hiddenText } from './animatable-group-text';
-	import { focusSoon } from './return-focus';
+	import { focusSoon, stayOn } from './return-focus';
 
 	let {
 		param,
@@ -61,7 +60,7 @@
 
 	let addButton = $state<HTMLElement | null>(null);
 
-	async function onKeyframeKey(e: KeyboardEvent & { currentTarget: HTMLElement }, kf: Keyframe) {
+	function onKeyframeKey(e: KeyboardEvent & { currentTarget: HTMLElement }, kf: Keyframe) {
 		const button = e.currentTarget;
 		const arrow = arrowOf(e);
 		if (arrow && arrow.dx !== 0) {
@@ -71,10 +70,7 @@
 			const time = moveByFrames(kf.time, arrow.dx * arrow.times, durationSec, fps);
 			keyframes.moveKeyframe(paramId, kf.id, { time });
 			refreshPreview();
-			// Past another one, it changes place in the page too, which takes the focus away.
-			await tick();
-			if (document.activeElement !== button) button.focus();
-			button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+			stayOn(button);
 		} else if ((e.key === 'Delete' || e.key === 'Backspace') && ondelete) {
 			if (e.metaKey || e.ctrlKey || e.altKey) return;
 			// The one in use: the panel would delete the chosen one.

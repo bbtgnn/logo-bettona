@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { tick } from 'svelte';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
@@ -39,7 +38,7 @@
 	import { ringExceptionCount } from '$lib/state/ring-exceptions';
 	import { hoverRing, openRings, selectRing, selection } from '$lib/state/selection.svelte';
 	import { ringPathErrorText } from './ring-path-error';
-	import { addRingButton, focusSoon, ringTitle } from './return-focus';
+	import { addRingButton, focusSoon, ringTitle, stayOn } from './return-focus';
 	import PathThumbnail from './PathThumbnail.svelte';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
@@ -108,19 +107,15 @@
 		focusSoon(ringTitle(copy));
 	}
 
-	let handle = $state<HTMLElement>();
-
 	// From the inside to the outside, as the list goes down.
-	async function moveWithArrows(e: KeyboardEvent) {
+	function moveWithArrows(e: KeyboardEvent & { currentTarget: HTMLElement }) {
 		const arrow = arrowOf(e);
 		if (!arrow || arrow.dy === 0) return;
 		e.preventDefault(); // the panel does not scroll
 		const to = index - arrow.dy;
 		if (to < 0 || (last && to > index)) return;
 		onmove?.(to);
-		// The row changes place in the page, which takes the focus away.
-		await tick();
-		handle?.focus();
+		stayOn(e.currentTarget);
 	}
 
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
@@ -205,7 +200,6 @@
 	<Collapsible.Collapsible bind:open onOpenChange={handleOpenChange}>
 		<div class="flex items-center gap-1 px-2 py-1.5">
 			<button
-				bind:this={handle}
 				type="button"
 				onkeydown={moveWithArrows}
 				class="cursor-grab text-muted-foreground hover:text-foreground"

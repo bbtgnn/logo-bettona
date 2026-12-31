@@ -37,6 +37,7 @@
 	import { MAX_DURATION_SEC } from '$lib/state/animation-persistence';
 	import { showToast } from '$lib/state/toasts.svelte';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
+	import { stayOn } from './return-focus';
 	import AnimateParamMenu from './AnimateParamMenu.svelte';
 	import SliderField from './SliderField.svelte';
 	import TimelineRuler from './TimelineRuler.svelte';
@@ -205,6 +206,12 @@
 		if (selection?.keyframeId === keyframeId) selection = null;
 	}
 
+	/** The focus stays on the points while there are any. */
+	function deleteInGraph(param: AnimatableParam, keyframeId: string) {
+		deleteKeyframe(param, keyframeId);
+		if (keyframes.tracks[param.id].keyframes.length === 0) animateMenu?.focus();
+	}
+
 	function deleteSelected() {
 		if (!selected) return;
 		deleteKeyframe(selected.param, selected.kf.id);
@@ -221,15 +228,13 @@
 		return shiftKey ? snapProgressToFps(p, animationState.durationSec, animationState.fps) : p;
 	}
 
-	async function onPlayheadKey(e: KeyboardEvent & { currentTarget: HTMLElement }) {
-		const handle = e.currentTarget;
+	function onPlayheadKey(e: KeyboardEvent & { currentTarget: HTMLElement }) {
 		const slide = slideOf(e);
 		if (slide === null) return;
 		e.preventDefault(); // the timeline does not scroll
 		const { progress, durationSec, fps } = animationState;
 		scrubTo(slideByFrames(progress, slide, durationSec, fps));
-		await tick();
-		handle.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		stayOn(e.currentTarget);
 	}
 
 	// Read when confirmed: a new duration starts mark and song over, and a number halfway
@@ -492,6 +497,7 @@
 								param={graphParam}
 								selectedId={selection?.paramId === graphParam.id ? selection.keyframeId : null}
 								onselect={(id) => selectKeyframe(graphParam.id, id)}
+								ondelete={(id) => deleteInGraph(graphParam, id)}
 							/>
 						{:else}
 							{#each rows as { param, hidden } (param.id)}

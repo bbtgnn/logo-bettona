@@ -21,11 +21,24 @@ export const addRingButton: Place = () => document.querySelector('[data-add-ring
 // In the header of every section.
 const panelButton: Place = () => document.querySelector('[aria-controls="app-panel"]');
 
+const isFocusable = (element: unknown): element is HTMLElement | SVGElement =>
+	element instanceof HTMLElement || element instanceof SVGElement;
+
+/**
+ * Keeps the focus, and the page, on what a key has just moved: when its element changes place
+ * in the page, past another one, the browser drops it.
+ */
+export async function stayOn(element: HTMLElement | SVGElement): Promise<void> {
+	await tick();
+	if (document.activeElement !== element) element.focus();
+	element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 /** Gives the focus to the first place that takes it; at worst to the button of the panel. */
 function focusFirst(places: Place[]): void {
 	for (const place of [...places, panelButton]) {
 		const element = place();
-		if (!(element instanceof HTMLElement) || element === document.body) continue;
+		if (!isFocusable(element) || element === document.body) continue;
 		element.focus();
 		if (document.activeElement === element) return;
 	}

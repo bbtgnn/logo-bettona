@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import KeyframeGraphEditor from './KeyframeGraphEditor.svelte';
@@ -233,5 +233,112 @@ describe('KeyframeGraphEditor', () => {
 		const { value } = stored(id);
 		expect(value).not.toBe(100);
 		expect(value).toBeCloseTo(Math.round(value * 10) / 10, 9);
+	});
+
+	describe('from the keyboard', () => {
+		const inUse = () => document.activeElement?.getAttribute('aria-label') ?? null;
+		const focusOn = (name: string | RegExp) =>
+			(page.getByRole('button', { name }).element() as SVGElement).focus();
+		const frame = (id: string) => Math.round(stored(id).time * 90 * 1000) / 1000;
+		beforeEach(() => {
+			animationState.durationSec = 3;
+			animationState.fps = 30;
+		});
+
+		it('Tab goes through the points in order of time, each with its handle after it', async () => {
+			add(0.5, 180, 'bezier');
+			add(0, 0, 'bezier');
+			add(1, 360);
+			render(KeyframeGraphEditor, { param: rotation });
+			const met: (string | null)[] = [];
+			(document.activeElement as HTMLElement | null)?.blur();
+			for (let i = 0; i < 5; i++) {
+				await userEvent.keyboard('{Tab}');
+				met.push(inUse());
+			}
+			expect(met).toEqual([
+				'Keyframe at 0s, value 0',
+				'Handle of the keyframe at 0s',
+				'Keyframe at 1.5s, value 180',
+				'Handle of the keyframe at 1.5s',
+				'Keyframe at 3s, value 360'
+			]);
+		});
+
+		it('the arrows move a point by a frame and by a step of its value, ten with Shift', async () => {
+			const id = add(0.5, 180);
+			const onselect = vi.fn();
+			render(KeyframeGraphEditor, { param: rotation, onselect });
+			focusOn(/value 180/);
+			await userEvent.keyboard('{Enter}');
+			expect(onselect).toHaveBeenLastCalledWith(id);
+			await userEvent.keyboard(' ');
+			expect(onselect).toHaveBeenCalledTimes(2);
+			await userEvent.keyboard('{ArrowRight}');
+			expect([frame(id), stored(id).value]).toEqual([46, 180]);
+			await userEvent.keyboard('{ArrowUp}');
+			expect([frame(id), stored(id).value]).toEqual([46, 180 + rotation.step]);
+			await userEvent.keyboard('{Shift>}{ArrowLeft}{ArrowDown}{/Shift}');
+			expect([frame(id), stored(id).value]).toEqual([36, 180 - 9 * rotation.step]);
+		});
+
+		it('a value stays within its limits, and one that the param keeps', async () => {
+			const top = add(0, 359.5);
+			const id = add(0.5, 7.3, 'linear', SECTORS);
+			const { rerender } = await render(KeyframeGraphEditor, { param: rotation });
+			focusOn(/^Keyframe/);
+			await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
+			expect(stored(top).value).toBe(360);
+			await rerender({ param: sectors });
+			focusOn(/^Keyframe/);
+			await userEvent.keyboard('{ArrowUp}');
+			expect(stored(id, SECTORS).value % 2).toBe(0);
+			expect(stored(id, SECTORS).value).toBeGreaterThan(7.3);
+		});
+
+		it('a point moved past another keeps the focus', async () => {
+			const a = add(40 / 90, 10, 'bezier');
+			add(41 / 90, 20, 'bezier');
+			render(KeyframeGraphEditor, { param: rotation });
+			focusOn(/value 10$/);
+			for (let i = 0; i < 3; i++) {
+				await userEvent.keyboard('{ArrowRight}');
+				await expect.poll(inUse).toMatch(/value 10$/);
+			}
+			expect(frame(a)).toBe(43);
+		});
+
+		it('a handle moves by the same steps, within the limits of the param', async () => {
+			const id = add(0, 0, 'bezier');
+			add(1, 360);
+			render(KeyframeGraphEditor, { param: rotation });
+			const at = () => {
+				const { dx, dy } = stored(id).handleOut;
+				return [Math.round(dx * 90 * 1000) / 1000, Math.round(dy * 360 * 1000) / 1000];
+			};
+			keyframes.setKeyframeHandle(ROT, id, 'out', { dx: 0.5, dy: 0.5 });
+			focusOn(/^Handle/);
+			await userEvent.keyboard('{ArrowRight}{ArrowUp}');
+			expect(at()).toEqual([46, 180 + rotation.step]);
+			await userEvent.keyboard('{Shift>}{ArrowLeft}{ArrowDown}{/Shift}');
+			expect(at()).toEqual([36, 180 - 9 * rotation.step]);
+			keyframes.setKeyframeHandle(ROT, id, 'out', { dx: 0.5, dy: 1 });
+			await userEvent.keyboard('{ArrowUp}');
+			expect(at()).toEqual([45, 360]);
+			expect(inUse()).toMatch(/^Handle/);
+		});
+
+		it('Delete deletes the one in use, and the focus goes to the next one, or the one before', async () => {
+			const ids = [add(0, 1), add(0.5, 2), add(1, 3)];
+			const ondelete = vi.fn((id: string) => keyframes.deleteKeyframe(ROT, id));
+			render(KeyframeGraphEditor, { param: rotation, selectedId: ids[0], ondelete });
+			focusOn(/value 2$/);
+			await userEvent.keyboard('{Delete}');
+			expect(ondelete).toHaveBeenLastCalledWith(ids[1]);
+			await expect.poll(inUse).toMatch(/value 3$/);
+			await userEvent.keyboard('{Backspace}');
+			expect(ondelete).toHaveBeenLastCalledWith(ids[2]);
+			await expect.poll(inUse).toMatch(/value 1$/);
+		});
 	});
 });

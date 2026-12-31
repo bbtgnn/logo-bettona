@@ -514,3 +514,33 @@ test.describe('the points editor', () => {
 		});
 	}
 });
+
+test('the graph is shaped from the keyboard, and gives the focus on when it is empty', async ({
+	page
+}) => {
+	await openBettona(page);
+	await openSection(page, 'animate');
+	await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+	const points = page.getByRole('button', { name: /^Keyframe a .*, valore/ });
+	const before = await points.count();
+	expect(before).toBeGreaterThan(1);
+	await put(points.first());
+	await page.keyboard.press('Space');
+	await expect(points.first()).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('timeline-play')).toHaveAttribute('aria-pressed', 'false');
+	await page.keyboard.press('ArrowUp');
+	await expect(points.first()).toBeFocused();
+	const line = (e: Element) => {
+		const { stroke, strokeWidth, outlineStyle } = getComputedStyle(e);
+		return { stroke, strokeWidth, outlineStyle };
+	};
+	const used = await points.first().evaluate(line);
+	expect(used).toMatchObject({ strokeWidth: '2px', outlineStyle: 'none' });
+	expect(await points.last().evaluate(line)).not.toMatchObject({ stroke: used.stroke });
+	for (let left = before - 1; left >= 0; left--) {
+		await page.keyboard.press('Delete');
+		await expect(points).toHaveCount(left);
+		if (left > 0) expect(await inUse(page)).toMatch(/^Keyframe a/);
+	}
+	await expect(page.getByTestId('timeline-animate')).toBeFocused();
+});
