@@ -282,3 +282,34 @@ test('deleting a curve in use keeps the mark, and Undo brings the curve back', a
 	expect(curves.filter((c) => c.name.includes('(copia)'))).toHaveLength(0);
 	expect(await exportedSvg(page)).toBe(before);
 });
+
+test('the first arrow on a base curve keeps the point in use, and one Undo takes back both', async ({
+	page
+}) => {
+	await seed(page, savedNow);
+	await openCard(page, 'Anello 1');
+	await page.getByTestId('ring-shape-edit-0').click();
+	const panel = page.getByTestId('curve-editor-panel');
+	const point = panel.getByRole('button', { name: 'Punto 2', exact: true });
+	await expect(panel.getByRole('heading')).toBeFocused();
+	for (let i = 0; i < 6 && !(await point.evaluate((e) => e === document.activeElement)); i++) {
+		await page.keyboard.press('Tab');
+	}
+	await expect(point).toBeFocused();
+	const y = panel.getByTestId('curve-point-y');
+	const before = Number(await y.inputValue());
+	await page.keyboard.press('ArrowDown');
+	await expect(panel).toContainText('Modifica «Curva 1 (copia)»');
+	await expect(point).toBeFocused();
+	await expect.poll(async () => Number(await y.inputValue())).toBeGreaterThan(before);
+	await page.keyboard.press('ArrowDown');
+	await expect(point).toBeFocused();
+
+	await page.waitForTimeout(500); // the step closes after 400 ms
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(panel).toContainText('Modifica «Curva 1»');
+	await expect(point).toBeFocused();
+	await expect(y).toHaveValue(String(before));
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+	expect((await storedRings(page)).map((r) => r.curveId)).toEqual(['builtin-0', 'builtin-0']);
+});

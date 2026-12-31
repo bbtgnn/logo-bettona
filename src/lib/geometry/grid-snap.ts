@@ -19,3 +19,13 @@ export function constrainTo45(origin: Pt, p: Pt): Pt {
 	const angle = Math.round(Math.atan2(dy, dx) / step) * step;
 	return { x: origin.x + Math.cos(angle) * len, y: origin.y + Math.sin(angle) * len };
 }
+
+/**
+ * The line `by` lines away from a place, both counted in steps of a grid: from between two
+ * lines, the first step goes to the next one in that direction.
+ */
+export function lineFrom(place: number, by: number): number {
+	const nearest = Math.round(place);
+	const onLine = Math.abs(place - nearest) < 1e-6; // the noise of the division
+	return (onLine ? nearest : by > 0 ? Math.floor(place) : Math.ceil(place)) + by;
+}

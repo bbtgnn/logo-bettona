@@ -233,6 +233,150 @@ describe('CurveEditor after a drag', () => {
 	});
 });
 
+describe('CurveEditor from the keyboard', () => {
+	// 200 × 100 in a frame of 200: 1% of it is 2 units. The top is smooth; X from 0 to 200, Y from
+	// -50 to 150.
+	const ARCH: Path = {
+		cmds: ['M', 'C', 'C'],
+		crds: [0, 100, 20, 100, 70, 0, 100, 0, 130, 0, 200, 100, 200, 100]
+	};
+	const names = (container: HTMLElement) =>
+		[...container.querySelectorAll('[data-curve-point]')].map((e) => e.getAttribute('aria-label'));
+	const button = (name: string) => page.getByRole('button', { name, exact: true });
+	const focusOn = (name: string) => (button(name).element() as HTMLElement).focus();
+	const field = (axis: 'X' | 'Y') => page.getByRole('spinbutton', { name: axis, exact: true });
+
+	function mount(gridOptions: Partial<GridOptions> = {}, readonly = false) {
+		const onchange = vi.fn((path: Path) => {
+			props.templatePath = path;
+		});
+		const ongridoptionschange = vi.fn((options: GridOptions) => {
+			props.gridOptions = options;
+		});
+		const props = $state({
+			templatePath: ARCH,
+			gridOptions: { ...DEFAULT_GRID_OPTIONS, ...gridOptions } as GridOptions,
+			onchange,
+			ongridoptionschange,
+			readonly
+		});
+		const { container } = render(CurveEditor, props);
+		return { container, props, onchange, ongridoptionschange };
+	}
+	const crds = (props: { templatePath: Path }) =>
+		props.templatePath.crds.map((n) => Math.round(n * 1000) / 1000);
+
+	it('has a button for each point, followed by its handles', () => {
+		const { container } = mount();
+		expect(names(container)).toEqual([
+			'Point 1',
+			'Outgoing handle of point 1',
+			'Point 2',
+			'Incoming handle of point 2',
+			'Outgoing handle of point 2',
+			'Point 3'
+		]);
+	});
+
+	it('an arrow moves by 1% of the frame, by 10% with Shift, and the point stays in use', async () => {
+		const { props, onchange, ongridoptionschange } = mount();
+		focusOn('Point 1');
+		await userEvent.keyboard('{ArrowRight}');
+		expect(crds(props).slice(0, 4)).toEqual([2, 100, 22, 100]);
+		expect(ongridoptionschange).toHaveBeenCalledOnce();
+		expect(ongridoptionschange.mock.invocationCallOrder[0]).toBeLessThan(
+			onchange.mock.invocationCallOrder[0]
+		);
+		await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
+		expect(crds(props).slice(0, 4)).toEqual([2, 80, 22, 80]);
+		await expect.element(button('Point 1')).toHaveFocus();
+
+		focusOn('Outgoing handle of point 2');
+		await userEvent.keyboard('{ArrowDown}');
+		const [inX, inY, , , outX, outY] = crds(props).slice(4);
+		expect([outX, outY]).toEqual([130, 2]);
+		expect(Math.hypot(inX - 100, inY)).toBeCloseTo(30, 2); // the opposite handle has turned
+		expect(inY).toBeLessThan(0);
+	});
+
+	it('with Snap an arrow goes to the next line of the grid', async () => {
+		// Eight squares of 25 from -50.
+		const { props } = mount({ snap: true });
+		focusOn('Outgoing handle of point 1');
+		await userEvent.keyboard('{ArrowRight}');
+		expect(crds(props).slice(2, 4)).toEqual([25, 100]);
+		await userEvent.keyboard('{ArrowRight}');
+		expect(crds(props).slice(2, 4)).toEqual([50, 100]);
+		await userEvent.keyboard('{ArrowUp}{ArrowLeft}');
+		expect(crds(props).slice(2, 4)).toEqual([25, 75]);
+	});
+
+	it('never leaves the frame; at its edge an arrow writes nothing', async () => {
+		const { props, onchange } = mount();
+		focusOn('Point 1');
+		await userEvent.keyboard('{ArrowLeft}');
+		expect(onchange).not.toHaveBeenCalled();
+		for (let i = 0; i < 6; i++) await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+		expect(crds(props).slice(0, 2)).toEqual([0, 150]);
+		await expect.element(button('Point 1')).toHaveFocus();
+	});
+
+	it('shows X and Y of the point in use, and moves it where they say', async () => {
+		const { container, props, onchange } = mount();
+		await expect.element(page.getByText('Choose a point to read its X and Y')).toBeInTheDocument();
+		expect(field('X').query()).toBeNull();
+		focusOn('Point 2');
+		await expect.element(field('X')).toHaveValue(100);
+		await expect.element(field('Y')).toHaveValue(0);
+		await userEvent.fill(field('X'), '80.25');
+		expect(onchange).not.toHaveBeenCalled();
+		await userEvent.keyboard('{Enter}');
+		expect(crds(props).slice(4, 10)).toEqual([50.25, 0, 80.25, 0, 110.25, 0]);
+		await expect.element(field('X')).toHaveValue(80.3);
+		await userEvent.fill(field('X'), '900');
+		await userEvent.keyboard('{Enter}');
+		expect(crds(props)[6]).toBe(200);
+		await expect.element(field('X')).toHaveValue(200);
+		await userEvent.fill(field('X'), '');
+		await userEvent.keyboard('{Tab}');
+		expect(crds(props)[6]).toBe(200);
+		await expect.element(field('X')).toHaveValue(200);
+		expect(names(container)).toHaveLength(6);
+	});
+
+	it('a press chooses a point and writes nothing', async () => {
+		const { container, onchange, ongridoptionschange } = mount();
+		const canvas = page.elementLocator(container.querySelector('canvas')!);
+		await canvas.click({ position: { x: 16, y: 232 } });
+		await expect.element(field('X')).toHaveValue(0);
+		await expect.element(field('Y')).toHaveValue(100);
+		await expect.element(button('Point 1')).toHaveAttribute('aria-pressed', 'true');
+		await canvas.click({ position: { x: 160, y: 88 } });
+		await expect.element(field('X')).toHaveValue(100);
+		expect(onchange).not.toHaveBeenCalled();
+		expect(ongridoptionschange).not.toHaveBeenCalled();
+	});
+
+	it('a value typed for a point goes to that one, also when it is confirmed by choosing another', async () => {
+		const { container, props } = mount();
+		focusOn('Point 1');
+		await userEvent.fill(field('Y'), '90');
+		await page
+			.elementLocator(container.querySelector('canvas')!)
+			.click({ position: { x: 160, y: 88 } });
+		expect(crds(props).slice(0, 2)).toEqual([0, 90]);
+		expect(crds(props).slice(6, 8)).toEqual([100, 0]);
+		await expect.element(field('Y')).toHaveValue(0);
+	});
+
+	it('read-only has neither buttons nor fields', async () => {
+		const { container } = mount({}, true);
+		await expect.element(page.getByTestId('curve-editor')).toBeInTheDocument();
+		expect(names(container)).toEqual([]);
+		expect(page.getByText('Choose a point to read its X and Y').query()).toBeNull();
+	});
+});
+
 describe('CurveEditor in a narrow box', () => {
 	// 200 × 100. In a box of 300 it is drawn at 1.34: the first point is at (16, 217), the top at
 	// (150, 83), the last point at (284, 217).

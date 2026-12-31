@@ -1,3 +1,4 @@
+import { lineFrom } from '$lib/geometry/grid-snap';
 import { clamp01 } from './keyframes';
 
 export function xFromTime(t: number, width: number): number {
@@ -48,11 +49,7 @@ export function moveByFrames(
 	fps: number
 ): number {
 	const total = Math.max(1, Math.round(fps * Math.max(0.1, durationSec)));
-	const exact = clamp01(progress) * total;
-	const nearest = Math.round(exact);
-	const onFrame = Math.abs(exact - nearest) < 1e-6; // the noise of the division
-	const from = onFrame ? nearest : frames > 0 ? Math.floor(exact) : Math.ceil(exact);
-	return clamp01((from + frames) / total);
+	return clamp01(lineFrom(clamp01(progress) * total, frames) / total);
 }
 
 /** Where a key of a slider brings a place in the timeline (see `slideOf`). */
