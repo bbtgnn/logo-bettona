@@ -3,7 +3,7 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { animationState, audioSource, clearAudioFile, loadAudioFile } from '$lib/state/animation';
 	import { m } from '$lib/paraglide/messages';
-	import { arrowOf } from '$lib/actions/arrow-keys';
+	import { slideOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
 	import { formatMinutes } from '$lib/animation/timeline-geometry';
 	import PanelDisclosure from './PanelDisclosure.svelte';
@@ -157,14 +157,13 @@
 
 	/** The arrows go on by a second, or by ten with Shift; Home and End to the ends of the region. */
 	function onSeekKey(e: KeyboardEvent) {
-		const arrow = arrowOf(e);
-		const { start, end } = audioSource.getRegion();
-		if (arrow)
-			audioSource.seek(audioSource.getCurrentTime() + (arrow.dx || arrow.dy) * arrow.times);
-		else if (e.key === 'Home') audioSource.seek(start);
-		else if (e.key === 'End') audioSource.seek(end);
-		else return;
+		const slide = slideOf(e);
+		if (slide === null) return;
 		e.preventDefault(); // the panel does not scroll
+		const region = audioSource.getRegion();
+		audioSource.seek(
+			typeof slide === 'number' ? audioSource.getCurrentTime() + slide : region[slide]
+		);
 	}
 
 	// ── region fields ────────────────────────────────────────────────────────

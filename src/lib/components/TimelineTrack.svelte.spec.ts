@@ -227,6 +227,32 @@ describe('TimelineTrack', () => {
 			}
 		});
 
+		it('the trims move by the same steps, and never pass each other', async () => {
+			render(TimelineTrack, { param: rotation });
+			const trim = (name: string) => page.getByRole('slider', { name: new RegExp(`^${name}`) });
+			const start = trim('Trim start');
+			const end = trim('Trim end');
+			const inFrames = () => {
+				const { inPoint, outPoint } = keyframes.tracks[ROT];
+				return [inPoint!, outPoint!].map((point) => Math.round(point * 90));
+			};
+			expect((start.element() as HTMLElement).tabIndex).toBe(0);
+			expect((end.element() as HTMLElement).tabIndex).toBe(0);
+			(end.element() as HTMLElement).focus();
+			await userEvent.keyboard('{ArrowLeft}');
+			expect(inFrames()).toEqual([0, 89]);
+			for (let i = 0; i < 4; i++) await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+			expect(inFrames()).toEqual([0, 49]);
+			for (let i = 0; i < 4; i++) await userEvent.keyboard('{ArrowLeft}');
+			await expect.element(end).toHaveAttribute('aria-valuetext', '1.5s');
+			(start.element() as HTMLElement).focus();
+			await userEvent.keyboard('{End}');
+			expect(inFrames()).toEqual([45, 45]);
+			await userEvent.keyboard('{Home}');
+			expect(inFrames()).toEqual([0, 45]);
+			await expect.element(start).toHaveAttribute('aria-valuetext', '0s');
+		});
+
 		it('Delete says which one, and gives the focus to the next one, or to its +', async () => {
 			const a = keyframes.addKeyframe(ROT, { time: 0.2, value: 10 });
 			const b = keyframes.addKeyframe(ROT, { time: 0.8, value: 20 });

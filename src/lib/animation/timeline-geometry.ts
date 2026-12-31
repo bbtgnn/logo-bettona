@@ -55,6 +55,18 @@ export function moveByFrames(
 	return clamp01((from + frames) / total);
 }
 
+/** Where a key of a slider brings a place in the timeline (see `slideOf`). */
+export function slideByFrames(
+	progress: number,
+	slide: number | 'start' | 'end',
+	durationSec: number,
+	fps: number
+): number {
+	if (slide === 'start') return 0;
+	if (slide === 'end') return 1;
+	return moveByFrames(progress, slide, durationSec, fps);
+}
+
 const RULER_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 
 /**

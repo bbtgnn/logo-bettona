@@ -142,7 +142,7 @@
 	"timeline_keyframe_deleted": "Keyframe deleted: {label}",
 	"timeline_add_keyframe": "Add keyframe",
 	"timeline_keyframe_at": "Keyframe at {time} · {label}",
-	"timeline_scrub_playhead": "Drag to move the playhead",
+	"timeline_scrub_playhead": "Playhead: drag or use the arrows",
 	"timeline_trim_in": "Trim start",
 	"timeline_trim_out": "Trim end",
 	"common_apply": "Apply",

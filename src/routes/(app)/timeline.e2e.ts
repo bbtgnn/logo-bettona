@@ -381,6 +381,29 @@ test('from the keyboard: keyframes are chosen, moved and deleted', async ({ page
 	await expect(page.getByRole('button', { name: /^Aggiungi keyframe/ })).toBeFocused();
 });
 
+test('from the keyboard: the playhead goes by frames, without a step of Undo', async ({ page }) => {
+	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });
+	const playhead = page.getByRole('slider', { name: /^Marcatore/ });
+	await goTo(page, '0:01:15');
+	await expect(playhead).toHaveAttribute('aria-valuetext', '0:01:15');
+	await playhead.focus();
+	for (const [key, timecode] of [
+		['ArrowRight', '0:01:16'],
+		['Shift+ArrowRight', '0:01:26'],
+		['ArrowLeft', '0:01:25'],
+		['Home', '0:00:00'],
+		['ArrowLeft', '0:00:00'],
+		['End', '0:03:00']
+	]) {
+		await page.keyboard.press(key);
+		await expect(playhead, key).toHaveAttribute('aria-valuetext', timecode);
+		await expect(page.getByLabel('Tempo corrente (digita per saltare)')).toHaveValue(timecode);
+	}
+	await expect(playhead).toBeFocused();
+	await stepCloses(page);
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
+});
+
 test('keyframes, trims and playhead stay on their time at any width', async ({ page }) => {
 	await page.setViewportSize({ width: 1440, height: 1200 });
 	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });

@@ -12,10 +12,11 @@
 		timeFromX,
 		percentOf,
 		formatSeconds,
-		moveByFrames
+		moveByFrames,
+		slideByFrames
 	} from '$lib/animation/timeline-geometry';
 	import { m } from '$lib/paraglide/messages';
-	import { arrowOf } from '$lib/actions/arrow-keys';
+	import { arrowOf, slideOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
 	import type { AnimatableParam } from '$lib/state/animatable-params';
 	import type { Keyframe } from '$lib/animation/keyframes';
@@ -85,6 +86,15 @@
 				() => addButton
 			);
 		}
+	}
+
+	/** A trim moves by the same steps as a keyframe; the track keeps its start before its end. */
+	function onTrimKey(e: KeyboardEvent, point: number, set: (point: number) => void) {
+		const slide = slideOf(e);
+		if (slide === null) return;
+		e.preventDefault();
+		set(slideByFrames(point, slide, animationState.durationSec, animationState.fps));
+		refreshPreview();
 	}
 
 	function onDblClick(e: MouseEvent) {
@@ -187,15 +197,16 @@
 				style="width: {percentOf(1 - outPoint)}"
 			></div>
 		{/if}
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			data-testid="trim-in-{paramId}"
 			role="slider"
-			tabindex="-1"
+			tabindex="0"
 			aria-label="{m.timeline_trim_in()} · {label}"
 			aria-valuemin={0}
 			aria-valuemax={1}
 			aria-valuenow={inPoint}
+			aria-valuetext={timeOf(inPoint)}
+			onkeydown={(e) => onTrimKey(e, inPoint, (point) => keyframes.setTrackInPoint(paramId, point))}
 			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-signal-trim"
 			style="left: {percentOf(inPoint)}"
 			use:draggable={{
@@ -208,15 +219,17 @@
 				}
 			}}
 		></div>
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			data-testid="trim-out-{paramId}"
 			role="slider"
-			tabindex="-1"
+			tabindex="0"
 			aria-label="{m.timeline_trim_out()} · {label}"
 			aria-valuemin={0}
 			aria-valuemax={1}
 			aria-valuenow={outPoint}
+			aria-valuetext={timeOf(outPoint)}
+			onkeydown={(e) =>
+				onTrimKey(e, outPoint, (point) => keyframes.setTrackOutPoint(paramId, point))}
 			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-signal-trim"
 			style="left: {percentOf(outPoint)}"
 			use:draggable={{

@@ -21,6 +21,7 @@
 	import {
 		percentOf,
 		timeFromX,
+		slideByFrames,
 		snapProgressToFps,
 		formatMinutes,
 		formatTimecode,
@@ -28,6 +29,7 @@
 	} from '$lib/animation/timeline-geometry';
 	import { m } from '$lib/paraglide/messages';
 	import type { Interp } from '$lib/animation/keyframes';
+	import { slideOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
@@ -217,6 +219,17 @@
 		if (!rect) return animationState.progress;
 		const p = timeFromX(clientX - rect.left, rect.width);
 		return shiftKey ? snapProgressToFps(p, animationState.durationSec, animationState.fps) : p;
+	}
+
+	async function onPlayheadKey(e: KeyboardEvent & { currentTarget: HTMLElement }) {
+		const handle = e.currentTarget;
+		const slide = slideOf(e);
+		if (slide === null) return;
+		e.preventDefault(); // the timeline does not scroll
+		const { progress, durationSec, fps } = animationState;
+		scrubTo(slideByFrames(progress, slide, durationSec, fps));
+		await tick();
+		handle.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	}
 
 	// Read when confirmed: a new duration starts mark and song over, and a number halfway
@@ -510,7 +523,13 @@
 									<button
 										type="button"
 										data-testid="playhead-handle"
+										role="slider"
 										aria-label={m.timeline_scrub_playhead()}
+										aria-valuemin={0}
+										aria-valuemax={animationState.durationSec}
+										aria-valuenow={currentSec}
+										aria-valuetext={formatTimecode(currentSec, animationState.fps)}
+										onkeydown={onPlayheadKey}
 										class="pointer-events-auto sticky top-0 z-30 block h-7 w-3 -translate-x-1/2 cursor-grab"
 										use:draggable={{
 											onStart: (e) => {

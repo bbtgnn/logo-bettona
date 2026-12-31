@@ -142,7 +142,7 @@
 	"timeline_keyframe_deleted": "Keyframe eliminato: {label}",
 	"timeline_add_keyframe": "Aggiungi keyframe",
 	"timeline_keyframe_at": "Keyframe a {time} · {label}",
-	"timeline_scrub_playhead": "Trascina per spostare il marcatore",
+	"timeline_scrub_playhead": "Marcatore: trascina o usa le frecce",
 	"timeline_trim_in": "Inizio taglio",
 	"timeline_trim_out": "Fine taglio",
 	"common_apply": "Applica",
