@@ -251,7 +251,7 @@ Quiet and exact. A component shows its value first and its edges second.
 
 Three states are the same for every component:
 
-- **Focus:** a 2 px outline in Deep Ink, 2 px away from the edge. Always visible with the keyboard, never removed.
+- **Focus:** a 2 px outline in Deep Ink, 2 px away from the edge; where something around would cut it (an item of a menu, the title of a section) it is inside the edge. A point of a drawing has the same line around it. Always visible with the keyboard, never removed. When what has the focus goes away, the focus goes to what is nearest.
 - **Disabled:** 50% opacity, and the reason in words nearby when it is not obvious.
 - **Error:** a sentence in Error Red beside the control that says what is wrong and what to do.
 
@@ -298,7 +298,7 @@ A row for each Track, 2rem high, on Pressed Paper. Keyframes are 0.75rem diamond
 
 ### Notice
 
-The answer to an action, under the header and beside the panel, never on the controls. A short sentence, at most two buttons (the first is almost always Undo) and a cross. One line, `shadow-md`. It goes away by itself after 6 seconds; an export that failed stays until it is dismissed.
+The answer to an action, under the header and beside the panel, never on the controls. A short sentence, at most two buttons (the first is almost always Undo) and a cross. One line, `shadow-md`. It goes away by itself after 6 seconds, but not while the pointer or the focus is on it: then it has its 6 seconds again. An export that failed stays until it is dismissed.
 
 ### Motion
 
@@ -335,7 +335,6 @@ What the code does today against the rules above, as of 2026-12-30. Remove a row
 
 | Today                                                                                                  | Rule                                    | Defect | PR  |
 | ------------------------------------------------------------------------------------------------------ | --------------------------------------- | ------ | --- |
-| Focus is a Deep Ink edge with a 1 px halo at half strength, not a line apart; keyframes have none      | Focus, in Components                    | 54     | 6   |
 | Points, keyframes and trim handles are 6 to 17 px targets                                              | The Reach Rule                          | 59     | 6   |
 | Texts at 10 and 11 px: navigation, notes, "Avanzate", times                                            | The 12 Pixel Floor                      | 60     | 6   |
 | The Tela has a frame in Anelli too                                                                     | The Square Tela Rule                    |        | 7   |
