@@ -8,6 +8,7 @@
 	import { CaretDown, CaretRight } from 'phosphor-svelte';
 	import { snapToGrid, constrainTo45, type Grid, type Pt } from '$lib/geometry/grid-snap';
 	import { fitFrame, frameHolds } from '$lib/geometry/editor-frame';
+	import { isSmooth, movePoint } from '$lib/geometry/curve-points';
 	import { toPaperPath, fromPaperPath } from '$lib/geometry/path-codec';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { m } from '$lib/paraglide/messages';
@@ -64,17 +65,6 @@
 				Math.max(bounds.top, Math.min(point.y, bounds.bottom))
 			);
 		};
-	}
-
-	// --- Smooth node detection ---
-
-	const SMOOTH_THRESHOLD_DEG = 0.5;
-
-	function isSmooth(seg: paper.Segment): boolean {
-		if (seg.handleIn.isZero() || seg.handleOut.isZero()) return false;
-		const angle = seg.handleIn.getDirectedAngle(seg.handleOut);
-		// They are anti-parallel (smooth) when the directed angle is ±180°
-		return Math.abs(Math.abs(angle) - 180) < SMOOTH_THRESHOLD_DEG;
 	}
 
 	// --- Canvas setup ---
@@ -350,13 +340,8 @@
 					let newViewPos = resolveDrag(ev, outGrab, group.localToGlobal(seg.point));
 					newViewPos = clamp(newViewPos);
 
-					const newOrigPos = group.globalToLocal(newViewPos);
-					seg.handleOut = newOrigPos.subtract(seg.point);
-
-					if (smooth && inCircle) {
-						const inLen = seg.handleIn.length;
-						seg.handleIn = seg.handleOut.normalize().multiply(-inLen);
-					}
+					const to = group.globalToLocal(newViewPos);
+					movePoint(paperPath, { segment: segIdx, part: 'out' }, to, smooth);
 
 					syncHandleItems(segIdx);
 					emitEdit();
@@ -383,13 +368,8 @@
 					let newViewPos = resolveDrag(ev, inGrab, group.localToGlobal(seg.point));
 					newViewPos = clamp(newViewPos);
 
-					const newOrigPos = group.globalToLocal(newViewPos);
-					seg.handleIn = newOrigPos.subtract(seg.point);
-
-					if (smooth && outCircle) {
-						const outLen = seg.handleOut.length;
-						seg.handleOut = seg.handleIn.normalize().multiply(-outLen);
-					}
+					const to = group.globalToLocal(newViewPos);
+					movePoint(paperPath, { segment: segIdx, part: 'in' }, to, smooth);
 
 					syncHandleItems(segIdx);
 					emitEdit();
@@ -426,9 +406,8 @@
 				newViewPos = clamp(newViewPos);
 				circle.position = newViewPos;
 
-				// Convert back to path's local coordinate space and update segment
-				const origPos = group.globalToLocal(newViewPos);
-				seg.point = origPos;
+				const to = group.globalToLocal(newViewPos);
+				movePoint(paperPath, { segment: segIdx, part: 'anchor' }, to, smoothNodes[segIdx]);
 
 				// Sync handle circles and lines for this anchor (handles are relative, but view positions are stale)
 				syncHandleItems(segIdx);
