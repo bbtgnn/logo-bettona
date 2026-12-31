@@ -11,6 +11,12 @@ defineCustomClientStrategy(LOCALE_STRATEGY, safeLocaleStorage);
 
 let current = $state<Locale>(getLocale());
 
+// The exported page says English whatever the language: no server writes it.
+function declareLanguage(locale: Locale): void {
+	if (typeof document !== 'undefined') document.documentElement.lang = locale;
+}
+declareLanguage(getLocale());
+
 export function currentLocale(): Locale {
 	return current;
 }
@@ -24,11 +30,8 @@ export function formatSeconds(seconds: number): string {
 }
 
 // reload:false keeps app state alive; we drive re-render via {#key currentLocale()}.
-// Also update <html lang> since no server set it for the static export.
 export function switchLocale(next: Locale): void {
 	setLocale(next, { reload: false });
 	current = next;
-	if (typeof document !== 'undefined') {
-		document.documentElement.lang = next;
-	}
+	declareLanguage(next);
 }

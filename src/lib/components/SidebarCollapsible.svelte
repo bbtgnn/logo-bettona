@@ -13,16 +13,18 @@
 </script>
 
 <Collapsible.Collapsible bind:open>
-	<Collapsible.CollapsibleTrigger
-		class="flex w-full flex-1 items-center gap-1 px-2 py-4 text-left text-sm font-medium hover:bg-sidebar-accent hover:text-foreground"
-	>
-		{#if open}
-			<CaretDown size={14} />
-		{:else}
-			<CaretRight size={14} />
-		{/if}
-		{@render trigger?.({ open })}
-	</Collapsible.CollapsibleTrigger>
+	<h2>
+		<Collapsible.CollapsibleTrigger
+			class="flex w-full flex-1 items-center gap-1 px-2 py-4 text-left text-sm font-medium focus-inside hover:bg-sidebar-accent hover:text-foreground"
+		>
+			{#if open}
+				<CaretDown size={14} />
+			{:else}
+				<CaretRight size={14} />
+			{/if}
+			{@render trigger?.({ open })}
+		</Collapsible.CollapsibleTrigger>
+	</h2>
 
 	<Collapsible.CollapsibleContent class="flex flex-col gap-3 px-3 pb-3">
 		{@render content?.({ open })}

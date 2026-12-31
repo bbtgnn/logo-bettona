@@ -21,6 +21,7 @@
 	import {
 		percentOf,
 		timeFromX,
+		slideByFrames,
 		snapProgressToFps,
 		formatMinutes,
 		formatTimecode,
@@ -28,6 +29,7 @@
 	} from '$lib/animation/timeline-geometry';
 	import { m } from '$lib/paraglide/messages';
 	import type { Interp } from '$lib/animation/keyframes';
+	import { slideOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
@@ -35,6 +37,7 @@
 	import { MAX_DURATION_SEC } from '$lib/state/animation-persistence';
 	import { showToast } from '$lib/state/toasts.svelte';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
+	import { stayOn } from './return-focus';
 	import AnimateParamMenu from './AnimateParamMenu.svelte';
 	import SliderField from './SliderField.svelte';
 	import TimelineRuler from './TimelineRuler.svelte';
@@ -195,14 +198,23 @@
 		refreshPreview();
 	}
 
-	function deleteSelected() {
-		if (!selected) return;
-		const { param, kf } = selected;
+	function deleteKeyframe(param: AnimatableParam, keyframeId: string) {
 		deleteWithUndo(m.timeline_keyframe_deleted({ label: param.label }), () => {
-			keyframes.deleteKeyframe(param.id, kf.id);
+			keyframes.deleteKeyframe(param.id, keyframeId);
 			refreshPreview();
 		});
-		selection = null;
+		if (selection?.keyframeId === keyframeId) selection = null;
+	}
+
+	/** The focus stays on the points while there are any. */
+	function deleteInGraph(param: AnimatableParam, keyframeId: string) {
+		deleteKeyframe(param, keyframeId);
+		if (keyframes.tracks[param.id].keyframes.length === 0) animateMenu?.focus();
+	}
+
+	function deleteSelected() {
+		if (!selected) return;
+		deleteKeyframe(selected.param, selected.kf.id);
 		animateMenu?.focus();
 	}
 
@@ -214,6 +226,15 @@
 		if (!rect) return animationState.progress;
 		const p = timeFromX(clientX - rect.left, rect.width);
 		return shiftKey ? snapProgressToFps(p, animationState.durationSec, animationState.fps) : p;
+	}
+
+	function onPlayheadKey(e: KeyboardEvent & { currentTarget: HTMLElement }) {
+		const slide = slideOf(e);
+		if (slide === null) return;
+		e.preventDefault(); // the timeline does not scroll
+		const { progress, durationSec, fps } = animationState;
+		scrubTo(slideByFrames(progress, slide, durationSec, fps));
+		stayOn(e.currentTarget);
 	}
 
 	// Read when confirmed: a new duration starts mark and song over, and a number halfway
@@ -382,12 +403,18 @@
 					{m.timeline_alternate()}
 				</label>
 				<div class="flex items-center gap-0.5 rounded-md bg-muted/40 p-0.5">
-					<Button variant={view === 'tracks' ? 'default' : 'ghost'} size="sm" onclick={showTracks}>
+					<Button
+						variant={view === 'tracks' ? 'default' : 'ghost'}
+						size="sm"
+						aria-pressed={view === 'tracks'}
+						onclick={showTracks}
+					>
 						{m.timeline_view_tracks()}
 					</Button>
 					<Button
 						variant={view === 'graph' ? 'default' : 'ghost'}
 						size="sm"
+						aria-pressed={view === 'graph'}
 						onclick={() => (view = 'graph')}
 					>
 						{m.timeline_view_graph()}
@@ -434,8 +461,9 @@
 					{playProblem() && !problem ? m.timeline_nothing() : m.timeline_no_tracks()}
 				</p>
 			{:else}
-				<!-- The padding is the ruler: what is scrolled into sight does not stop under it. -->
-				<div class="min-h-0 flex-1 scroll-pt-9 overflow-auto">
+				<!-- `scroll-pt` is the ruler: what is scrolled into sight does not stop under it. The
+				     padding is the room of the line around what has the focus at the edges. -->
+				<div class="-m-1 min-h-0 flex-1 scroll-p-1 scroll-pt-10 overflow-auto p-1">
 					<!-- The room on the right is for the half of the last keyframe past the end. -->
 					<div
 						data-testid={view === 'graph' ? 'timeline-graph' : 'timeline-tracks'}
@@ -443,7 +471,7 @@
 						style="width: {zoom * 100}%"
 					>
 						<!-- In sight while the tracks scroll, over their keyframes. -->
-						<div class="sticky top-0 z-20 flex items-center gap-2 bg-background">
+						<div class="sticky -top-1 z-20 -mt-1 flex items-center gap-2 bg-background pt-1">
 							<div class="w-40 shrink-0">
 								<!-- In the place of the names of the tracks: in the bar it would take one
 								     more line, and the preview would change size. -->
@@ -469,6 +497,7 @@
 								param={graphParam}
 								selectedId={selection?.paramId === graphParam.id ? selection.keyframeId : null}
 								onselect={(id) => selectKeyframe(graphParam.id, id)}
+								ondelete={(id) => deleteInGraph(graphParam, id)}
 							/>
 						{:else}
 							{#each rows as { param, hidden } (param.id)}
@@ -478,6 +507,7 @@
 										{hidden}
 										selectedId={selection?.paramId === param.id ? selection.keyframeId : null}
 										onselect={(id) => selectKeyframe(param.id, id)}
+										ondelete={(id) => deleteKeyframe(param, id)}
 										onremove={() => removeTrack(param)}
 									/>
 								</div>
@@ -499,7 +529,13 @@
 									<button
 										type="button"
 										data-testid="playhead-handle"
+										role="slider"
 										aria-label={m.timeline_scrub_playhead()}
+										aria-valuemin={0}
+										aria-valuemax={animationState.durationSec}
+										aria-valuenow={currentSec}
+										aria-valuetext={formatTimecode(currentSec, animationState.fps)}
+										onkeydown={onPlayheadKey}
 										class="pointer-events-auto sticky top-0 z-30 block h-7 w-3 -translate-x-1/2 cursor-grab"
 										use:draggable={{
 											onStart: (e) => {

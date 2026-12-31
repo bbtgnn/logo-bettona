@@ -3,6 +3,7 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import { longHex } from '$lib/color/apply';
+	import { focusSoon } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 
 	/**
@@ -29,12 +30,21 @@
 
 	const isException = $derived(override != null);
 	const shown = $derived(override ?? inherited);
+
+	let field = $state<HTMLInputElement>();
+
+	// ↺ goes away with the exception.
+	function reset() {
+		onreset();
+		focusSoon(() => field);
+	}
 </script>
 
 <div class="flex flex-col gap-1">
 	<Label for="{testid}-input" class="text-xs">{label}</Label>
 	<div class="flex items-center gap-2">
 		<input
+			bind:this={field}
 			id="{testid}-input"
 			type="color"
 			value={longHex(shown)}
@@ -55,7 +65,7 @@
 				class="h-6 w-6"
 				aria-label={m.colors_reset()}
 				title={m.colors_reset()}
-				onclick={onreset}
+				onclick={reset}
 				data-testid="{testid}-reset"
 			>
 				<ArrowCounterClockwise size={12} />

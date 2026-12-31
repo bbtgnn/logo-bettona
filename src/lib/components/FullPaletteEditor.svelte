@@ -12,6 +12,7 @@
 	} from '$lib/state/composition';
 	import { parseHexColors } from '$lib/color/apply';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
+	import { focusSoon } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 
 	const active = $derived(activePaletteIndex());
@@ -42,49 +43,48 @@
 		else if (e.key === 'Escape') draft = null;
 	}
 
+	let list = $state<HTMLElement>();
+
 	function deletePalette(index: number) {
 		deleteWithUndo(m.toast_palette_deleted(), () => removeFullPalette(index));
+		focusSoon(() => list?.querySelector('[aria-pressed="true"]'));
 	}
 
 	/** The message keeps to two lines, whatever was pasted. */
 	const shortened = (word: string) => (word.length > 20 ? `${word.slice(0, 20)}…` : word);
 </script>
 
-<div class="flex flex-col gap-2">
+<div bind:this={list} class="flex flex-col gap-2">
 	{#each composition.fullPalettes as palette, i (i)}
+		<!-- The bin is beside the button of its palette, not in it. -->
 		<div
-			class="flex cursor-pointer items-center gap-2 rounded border p-1.5 transition-colors {active ===
-			i
-				? 'border-foreground bg-muted'
-				: 'border-border hover:border-muted-foreground'}"
-			role="button"
+			class={[
+				'flex items-center rounded border pr-1.5 transition-colors',
+				active === i ? 'border-foreground bg-muted' : 'border-border hover:border-muted-foreground'
+			]}
 			data-testid="palette-row-{i}"
-			tabindex="0"
-			aria-pressed={active === i}
-			onclick={() => setActivePalette(i)}
-			onkeydown={(e) => {
-				// Not when the key is for the bin inside the row.
-				if (e.key === 'Enter' && e.target === e.currentTarget) setActivePalette(i);
-			}}
 		>
-			<div class="flex flex-1 flex-wrap gap-1">
+			<button
+				type="button"
+				class="flex min-w-0 flex-1 cursor-pointer flex-wrap gap-1 rounded p-1.5"
+				aria-pressed={active === i}
+				aria-label={m.colors_palette_name({ n: i + 1, count: palette.colors.length })}
+				onclick={() => setActivePalette(i)}
+			>
 				{#each palette.colors as color, k (k)}
-					<div
+					<span
 						class="h-5 w-5 flex-shrink-0 rounded border border-input"
 						style="background-color: {color}"
-					></div>
+					></span>
 				{/each}
-			</div>
+			</button>
 			<Button
 				variant="ghost"
 				size="icon"
 				class="h-5 w-5 flex-shrink-0 text-muted-foreground hover:text-destructive"
 				disabled={composition.fullPalettes.length <= 1}
-				onclick={(e) => {
-					e.stopPropagation();
-					deletePalette(i);
-				}}
-				aria-label={m.colors_delete_palette()}
+				onclick={() => deletePalette(i)}
+				aria-label={m.colors_delete_palette_n({ n: i + 1 })}
 				data-testid="palette-delete-{i}"
 			>
 				<Trash size={12} />
@@ -100,6 +100,7 @@
 				onblur={commit}
 				{onkeydown}
 				placeholder="#000000, #ffffff"
+				aria-label={m.colors_field()}
 				class="font-mono text-xs"
 				data-testid="palette-colors-input"
 				aria-invalid={draft?.wrong ? 'true' : undefined}

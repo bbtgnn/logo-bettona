@@ -12,8 +12,22 @@
 	import { ringNames } from '$lib/state/ring-label';
 	import { openRings } from '$lib/state/selection.svelte';
 	import { m } from '$lib/paraglide/messages';
+	import { focusSoon, keepFocus, ringTitle } from './return-focus';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
 	import SliderField from './SliderField.svelte';
+
+	let loadButton = $state<HTMLElement | null>(null);
+
+	function openExceptions(rings: number[]) {
+		const ids = rings.map((index) => composition.rings[index].id);
+		openRings(ids);
+		focusSoon(ringTitle(ids[0]));
+	}
+
+	function clear() {
+		keepFocus(() => loadButton);
+		clearMark();
+	}
 </script>
 
 <!-- The mark decides; each ring may make an exception in its card. Here, who does: such a
@@ -27,7 +41,7 @@
 			size="xs"
 			aria-label="{label} · {text}"
 			title={m.mark_exceptions_of({ rings: ringNames(composition.rings, rings) })}
-			onclick={() => openRings(rings.map((index) => composition.rings[index].id))}
+			onclick={() => openExceptions(rings)}
 			data-testid="mark-exceptions-{value}"
 		>
 			{text}
@@ -87,6 +101,7 @@
 		</div>
 		<div class="mt-3 flex flex-wrap gap-2">
 			<Button
+				bind:ref={loadButton}
 				variant="outline"
 				size="sm"
 				class="flex-1"
@@ -101,7 +116,7 @@
 				class="flex-1"
 				data-testid="mark-clear"
 				disabled={composition.rings.length === 0}
-				onclick={clearMark}
+				onclick={clear}
 			>
 				{m.mark_clear()}
 			</Button>

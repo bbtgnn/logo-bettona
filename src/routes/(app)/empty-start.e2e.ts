@@ -45,10 +45,9 @@ test('an empty mark cannot be exported: the section says why', async ({ page }) 
 	const reason = page.getByText('Il marchio è vuoto: aggiungi un anello in Anelli.');
 	const buttons = {
 		'nav-composition': ['Esporta SVG', 'Esporta PNG'],
-		'nav-animate': ['Esporta video']
+		'nav-animate': [/^Esporta video · /]
 	};
-	// The section's title and the video's button have the same name: the button is the last.
-	const button = (name: string) => page.getByRole('button', { name, exact: true }).last();
+	const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
 	for (const [section, names] of Object.entries(buttons)) {
 		await page.getByTestId(section).click();
 		await expect(button(names[0])).toBeVisible(); // the section before says the same words
@@ -59,7 +58,7 @@ test('an empty mark cannot be exported: the section says why', async ({ page }) 
 
 	await page.getByTestId('app-canvas').getByTestId('empty-mark-bettona').click();
 	await expect(reason).toHaveCount(0);
-	await expect(button('Esporta video')).toBeEnabled();
+	await expect(button(/^Esporta video · /)).toBeEnabled();
 	await page.getByTestId('nav-composition').click();
 	const download = page.waitForEvent('download');
 	await button('Esporta PNG').click();

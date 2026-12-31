@@ -8,19 +8,30 @@
 		type Keyframe,
 		type Track
 	} from '$lib/animation/keyframes';
-	import { xFromTime, timeFromX, yFromValue, valueFromY } from '$lib/animation/timeline-geometry';
+	import {
+		moveByFrames,
+		xFromTime,
+		timeFromX,
+		yFromValue,
+		valueFromY
+	} from '$lib/animation/timeline-geometry';
 	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
 	import { m } from '$lib/paraglide/messages';
+	import { arrowOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
+	import { focusSoon, stayOn } from './return-focus';
 
 	let {
 		param,
 		selectedId = null,
-		onselect
+		onselect,
+		ondelete
 	}: {
 		param: AnimatableParam;
 		selectedId?: string | null;
 		onselect?: (keyframeId: string) => void;
+		/** Deletes a keyframe, chosen or not. */
+		ondelete?: (keyframeId: string) => void;
 	} = $props();
 
 	const HEIGHT = 160;
@@ -29,6 +40,8 @@
 	const PLOT_HEIGHT = HEIGHT - 2 * EDGE;
 	/** Pixels between two samples of the line. */
 	const LINE_STEP = 4;
+	// Browsers do not agree on the outline of a shape: the line is its stroke.
+	const IN_USE = 'stroke-none stroke-2 outline-none focus-visible:stroke-foreground';
 	/** Room for half of what is written by the chosen point. */
 	const LABEL_HALF = 60;
 
@@ -87,6 +100,8 @@
 	/** As `SliderField` writes it: without the noise of the steps. */
 	const shown = (value: number) => String(Number(value.toPrecision(12)));
 
+	const secondsOf = (time: number) => `${Number((time * animationState.durationSec).toFixed(2))}s`;
+
 	const line = $derived.by(() => {
 		const { inPoint = 0, outPoint = 1 } = track;
 		const steps = Math.ceil(width / LINE_STEP);
@@ -121,10 +136,9 @@
 		if (!selected) return null;
 		const x = xOf(selected.time);
 		const y = yOf(selected.value);
-		const seconds = Number((selected.time * animationState.durationSec).toFixed(2));
 		const anchor = x < LABEL_HALF ? 'start' : x > width - LABEL_HALF ? 'end' : 'middle';
 		return {
-			text: `${seconds}s · ${shown(selected.value)}`,
+			text: `${secondsOf(selected.time)} · ${shown(selected.value)}`,
 			x,
 			y: y < HEIGHT / 2 ? y + 20 : y - 12,
 			anchor
@@ -146,6 +160,56 @@
 		keyframes.setKeyframeHandle(param.id, id, 'out', handle);
 		refreshPreview();
 	}
+
+	type Key = KeyboardEvent & { currentTarget: SVGElement };
+
+	/** Enter or Space choose a keyframe, from its point or its handle; Delete deletes it. */
+	function onKey(e: Key, kf: Keyframe, from: { time: number; value: number }, move: Move) {
+		const arrow = arrowOf(e);
+		if (arrow) {
+			e.preventDefault(); // the timeline does not scroll
+			onselect?.(kf.id);
+			const { durationSec, fps } = animationState;
+			const frames = arrow.dx * arrow.times;
+			const value = from.value + arrow.dy * arrow.times * param.step;
+			move({
+				time: frames === 0 ? from.time : moveByFrames(from.time, frames, durationSec, fps),
+				value:
+					arrow.dy === 0
+						? from.value
+						: Math.min(param.max, Math.max(param.min, Number(value.toPrecision(12))))
+			});
+			refreshPreview();
+			stayOn(e.currentTarget);
+			return;
+		}
+		if (e.metaKey || e.ctrlKey || e.altKey) return;
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault(); // Space is not Play here
+			onselect?.(kf.id);
+		} else if ((e.key === 'Delete' || e.key === 'Backspace') && ondelete) {
+			e.preventDefault(); // the panel would delete the chosen one
+			const i = kfs.findIndex((k) => k.id === kf.id);
+			const near = kfs[i + 1] ?? kfs[i - 1];
+			ondelete(kf.id);
+			if (near) focusSoon(() => svgEl?.querySelector(`[data-key-point="${CSS.escape(near.id)}"]`));
+		}
+	}
+
+	type Move = (to: { time: number; value: number }) => void;
+
+	const pointTo =
+		(kf: Keyframe): Move =>
+		(to) => {
+			// The value of a point moved only in time stays as it is, also one the param would not take.
+			const value = to.value === kf.value ? kf.value : allowedValue(param, to.value);
+			keyframes.moveKeyframe(param.id, kf.id, { time: to.time, value });
+		};
+
+	const handleTo =
+		(from: Keyframe, to: Keyframe): Move =>
+		(at) =>
+			keyframes.setKeyframeHandle(param.id, from.id, 'out', handleTowards(from, to, at));
 </script>
 
 <!-- A row of the timeline's stage, laid out like the ruler and the tracks (docs/adr/0004). -->
@@ -240,6 +304,47 @@
 							onMove: (e) => moveHandle(from.id, e)
 						}}
 					/>
+				{/each}
+
+				<!-- For the keyboard, in order of time: the shapes above are in the order in which the
+				     pointer meets them. Seen only as a line around what is in use. -->
+				{#each kfs as kf (kf.id)}
+					{@const pair = curved.find(({ from }) => from.id === kf.id)}
+					<rect
+						data-key-point={kf.id}
+						role="button"
+						tabindex="0"
+						aria-label={m.timeline_graph_point({
+							time: secondsOf(kf.time),
+							value: shown(kf.value)
+						})}
+						aria-pressed={kf.id === selectedId}
+						x={xOf(kf.time) - 8}
+						y={yOf(kf.value) - 8}
+						width="16"
+						height="16"
+						fill="none"
+						pointer-events="none"
+						class={IN_USE}
+						onclick={() => onselect?.(kf.id)}
+						onkeydown={(e) => onKey(e, kf, kf, pointTo(kf))}
+					/>
+					{#if pair}
+						{@const at = handlePoint(pair.from, pair.to)}
+						<circle
+							role="button"
+							tabindex="0"
+							aria-label={m.timeline_graph_handle({ time: secondsOf(kf.time) })}
+							cx={xOf(at.time)}
+							cy={yOf(at.value)}
+							r="8"
+							fill="none"
+							pointer-events="none"
+							class={IN_USE}
+							onclick={() => onselect?.(kf.id)}
+							onkeydown={(e) => onKey(e, kf, at, handleTo(pair.from, pair.to))}
+						/>
+					{/if}
 				{/each}
 
 				{#if label}

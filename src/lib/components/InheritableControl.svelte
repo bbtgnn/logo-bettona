@@ -2,6 +2,7 @@
 	import { ArrowCounterClockwise } from 'phosphor-svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import SliderField from './SliderField.svelte';
+	import { focusSoon } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 
 	/**
@@ -33,6 +34,14 @@
 	} = $props();
 
 	const isException = $derived(override != null);
+
+	// ↺ goes away with the exception: the focus stays on the value, on its slider, where Undo
+	// is that of the project and not of a text field.
+	function reset(e: MouseEvent) {
+		const field = (e.currentTarget as HTMLElement).closest('[data-slider-field]');
+		onreset();
+		focusSoon(() => field?.querySelector('[role="slider"]'));
+	}
 </script>
 
 <SliderField {label} value={override ?? inherited} {min} {max} {step} {onchange} {testid}>
@@ -47,9 +56,9 @@
 				variant="ghost"
 				size="icon"
 				class="h-6 w-6"
-				aria-label={m.mark_reset()}
+				aria-label="{m.mark_reset()} · {label}"
 				title={m.mark_reset()}
-				onclick={onreset}
+				onclick={reset}
 				data-testid="{testid}-reset"
 			>
 				<ArrowCounterClockwise size={12} />

@@ -88,12 +88,13 @@ describe('FullPaletteEditor', () => {
 		it('is neither shown for nor given to another palette', async () => {
 			composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
 			render(FullPaletteEditor);
-			const row = (i: number) => page.getByTestId(`palette-row-${i}`);
+			const choose = (i: number) =>
+				page.getByRole('button', { name: `Palette ${i + 1}, colors` }).click();
 			await userEvent.fill(field(), 'rosso');
-			await row(1).click();
+			await choose(1);
 			await expect.element(field()).toHaveValue('#111111');
 			await expect.element(error()).not.toBeInTheDocument();
-			await row(0).click();
+			await choose(0);
 			await expect.element(field()).toHaveValue('#aa0000, #00bb00');
 			expect(composition.fullPalettes.map((p) => p.colors)).toEqual([
 				['#aa0000', '#00bb00'],
@@ -166,5 +167,41 @@ describe('FullPaletteEditor', () => {
 		render(FullPaletteEditor);
 		await expect.element(page.getByTestId('palette-colors-input')).toHaveValue('#000000, #000000');
 		expect(page.getByTestId('palette-swatch').all()).toHaveLength(2);
+	});
+
+	for (const [name, key] of [
+		['Space', ' '],
+		['Enter', '{Enter}']
+	]) {
+		it(`${name} chooses a palette`, async () => {
+			composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
+			render(FullPaletteEditor);
+			const second = page.getByRole('button', { name: 'Palette 2, colors: 1', exact: true });
+			await expect.element(second).toHaveAttribute('aria-pressed', 'false');
+			(second.element() as HTMLElement).focus();
+			await userEvent.keyboard(key);
+			expect(colorMode.palette).toBe(1);
+			await expect.element(second).toHaveAttribute('aria-pressed', 'true');
+		});
+	}
+
+	it('the bin is beside the button of its palette, with a name of its own', async () => {
+		composition.fullPalettes = [{ colors: ['#aa0000', '#00bb00'] }, { colors: ['#111111'] }];
+		render(FullPaletteEditor);
+		const row = page.getByTestId('palette-row-0');
+		await expect
+			.element(row.getByRole('button', { name: 'Palette 1, colors: 2', exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(row.getByRole('button', { name: 'Delete palette 1', exact: true }))
+			.toBeInTheDocument();
+		expect(row.element().querySelector('button button, [role=button]')).toBeNull();
+	});
+
+	it('the field of the colours has a name', async () => {
+		render(FullPaletteEditor);
+		await expect
+			.element(page.getByRole('textbox', { name: 'Colors of the palette' }))
+			.toHaveValue('#aa0000, #00bb00');
 	});
 });

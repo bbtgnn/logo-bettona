@@ -77,7 +77,7 @@ const loop = (page: Page) => page.getByTestId('timeline-loop');
 const alternate = (page: Page) => page.getByTestId('timeline-alternate');
 const value = (page: Page) => page.getByTestId('timeline-value-input');
 const diamonds = (page: Page) =>
-	page.getByTestId(`track-${ROTATION}`).getByRole('button', { name: 'Keyframe', exact: true });
+	page.getByTestId(`track-${ROTATION}`).getByRole('button', { name: /^Keyframe a/ });
 const running = (page: Page, is: boolean) =>
 	expect(play(page)).toHaveAttribute('aria-pressed', String(is));
 
@@ -190,7 +190,7 @@ test('a parameter with a stopwatch in the sidebar leaves the timeline, and Annul
 	const stopwatch = page.getByRole('button', { name: 'Anima Onda audio · Intensità' });
 	await stopwatch.click();
 	const track = page.getByTestId('track-audioBars.waveAmplitudeGain');
-	const keyframe = track.getByRole('button', { name: 'Keyframe', exact: true });
+	const keyframe = track.getByRole('button', { name: /^Keyframe a/ });
 	await expect(keyframe).toHaveCount(1);
 	await stepCloses(page);
 
@@ -337,6 +337,71 @@ test('from the keyboard: a parameter enters the timeline, takes a value, and lea
 
 	await page.getByTestId('toast-action').click();
 	await expect(diamonds(page)).toHaveCount(1);
+});
+
+test('from the keyboard: keyframes are chosen, moved and deleted', async ({ page }) => {
+	await open(page, {
+		'bettona-layout': KALEIDOSCOPE,
+		'bettona-keyframes': rotation([0, 0], [0.5, 90], [1, 180])
+	});
+	const undo = page.getByTestId('history-undo');
+	const at = (time: number) => page.getByTestId(`kf-k${time}`);
+	await page.getByTestId(`track-remove-${ROTATION}`).focus();
+	await page.keyboard.press('Tab');
+	await expect(at(0)).toBeFocused();
+	await page.keyboard.press('Space');
+	await expect(at(0)).toHaveAttribute('aria-pressed', 'true');
+	await expect(value(page)).toHaveValue('0');
+	await running(page, false);
+
+	// The end of the road: no step.
+	await page.keyboard.press('ArrowLeft');
+	await stepCloses(page);
+	await expect(at(0)).toBeFocused();
+	await expect(undo).toBeDisabled();
+
+	await page.keyboard.press('Tab');
+	await expect(at(0.5)).toBeFocused();
+	await page.keyboard.press('Shift+ArrowRight');
+	await expect(at(0.5)).toHaveAttribute('aria-pressed', 'true');
+	await expect(at(0.5)).toHaveAttribute('style', /left: 6[01]\./);
+	await stepCloses(page);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(at(0.5)).toHaveAttribute('style', /left: 50%/);
+
+	// Another is chosen: Delete is for the one in use.
+	await at(1).click();
+	await at(0.5).focus();
+	await page.keyboard.press('Delete');
+	await expect(diamonds(page)).toHaveCount(2);
+	await expect(at(1)).toBeFocused();
+	await expect(at(1)).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('Delete');
+	await expect(diamonds(page)).toHaveCount(1);
+	await expect(page.getByRole('button', { name: /^Aggiungi keyframe/ })).toBeFocused();
+});
+
+test('from the keyboard: the playhead goes by frames, without a step of Undo', async ({ page }) => {
+	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });
+	const playhead = page.getByRole('slider', { name: /^Marcatore/ });
+	await goTo(page, '0:01:15');
+	await expect(playhead).toHaveAttribute('aria-valuetext', '0:01:15');
+	await playhead.focus();
+	for (const [key, timecode] of [
+		['ArrowRight', '0:01:16'],
+		['Shift+ArrowRight', '0:01:26'],
+		['ArrowLeft', '0:01:25'],
+		['Home', '0:00:00'],
+		['ArrowLeft', '0:00:00'],
+		['End', '0:03:00']
+	]) {
+		await page.keyboard.press(key);
+		await expect(playhead, key).toHaveAttribute('aria-valuetext', timecode);
+		await expect(page.getByLabel('Tempo corrente (digita per saltare)')).toHaveValue(timecode);
+	}
+	await expect(playhead).toBeFocused();
+	await stepCloses(page);
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
 });
 
 test('keyframes, trims and playhead stay on their time at any width', async ({ page }) => {

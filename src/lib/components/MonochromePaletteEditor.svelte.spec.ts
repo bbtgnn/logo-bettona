@@ -60,4 +60,35 @@ describe('MonochromePaletteEditor', () => {
 		expect(composition.monochromePalettes).toHaveLength(2);
 		expect(colorMode.palette).toBe(0);
 	});
+
+	for (const [name, key] of [
+		['Space', ' '],
+		['Enter', '{Enter}']
+	]) {
+		it(`${name} chooses a palette`, async () => {
+			composition.monochromePalettes = [
+				...composition.monochromePalettes,
+				{ primary: '#ff0000', secondary: '#00ff00', background: '#0000ff' }
+			];
+			render(MonochromePaletteEditor);
+			const second = page.getByRole('button', { name: 'Palette 2, colors: 3', exact: true });
+			(second.element() as HTMLElement).focus();
+			await userEvent.keyboard(key);
+			expect(colorMode.palette).toBe(1);
+			await expect.element(second).toHaveAttribute('aria-pressed', 'true');
+			await expect
+				.element(
+					page.getByTestId('palette-row-1').getByRole('button', { name: 'Delete palette 2' })
+				)
+				.toBeInTheDocument();
+			expect(document.querySelector('button button, [role=button]')).toBeNull();
+		});
+	}
+
+	it('the three colours are found by their names', async () => {
+		render(MonochromePaletteEditor);
+		await expect.element(page.getByLabelText('Primary')).toHaveValue('#000000');
+		await expect.element(page.getByLabelText('Secondary')).toHaveValue('#ffffff');
+		await expect.element(page.getByLabelText('Background')).toHaveValue('#abcdef');
+	});
 });

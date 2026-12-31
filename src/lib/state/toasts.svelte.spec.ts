@@ -38,4 +38,35 @@ describe('toasts', () => {
 		for (const message of ['a', 'b', 'c', 'd']) t.showToast({ message });
 		expect(t.toasts.items.map((x) => x.message)).toEqual(['b', 'c', 'd']);
 	});
+	it('keeps the notices while they are in use, and gives them their whole time after', async () => {
+		const t = await fresh();
+		t.showToast({ message: 'a' });
+		vi.advanceTimersByTime(5000);
+		t.holdToasts();
+		t.showToast({ message: 'b' });
+		vi.advanceTimersByTime(60_000);
+		expect(t.toasts.items.map((x) => x.message)).toEqual(['a', 'b']);
+		t.releaseToasts();
+		vi.advanceTimersByTime(t.TOAST_DURATION_MS - 1);
+		expect(t.toasts.items).toHaveLength(2);
+		vi.advanceTimersByTime(1);
+		expect(t.toasts.items).toHaveLength(0);
+	});
+	it('a hold ends with the last notice: the next one goes away by itself', async () => {
+		const t = await fresh();
+		const id = t.showToast({ message: 'a' });
+		t.holdToasts();
+		t.dismissToast(id);
+		t.showToast({ message: 'b' });
+		vi.advanceTimersByTime(t.TOAST_DURATION_MS);
+		expect(t.toasts.items).toHaveLength(0);
+	});
+	it('a notice without an end has none after a hold either', async () => {
+		const t = await fresh();
+		t.showToast({ message: 'x', durationMs: null });
+		t.holdToasts();
+		t.releaseToasts();
+		vi.advanceTimersByTime(3_600_000);
+		expect(t.toasts.items).toHaveLength(1);
+	});
 });

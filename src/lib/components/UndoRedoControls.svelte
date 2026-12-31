@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { ArrowCounterClockwise, ArrowClockwise } from 'phosphor-svelte';
+	import { keepFocus } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 	import { history } from '$lib/state/history.svelte';
 
@@ -29,14 +30,29 @@
 		);
 	}
 
+	let undoButton = $state<HTMLElement | null>(null);
+	let redoButton = $state<HTMLElement | null>(null);
+
+	// A step can take away what has the focus. The button of the last step goes off: the other one
+	// has what was just done.
+	function step(go: () => void) {
+		const had = document.activeElement;
+		const other = had === undoButton ? redoButton : had === redoButton ? undoButton : null;
+		keepFocus(() => other);
+		go();
+	}
+
+	const undo = () => step(() => history.undo());
+	const redo = () => step(() => history.redo());
+
 	function onkeydown(event: KeyboardEvent) {
 		if (!(event.metaKey || event.ctrlKey)) return;
 		const key = event.key.toLowerCase();
 		const isUndoRedo = key === 'z' || (key === 'y' && event.ctrlKey);
 		if (!isUndoRedo || isTextTarget(event.target)) return;
 		event.preventDefault();
-		if (key === 'y' || event.shiftKey) history.redo();
-		else history.undo();
+		if (key === 'y' || event.shiftKey) redo();
+		else undo();
 	}
 </script>
 
@@ -44,24 +60,26 @@
 
 <div class="flex items-center gap-1">
 	<Button
+		bind:ref={undoButton}
 		variant="ghost"
 		size="icon"
 		data-testid="history-undo"
 		aria-label={m.header_undo()}
 		title={m.header_undo()}
 		disabled={!history.canUndo}
-		onclick={() => history.undo()}
+		onclick={undo}
 	>
 		<ArrowCounterClockwise />
 	</Button>
 	<Button
+		bind:ref={redoButton}
 		variant="ghost"
 		size="icon"
 		data-testid="history-redo"
 		aria-label={m.header_redo()}
 		title={m.header_redo()}
 		disabled={!history.canRedo}
-		onclick={() => history.redo()}
+		onclick={redo}
 	>
 		<ArrowClockwise />
 	</Button>

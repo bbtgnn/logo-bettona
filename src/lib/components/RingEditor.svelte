@@ -4,7 +4,17 @@
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import * as DropdownMenu from '$lib/shadcn/ui/dropdown-menu/index.js';
-	import { CaretDown, CaretRight, Copy, Trash, DotsSixVertical, DotsThree } from 'phosphor-svelte';
+	import {
+		ArrowDown,
+		ArrowUp,
+		CaretDown,
+		CaretRight,
+		Copy,
+		Trash,
+		DotsSixVertical,
+		DotsThree
+	} from 'phosphor-svelte';
+	import { arrowOf } from '$lib/actions/arrow-keys';
 	import {
 		renameRing,
 		setRingExpanded,
@@ -28,6 +38,7 @@
 	import { ringExceptionCount } from '$lib/state/ring-exceptions';
 	import { hoverRing, openRings, selectRing, selection } from '$lib/state/selection.svelte';
 	import { ringPathErrorText } from './ring-path-error';
+	import { addRingButton, focusSoon, ringTitle, stayOn } from './return-focus';
 	import PathThumbnail from './PathThumbnail.svelte';
 	import LibraryPickerSheet from './LibraryPickerSheet.svelte';
 	import RingCurveInfo from './RingCurveInfo.svelte';
@@ -38,6 +49,8 @@
 	let {
 		ring,
 		index,
+		last = false,
+		onmove,
 		ondragstart,
 		ondragover,
 		ondrop,
@@ -45,6 +58,10 @@
 	}: {
 		ring: Ring;
 		index: number;
+		/** The outermost ring: it cannot move outwards. */
+		last?: boolean;
+		/** Moves the ring to another place, without the mouse. */
+		onmove?: (to: number) => void;
 		/** Opens the points editor of the ring's shape (by ring id), in the page's panel. */
 		onedit?: (ringId: string) => void;
 		ondragstart?: (e: DragEvent) => void;
@@ -55,6 +72,7 @@
 	const curve = $derived(findCurve(ring.curveId));
 	const hasShape = $derived(curve !== null);
 	const shapeName = $derived(curve && curveName(curve));
+	const label = $derived(ringLabel(ring, index));
 	const beside = $derived(curveBeside(ring, index, shapeName));
 	const exceptions = $derived(ringExceptionCount(ring, index));
 	const selected = $derived(selection.selectedId === ring.id);
@@ -64,15 +82,40 @@
 	let libraryOpen = $state(false);
 	let libraryApplyError = $state<RingCurveError | null>(null);
 
+	/** What was chosen in the menu moves the focus: the menu does not take it back to its button. */
+	let focusMoves = false;
+
+	function handleMenuClosed(e: Event) {
+		if (focusMoves) e.preventDefault();
+		focusMoves = false;
+	}
+
 	function deleteRing() {
+		focusMoves = true;
 		const name = ringLabelWithCurve(ring, index, shapeName);
 		deleteWithUndo(m.toast_ring_deleted({ name }), () => removeRing(index));
+		const near = composition.rings[index] ?? composition.rings.at(-1);
+		focusSoon(near ? ringTitle(near.id) : addRingButton, addRingButton);
 	}
 
 	/** The copy goes right after this ring, or over it in the mark: it opens, to be told apart. */
 	function duplicate() {
 		const copy = duplicateRing(index);
-		if (copy !== null) openRings([copy]);
+		if (copy === null) return;
+		focusMoves = true;
+		openRings([copy]);
+		focusSoon(ringTitle(copy));
+	}
+
+	// From the inside to the outside, as the list goes down.
+	function moveWithArrows(e: KeyboardEvent & { currentTarget: HTMLElement }) {
+		const arrow = arrowOf(e);
+		if (!arrow || arrow.dy === 0) return;
+		e.preventDefault(); // the panel does not scroll
+		const to = index - arrow.dy;
+		if (to < 0 || (last && to > index)) return;
+		onmove?.(to);
+		stayOn(e.currentTarget);
 	}
 
 	function handleApplyFromLibrary(entry: PathLibraryEntry) {
@@ -113,6 +156,7 @@
 	<Button
 		variant="outline"
 		size="sm"
+		aria-label="{m.curve_change()} · {label}"
 		onclick={() => (libraryOpen = true)}
 		data-testid="ring-shape-change-{index}"
 	>
@@ -122,6 +166,7 @@
 		<Button
 			variant="outline"
 			size="sm"
+			aria-label="{m.curve_edit()} · {label}"
 			onclick={() => onedit?.(ring.id)}
 			data-testid="ring-shape-edit-{index}"
 		>
@@ -136,7 +181,8 @@
 	class={[
 		'mb-2 rounded border bg-background',
 		selected && 'border-foreground',
-		hovered && 'bg-muted'
+		// Pencil cannot be read on Pressed Paper: there every such text is Deep Ink.
+		hovered && 'bg-muted [--muted-foreground:var(--foreground)]'
 	]}
 	draggable="true"
 	role="listitem"
@@ -154,14 +200,17 @@
 	<Collapsible.Collapsible bind:open onOpenChange={handleOpenChange}>
 		<div class="flex items-center gap-1 px-2 py-1.5">
 			<button
+				type="button"
+				onkeydown={moveWithArrows}
 				class="cursor-grab text-muted-foreground hover:text-foreground"
-				aria-label={m.editor_ring_drag()}
+				aria-label="{m.editor_ring_drag()} · {label}"
 			>
 				<DotsSixVertical size={16} />
 			</button>
 			<Collapsible.CollapsibleTrigger
 				class="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-medium hover:text-foreground"
 				onclick={() => selectRing(ring.id)}
+				data-ring-title={ring.id}
 			>
 				{#if open}
 					<CaretDown size={14} class="shrink-0" />
@@ -180,15 +229,12 @@
 					></span>
 				{/if}
 				<!-- Where there is no room for both, the curve is the one that is cut. -->
-				<span
-					class={beside === null ? 'min-w-0 truncate' : 'shrink-0'}
-					title={ringLabel(ring, index)}
-				>
-					{ringLabel(ring, index)}
+				<span class={beside === null ? 'min-w-0 truncate' : 'shrink-0'} title={label}>
+					{label}
 				</span>
 				{#if beside !== null}
 					<span
-						class={['min-w-0 truncate font-normal', !hovered && 'text-muted-foreground']}
+						class="min-w-0 truncate font-normal text-muted-foreground"
 						title={beside}
 						data-testid="ring-curve-name-{index}"
 					>
@@ -215,15 +261,31 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
 					class="inline-flex h-6 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
-					aria-label={m.editor_ring_actions()}
+					aria-label="{m.editor_ring_actions()} · {label}"
 					data-testid="ring-menu-{index}"
 				>
 					<DotsThree size={16} weight="bold" />
 				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="end" class="w-auto">
+				<DropdownMenu.Content align="end" class="w-auto" onCloseAutoFocus={handleMenuClosed}>
 					<DropdownMenu.Item onSelect={duplicate} data-testid="ring-duplicate-{index}">
 						<Copy size={14} />
 						{m.editor_ring_duplicate()}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item
+						disabled={index === 0}
+						onSelect={() => onmove?.(index - 1)}
+						data-testid="ring-inwards-{index}"
+					>
+						<ArrowUp size={14} />
+						{m.editor_ring_inwards()}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item
+						disabled={last}
+						onSelect={() => onmove?.(index + 1)}
+						data-testid="ring-outwards-{index}"
+					>
+						<ArrowDown size={14} />
+						{m.editor_ring_outwards()}
 					</DropdownMenu.Item>
 					<DropdownMenu.Item
 						variant="destructive"
@@ -237,7 +299,7 @@
 			</DropdownMenu.Root>
 		</div>
 
-		<Collapsible.CollapsibleContent class="space-y-3 px-3 pb-3">
+		<Collapsible.CollapsibleContent role="group" aria-label={label} class="space-y-3 px-3 pb-3">
 			<div class="flex flex-col gap-1">
 				<Label for="ring-name-{index}" class="text-xs">{m.editor_ring_name()}</Label>
 				<Input

@@ -8,6 +8,7 @@
 	import AppShell from '$lib/components/AppShell.svelte';
 	import CustomCurveItem from '$lib/components/CustomCurveItem.svelte';
 	import CurveEditor from '$lib/components/CurveEditor.svelte';
+	import { curveInList, focusSoon } from '$lib/components/return-focus';
 	import MarkPreview from '$lib/components/MarkPreview.svelte';
 	import EmptyMark from '$lib/components/EmptyMark.svelte';
 	import PathThumbnail from '$lib/components/PathThumbnail.svelte';
@@ -80,8 +81,10 @@
 
 	/** Base curves cannot change: editing one starts from a copy of it. */
 	function duplicateToEdit(entry: PathLibraryEntry) {
-		show(duplicateEntry(entry).id);
+		const { id } = duplicateEntry(entry);
+		show(id);
 		customOpen = true;
+		focusSoon(curveInList(id));
 	}
 
 	function handleCreate() {
@@ -144,7 +147,8 @@
 	}
 </script>
 
-<svelte:head><title>{m.paths_page_title()}</title></svelte:head>
+<!-- The language is named because this is outside what a change of it draws again. -->
+<svelte:head><title>{m.paths_page_title({}, { locale: currentLocale() })}</title></svelte:head>
 
 {#key currentLocale()}
 	<AppShell bind:open={panelOpen}>
@@ -153,12 +157,14 @@
 				<SidebarNav />
 
 				<Collapsible.Collapsible bind:open={baseOpen}>
-					<Collapsible.CollapsibleTrigger
-						class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
-					>
-						{#if baseOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
-						{m.tracciati_default_group()}
-					</Collapsible.CollapsibleTrigger>
+					<h2>
+						<Collapsible.CollapsibleTrigger
+							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
+						>
+							{#if baseOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
+							{m.tracciati_default_group()}
+						</Collapsible.CollapsibleTrigger>
+					</h2>
 					<Collapsible.CollapsibleContent
 						class="flex flex-col gap-1 p-1"
 						data-testid="tracciati-base-list"
@@ -180,7 +186,7 @@
 									variant="ghost"
 									size="icon"
 									class="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
-									aria-label={m.tracciati_duplicate_to_edit()}
+									aria-label="{m.tracciati_duplicate_to_edit()} · {curveName(entry)}"
 									title={m.tracciati_duplicate_to_edit()}
 									data-testid="base-copy-{entry.id}"
 									onclick={() => duplicateToEdit(entry)}
@@ -193,12 +199,14 @@
 				</Collapsible.Collapsible>
 
 				<Collapsible.Collapsible bind:open={customOpen}>
-					<Collapsible.CollapsibleTrigger
-						class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
-					>
-						{#if customOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
-						{m.tracciati_mine_group()}
-					</Collapsible.CollapsibleTrigger>
+					<h2>
+						<Collapsible.CollapsibleTrigger
+							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
+						>
+							{#if customOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
+							{m.tracciati_mine_group()}
+						</Collapsible.CollapsibleTrigger>
+					</h2>
 					<Collapsible.CollapsibleContent
 						class="flex flex-col gap-1.5 p-1"
 						data-testid="tracciati-custom-list"
@@ -243,6 +251,7 @@
 		{/snippet}
 
 		<main class="flex flex-1 flex-col items-center justify-center gap-4 p-6">
+			<h1 class="sr-only">{m.nav_paths()}</h1>
 			{#if selected}
 				<div
 					bind:this={preview}

@@ -5,6 +5,7 @@
 	import { markScene } from '$lib/state/mark-scene';
 	import type { ApplyTarget } from '$lib/state/path-library';
 	import { background as compositionBackground } from '$lib/state/background.svelte';
+	import { m } from '$lib/paraglide/messages';
 	import { paperCanvas } from './paper-canvas.svelte';
 
 	let {
@@ -40,12 +41,15 @@
 	}
 </script>
 
+<!-- A drawing, with a name: nothing in it takes the keyboard. -->
+<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 <canvas
 	{@attach paperCanvas(draw, { dispose: () => pipeline.dispose() })}
 	width={size}
 	height={size}
 	style:width="{size}px"
 	class="h-auto! max-w-full rounded border"
-	aria-hidden="true"
+	role="img"
+	aria-label={m.preview_label()}
 	data-testid="mark-preview"
 ></canvas>

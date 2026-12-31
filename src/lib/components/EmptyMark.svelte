@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { startFromBettona } from '$lib/state/presets';
+	import { keepFocus } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 
 	type Door = { label: string; detail: string; testid: string; onclick: () => void };
@@ -12,6 +13,12 @@
 	let { firstDoor, framed = true }: { firstDoor: Door; framed?: boolean } = $props();
 
 	const id = $props.id();
+
+	// With a ring in the mark, these doors go away.
+	function open(door: () => void) {
+		keepFocus();
+		door();
+	}
 </script>
 
 <div
@@ -26,7 +33,7 @@
 		<Button
 			data-testid={firstDoor.testid}
 			aria-describedby="{id}-first"
-			onclick={firstDoor.onclick}
+			onclick={() => open(firstDoor.onclick)}
 		>
 			{firstDoor.label}
 		</Button>
@@ -40,7 +47,7 @@
 			variant="outline"
 			data-testid="empty-mark-bettona"
 			aria-describedby="{id}-bettona"
-			onclick={startFromBettona}
+			onclick={() => open(startFromBettona)}
 		>
 			{m.empty_mark_bettona()}
 		</Button>

@@ -6,11 +6,15 @@
 	import { Switch } from '$lib/shadcn/ui/switch/index.js';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { CaretDown, CaretRight } from 'phosphor-svelte';
-	import { snapToGrid, constrainTo45, type Grid, type Pt } from '$lib/geometry/grid-snap';
+	import { arrowOf } from '$lib/actions/arrow-keys';
+	import { snapToGrid, constrainTo45, lineFrom, type Grid, type Pt } from '$lib/geometry/grid-snap';
 	import { fitFrame, frameHolds } from '$lib/geometry/editor-frame';
+	import { curvePoints, isSmooth, movePoint, type PointRef } from '$lib/geometry/curve-points';
 	import { toPaperPath, fromPaperPath } from '$lib/geometry/path-codec';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { m } from '$lib/paraglide/messages';
+	import { keepFocus } from './return-focus';
+	import CurvePointFields from './CurvePointFields.svelte';
 
 	const EDITOR_STYLE = {
 		anchor: { radius: 6, fillColor: 'white', strokeColor: 'black', strokeWidth: 1.5 },
@@ -53,6 +57,72 @@
 	// Whether the last shape could not be drawn: the editor says so and waits for the next one.
 	let failed = $state(false);
 
+	type Drawn = {
+		points: (PointRef & Pt)[];
+		frame: Frame;
+		/** Where a place of the curve's plane is on the canvas, as CSS. */
+		styleOf: (place: Pt) => string;
+		move: (ref: PointRef, to: Pt) => void;
+	};
+	/** What can be moved on the canvas, for the keyboard; null where nothing can. */
+	let drawn = $state.raw<Drawn | null>(null);
+	/** The point last pressed or in use: the fields show it. */
+	let chosen = $state.raw<PointRef | null>(null);
+	const isChosen = (ref: PointRef) => chosen?.segment === ref.segment && chosen.part === ref.part;
+	const chosenPoint = $derived(drawn?.points.find(isChosen));
+	// Grows at each edit without the mouse: the canvas shows again what was saved of it.
+	let edits = $state(0);
+
+	function nameOf({ segment, part }: PointRef): string {
+		const n = segment + 1;
+		if (part === 'anchor') return m.curve_point({ n });
+		return part === 'in' ? m.curve_handle_in({ n }) : m.curve_handle_out({ n });
+	}
+
+	/** A handle there would be lost, and on a smooth point the opposite one with it. */
+	function isOnAnchor({ segment, part }: PointRef, at: Pt): boolean {
+		const anchor = drawn?.points.find((p) => p.segment === segment && p.part === 'anchor');
+		if (!drawn || !anchor || part === 'anchor') return false;
+		return Math.hypot(at.x - anchor.x, at.y - anchor.y) < drawn.frame.side * 1e-6;
+	}
+
+	/** Moves a point where it is asked to, within the frame; where it is already, nothing is saved. */
+	function place(point: PointRef & Pt, to: Pt) {
+		if (!drawn) return;
+		const { x, y, side } = drawn.frame;
+		// A handle may be out of the frame already: it goes no further, and is not pulled in.
+		const within = (value: number, now: number, from: number) =>
+			Math.max(Math.min(from, now), Math.min(value, Math.max(from + side, now)));
+		const next = { x: within(to.x, point.x, x), y: within(to.y, point.y, y) };
+		if ((next.x === point.x && next.y === point.y) || isOnAnchor(point, next)) return;
+		drawn.move(point, next);
+		edits += 1;
+	}
+
+	/** What the fields do, for the point they are shown for. */
+	const fieldsOf = (point: PointRef & Pt) => (to: Pt) => place(point, to);
+
+	/** By 1% of the frame, by 10% with Shift; with Snap from line to line of the grid. */
+	function onPointKey(e: KeyboardEvent, point: PointRef & Pt) {
+		const arrow = arrowOf(e);
+		if (!arrow || !drawn) return;
+		e.preventDefault(); // the panel does not scroll
+		const { frame } = drawn;
+		const step = frame.side / (gridOptions.snap ? gridOptions.density : 100);
+		const along = (value: number, from: number, by: number) => {
+			if (by === 0) return value;
+			if (gridOptions.snap) return from + lineFrom((value - from) / step, by) * step;
+			return value + by * step;
+		};
+		const after = (times: number) => ({
+			x: along(point.x, frame.x, arrow.dx * times),
+			y: along(point.y, frame.y, -arrow.dy * times)
+		});
+		// A handle steps over its point.
+		const to = after(arrow.times);
+		place(point, isOnAnchor(point, to) ? after(arrow.times + 1) : to);
+	}
+
 	// --- Point transform helpers ---
 
 	type PointTransform = (point: paper.Point) => paper.Point;
@@ -64,17 +134,6 @@
 				Math.max(bounds.top, Math.min(point.y, bounds.bottom))
 			);
 		};
-	}
-
-	// --- Smooth node detection ---
-
-	const SMOOTH_THRESHOLD_DEG = 0.5;
-
-	function isSmooth(seg: paper.Segment): boolean {
-		if (seg.handleIn.isZero() || seg.handleOut.isZero()) return false;
-		const angle = seg.handleIn.getDirectedAngle(seg.handleOut);
-		// They are anti-parallel (smooth) when the directed angle is ±180°
-		return Math.abs(Math.abs(angle) - 180) < SMOOTH_THRESHOLD_DEG;
 	}
 
 	// --- Canvas setup ---
@@ -108,6 +167,7 @@
 			const opts = gridOptions; // visible/density/snap — redraw when any change
 			const editable = !readonly;
 			const canvasSize = new paper.Size(side, side);
+			void edits;
 			if (isDragging) return;
 			scope.view.viewSize = canvasSize;
 			// An error left to go up would stop the whole page, not this drawing alone.
@@ -119,6 +179,7 @@
 				console.error('CurveEditor: the curve cannot be drawn', error);
 				scope.project.clear();
 				scope.view.update();
+				drawn = null;
 				failed = true;
 			}
 		});
@@ -139,6 +200,7 @@
 	) {
 		scope.activate();
 		scope.project.clear();
+		drawn = null;
 
 		const { padding, paddingRect, anchor, handle, handleLine, grid } = EDITOR_STYLE;
 		const viewBounds = scope.view.bounds;
@@ -259,10 +321,46 @@
 		function emitEdit() {
 			onframeCb(frame);
 			onchangeCb(fromPaperPath(paperPath));
+			const inUse = document.activeElement?.getAttribute('data-curve-point');
+			showPoints();
+			// A drag can flatten the handle that has the focus.
+			if (inUse) void keepFocus(() => pointButton(inUse.replace(/-.*/, '-anchor')));
 		}
 
 		// Taken at draw time: a drag can flatten a handle halfway.
 		const smoothNodes = segments.map(isSmooth);
+
+		const pointButton = (key: string) =>
+			scope.view.element.parentElement?.querySelector(`[data-curve-point="${key}"]`);
+
+		// Shares of the canvas as it is drawn now: during a drag its box may change size. What is
+		// out of it has its button on the edge, or the focus would be out of sight.
+		const share = (value: number, from: number) => {
+			const place = (gridLeft + (value - from) * scale) / viewBounds.width;
+			return `${Math.max(0, Math.min(place, 1)) * 100}%`;
+		};
+		function showPoints() {
+			drawn = {
+				points: curvePoints(paperPath),
+				frame,
+				styleOf: ({ x, y }) => `left: ${share(x, frame.x)}; top: ${share(y, frame.y)}`,
+				move: (ref, to) => {
+					movePoint(paperPath, ref, to, smoothNodes[ref.segment]);
+					emitEdit();
+				}
+			};
+		}
+		showPoints();
+
+		function press(ref: PointRef) {
+			// Paper keeps the browser from taking the focus off a field: what is typed there, maybe
+			// for another point, is confirmed first.
+			// But after the drag begins: the edit must not move the canvas under the pointer.
+			setDragging(true);
+			const field = document.activeElement;
+			if (field instanceof HTMLInputElement) field.blur();
+			chosen = ref;
+		}
 
 		// Handle items per segment — used by anchor drag to sync handle visuals
 		type HandleItems = {
@@ -341,7 +439,7 @@
 
 				let outGrab = new paper.Point(0, 0);
 				capturedOutCircle.onMouseDown = (ev: paper.MouseEvent) => {
-					setDragging(true);
+					press({ segment: segIdx, part: 'out' });
 					outGrab = capturedOutCircle.position.subtract(ev.point);
 				};
 
@@ -350,13 +448,8 @@
 					let newViewPos = resolveDrag(ev, outGrab, group.localToGlobal(seg.point));
 					newViewPos = clamp(newViewPos);
 
-					const newOrigPos = group.globalToLocal(newViewPos);
-					seg.handleOut = newOrigPos.subtract(seg.point);
-
-					if (smooth && inCircle) {
-						const inLen = seg.handleIn.length;
-						seg.handleIn = seg.handleOut.normalize().multiply(-inLen);
-					}
+					const to = group.globalToLocal(newViewPos);
+					movePoint(paperPath, { segment: segIdx, part: 'out' }, to, smooth);
 
 					syncHandleItems(segIdx);
 					emitEdit();
@@ -375,7 +468,7 @@
 
 				let inGrab = new paper.Point(0, 0);
 				capturedInCircle.onMouseDown = (ev: paper.MouseEvent) => {
-					setDragging(true);
+					press({ segment: segIdx, part: 'in' });
 					inGrab = capturedInCircle.position.subtract(ev.point);
 				};
 
@@ -383,13 +476,8 @@
 					let newViewPos = resolveDrag(ev, inGrab, group.localToGlobal(seg.point));
 					newViewPos = clamp(newViewPos);
 
-					const newOrigPos = group.globalToLocal(newViewPos);
-					seg.handleIn = newOrigPos.subtract(seg.point);
-
-					if (smooth && outCircle) {
-						const outLen = seg.handleOut.length;
-						seg.handleOut = seg.handleIn.normalize().multiply(-outLen);
-					}
+					const to = group.globalToLocal(newViewPos);
+					movePoint(paperPath, { segment: segIdx, part: 'in' }, to, smooth);
 
 					syncHandleItems(segIdx);
 					emitEdit();
@@ -416,7 +504,7 @@
 			let anchorGrab = new paper.Point(0, 0);
 			let anchorStart = circle.position.clone();
 			circle.onMouseDown = (ev: paper.MouseEvent) => {
-				setDragging(true);
+				press({ segment: segIdx, part: 'anchor' });
 				anchorGrab = circle.position.subtract(ev.point);
 				anchorStart = circle.position.clone();
 			};
@@ -426,9 +514,8 @@
 				newViewPos = clamp(newViewPos);
 				circle.position = newViewPos;
 
-				// Convert back to path's local coordinate space and update segment
-				const origPos = group.globalToLocal(newViewPos);
-				seg.point = origPos;
+				const to = group.globalToLocal(newViewPos);
+				movePoint(paperPath, { segment: segIdx, part: 'anchor' }, to, smoothNodes[segIdx]);
 
 				// Sync handle circles and lines for this anchor (handles are relative, but view positions are stale)
 				syncHandleItems(segIdx);
@@ -450,10 +537,10 @@
 	}
 </script>
 
-<div class="flex flex-col gap-2" data-testid="curve-editor">
+<div class="flex flex-col gap-2" style:max-width="{size}px" data-testid="curve-editor">
 	<div
 		bind:offsetWidth={boxWidth}
-		class="relative flex aspect-square items-center justify-center overflow-hidden rounded border bg-muted/50"
+		class="relative flex aspect-square items-center justify-center overflow-clip rounded border bg-muted/50"
 		style:width="{size}px"
 		style:max-width="100%"
 	>
@@ -462,11 +549,60 @@
 				{failed ? m.curve_editor_failed() : m.curve_editor_empty()}
 			</span>
 		{/if}
-		<canvas {@attach setupCanvas} width={size} height={size}></canvas>
+		<div class="relative shrink-0">
+			<!-- A drawing, with a name: what the keyboard moves is the buttons after it. -->
+			<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+			<canvas
+				{@attach setupCanvas}
+				width={size}
+				height={size}
+				class="block"
+				role="img"
+				aria-label={m.curve_drawing()}
+			></canvas>
+			<!-- For the keyboard, over the points of the canvas, which the pointer takes as before. -->
+			{#each drawn?.points ?? [] as point (`${point.segment}-${point.part}`)}
+				<button
+					type="button"
+					data-curve-point="{point.segment}-{point.part}"
+					aria-label={nameOf(point)}
+					aria-pressed={isChosen(point)}
+					class="pointer-events-none absolute size-6 -translate-1/2 rounded-full"
+					style={drawn?.styleOf(point)}
+					onfocus={() => (chosen = { segment: point.segment, part: point.part })}
+					onkeydown={(e) => onPointKey(e, point)}
+				></button>
+			{/each}
+		</div>
 	</div>
 
 	{#if !readonly}
 		<div class="flex flex-col gap-1.5">
+			<div class="flex items-end gap-2">
+				<!-- The same room with and without a point: nothing below moves. -->
+				<div class="h-12 min-w-0 flex-1">
+					{#if chosenPoint}
+						<CurvePointFields
+							name={nameOf(chosenPoint)}
+							x={chosenPoint.x}
+							y={chosenPoint.y}
+							onchange={fieldsOf(chosenPoint)}
+						/>
+					{:else if drawn}
+						<p class="text-xs text-muted-foreground">{m.curve_point_none()}</p>
+					{/if}
+				</div>
+				<Button
+					variant="outline"
+					size="sm"
+					class="shrink-0"
+					disabled={!gridOptions.frame}
+					data-testid="curve-editor-fit"
+					onclick={() => ongridoptionschange?.({ ...gridOptions, frame: undefined })}
+				>
+					{m.curve_editor_fit()}
+				</Button>
+			</div>
 			<label class="flex items-center justify-between text-xs">
 				<span>{m.tracciati_grid_visible()}</span>
 				<Switch
@@ -485,16 +621,6 @@
 					data-testid="grid-snap-toggle"
 				/>
 			</label>
-			<Button
-				variant="outline"
-				size="sm"
-				class="self-start"
-				disabled={!gridOptions.frame}
-				data-testid="curve-editor-fit"
-				onclick={() => ongridoptionschange?.({ ...gridOptions, frame: undefined })}
-			>
-				{m.curve_editor_fit()}
-			</Button>
 			<Collapsible.Collapsible bind:open={advancedOpen}>
 				<Collapsible.CollapsibleTrigger
 					class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground"

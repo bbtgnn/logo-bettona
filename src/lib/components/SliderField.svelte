@@ -70,7 +70,7 @@
 
 <svelte:window onpointerup={() => (touching = false)} />
 
-<div class="flex flex-col gap-1.5">
+<div class="flex flex-col gap-1.5" data-slider-field>
 	<div class="flex items-center gap-2">
 		<label for={id} class="min-w-0 flex-1 truncate text-xs">{label}</label>
 		{@render adornment?.()}

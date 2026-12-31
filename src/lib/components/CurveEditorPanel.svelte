@@ -3,6 +3,7 @@
 	import { X } from 'phosphor-svelte';
 	import { untrack } from 'svelte';
 	import CurveEditor from './CurveEditor.svelte';
+	import { coverOthers } from '$lib/actions/cover-others';
 	import { returnFocus } from './return-focus';
 	import { ringPathErrorText } from './ring-path-error';
 	import { composition } from '$lib/state/composition';
@@ -101,9 +102,13 @@
 	// The button that opened the panel gets the focus back when it closes.
 	const opener = document.activeElement;
 
+	let panel = $state<HTMLElement>();
+
 	function close() {
-		returnFocus(opener, ringId);
+		const ring = ringId; // gone from here once closed
 		onclose();
+		// The opener is under this panel: it takes the focus only when the panel is no more.
+		returnFocus(opener, ring);
 	}
 
 	$effect(() => {
@@ -118,7 +123,8 @@
 	});
 
 	function onkeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') close();
+		// Hidden with the panel of the section, or under something else, it is not the one meant.
+		if (e.key === 'Escape' && !panel?.closest('[inert]')) close();
 	}
 </script>
 
@@ -127,6 +133,8 @@
 <!-- What is gone takes its panel with it. -->
 {#if !gone}
 	<aside
+		bind:this={panel}
+		{@attach coverOthers}
 		class="absolute inset-0 z-40 flex flex-col gap-3 overflow-y-auto bg-background p-4"
 		aria-labelledby="{id}-title"
 		data-testid="curve-editor-panel"

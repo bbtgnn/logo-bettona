@@ -189,7 +189,10 @@ test('the copy of a ring shows itself, and its card follows it to another place'
 	// While the menu closes, Playwright scrolls the list to look for the handle, then scrolls
 	// it again with the button pressed: that starts no drag.
 	await expect(page.getByRole('menu')).toHaveCount(0);
-	await rows.nth(4).getByRole('button', { name: 'Drag to reorder' }).dragTo(rows.nth(1));
+	await rows
+		.nth(4)
+		.getByRole('button', { name: /^Move: drag/ })
+		.dragTo(rows.nth(1));
 	await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
 	await expect(nameField(1)).toBeVisible();
 	await expect(nameField(4)).toBeHidden();

@@ -36,6 +36,7 @@
 		return m.export_video_with_song({ name: audioFileName ?? '' });
 	});
 
+	const chosenFormat = $derived(chosenVideoFormat());
 	const empty = $derived(composition.rings.length === 0);
 	// As Play in the timeline: it says what to do, until something moves.
 	let refused = $state(false);
@@ -79,7 +80,7 @@
 						class="h-7 rounded border bg-background py-1 text-xs"
 						data-testid="export-video-format"
 						disabled={exportStatus.rendering}
-						value={chosenVideoFormat()}
+						value={chosenFormat}
 						onchange={(e) => setVideoFormat(e.currentTarget.value as VideoFormat)}
 					>
 						{#each formats as format (format)}
@@ -92,6 +93,7 @@
 			<Button
 				bind:ref={exportButton}
 				variant="outline"
+				aria-label={chosenFormat && `${m.export_video()} · ${FORMAT_NAMES[chosenFormat]}`}
 				data-testid="export-video"
 				disabled={empty ||
 					exportStatus.rendering ||

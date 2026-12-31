@@ -9,6 +9,10 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { composition, reorderRings } from '$lib/state/composition';
+	import { findCurve } from '$lib/state/curve-links';
+	import { curveName } from '$lib/state/curve-name';
+	import { history } from '$lib/state/history.svelte';
+	import { ringLabelWithCurve } from '$lib/state/ring-label';
 	import { m } from '$lib/paraglide/messages';
 	import { selectRing, selection } from '$lib/state/selection.svelte';
 
@@ -18,6 +22,22 @@
 
 	// Like the other sections, Rings is open at each visit.
 	selection.ringsOpen = true;
+
+	/** Where the ring moved without the mouse is now, for a screen reader. */
+	let moved = $state('');
+
+	function moveRing(from: number, to: number) {
+		// Each move is a step of Undo, however quick.
+		history.commit();
+		reorderRings(from, to);
+		const ring = composition.rings[to];
+		const curve = findCurve(ring.curveId);
+		moved = m.editor_ring_moved({
+			name: ringLabelWithCurve(ring, to, curve && curveName(curve)),
+			n: to + 1,
+			total: composition.rings.length
+		});
+	}
 
 	function handleDragStart(index: number) {
 		return (e: DragEvent) => {
@@ -50,6 +70,7 @@
 	}
 </script>
 
+<svelte:head><title>{m.editor_page_title()}</title></svelte:head>
 <svelte:window onkeydown={handleKeydown} />
 
 <MarkSection />
@@ -66,11 +87,13 @@
 				{m.editor_no_rings()}
 			</p>
 		{:else}
-			<div class="space-y-0.5">
+			<div class="space-y-0.5" role="list">
 				{#each composition.rings as ring, i (ring.id)}
 					<RingEditor
 						{ring}
 						index={i}
+						last={i === composition.rings.length - 1}
+						onmove={(to) => moveRing(i, to)}
 						ondragstart={handleDragStart(i)}
 						ondragover={handleDragOver}
 						ondrop={handleDrop(i)}
@@ -79,6 +102,8 @@
 				{/each}
 			</div>
 		{/if}
+		<!-- Always there, for a screen reader to notice what appears in it. -->
+		<p role="status" class="sr-only">{moved}</p>
 		<!-- Rings are born from a curve: adding one starts in Tracciati. -->
 		<Button
 			variant="ghost"
@@ -86,6 +111,7 @@
 			class="w-full justify-start text-muted-foreground"
 			onclick={() => goto(resolve('/paths'))}
 			data-testid="rings-add"
+			data-add-ring
 		>
 			<Plus size={14} />
 			{m.editor_ring_add()}

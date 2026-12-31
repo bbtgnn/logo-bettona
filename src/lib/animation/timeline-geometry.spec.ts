@@ -10,7 +10,8 @@ import {
 	formatTimecode,
 	parseTimecode,
 	rulerMarks,
-	percentOf
+	percentOf,
+	moveByFrames
 } from './timeline-geometry';
 
 describe('timeline geometry', () => {
@@ -174,5 +175,30 @@ describe('percentOf', () => {
 			'0%',
 			'0%'
 		]);
+	});
+});
+
+describe('moveByFrames', () => {
+	const move = (progress: number, frames: number) => moveByFrames(progress, frames, 3, 30);
+
+	it('goes from a frame to the one that many away', () => {
+		expect(move(0.5, 1)).toBeCloseTo(46 / 90, 12);
+		expect(move(0.5, -10)).toBeCloseTo(35 / 90, 12);
+		// Every frame is one step from the one before, whatever the noise of the division.
+		let at = 0;
+		for (let frame = 1; frame <= 90; frame++) {
+			at = move(at, 1);
+			expect(at).toBeCloseTo(frame / 90, 12);
+		}
+	});
+
+	it('from between two frames goes to the next one in that direction', () => {
+		expect(move(0.505, 1)).toBeCloseTo(46 / 90, 12);
+		expect(move(0.505, -1)).toBeCloseTo(45 / 90, 12);
+	});
+
+	it('stays within the duration', () => {
+		expect(move(0, -10)).toBe(0);
+		expect(move(1, 1)).toBe(1);
 	});
 });

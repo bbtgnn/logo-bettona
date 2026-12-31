@@ -1,3 +1,4 @@
+import { lineFrom } from '$lib/geometry/grid-snap';
 import { clamp01 } from './keyframes';
 
 export function xFromTime(t: number, width: number): number {
@@ -35,6 +36,32 @@ export function snapProgressToFps(progress: number, durationSec: number, fps: nu
 	const frames = Math.max(1, Math.round(fps * Math.max(0.1, durationSec)));
 	const snappedFrame = Math.round(clamp01(progress) * frames);
 	return clamp01(snappedFrame / frames);
+}
+
+/**
+ * The progress this many frames away, within the duration. From between two frames, where a
+ * drag may leave it, the first step goes to the next frame in that direction.
+ */
+export function moveByFrames(
+	progress: number,
+	frames: number,
+	durationSec: number,
+	fps: number
+): number {
+	const total = Math.max(1, Math.round(fps * Math.max(0.1, durationSec)));
+	return clamp01(lineFrom(clamp01(progress) * total, frames) / total);
+}
+
+/** Where a key of a slider brings a place in the timeline (see `slideOf`). */
+export function slideByFrames(
+	progress: number,
+	slide: number | 'start' | 'end',
+	durationSec: number,
+	fps: number
+): number {
+	if (slide === 'start') return 0;
+	if (slide === 'end') return 1;
+	return moveByFrames(progress, slide, durationSec, fps);
 }
 
 const RULER_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];

@@ -49,8 +49,10 @@
 			!open && '-translate-x-full phone:translate-x-0 phone:translate-y-full'
 		]}
 	>
+		<!-- `scroll-p` is the room of the line around what has the focus: scrolled into sight, it
+		     is not cut at the edge. -->
 		<div
-			class="no-scrollbar flex min-h-0 flex-1 flex-col overflow-auto"
+			class="no-scrollbar flex min-h-0 flex-1 scroll-p-1 flex-col overflow-auto"
 			data-testid="sidebar-content"
 		>
 			{@render panel()}
@@ -77,7 +79,7 @@
 		<AppHeader panelOpen={open} ontoggle={toggle} />
 		<div
 			data-testid="app-scroller"
-			class="contents phone:relative phone:flex phone:min-h-0 phone:flex-1 phone:flex-col phone:overflow-y-auto"
+			class="contents phone:relative phone:flex phone:min-h-0 phone:flex-1 phone:scroll-p-1 phone:flex-col phone:overflow-y-auto"
 		>
 			{@render children()}
 		</div>

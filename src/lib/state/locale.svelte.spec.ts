@@ -15,4 +15,12 @@ describe('locale rune', () => {
 		switchLocale('it');
 		expect(currentLocale()).toBe('it');
 	});
+
+	it('declares the language of the page as soon as it loads', async () => {
+		switchLocale('it');
+		document.documentElement.lang = 'en'; // what the exported page says
+		const fresh = './locale.svelte.ts?fresh=1'; // evaluated again
+		await import(/* @vite-ignore */ fresh);
+		expect(document.documentElement.lang).toBe('it');
+	});
 });

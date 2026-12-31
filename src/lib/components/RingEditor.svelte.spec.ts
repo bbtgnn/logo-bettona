@@ -134,11 +134,11 @@ describe('RingEditor', () => {
 
 		await userEvent.fill(nameInput, 'Corona');
 		await result.rerender({ ring: composition.rings[0], index: 0 });
-		await expect.element(page.getByRole('button', { name: /Corona/ })).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: /^Corona/ })).toBeInTheDocument();
 
 		await userEvent.fill(nameInput, '   ');
 		await result.rerender({ ring: composition.rings[0], index: 0 });
-		await expect.element(page.getByRole('button', { name: /Ring 1/ })).toBeInTheDocument();
+		await expect.element(page.getByRole('button', { name: /^Ring 1/ })).toBeInTheDocument();
 	});
 
 	it('the innermost ring has no spacing', async () => {
@@ -314,7 +314,7 @@ describe('RingEditor', () => {
 			await rerender({ ring: composition.rings[0], index: 0 });
 			await expect.element(page.getByRole('button', { name: 'Ring 1 Curve 4' })).toBeVisible();
 			await rerender({ ring: { ...composition.rings[0], name: 'Petali' }, index: 0 });
-			await expect.element(page.getByRole('button', { name: 'Petali' })).toBeVisible();
+			await expect.element(page.getByRole('button', { name: /^Petali/ })).toBeVisible();
 			await expect.element(curve).not.toBeInTheDocument();
 		});
 
@@ -322,7 +322,7 @@ describe('RingEditor', () => {
 			composition.rings = [plainRing('r')];
 			setRingExpanded('r', false);
 			render(RingEditor, { ring: composition.rings[0], index: 0 });
-			await page.getByRole('button', { name: /Ring 1/ }).click();
+			await page.getByRole('button', { name: /^Ring 1/ }).click();
 			expect(selection.selectedId).toBe('r');
 			await expect.element(page.getByTestId('ring-row-0')).toHaveAttribute('aria-current', 'true');
 		});
@@ -361,7 +361,7 @@ describe('RingEditor', () => {
 			composition.rings = [plainRing('r')];
 			setRingExpanded('r', false);
 			render(RingEditor, { ring: composition.rings[0], index: 0 });
-			const trigger = page.getByRole('button', { name: /Ring 1/ });
+			const trigger = page.getByRole('button', { name: /^Ring 1/ });
 			await trigger.click();
 			expect(selection.selectedId).toBe('r');
 			await trigger.click();

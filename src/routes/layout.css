@@ -1,6 +1,6 @@
 @import 'tailwindcss';
-@import "tw-animate-css";
-@import "@fontsource-variable/jetbrains-mono";
+@import 'tw-animate-css';
+@import '@fontsource-variable/jetbrains-mono';
 
 @custom-variant dark (&:is(.dark *));
 /* A phone or a narrow window, where the panel comes from below. In code: `phone` (lib/state/screen.svelte.ts). */
@@ -134,7 +134,12 @@
 
 @layer base {
 	* {
-		@apply border-border outline-ring/50;
+		@apply border-border;
+	}
+	/* One line for the focus, on everything (DESIGN.md, Focus). */
+	:focus-visible {
+		outline: 2px solid var(--foreground);
+		outline-offset: 2px;
 	}
 	body {
 		@apply bg-background text-foreground;
@@ -143,7 +148,7 @@
 		@apply font-mono;
 		accent-color: var(--primary);
 	}
-	/* The browser's own fields, without the blue and the slate of the forms plugin.
+	/* The browser's own fields, without the blue, the slate and the halo of the forms plugin.
 	   `html` makes them win over the plugin's own, which come later in this layer. */
 	html [type='checkbox'],
 	html [type='radio'],
@@ -152,8 +157,11 @@
 	html select {
 		border-color: var(--input);
 		&:focus {
-			border-color: var(--foreground);
-			--tw-ring-color: var(--foreground);
+			border-color: var(--input);
+			box-shadow: none;
+		}
+		&:focus-visible {
+			outline: 2px solid var(--foreground);
 		}
 	}
 	html [type='checkbox'],
@@ -180,25 +188,29 @@
 }
 
 @custom-variant data-open {
-	&:where([data-state="open"]), &:where([data-open]:not([data-open="false"])) {
+	&:where([data-state='open']),
+	&:where([data-open]:not([data-open='false'])) {
 		@slot;
 	}
 }
 
 @custom-variant data-closed {
-	&:where([data-state="closed"]), &:where([data-closed]:not([data-closed="false"])) {
+	&:where([data-state='closed']),
+	&:where([data-closed]:not([data-closed='false'])) {
 		@slot;
 	}
 }
 
 @custom-variant data-checked {
-	&:where([data-state="checked"]), &:where([data-checked]:not([data-checked="false"])) {
+	&:where([data-state='checked']),
+	&:where([data-checked]:not([data-checked='false'])) {
 		@slot;
 	}
 }
 
 @custom-variant data-unchecked {
-	&:where([data-state="unchecked"]), &:where([data-unchecked]:not([data-unchecked="false"])) {
+	&:where([data-state='unchecked']),
+	&:where([data-unchecked]:not([data-unchecked='false'])) {
 		@slot;
 	}
 }
@@ -210,26 +222,35 @@
 }
 
 @custom-variant data-disabled {
-	&:where([data-disabled="true"]), &:where([data-disabled]:not([data-disabled="false"])) {
+	&:where([data-disabled='true']),
+	&:where([data-disabled]:not([data-disabled='false'])) {
 		@slot;
 	}
 }
 
 @custom-variant data-active {
-	&:where([data-state="active"]), &:where([data-active]:not([data-active="false"])) {
+	&:where([data-state='active']),
+	&:where([data-active]:not([data-active='false'])) {
 		@slot;
 	}
 }
 
 @custom-variant data-horizontal {
-	&:where([data-orientation="horizontal"]) {
+	&:where([data-orientation='horizontal']) {
 		@slot;
 	}
 }
 
 @custom-variant data-vertical {
-	&:where([data-orientation="vertical"]) {
+	&:where([data-orientation='vertical']) {
 		@slot;
+	}
+}
+
+/* For what lies against the edge of a box that cuts what comes out of it. */
+@utility focus-inside {
+	&:focus-visible {
+		outline-offset: -2px;
 	}
 }
 
