@@ -136,8 +136,11 @@ describe('SliderField', () => {
 	});
 
 	it('five arrows move a slider five steps', async () => {
-		const onchange = vi.fn((next: number) => view.rerender(props(onchange, next)));
-		const view = await render(SliderField, props(onchange, 8));
+		const onchange = vi.fn((next: number): void => void view.rerender(props(onchange, next)));
+		const view: Awaited<ReturnType<typeof render<typeof SliderField>>> = await render(
+			SliderField,
+			props(onchange, 8)
+		);
 		const thumb = page.getByRole('slider', { name: 'Copies' });
 		(thumb.element() as HTMLElement).focus();
 		for (let i = 0; i < 5; i++) await userEvent.keyboard('{ArrowRight}');

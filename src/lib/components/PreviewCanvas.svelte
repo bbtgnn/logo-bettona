@@ -18,6 +18,8 @@
 	class="[container-type:size] flex size-full items-center justify-center"
 	style="--proportion: {proportion}"
 >
+	<!-- A drawing, with a name: nothing in it takes the keyboard. -->
+	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 	<canvas
 		{@attach (canvas) => previewPresenter.attach(canvas, () => view)}
 		width="600"

@@ -7,8 +7,8 @@
 	let { name, x, y, onchange }: { name: string; x: number; y: number; onchange: (to: Pt) => void } =
 		$props();
 
-	const shown = $derived({ x: String(tenths(x)), y: String(tenths(y)) });
 	const tenths = (value: number) => Math.round(value * 10) / 10 || 0; // never "-0"
+	const shown = $derived({ x: String(tenths(x)), y: String(tenths(y)) });
 
 	type Axis = 'x' | 'y';
 	type Field = HTMLInputElement;

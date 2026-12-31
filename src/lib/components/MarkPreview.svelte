@@ -41,6 +41,8 @@
 	}
 </script>
 
+<!-- A drawing, with a name: nothing in it takes the keyboard. -->
+<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 <canvas
 	{@attach paperCanvas(draw, { dispose: () => pipeline.dispose() })}
 	width={size}
