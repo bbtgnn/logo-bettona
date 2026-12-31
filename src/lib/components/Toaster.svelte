@@ -10,10 +10,16 @@
 	let before: Element | null = null;
 	let pointed = false;
 
-	// A notice that goes away under the pointer may take the end of the pointing with it.
+	// A notice that goes away under the pointer takes the end of the pointing with it: the next
+	// move elsewhere says it.
 	$effect(() => {
 		if (toasts.items.length === 0) pointed = false;
 	});
+	function onpointermove(e: PointerEvent) {
+		if (!pointed || box?.contains(e.target as Node)) return;
+		pointed = false;
+		release();
+	}
 
 	function release() {
 		if (!pointed && !box?.contains(document.activeElement)) releaseToasts();
@@ -34,6 +40,8 @@
 		release();
 	}
 </script>
+
+<svelte:window {onpointermove} />
 
 <!-- Under the header, over the edge of the mark: elsewhere it would cover controls. Beside the
      panel, not on it (layout.css), but above the side panels that open over the page (z-50). -->

@@ -544,3 +544,19 @@ test('the graph is shaped from the keyboard, and gives the focus on when it is e
 	}
 	await expect(page.getByTestId('timeline-animate')).toBeFocused();
 });
+
+test('a notice goes away by itself also after the mouse has closed the one beside', async ({
+	page
+}) => {
+	await openBettona(page);
+	const notice = page.getByTestId('toast');
+	for (let i = 0; i < 2; i++) {
+		await page.getByTestId('ring-menu-1').click();
+		await page.getByTestId('ring-delete-1').click();
+		await expect(notice).toHaveCount(i + 1);
+	}
+	await notice.last().getByTestId('toast-dismiss').click();
+	await expect(notice).toHaveCount(1);
+	await page.mouse.move(900, 600, { steps: 5 });
+	await expect(notice).toHaveCount(0, { timeout: 9000 });
+});
