@@ -26,6 +26,7 @@
 
 	const id = $props.id();
 	let picked = $state<string | null>(null);
+	/** Under the pointer since it last moved: the arrows scroll the list under a still one. */
 	let hovered = $state<string | null>(null);
 
 	const find = (curveId: string | null) => pathLibrary.entries.find((e) => e.id === curveId);
@@ -48,6 +49,11 @@
 		if (!chosen) return;
 		e.preventDefault();
 		chosen.focus();
+	}
+
+	function pick(curveId: string) {
+		picked = curveId;
+		hovered = null;
 	}
 
 	function apply() {
@@ -88,7 +94,7 @@
 						<label
 							class="relative flex cursor-pointer flex-col items-center gap-1 rounded border p-2 text-center text-xs hover:bg-muted hover:[--muted-foreground:var(--foreground)] has-checked:border-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground"
 							data-testid="library-picker-entry-{entry.id}"
-							onpointerenter={() => (hovered = entry.id)}
+							onpointermove={() => (hovered = entry.id)}
 							onpointerleave={() => (hovered = null)}
 						>
 							<input
@@ -97,7 +103,7 @@
 								name="{id}-curve"
 								value={entry.id}
 								checked={entry.id === selected?.id}
-								onchange={() => (picked = entry.id)}
+								onchange={() => pick(entry.id)}
 							/>
 							<PathThumbnail path={entry.path} size={64} />
 							<span class="w-full wrap-break-word">{curveName(entry)}</span>

@@ -70,6 +70,19 @@ describe('LibraryPickerSheet', () => {
 		await expect.element(preview).toHaveTextContent('Curve 6');
 	});
 
+	it('previews what the arrows choose, also with the pointer left on another curve', async () => {
+		pathLibrary.entries = withBuiltinCurves([]);
+		render(LibraryPickerSheet, { open: true, currentId: 'builtin-1', onapply: () => {} });
+		await userEvent.click(entry('builtin-2'));
+		await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+		await expect.element(entry('builtin-4').getByRole('radio')).toBeChecked();
+		await expect.element(preview).toHaveTextContent('Curve 5');
+		// The list scrolls to what has the focus, and another curve comes under the still pointer.
+		entry('builtin-7').element().dispatchEvent(new PointerEvent('pointerenter'));
+		await new Promise(requestAnimationFrame);
+		await expect.element(preview).toHaveTextContent('Curve 5');
+	});
+
 	it('shows the base curves with their translated names', async () => {
 		pathLibrary.entries = withBuiltinCurves([]);
 		render(LibraryPickerSheet, { open: true, onapply: () => {} });
