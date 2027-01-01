@@ -30,6 +30,7 @@
 
 	let {
 		templatePath,
+		curveId,
 		onchange,
 		gridOptions,
 		ongridoptionschange,
@@ -38,6 +39,11 @@
 		readonly = false
 	}: {
 		templatePath: Path | null;
+		/**
+		 * Given where the editor passes from a curve to another: a point chosen in one is not
+		 * chosen in the next. Not where a base curve becomes a copy, which keeps the point in use.
+		 */
+		curveId?: string;
 		onchange?: (path: Path) => void;
 		gridOptions: GridOptions;
 		ongridoptionschange?: (opts: GridOptions) => void;
@@ -67,8 +73,10 @@
 	/** What can be moved on the canvas, for the keyboard; null where nothing can. */
 	let drawn = $state.raw<Drawn | null>(null);
 	/** The point last pressed or in use: the fields show it. */
-	let chosen = $state.raw<PointRef | null>(null);
-	const isChosen = (ref: PointRef) => chosen?.segment === ref.segment && chosen.part === ref.part;
+	let chosen = $state.raw<(PointRef & { curveId?: string }) | null>(null);
+	const choose = ({ segment, part }: PointRef) => (chosen = { segment, part, curveId });
+	const isChosen = (ref: PointRef) =>
+		chosen?.segment === ref.segment && chosen.part === ref.part && chosen.curveId === curveId;
 	const chosenPoint = $derived(drawn?.points.find(isChosen));
 	// Grows at each edit without the mouse: the canvas shows again what was saved of it.
 	let edits = $state(0);
@@ -359,7 +367,7 @@
 			setDragging(true);
 			const field = document.activeElement;
 			if (field instanceof HTMLInputElement) field.blur();
-			chosen = ref;
+			choose(ref);
 		}
 
 		// Handle items per segment — used by anchor drag to sync handle visuals
@@ -569,7 +577,7 @@
 					aria-pressed={isChosen(point)}
 					class="pointer-events-none absolute size-6 -translate-1/2 rounded-full"
 					style={drawn?.styleOf(point)}
-					onfocus={() => (chosen = { segment: point.segment, part: point.part })}
+					onfocus={() => choose(point)}
 					onkeydown={(e) => onPointKey(e, point)}
 				></button>
 			{/each}

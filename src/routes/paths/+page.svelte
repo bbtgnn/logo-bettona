@@ -268,6 +268,7 @@
 							</h2>
 							<CurveEditor
 								templatePath={selected.path}
+								curveId={selected.id}
 								readonly={selected.builtin === true}
 								onchange={(path) => editLibraryCurve(selected.id, path)}
 								gridOptions={selected.gridOptions ?? DEFAULT_GRID_OPTIONS}

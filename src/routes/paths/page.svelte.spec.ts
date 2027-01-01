@@ -13,7 +13,7 @@ import { pathLibrary, updateEntryPath } from '$lib/state/path-library';
 import { composition, isRingExpanded } from '$lib/state/composition';
 import { resolve } from '$app/paths';
 import { drawableRing } from '$lib/state/curve-links';
-import { LINE, PETAL, curve, ring } from '$lib/state/fixtures/curve-project';
+import { LINE, PETAL, WIDE, curve, ring } from '$lib/state/fixtures/curve-project';
 import { deleteCurveWithUndo } from '$lib/state/curve-actions';
 import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 import { newRingId } from '$lib/state/ring-id';
@@ -223,6 +223,30 @@ describe('Tracciati v2 page', () => {
 			await editor.getByTestId('grid-snap-toggle').click();
 			const entry = pathLibrary.entries.find((e) => e.id === 'u1')!;
 			expect(entry.gridOptions).toEqual({ visible: true, snap: true, density: 8 });
+		});
+
+		it('a point chosen on a curve is not chosen on the next one', async () => {
+			pathLibrary.entries = withBuiltinCurves([
+				curve('u1', 'Petali', PETAL),
+				curve('u2', 'Onde', WIDE)
+			]);
+			render(PathsPage);
+			await page.getByTestId('custom-name-u1').click();
+			const editor = page.getByTestId('tracciati-editor');
+			const x = editor.getByTestId('curve-point-x');
+			const point = editor.getByRole('button', { name: 'Point 2', exact: true });
+			await expect.element(point).toBeInTheDocument();
+			(point.element() as HTMLElement).focus();
+			await expect.element(x).toHaveValue(100);
+			// An edit, which makes the curve a new object, leaves the point in use.
+			await userEvent.keyboard('{ArrowLeft}');
+			await expect.element(x).not.toHaveValue(100);
+
+			await page.getByTestId('custom-name-u2').click();
+			await expect.element(header()).toHaveTextContent('Onde');
+			await expect.element(editor.getByText('Choose a point to read its X and Y')).toBeVisible();
+			expect(x.query()).toBeNull();
+			await expect.element(point).toHaveAttribute('aria-pressed', 'false');
 		});
 
 		it('shows a base curve without handles and offers a copy to edit', async () => {
