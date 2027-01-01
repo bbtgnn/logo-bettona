@@ -137,6 +137,57 @@ test('the sliders of Animazione follow the arrows too, and the playhead', async 
 	expect(await page.locator('[data-keyframe]').count()).toBe(keyframes);
 });
 
+test('a handle passed with Tab, just dragged or held still writes no keyframe while it plays', async ({
+	page
+}) => {
+	await openBettona(page);
+	await openSection(page, 'animate');
+	// Creste goes by whole steps: while it plays its value is nearly always between two.
+	const card = page.getByTestId('effect-card-audioBars');
+	const named = { name: 'Onda audio · Creste', exact: true };
+	const crests = card.getByRole('slider', named);
+	const field = card.getByRole('spinbutton', named);
+	await card.getByRole('button', { name: 'Anima Onda audio · Creste' }).click();
+	await page.getByLabel('Tempo corrente (digita per saltare)').fill('0:03:00');
+	await page.keyboard.press('Enter');
+	await field.fill('9');
+	await page.keyboard.press('Enter');
+	const count = () => page.locator('[data-keyframe]').count();
+	const keyframes = await count();
+	const plays = async () => {
+		const shown = await field.inputValue();
+		await expect.poll(() => field.inputValue()).not.toBe(shown);
+		await page.waitForTimeout(400);
+	};
+
+	await crests.focus();
+	await page.keyboard.press('Tab');
+	await page.getByTestId('timeline-play').focus();
+	await page.keyboard.press('Enter');
+	await plays();
+	await page.keyboard.press('Enter');
+	expect(await count()).toBe(keyframes);
+
+	// Space on a handle that was dragged plays; here it stays down for a while.
+	const { x, y, width, height } = (await crests.boundingBox())!;
+	await page.mouse.move(x + width / 2, y + height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x + 40, y + height / 2, { steps: 4 });
+	await page.mouse.up();
+	const dragged = await count();
+	await page.keyboard.down('Space');
+	await plays();
+	await page.keyboard.up('Space');
+	expect(await count()).toBe(dragged);
+
+	// Pressing takes the handle there, which is a change; staying is not.
+	await page.mouse.down();
+	const pressed = await count();
+	await plays();
+	expect(await count()).toBe(pressed);
+	await page.mouse.up();
+});
+
 test('the title follows the language', async ({ page }) => {
 	await openBettona(page);
 	for (const [section, english] of [

@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import AnimatableSlider from './AnimatableSlider.svelte';
 import type { AnimatableParam } from '$lib/state/animatable-params';
 import { keyframes } from '$lib/state/keyframes.svelte';
-import { scrubTo } from '$lib/state/animation';
+import { animationState, scrubTo } from '$lib/state/animation';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { dismissToast, toasts } from '$lib/state/toasts.svelte';
@@ -132,6 +132,69 @@ describe('AnimatableSlider', () => {
 		expect(keyframes.tracks[param.id].keyframes.map((k) => [k.time, k.value])).toEqual([
 			[0, 1],
 			[1, 2]
+		]);
+	});
+
+	it('a handle in use reports nothing by itself while the time goes on', async () => {
+		keyframes.addKeyframe(param.id, { time: 0, value: 1, interp: 'linear' });
+		keyframes.addKeyframe(param.id, { time: 1, value: 2, interp: 'linear' });
+		keyframes.tracks[param.id].enabled = true;
+		render(AnimatableSlider, { param });
+		const handle = thumb().element() as HTMLElement;
+		handle.focus();
+		// Left with Tab, which goes up on another element; pressed with Space, which plays.
+		for (const key of ['Tab', ' ']) {
+			scrubTo(0);
+			handle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+			for (const [time, value] of [
+				[0.33, 1.33],
+				[0.777, 1.78]
+			]) {
+				scrubTo(time);
+				await expect.element(field()).toHaveValue(value);
+			}
+			expect(keyframes.tracks[param.id].keyframes, key).toHaveLength(2);
+		}
+	});
+
+	it('the handle says the value of the field, also between two steps', async () => {
+		kaleidoscope.scale = 1.33;
+		render(AnimatableSlider, { param });
+		await expect.element(field()).toHaveValue(1.33);
+		await expect.element(thumb()).toHaveAttribute('aria-valuetext', '1.33');
+	});
+
+	it('while it plays, the notice speaks of the keyframe and not of the value going by', async () => {
+		keyframes.addKeyframe(param.id, { time: 0, value: 1, interp: 'linear' });
+		keyframes.addKeyframe(param.id, { time: 1, value: 2, interp: 'linear' });
+		keyframes.tracks[param.id].enabled = true;
+		scrubTo(0.3);
+		for (const toast of [...toasts.items]) dismissToast(toast.id);
+		render(AnimatableSlider, { param });
+		const kept = () => keyframes.tracks[param.id].keyframes.map((k) => k.value);
+		animationState.isPlaying = true;
+		try {
+			await type('2.5');
+			expect(kept()).toEqual([1, 2.5, 2]);
+			expect(toasts.items.map((t) => t.message)).toEqual([]);
+			await type('50');
+			expect(kept()).toEqual([1, 3, 2]);
+			expect(toasts.items.map((t) => t.message)).toEqual([
+				'Scala globale: 50 is not possible, it is now 3'
+			]);
+		} finally {
+			animationState.isPlaying = false;
+		}
+	});
+
+	it('two turns become one at the end of a rotation, and it is told', async () => {
+		keyframes.tracks[param.id].enabled = true;
+		for (const toast of [...toasts.items]) dismissToast(toast.id);
+		render(AnimatableSlider, { param: { ...param, min: 0, max: 360, step: 1, unit: '°' } });
+		await type('720');
+		expect(keyframes.tracks[param.id].keyframes.map((k) => k.value)).toEqual([360]);
+		expect(toasts.items.map((t) => t.message)).toEqual([
+			'Scala globale: 720° is not possible, it is now 360°'
 		]);
 	});
 

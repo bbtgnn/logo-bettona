@@ -23,6 +23,12 @@
 	/** Changed here, but the timeline's: the slider says what that means. */
 	const elsewhere = $derived(armed && !animatable);
 
+	function change(next: number): number {
+		const kept = allowedValue(param, next);
+		changeParam(param, kept);
+		return kept;
+	}
+
 	function toggle() {
 		if (armed) keyframes.setTrackEnabled(param.id, false);
 		else animateParam(param);
@@ -58,7 +64,7 @@
 	{max}
 	{step}
 	{unit}
-	onchange={(next) => changeParam(param, allowedValue(param, next))}
+	onchange={change}
 	describedby={elsewhere ? `${id}-note` : undefined}
 	before={animatable ? stopwatch : undefined}
 	adornment={elsewhere ? tag : undefined}

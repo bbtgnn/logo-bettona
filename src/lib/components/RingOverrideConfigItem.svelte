@@ -71,7 +71,11 @@
 					min={slider.min}
 					max={slider.max}
 					step={slider.step}
-					onchange={(value) => slider.oninput(allowedValue(slider, value))}
+					onchange={(value) => {
+						const kept = allowedValue(slider, value);
+						slider.oninput(kept);
+						return kept;
+					}}
 					describedby={slider.animated ? `${slider.id}-note` : undefined}
 					adornment={slider.animated ? tag : undefined}
 					after={slider.animated ? note : undefined}

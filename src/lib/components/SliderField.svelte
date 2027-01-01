@@ -20,6 +20,7 @@
 		onchange,
 		testid,
 		unit,
+		wraps = false,
 		name = label,
 		describedby,
 		before,
@@ -31,10 +32,13 @@
 		min: number;
 		max: number;
 		step: number;
-		onchange: (value: number) => void;
+		/** May return what it kept, for when `value` does not show it yet: an animated one that plays. */
+		onchange: (value: number) => number | void;
 		testid: string;
 		/** What the value is counted in, written inside the field. */
 		unit?: '%' | '°';
+		/** An angle whose setter goes round: -45° is kept as 315°, and it is the same. */
+		wraps?: boolean;
 		/** The accessible name, when the label is shorter: whose value it is is told around it. */
 		name?: string;
 		/** The id of what explains the value, for a screen reader. */
@@ -52,16 +56,16 @@
 	// What the designer is typing, kept apart from the value until it is committed.
 	let draft = $state<string | null>(null);
 	// Whom it is typed for: the field can pass to another value before it is left.
-	let report: ((value: number) => void) | null = null;
+	let report: typeof onchange | null = null;
 	// Float noise from steps (0.30000000000000004) is dropped; the stored value is not rounded.
 	const shown = $derived(draft ?? String(Number(value.toPrecision(12))));
 
 	const withUnit = (number: string) => (unit === '%' ? `${number} %` : number + (unit ?? ''));
 
-	/** How far what was kept is from what was asked: a full turn is no distance. */
+	/** How far what was kept is from what was asked. */
 	function distance(asked: number, kept: number): number {
 		const gap = Math.abs(asked - kept);
-		return unit === '°' ? Math.min(gap % 360, 360 - (gap % 360)) : gap;
+		return wraps ? Math.min(gap % 360, 360 - (gap % 360)) : gap;
 	}
 
 	async function commit(field: HTMLInputElement, typed = true) {
@@ -71,14 +75,15 @@
 		const isReported = Number.isFinite(next);
 		// The field may be of another value by now, whose own says nothing of this one.
 		const isMine = report === onchange;
-		if (isReported) report?.(next);
+		const reported = isReported ? report?.(next) : undefined;
 		// When the value is kept as it was, nothing changes for Svelte, and the field would go
 		// on showing what was asked for.
 		await tick();
 		if (draft === null && field.value !== shown) field.value = shown;
 		// Less than a step away it is rounding, and an arrow at the end of the range needs no words.
-		if (typed && isReported && isMine && distance(next, value) > step * (1 - 1e-6)) {
-			const [asked, kept] = [next, value].map((n) => withUnit(formatNumber(n)));
+		const now = reported ?? value;
+		if (typed && isReported && isMine && distance(next, now) > step * (1 - 1e-6)) {
+			const [asked, kept] = [next, now].map((n) => withUnit(formatNumber(n)));
 			showToast({ message: m.toast_value_kept({ label: name, asked, kept }) });
 		}
 	}
@@ -101,8 +106,18 @@
 	// it again when the part opens: the change of positioning makes it.
 	let width = $state(0);
 
-	// The slider snaps a value off its step and reports it without being touched: only
-	// what the designer does with it (pointer or keys) is reported.
+	/**
+	 * Where the handle stands: on a step. The slider would put it there by itself, and report it
+	 * as if it had been moved: with a value that plays, a keyframe at every frame.
+	 */
+	const onStep = $derived.by(() => {
+		const last = Math.floor((max - min) / step + 1e-6);
+		const steps = Math.min(last, Math.max(0, Math.round((value - min) / step)));
+		const decimals = String(step).split('.')[1]?.length ?? 0;
+		return Number((min + steps * step).toFixed(decimals));
+	});
+
+	// For the same reason, only what the designer does with it (pointer or keys) is reported.
 	let touching = false;
 </script>
 
@@ -149,7 +164,7 @@
 		{min}
 		{max}
 		{step}
-		value={Math.min(max, Math.max(min, value))}
+		value={onStep}
 		onValueChange={(next) => {
 			if (touching) onchange(next);
 		}}
@@ -159,7 +174,7 @@
 		thumbPositioning={width === 0 ? 'exact' : 'contain'}
 		thumbLabel={name}
 		thumbDescribedby={describedby}
-		thumbValueText={unit && withUnit(formatNumber(value))}
+		thumbValueText={unit || onStep !== value ? withUnit(formatNumber(value)) : undefined}
 		class={['touch:mb-1', before ? 'touch:mt-5' : 'touch:mt-4']}
 		data-testid="{testid}-slider"
 	/>
