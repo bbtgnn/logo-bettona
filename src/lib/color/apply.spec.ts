@@ -4,10 +4,27 @@ import {
 	applyPalette,
 	isHexColor,
 	nextSchemeColor,
+	parseHex,
 	parseHexColors,
 	remapColors,
 	schemeColors
 } from './apply';
+
+describe('parseHex', () => {
+	it.each([
+		[' 264653 ', '#264653'],
+		['#2A9D8F\n', '#2a9d8f'],
+		['#abc', '#aabbcc'],
+		['abc', '#aabbcc'],
+		['red', null],
+		['', null],
+		['#12', null],
+		['##264653', null],
+		['#264653, #2a9d8f', null]
+	])('%j is %s', (text, color) => {
+		expect(parseHex(text)).toBe(color);
+	});
+});
 
 describe('parseHexColors', () => {
 	it.each([

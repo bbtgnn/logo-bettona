@@ -3,6 +3,7 @@
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import { longHex } from '$lib/color/apply';
+	import HexField from './HexField.svelte';
 	import { focusSoon } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 
@@ -42,7 +43,7 @@
 
 <div class="flex flex-col gap-1">
 	<Label for="{testid}-input" class="text-xs">{label}</Label>
-	<div class="flex items-center gap-2">
+	<div class="flex flex-wrap items-center gap-2">
 		<input
 			bind:this={field}
 			id="{testid}-input"
@@ -52,7 +53,7 @@
 			class="h-8 w-8 cursor-pointer rounded border border-input bg-transparent p-0.5"
 			data-testid="{testid}-input"
 		/>
-		<span class="font-mono text-xs text-muted-foreground">{shown}</span>
+		<HexField value={shown} label="{label} · hex" {onchange} testid="{testid}-hex" />
 		<span
 			class={['text-xs', isException ? 'font-semibold' : 'text-muted-foreground']}
 			title={isException ? m.mark_exception() : undefined}

@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import InheritableColor from './InheritableColor.svelte';
@@ -48,5 +48,13 @@ describe('InheritableColor', () => {
 	it('a short colour (#f00) shows as itself in the picker, not black', async () => {
 		render(InheritableColor, { ...props(null), inherited: '#f00' });
 		await expect.element(page.getByTestId('ring-color-0-input')).toHaveValue('#ff0000');
+	});
+
+	it('the colour can be typed too, and is then the exception', async () => {
+		const onchange = vi.fn();
+		render(InheritableColor, props(null, onchange));
+		await userEvent.fill(page.getByRole('textbox', { name: 'Color · hex' }), '00FF00');
+		await userEvent.keyboard('{Enter}');
+		expect(onchange).toHaveBeenCalledExactlyOnceWith('#00ff00');
 	});
 });
