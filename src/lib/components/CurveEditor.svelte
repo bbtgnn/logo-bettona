@@ -624,6 +624,10 @@
 				class="-my-[3px] flex min-h-6 items-center justify-between text-xs touch:my-0 touch:min-h-11"
 			>
 				<span>{m.tracciati_grid_snap()}</span>
+				<!-- A finger has no Shift. -->
+				<span class="mr-3 ml-auto text-muted-foreground touch:hidden">
+					{m.tracciati_grid_constrain_hint()}
+				</span>
 				<Switch
 					checked={gridOptions.snap}
 					onCheckedChange={(v) => ongridoptionschange?.({ ...gridOptions, snap: v })}

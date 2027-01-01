@@ -411,6 +411,13 @@ test('Tracciati is whole on a small phone', async ({ page }) => {
 	expect(empty.right).toBeLessThanOrEqual(SMALL_PHONE[0]);
 });
 
+test('the editor does not speak of Shift to a finger', async ({ page }) => {
+	await open(page, 'paths', TABLET);
+	await page.getByTestId('tracciati-create').tap();
+	await expect(page.getByTestId('grid-snap-toggle')).toBeVisible();
+	await expect(page.getByText('Maiusc: vincola a 45°')).toBeHidden();
+});
+
 for (const size of [[1280, 600], PHONE, SMALL_PHONE] as Size[]) {
 	test(`the library scrolls to its last curve, with the preview in sight (${size.join('×')})`, async ({
 		page
