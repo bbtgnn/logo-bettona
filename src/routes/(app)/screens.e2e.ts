@@ -337,24 +337,28 @@ for (const size of [TABLET, PHONE, SMALL_PHONE]) {
 for (const size of [TABLET, PHONE, SMALL_PHONE]) {
 	test(`the names of the sections are whole and apart (${size.join('×')})`, async ({ page }) => {
 		await open(page, 'paths', size);
-		const names = await page.getByTestId('workspace-nav').evaluate((nav) =>
-			[...nav.querySelectorAll('a')].map((link) => {
-				const text = document.createRange();
-				text.selectNodeContents(link);
-				const [name, tab] = [text.getBoundingClientRect(), link.getBoundingClientRect()];
-				const whole = name.left >= tab.left && name.right <= tab.right;
-				return { text: link.innerText.trim(), left: name.left, right: name.right, whole };
-			})
-		);
-		expect(names.map(({ text }) => text)).toEqual([
-			'Tracciati',
-			'Anelli',
-			'Composizione',
-			'Animazione'
-		]);
-		expect(names.filter(({ whole }) => !whole)).toEqual([]);
-		for (let i = 1; i < names.length; i++) {
-			expect(names[i].left - names[i - 1].right, names[i].text).toBeGreaterThanOrEqual(5);
+		for (const [language, expected] of [
+			['it', ['Tracciati', 'Anelli', 'Composizione', 'Animazione']],
+			['en', ['Paths', 'Rings', 'Composition', 'Animate']]
+		] as const) {
+			await page.evaluate((l) => localStorage.setItem('PARAGLIDE_LOCALE', l), language);
+			await page.reload();
+			await expect(page.getByTestId('nav-editor')).toHaveText(expected[1]);
+			await settled(page);
+			const names = await page.getByTestId('workspace-nav').evaluate((nav) =>
+				[...nav.querySelectorAll('a')].map((link) => {
+					const text = document.createRange();
+					text.selectNodeContents(link);
+					const [name, tab] = [text.getBoundingClientRect(), link.getBoundingClientRect()];
+					const whole = name.left >= tab.left && name.right <= tab.right;
+					return { text: link.innerText.trim(), left: name.left, right: name.right, whole };
+				})
+			);
+			expect(names.map(({ text }) => text)).toEqual(expected);
+			expect(names.filter(({ whole }) => !whole)).toEqual([]);
+			for (let i = 1; i < names.length; i++) {
+				expect(names[i].left - names[i - 1].right, names[i].text).toBeGreaterThanOrEqual(5);
+			}
 		}
 	});
 }
