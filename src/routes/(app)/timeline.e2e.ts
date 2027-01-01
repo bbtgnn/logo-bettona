@@ -828,6 +828,36 @@ test.describe('with a finger', () => {
 		}
 	});
 
+	test('a finger that scrolls the tracks from a keyframe or a trim moves neither', async ({
+		page,
+		context
+	}) => {
+		await openTracks(page, 8);
+		const cdp = await context.newCDPSession(page);
+		const saved = () => page.evaluate(() => localStorage.getItem('bettona-keyframes'));
+		const list = page.getByTestId('timeline-tracks').locator('..');
+		const keyframe = page.locator('[data-keyframe]').first();
+		await keyframe.hover(); // the pages cross-fade
+		await stepCloses(page);
+		const before = await saved();
+		for (const handle of [keyframe, page.locator('[data-testid^="trim-out-"]').first()]) {
+			await list.evaluate((el) => (el.scrollTop = 0));
+			const box = await boxOf(handle);
+			const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+			for (let i = 1; i <= 10; i++) {
+				await cdp.send('Input.dispatchTouchEvent', {
+					type: 'touchMove',
+					touchPoints: [{ x: x - i * 1.5, y: y - i * 8 }]
+				});
+			}
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+			await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(30);
+			await stepCloses(page);
+			expect(await saved()).toBe(before);
+		}
+	});
+
 	test('a keyframe at an end of the track, and the trim there, can each be taken', async ({
 		page,
 		context
@@ -882,9 +912,14 @@ test.describe('on a touch screen', () => {
 			const box = (await item.boundingBox())!;
 			return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 		};
-		for (const testid of ['kf-k0.4', 'playhead-handle', `trim-in-${ROTATION}`]) {
+		// What moves only sideways leaves the browser the vertical scroll of the tracks.
+		for (const [testid, touchAction] of [
+			['kf-k0.4', 'pan-y'],
+			['playhead-handle', 'none'],
+			[`trim-in-${ROTATION}`, 'pan-y']
+		]) {
 			const handle = page.getByTestId(testid);
-			expect(await handle.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
+			expect(await handle.evaluate((el) => getComputedStyle(el).touchAction)).toBe(touchAction);
 			await handle.hover();
 			const { x, y } = await centre(handle);
 			await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });

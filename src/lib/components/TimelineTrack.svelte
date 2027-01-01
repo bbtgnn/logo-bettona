@@ -79,13 +79,24 @@
 	const areaStyle = ({ before, after }: { before: number; after: number }, pointer = '') =>
 		`--${pointer}wide: ${before + after}px; --${pointer}shift: ${(after - before) / 2}px;`;
 	// Only the area answers, not the shape: of two that overlap, each keeps its half.
+	// They move only sideways: a finger that goes up or down from there scrolls the tracks.
 	const AREA = [
+		'touch-pan-y',
 		'pointer-events-none before:pointer-events-auto before:absolute before:top-1/2 before:left-1/2',
 		'before:h-8 before:w-(--wide) touch:before:h-11 touch:before:w-(--touch-wide)'
 	];
 
-	// What is taken off its centre stays as far from the pointer as it was.
+	// What is taken off its centre stays as far from the pointer as it was. A finger must first
+	// go this many pixels, and more sideways than up or down: until then it may be scrolling.
+	const SLIP = 3;
 	let taken = 0;
+	let pressed = { x: 0, y: 0 };
+	let moves = false;
+	function goes(e: PointerEvent): boolean {
+		const [dx, dy] = [Math.abs(e.clientX - pressed.x), Math.abs(e.clientY - pressed.y)];
+		moves ||= e.pointerType !== 'touch' || (dx >= SLIP && dx > dy);
+		return moves;
+	}
 	const pointerTime = (e: PointerEvent) => {
 		const { left } = rowEl!.getBoundingClientRect();
 		return timeFromX(e.clientX - left + taken, width);
@@ -93,6 +104,8 @@
 	function take(e: PointerEvent, time: number) {
 		e.stopPropagation();
 		taken = rowEl!.getBoundingClientRect().left + time * width - e.clientX;
+		pressed = { x: e.clientX, y: e.clientY };
+		moves = false;
 	}
 
 	const timeOf = (progress: number) => formatSeconds(progress * animationState.durationSec, 2);
@@ -233,7 +246,7 @@
 						onselect?.(kf.id);
 					},
 					onMove: (e) => {
-						if (!rowEl) return;
+						if (!rowEl || !goes(e)) return;
 						keyframes.moveKeyframe(paramId, kf.id, { time: pointerTime(e) });
 						refreshPreview();
 					}
@@ -274,7 +287,7 @@
 			use:draggable={{
 				onStart: (e) => take(e, inPoint),
 				onMove: (e) => {
-					if (!rowEl) return;
+					if (!rowEl || !goes(e)) return;
 					keyframes.setTrackInPoint(paramId, pointerTime(e));
 					refreshPreview();
 				}
@@ -301,7 +314,7 @@
 			use:draggable={{
 				onStart: (e) => take(e, outPoint),
 				onMove: (e) => {
-					if (!rowEl) return;
+					if (!rowEl || !goes(e)) return;
 					keyframes.setTrackOutPoint(paramId, pointerTime(e));
 					refreshPreview();
 				}
