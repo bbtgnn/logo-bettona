@@ -54,6 +54,97 @@ describe('CurveEditor grid controls', () => {
 	});
 });
 
+describe('CurveEditor explains itself', () => {
+	// 200 × 100 in a frame of 200, drawn at 1.44: from (16, 232) to (304, 232), the top at (160, 88).
+	const TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 100, 0, 200, 100] };
+	const LINE = [161, 161, 161]; // CANVAS_COLORS.line
+
+	function mount(readonly = false) {
+		const onchange = vi.fn();
+		const { container } = render(CurveEditor, {
+			templatePath: TRIANGLE,
+			gridOptions: { ...DEFAULT_GRID_OPTIONS, visible: false },
+			onchange,
+			readonly
+		});
+		return { container, onchange, canvas: container.querySelector('canvas')! };
+	}
+
+	/** Whether a line of the neighbour's colour passes within 3 px of a place of the canvas. */
+	function lineAt(canvas: HTMLCanvasElement, x: number, y: number): boolean {
+		const ratio = canvas.width / canvas.getBoundingClientRect().width;
+		const side = Math.round(6 * ratio);
+		const { data } = canvas
+			.getContext('2d')!
+			.getImageData(Math.round((x - 3) * ratio), Math.round((y - 3) * ratio), side, side);
+		for (let i = 0; i < data.length; i += 4) {
+			if (data[i + 3] > 90 && LINE.every((c, n) => Math.abs(data[i + n] - c) < 6)) return true;
+		}
+		return false;
+	}
+
+	it('says which side is outside', async () => {
+		const { canvas } = mount();
+		const outside = page.getByText('outside', { exact: true });
+		const inside = page.getByText('inside', { exact: true });
+		await expect.element(outside).toBeInTheDocument();
+		await expect.element(inside).toBeInTheDocument();
+		await expect
+			.element(page.elementLocator(canvas))
+			.toHaveAccessibleDescription(/top.*outside.*bottom.*inside/i);
+	});
+
+	it.each([false, true])('draws the copies beside the curve (read-only: %s)', async (readonly) => {
+		const { canvas } = mount(readonly);
+		// A copy is the curve mirrored on its side, as the ring joins them.
+		await expect.poll(() => lineAt(canvas, 6, 222)).toBe(true);
+		expect(lineAt(canvas, 314, 222)).toBe(true);
+		// Not the curve moved by its width, which would go down on both sides.
+		expect(lineAt(canvas, 6, 242)).toBe(false);
+	});
+
+	it('a copy beside the curve cannot be taken', async () => {
+		const { container, canvas, onchange } = mount();
+		const target = page.elementLocator(canvas);
+		await userEvent.dragAndDrop(target, target, {
+			sourcePosition: { x: 2, y: 216 },
+			targetPosition: { x: 40, y: 180 }
+		});
+		expect(onchange).not.toHaveBeenCalled();
+		expect(container.querySelector('[data-curve-point][aria-pressed="true"]')).toBeNull();
+	});
+
+	it('the copies follow the curve during the drag', async () => {
+		const { canvas } = mount();
+		const send = (target: EventTarget, type: string, x: number, y: number) => {
+			const box = canvas.getBoundingClientRect();
+			target.dispatchEvent(
+				new MouseEvent(type, {
+					clientX: box.left + x,
+					clientY: box.top + y,
+					bubbles: true,
+					buttons: 1
+				})
+			);
+		};
+		send(canvas, 'mousedown', 16, 232);
+		send(document, 'mousemove', 88, 232);
+		try {
+			// The side is at 88 now: its top, 72 px from there, has its image as far on the left.
+			await expect.poll(() => lineAt(canvas, 52, 160)).toBe(true);
+		} finally {
+			send(document, 'mouseup', 88, 232);
+		}
+	});
+
+	it('the 45° hint is beside Snap, without opening Advanced', async () => {
+		mount();
+		const hint = page.getByText('Shift: constrain to 45°');
+		await expect.element(hint).toBeInTheDocument();
+		expect(hint.element().closest('[hidden]')).toBeNull();
+	});
+});
+
 describe('CurveEditor after a drag', () => {
 	// Both are 200 × 100, so the editor draws them at the same scale: the first point sits at
 	// (16, 232) in either, the top of the triangle at (160, 88).
