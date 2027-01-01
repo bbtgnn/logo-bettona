@@ -2,8 +2,6 @@
 	import paper from 'paper';
 	import type { Frame, GridOptions, Path } from '$lib/types';
 	import { CANVAS_COLORS } from '$lib/color/canvas-colors';
-	import { Slider } from '$lib/shadcn/ui/slider/index.js';
-	import { Switch } from '$lib/shadcn/ui/switch/index.js';
 	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { CaretDown, CaretRight } from 'phosphor-svelte';
 	import { arrowOf } from '$lib/actions/arrow-keys';
@@ -16,6 +14,7 @@
 	import { m } from '$lib/paraglide/messages';
 	import { keepFocus } from './return-focus';
 	import CurvePointFields from './CurvePointFields.svelte';
+	import SliderField from './SliderField.svelte';
 
 	const EDITOR_STYLE = {
 		anchor: { radius: 6, fillColor: 'white', strokeColor: 'black', strokeWidth: 1.5 },
@@ -609,55 +608,55 @@
 					{m.curve_editor_fit()}
 				</Button>
 			</div>
-			<label
-				class="-my-[3px] flex min-h-6 items-center justify-between text-xs touch:my-0 touch:min-h-11"
-			>
-				<span>{m.tracciati_grid_visible()}</span>
-				<Switch
+			<!-- The targets touch without going over each other. -->
+			<label class="-my-[3px] flex items-center gap-2 self-start text-xs touch:my-0">
+				<input
+					type="checkbox"
+					class="h-4 w-4"
 					checked={gridOptions.visible}
-					onCheckedChange={(v) => ongridoptionschange?.({ ...gridOptions, visible: v })}
-					aria-label={m.tracciati_grid_visible()}
+					onchange={(e) =>
+						ongridoptionschange?.({ ...gridOptions, visible: e.currentTarget.checked })}
 					data-testid="grid-visible-toggle"
 				/>
+				{m.tracciati_grid_visible()}
 			</label>
-			<label
-				class="-my-[3px] flex min-h-6 items-center justify-between text-xs touch:my-0 touch:min-h-11"
-			>
-				<span>{m.tracciati_grid_snap()}</span>
+			<div class="flex items-center justify-between text-xs">
+				<label class="-my-[3px] flex items-center gap-2 touch:my-0">
+					<input
+						type="checkbox"
+						class="h-4 w-4"
+						checked={gridOptions.snap}
+						onchange={(e) =>
+							ongridoptionschange?.({ ...gridOptions, snap: e.currentTarget.checked })}
+						data-testid="grid-snap-toggle"
+					/>
+					{m.tracciati_grid_snap()}
+				</label>
 				<!-- A finger has no Shift. -->
-				<span class="mr-3 ml-auto text-muted-foreground touch:hidden">
-					{m.tracciati_grid_constrain_hint()}
-				</span>
-				<Switch
-					checked={gridOptions.snap}
-					onCheckedChange={(v) => ongridoptionschange?.({ ...gridOptions, snap: v })}
-					aria-label={m.tracciati_grid_snap()}
-					data-testid="grid-snap-toggle"
-				/>
-			</label>
+				<span class="text-muted-foreground touch:hidden">{m.tracciati_grid_constrain_hint()}</span>
+			</div>
 			<Collapsible.Collapsible bind:open={advancedOpen}>
 				<Collapsible.CollapsibleTrigger
-					class="-mt-1 flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground touch:mt-0 touch:min-h-11"
+					class="-mt-[3px] flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground touch:mt-0 touch:min-h-11"
 					data-testid="curve-editor-advanced"
 				>
 					{#if advancedOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
 					{m.curve_editor_advanced()}
 				</Collapsible.CollapsibleTrigger>
 				<Collapsible.CollapsibleContent class="flex flex-col gap-1.5 pt-0.5 touch:pt-0">
-					<label class="flex items-center gap-2 text-xs touch:min-h-11">
-						<span class="shrink-0">{m.tracciati_grid_density()}</span>
-						<Slider
-							type="single"
-							min={GRID_MIN}
-							max={GRID_MAX}
-							step={1}
-							value={gridOptions.density}
-							onValueChange={(v) => ongridoptionschange?.({ ...gridOptions, density: v })}
-							aria-label={m.tracciati_grid_density()}
-							data-testid="grid-density-slider"
-							class="w-full"
-						/>
-					</label>
+					<SliderField
+						label={m.tracciati_grid_density()}
+						min={GRID_MIN}
+						max={GRID_MAX}
+						step={1}
+						value={gridOptions.density}
+						onchange={(v) =>
+							ongridoptionschange?.({
+								...gridOptions,
+								density: Math.round(Math.min(GRID_MAX, Math.max(GRID_MIN, v)))
+							})}
+						testid="grid-density"
+					/>
 				</Collapsible.CollapsibleContent>
 			</Collapsible.Collapsible>
 		</div>

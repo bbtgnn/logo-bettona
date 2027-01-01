@@ -118,12 +118,12 @@ describe('CurveEditorPanel', () => {
 		open();
 		const snap = page.getByTestId('grid-snap-toggle');
 		await snap.click();
-		await expect.element(snap).toHaveAttribute('aria-checked', 'true');
+		await expect.element(snap).toBeChecked();
 		await dragTop();
 		const copy = findCurve(composition.rings[0].curveId)!;
 		expect(copy.builtin).toBeFalsy();
 		expect(copy.gridOptions).toMatchObject({ snap: true });
-		await expect.element(snap).toHaveAttribute('aria-checked', 'true');
+		await expect.element(snap).toBeChecked();
 	});
 
 	it('the copy of a base curve stays where it was put when the grid is switched', async () => {
