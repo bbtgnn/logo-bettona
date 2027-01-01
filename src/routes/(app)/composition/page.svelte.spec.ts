@@ -23,10 +23,12 @@ describe('Composition page', () => {
 		render(CompositionPage);
 
 		await expect.element(page.getByRole('button', { name: 'Single' })).toBeInTheDocument();
-		expect(page.getByLabelText('Sectors', { exact: true }).query()).toBeNull();
+		expect(page.getByRole('spinbutton', { name: 'Sectors', exact: true }).query()).toBeNull();
 
 		await userEvent.click(page.getByRole('button', { name: 'Kaleidoscope' }));
-		await expect.element(page.getByLabelText('Sectors', { exact: true })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('spinbutton', { name: 'Sectors', exact: true }))
+			.toBeInTheDocument();
 	});
 
 	it('the Tela switches to the print controls', async () => {
