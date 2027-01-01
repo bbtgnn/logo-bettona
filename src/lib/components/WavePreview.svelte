@@ -34,10 +34,12 @@
 
 	// Phase advances with real time, scaled by phaseSpeed — the same travelling-wave
 	// motion the audioBars driver applies. rAF is the only way to drive it; reading
-	// phaseSpeed reactively restarts the cadence when the slider moves.
+	// phaseSpeed reactively restarts the cadence when the slider moves. It stops out of sight:
+	// what is closed stays in the page, and would be drawn for nobody.
 	let phase = $state(0);
+	let inSight = $state(false);
 	$effect(() => {
-		if (still.current) return;
+		if (still.current || !inSight) return;
 		const speed = phaseSpeed;
 		let last = performance.now();
 		let raf = requestAnimationFrame(function loop(now: number) {
@@ -47,6 +49,14 @@
 		});
 		return () => cancelAnimationFrame(raf);
 	});
+
+	function watchSight(element: Element) {
+		const observer = new IntersectionObserver((entries) => {
+			inSight = entries.at(-1)!.isIntersecting;
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	}
 
 	function draw(scope: paper.PaperScope) {
 		scope.project.clear();
@@ -109,6 +119,7 @@
 	{/if}
 	<canvas
 		{@attach paperCanvas(draw)}
+		{@attach watchSight}
 		width="200"
 		height="200"
 		class="h-full w-full"
