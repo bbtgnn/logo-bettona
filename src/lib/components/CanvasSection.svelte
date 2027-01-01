@@ -98,7 +98,7 @@
 
 				<Collapsible.Collapsible bind:open={freeOpen}>
 					<Collapsible.CollapsibleTrigger
-						class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+						class="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
 						data-testid="tela-free-toggle"
 						disabled={locked}
 					>
@@ -124,7 +124,7 @@
 					</Collapsible.CollapsibleContent>
 				</Collapsible.Collapsible>
 
-				<p class="text-[10px] text-muted-foreground">{m.tela_png_size(png)}</p>
+				<p class="text-xs text-muted-foreground">{m.tela_png_size(png)}</p>
 			{:else}
 				<div class="flex flex-col gap-1">
 					<Label for="tela-print-format" class="text-xs">{m.tela_format()}</Label>
@@ -178,7 +178,7 @@
 					</div>
 				</div>
 
-				<p class="text-[10px] text-muted-foreground">{m.tela_svg_mm(mm)}</p>
+				<p class="text-xs text-muted-foreground">{m.tela_svg_mm(mm)}</p>
 			{/if}
 		</div>
 	{/snippet}

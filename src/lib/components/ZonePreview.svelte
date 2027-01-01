@@ -74,7 +74,7 @@
 	class="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded border bg-muted/50"
 >
 	<span
-		class="absolute top-2 left-2 rounded bg-background/80 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+		class="absolute top-2 left-2 rounded bg-background/80 px-1.5 py-0.5 text-xs text-muted-foreground"
 	>
 		{m.animate_zone_preview()}
 	</span>

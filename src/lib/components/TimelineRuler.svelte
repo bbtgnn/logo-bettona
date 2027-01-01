@@ -65,7 +65,7 @@
 			style="left: {xFromTime(frac, rulerWidth)}px"
 		></div>
 		<span
-			class="pointer-events-none absolute bottom-0 -translate-x-1/2 text-[10px] leading-none text-muted-foreground"
+			class="pointer-events-none absolute bottom-0 -translate-x-1/2 text-xs leading-none text-muted-foreground"
 			style="left: {xFromTime(frac, rulerWidth)}px"
 		>
 			{formatSeconds(s)}

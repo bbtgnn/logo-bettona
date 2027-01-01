@@ -89,7 +89,7 @@
 			{#if empty}
 				<p class="text-xs font-medium">{m.export_empty()}</p>
 			{/if}
-			<p class="text-[10px] text-muted-foreground">{m.composition_export_hint()}</p>
+			<p class="text-xs text-muted-foreground">{m.composition_export_hint()}</p>
 		</div>
 	{/snippet}
 </SidebarCollapsible>

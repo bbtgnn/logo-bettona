@@ -215,22 +215,22 @@
 
 <!-- A row of the timeline's stage, laid out like the ruler and the tracks (docs/adr/0004). -->
 <div class="flex gap-2">
-	<div class="relative w-40 shrink-0">
-		<p data-testid="graph-help" class="pr-10 text-[10px] text-muted-foreground">
+	<div class="relative w-48 shrink-0 phone:w-40">
+		<p data-testid="graph-help" class="pr-10 text-xs text-muted-foreground">
 			{m.timeline_graph_help()}
 		</p>
 		{#if kfs.length > 0}
 			<!-- At the heights they mark. -->
 			<span
 				data-testid="graph-max"
-				class="absolute right-0 -translate-y-1/2 text-[10px] leading-none text-muted-foreground tabular-nums"
+				class="absolute right-0 -translate-y-1/2 text-xs leading-none text-muted-foreground tabular-nums"
 				style="top: {EDGE}px"
 			>
 				{shown(param.max)}
 			</span>
 			<span
 				data-testid="graph-min"
-				class="absolute right-0 translate-y-1/2 text-[10px] leading-none text-muted-foreground tabular-nums"
+				class="absolute right-0 translate-y-1/2 text-xs leading-none text-muted-foreground tabular-nums"
 				style="bottom: {EDGE}px"
 			>
 				{shown(param.min)}
@@ -354,7 +354,7 @@
 						x={label.x}
 						y={label.y}
 						text-anchor={label.anchor}
-						class="pointer-events-none fill-foreground text-[10px] tabular-nums"
+						class="pointer-events-none fill-foreground text-xs tabular-nums"
 					>
 						{label.text}
 					</text>

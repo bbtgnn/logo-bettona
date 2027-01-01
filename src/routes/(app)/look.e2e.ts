@@ -26,6 +26,44 @@ async function openSection(page: Page, section: (typeof SECTIONS)[number]) {
 	await expect(page.getByTestId(LANDMARKS[section])).toBeVisible();
 }
 
+/** A kaleidoscope that turns, for the timeline to have a track. Before the page is opened. */
+async function keepTurning(page: Page) {
+	const paramId = 'kaleidoscope.globalRotation';
+	const handles = { handleOut: { dx: 0.33, dy: 0 }, handleIn: { dx: -0.33, dy: 0 } };
+	const kept = {
+		'bettona-layout': { $version: 3, data: { mode: 'kaleidoscope' } },
+		'bettona-keyframes': {
+			tracks: {
+				[paramId]: {
+					paramId,
+					enabled: true,
+					keyframes: [0, 0.5, 1].map((time) => ({
+						id: `k${time}`,
+						time,
+						value: time * 180,
+						interp: 'bezier',
+						...handles
+					}))
+				}
+			}
+		}
+	};
+	await page.addInitScript((stores) => {
+		for (const [key, value] of Object.entries(stores)) {
+			localStorage.setItem(key, JSON.stringify(value));
+		}
+	}, kept);
+}
+
+/** Opens every closed part of the panel, also the ones that were inside a closed one. */
+async function unfold(page: Page) {
+	const closed = page
+		.getByTestId('app-panel')
+		.locator('[aria-expanded="false"]:not([aria-haspopup])');
+	for (let i = 0; i < 40 && (await closed.count()) > 0; i++) await closed.first().click();
+	await expect(closed).toHaveCount(0);
+}
+
 type Look = { what: string; radius: string; edge: number; fill: number };
 
 /**
@@ -257,32 +295,7 @@ function focusLine(page: Page): Promise<{ what: string; wrong: string | null } |
 }
 
 test('the focus is a 2 px line, wherever Tab goes', async ({ page }) => {
-	// A kaleidoscope that turns, for the timeline to have a track.
-	const paramId = 'kaleidoscope.globalRotation';
-	const handles = { handleOut: { dx: 0.33, dy: 0 }, handleIn: { dx: -0.33, dy: 0 } };
-	const kept = {
-		'bettona-layout': { $version: 3, data: { mode: 'kaleidoscope' } },
-		'bettona-keyframes': {
-			tracks: {
-				[paramId]: {
-					paramId,
-					enabled: true,
-					keyframes: [0, 0.5, 1].map((time) => ({
-						id: `k${time}`,
-						time,
-						value: time * 180,
-						interp: 'bezier',
-						...handles
-					}))
-				}
-			}
-		}
-	};
-	await page.addInitScript((stores) => {
-		for (const [key, value] of Object.entries(stores)) {
-			localStorage.setItem(key, JSON.stringify(value));
-		}
-	}, kept);
+	await keepTurning(page);
 	await openBettona(page);
 	await page.addStyleTag({ content: '* { transition: none !important; }' });
 	await page.getByRole('button', { name: /^Anello 1/ }).click();
@@ -357,3 +370,68 @@ test('texts on the grey row can be read', async ({ page }) => {
 	});
 	expect(pale).toEqual([]);
 });
+
+/** The texts in sight drawn smaller than 12 px, each with its size. */
+const smallTexts = (page: Page) =>
+	page.evaluate(() => {
+		const found = new Set<string>();
+		const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+		while (texts.nextNode()) {
+			const text = texts.currentNode.textContent!.trim();
+			const parent = texts.currentNode.parentElement!;
+			if (!text || !parent.checkVisibility() || parent.closest('.sr-only, script, style')) continue;
+			const size = parseFloat(getComputedStyle(parent).fontSize);
+			if (size < 12) found.add(`${text.slice(0, 40)}: ${size}`);
+		}
+		return [...found];
+	});
+
+for (const [width, height] of [
+	[1440, 900],
+	[800, 1180],
+	[390, 844],
+	[320, 568]
+]) {
+	test(`no text is under 12 px (${width}×${height})`, async ({ page }) => {
+		await page.setViewportSize({ width, height });
+		await keepTurning(page);
+		await openBettona(page);
+		await page.getByTestId('toast-dismiss').click();
+		const small: Record<string, string[]> = {};
+		const read = async (where: string) => {
+			const found = await smallTexts(page);
+			if (found.length > 0) small[where] = found;
+		};
+		/** What opens over the page: read, then closed. */
+		const readOver = async (opener: string, landmark: string) => {
+			await page.getByTestId(opener).click();
+			await expect(page.getByTestId(landmark)).toBeVisible();
+			await read(landmark);
+			await page.keyboard.press('Escape');
+			await expect(page.getByTestId(landmark)).toHaveCount(0);
+		};
+
+		for (const section of SECTIONS) {
+			await openSection(page, section);
+			await unfold(page);
+			await read(section);
+			if (section === 'paths') await readOver('tracciati-apply', 'apply-confirm');
+			if (section === 'editor') {
+				await readOver('ring-menu-0', 'ring-duplicate-0');
+				await readOver('ring-shape-change-0', 'library-picker-grid');
+				await readOver('ring-shape-edit-0', 'curve-editor-panel');
+			}
+			if (section === 'animate') {
+				await readOver('morph-change-0', 'arrival-apply');
+				await readOver('timeline-animate', 'timeline-group-kaleidoscope');
+				await page.getByTestId('kf-k0.5').click();
+				await expect(page.getByTestId('kf-time')).toBeVisible();
+				await read('timeline');
+				await page.getByRole('button', { name: 'Grafico', exact: true }).click();
+				await expect(page.getByTestId('graph-selected')).toBeVisible();
+				await read('graph');
+			}
+		}
+		expect(small).toEqual({});
+	});
+}

@@ -100,7 +100,7 @@
 		<PathThumbnail path={entry.path} size={64} />
 		<span class="w-full break-words">{curveName(entry)}</span>
 		{#if entry.id === ring?.arrivalCurveId}
-			<span class="text-[10px] text-muted-foreground">{m.library_in_use()}</span>
+			<span class="text-xs text-muted-foreground">{m.library_in_use()}</span>
 		{/if}
 	</label>
 {/snippet}
@@ -132,7 +132,7 @@
 						<h3 class="text-xs font-semibold text-muted-foreground">
 							{m.arrival_incompatible()}
 						</h3>
-						<p class="text-[11px] text-muted-foreground" id="{id}-incompatible">
+						<p class="text-xs text-muted-foreground" id="{id}-incompatible">
 							{m.arrival_incompatible_hint()}
 						</p>
 						<div class="grid grid-cols-3 gap-2">

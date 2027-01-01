@@ -30,7 +30,7 @@
 				/>
 				{m.preview_include_background()}
 			</label>
-			<p class="-mt-2 text-[10px] text-muted-foreground">{m.composition_background_hint()}</p>
+			<p class="-mt-2 text-xs text-muted-foreground">{m.composition_background_hint()}</p>
 
 			<div class="flex items-center gap-2 text-xs">
 				<label class="flex items-center gap-2">

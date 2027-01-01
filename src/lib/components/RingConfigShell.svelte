@@ -33,7 +33,7 @@
 				<span class="min-w-0 truncate" {title}>{title}</span>
 				{#if badge}
 					<span
-						class="ml-1 shrink-0 rounded bg-muted px-1 py-0.5 text-[10px] font-normal text-muted-foreground"
+						class="ml-1 shrink-0 rounded bg-muted px-1 py-0.5 text-xs font-normal text-muted-foreground"
 						>{m.mark_exception()}</span
 					>
 				{/if}

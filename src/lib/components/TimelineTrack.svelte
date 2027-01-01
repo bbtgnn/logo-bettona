@@ -102,12 +102,16 @@
 </script>
 
 <div class="flex items-center gap-2">
-	<div class="flex w-40 shrink-0 items-center gap-1">
+	<div class="flex w-48 shrink-0 items-center gap-1 phone:w-40">
 		<span class="min-w-0 flex-1 text-muted-foreground {hidden ? 'opacity-50' : ''}" title={label}>
 			<!-- The owner on its own line: a long name never hides the param. -->
 			{#if ownerName && paramName}
-				<span class="block truncate text-[11px] leading-tight">{ownerName}</span>
-				<span class="block truncate text-[10px] leading-tight">{paramName}</span>
+				<span class="block truncate text-xs leading-tight">{ownerName}</span>
+				<span
+					class="block truncate text-xs leading-tight phone:line-clamp-2 phone:whitespace-normal"
+				>
+					{paramName}
+				</span>
 			{:else}
 				<span class="block truncate text-xs">{label}</span>
 			{/if}
@@ -143,7 +147,7 @@
 	>
 		{#if hidden}
 			<span
-				class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[10px] whitespace-nowrap text-muted-foreground"
+				class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs whitespace-nowrap text-muted-foreground"
 			>
 				{hiddenText(hidden)}
 			</span>
@@ -245,7 +249,7 @@
 			></div>
 			<span
 				data-testid="kf-time"
-				class="pointer-events-none absolute -top-4 z-30 -translate-x-1/2 rounded bg-signal-selection px-1 text-[10px] leading-tight text-foreground"
+				class="pointer-events-none absolute -top-4 z-30 -translate-x-1/2 rounded bg-signal-selection px-1 text-xs leading-tight text-foreground"
 				style="left: {percentOf(selectedKf.time)}"
 			>
 				{timeOf(selectedKf.time)}

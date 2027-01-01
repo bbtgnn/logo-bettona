@@ -69,9 +69,9 @@
 		<div class="flex flex-col gap-2">
 			<p class="text-xs" data-testid="export-video-summary">{summary}</p>
 			{#if animationState.alternate}
-				<p class="text-[11px] text-muted-foreground">{m.export_video_there_and_back()}</p>
+				<p class="text-xs text-muted-foreground">{m.export_video_there_and_back()}</p>
 			{/if}
-			<p class="text-[11px] text-muted-foreground" data-testid="export-video-audio">{audio}</p>
+			<p class="text-xs text-muted-foreground" data-testid="export-video-audio">{audio}</p>
 
 			{#if formats.length > 1}
 				<label class="flex items-center justify-between gap-2 text-xs">
@@ -112,7 +112,7 @@
 				{/if}
 			</p>
 
-			<p class="text-[10px] text-muted-foreground">
+			<p class="text-xs text-muted-foreground">
 				{formats.length === 0 ? m.export_video_unsupported() : m.export_video_hint()}
 			</p>
 		</div>

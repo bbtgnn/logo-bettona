@@ -42,7 +42,7 @@
 			{title}
 		</label>
 		{#if note}
-			<span class="text-[11px] text-muted-foreground">{note}</span>
+			<span class="text-xs text-muted-foreground">{note}</span>
 		{/if}
 	</div>
 

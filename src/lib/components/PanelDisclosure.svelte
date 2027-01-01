@@ -22,7 +22,7 @@
 
 <Collapsible.Collapsible bind:open>
 	<Collapsible.CollapsibleTrigger
-		class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+		class="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
 		aria-label={of ? `${label} · ${of}` : undefined}
 		data-testid={testid}
 	>

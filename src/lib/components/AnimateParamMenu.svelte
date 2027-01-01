@@ -37,7 +37,7 @@
 					<span class="flex flex-col">
 						{groupName(group.id)}
 						{#if group.hidden}
-							<span class="text-[10px]">{hiddenText(group.hidden)}</span>
+							<span class="text-xs">{hiddenText(group.hidden)}</span>
 						{/if}
 					</span>
 				</DropdownMenu.SubTrigger>

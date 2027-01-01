@@ -127,7 +127,7 @@
 		{#if meetsAudio}
 			{@const suspended = morphStatus() === 'suspended'}
 			<div
-				class="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"
+				class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
 				data-testid={suspended ? 'morph-suspended' : 'morph-combined'}
 			>
 				<span class="min-w-0 flex-1">
@@ -146,7 +146,7 @@
 	</div>
 
 	{#if total === 0}
-		<p class="text-[11px] text-muted-foreground">{m.animate_simple_empty()}</p>
+		<p class="text-xs text-muted-foreground">{m.animate_simple_empty()}</p>
 	{/if}
 
 	{#each composition.rings as ring, i (ring.id)}
@@ -178,12 +178,12 @@
 						{m.editor_create_morph()}
 					</Button>
 				{:else}
-					<span class="text-[11px] text-muted-foreground">{m.animate_preview_no_shape()}</span>
+					<span class="text-xs text-muted-foreground">{m.animate_preview_no_shape()}</span>
 				{/if}
 			</div>
 			{#if arrivalEqualsStart(i)}
 				<div
-					class="flex items-center gap-2 text-[11px] text-muted-foreground"
+					class="flex items-center gap-2 text-xs text-muted-foreground"
 					data-testid="morph-same-{i}"
 				>
 					<span class="min-w-0 flex-1">{m.animate_morph_same()}</span>

@@ -119,9 +119,9 @@
 		{/if}
 
 		{#if live && !audioEffectOn}
-			<p class="text-[11px] text-muted-foreground">{m.animate_audio_needs_effect()}</p>
+			<p class="text-xs text-muted-foreground">{m.animate_audio_needs_effect()}</p>
 		{:else if live && source === 'mic'}
-			<p class="text-[11px] text-muted-foreground">{m.animate_mic_listening()}</p>
+			<p class="text-xs text-muted-foreground">{m.animate_mic_listening()}</p>
 		{/if}
 	{/snippet}
 </SidebarCollapsible>

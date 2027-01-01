@@ -631,7 +631,7 @@
 			</label>
 			<Collapsible.Collapsible bind:open={advancedOpen}>
 				<Collapsible.CollapsibleTrigger
-					class="flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+					class="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
 					data-testid="curve-editor-advanced"
 				>
 					{#if advancedOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
@@ -652,7 +652,7 @@
 							class="w-full"
 						/>
 					</label>
-					<span class="text-[10px] leading-tight text-muted-foreground">
+					<span class="text-xs leading-tight text-muted-foreground">
 						{m.tracciati_grid_constrain_hint()}
 					</span>
 				</Collapsible.CollapsibleContent>

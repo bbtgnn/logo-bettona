@@ -472,13 +472,13 @@
 					>
 						<!-- In sight while the tracks scroll, over their keyframes. -->
 						<div class="sticky -top-1 z-20 -mt-1 flex items-center gap-2 bg-background pt-1">
-							<div class="w-40 shrink-0">
+							<div class="w-48 shrink-0 phone:w-40">
 								<!-- In the place of the names of the tracks: in the bar it would take one
 								     more line, and the preview would change size. -->
 								{#if view === 'graph'}
 									<select
 										aria-label={m.timeline_graph_param()}
-										class="block h-7 w-full rounded border bg-background py-1 pr-6 pl-2 text-[11px]/4"
+										class="block h-7 w-full rounded border bg-background py-1 pr-6 pl-2 text-xs/4"
 										value={graphParam?.id ?? ''}
 										onchange={(e) => showInGraph((e.target as HTMLSelectElement).value)}
 									>
@@ -516,7 +516,7 @@
 						<!-- One playhead over ruler and lanes, in a lane of its own laid out like theirs, so
 						that its place is a share of the same width (docs/adr/0004). -->
 						<div class="pointer-events-none absolute inset-0 flex gap-2 pr-3">
-							<span class="w-40 shrink-0"></span>
+							<span class="w-48 shrink-0 phone:w-40"></span>
 							<div class="relative flex-1">
 								<div
 									data-testid="playhead"

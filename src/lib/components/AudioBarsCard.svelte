@@ -42,11 +42,11 @@
 		{#each advancedParams as param (param.id)}
 			<AnimatableSlider {param} />
 		{/each}
-		<p class="text-[11px] text-muted-foreground">{m.animate_input_hint()}</p>
+		<p class="text-xs text-muted-foreground">{m.animate_input_hint()}</p>
 
 		{#if composition.rings.length > 0}
 			<div class="flex flex-col gap-1">
-				<p class="text-[11px] font-medium text-muted-foreground">{m.animate_ring_exceptions()}</p>
+				<p class="text-xs font-medium text-muted-foreground">{m.animate_ring_exceptions()}</p>
 				{#each composition.rings as ring, i (ring.id)}
 					<RingWaveConfigItem {ring} index={i} globalDefault={globalWaveDefault} />
 				{/each}

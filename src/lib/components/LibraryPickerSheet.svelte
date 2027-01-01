@@ -71,7 +71,7 @@
 								<PathThumbnail path={entry.path} size={80} />
 								<span class="text-xs">{curveName(entry)}</span>
 								{#if entry.id === currentId}
-									<span class="text-[10px] text-muted-foreground">{m.library_in_use()}</span>
+									<span class="text-xs text-muted-foreground">{m.library_in_use()}</span>
 								{/if}
 							</button>
 							{#if hoveredId === entry.id}
