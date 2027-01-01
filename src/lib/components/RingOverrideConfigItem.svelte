@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Label } from '$lib/shadcn/ui/label/index.js';
 	import type { Snippet } from 'svelte';
+	import AnimatedNote from './AnimatedNote.svelte';
 	import AnimatedTag from './AnimatedTag.svelte';
 	import RingConfigShell from './RingConfigShell.svelte';
 
@@ -63,6 +64,7 @@
 					</div>
 					<input
 						id={slider.id}
+						aria-describedby={slider.animated ? `${slider.id}-note` : undefined}
 						type="range"
 						min={slider.min}
 						max={slider.max}
@@ -70,6 +72,9 @@
 						value={slider.value}
 						oninput={(e) => slider.oninput(Number((e.target as HTMLInputElement).value))}
 					/>
+					{#if slider.animated}
+						<AnimatedNote id="{slider.id}-note" />
+					{/if}
 				</div>
 			{/each}
 		{/if}

@@ -79,6 +79,13 @@ describe('AnimatableSlider', () => {
 		render(AnimatableSlider, { param, animatable: false });
 		expect(page.getByLabelText('Animate Scala globale').query()).toBeNull();
 		await expect.element(page.getByText('animated')).toBeInTheDocument();
+		// On the page, and read with the slider: a tooltip is never seen with a finger.
+		await expect
+			.element(page.getByLabelText('Scala globale', { exact: true }))
+			.toHaveAccessibleDescription('It is in the timeline: you change it at the playhead.');
+		await expect
+			.element(page.getByText('It is in the timeline: you change it at the playhead.'))
+			.toBeVisible();
 		await page.getByLabelText('Scala globale', { exact: true }).fill('2');
 		expect(keyframes.tracks[param.id].keyframes.map((k) => [k.time, k.value])).toEqual([
 			[0, 1],

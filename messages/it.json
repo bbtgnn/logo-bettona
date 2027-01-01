@@ -369,5 +369,5 @@
 	"tela_print_px": "→ {width} × {height} px",
 	"tela_svg_mm": "SVG in mm: {width} × {height} (pronto per la stampa)",
 	"param_animated": "animato",
-	"param_animated_hint": "È nella timeline: qui cambi il valore nel punto del marcatore."
+	"param_animated_hint": "È nella timeline: lo cambi nel punto del marcatore."
 }
