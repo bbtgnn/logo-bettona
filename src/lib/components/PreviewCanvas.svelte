@@ -12,7 +12,8 @@
 	});
 </script>
 
-<!-- The presenter gives the canvas the size it is drawn at; here it is shown whole in the room
+<!-- A line says where the Tela ends, but in Anelli, where the mark is on the page: see-through,
+     or the mark would move by 1 px from a section to the other. The presenter gives the canvas the size it is drawn at; here it is shown whole in the room
      there is, never larger. -->
 <div
 	class="[container-type:size] flex size-full items-center justify-center"
@@ -26,6 +27,9 @@
 		height="600"
 		role="img"
 		aria-label={m.preview_label()}
-		class="h-auto! max-w-[min(100cqw,calc(100cqh*var(--proportion)))] border"
+		class={[
+			'h-auto! max-w-[min(100cqw,calc(100cqh*var(--proportion)))] border',
+			view === 'mark' && 'border-transparent'
+		]}
 	></canvas>
 </div>
