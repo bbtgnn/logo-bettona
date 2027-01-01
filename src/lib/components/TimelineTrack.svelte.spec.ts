@@ -205,6 +205,21 @@ describe('TimelineTrack', () => {
 			expect(frames()).toEqual([[id, 36]]);
 		});
 
+		it('one arrow changes the time that is read, of a keyframe and of a trim', async () => {
+			const id = keyframes.addKeyframe(ROT, { time: 0.5, value: 10 });
+			render(TimelineTrack, { param: rotation, selectedId: id });
+			const keyframe = page.getByTestId(`kf-${id}`);
+			await expect.element(keyframe).toHaveAccessibleName(/^Keyframe at 1\.5s/);
+			at(id).focus();
+			await userEvent.keyboard('{ArrowRight}');
+			await expect.element(keyframe).toHaveAccessibleName(/^Keyframe at 1\.53s/);
+			await expect.element(page.getByTestId('kf-time')).toHaveTextContent('1.53s');
+			const end = page.getByTestId(`trim-out-${ROT}`);
+			(end.element() as HTMLElement).focus();
+			await userEvent.keyboard('{ArrowLeft}');
+			await expect.element(end).toHaveAttribute('aria-valuetext', '2.97s');
+		});
+
 		it('a keyframe moved past another keeps the focus', async () => {
 			const a = keyframes.addKeyframe(ROT, { time: 40 / 90, value: 10 });
 			const b = keyframes.addKeyframe(ROT, { time: 41 / 90, value: 20 });

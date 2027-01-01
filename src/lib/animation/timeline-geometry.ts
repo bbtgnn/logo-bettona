@@ -80,9 +80,9 @@ export function rulerMarks(durationSec: number, width: number, minGap = 40): num
 	return [...marks, durationSec];
 }
 
-export function formatSeconds(sec: number): string {
-	const r = Math.round(sec * 10) / 10;
-	return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + 's';
+/** `1.5s`. Two decimals tell a frame from the next one. */
+export function formatSeconds(sec: number, decimals = 1): string {
+	return `${Number(sec.toFixed(decimals))}s`;
 }
 
 /** Whole minutes and seconds: 151 → `2:31`. */

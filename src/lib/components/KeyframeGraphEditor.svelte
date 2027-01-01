@@ -9,6 +9,7 @@
 		type Track
 	} from '$lib/animation/keyframes';
 	import {
+		formatSeconds,
 		moveByFrames,
 		xFromTime,
 		timeFromX,
@@ -100,7 +101,7 @@
 	/** As `SliderField` writes it: without the noise of the steps. */
 	const shown = (value: number) => String(Number(value.toPrecision(12)));
 
-	const secondsOf = (time: number) => `${Number((time * animationState.durationSec).toFixed(2))}s`;
+	const secondsOf = (time: number) => formatSeconds(time * animationState.durationSec, 2);
 
 	const line = $derived.by(() => {
 		const { inPoint = 0, outPoint = 1 } = track;

@@ -51,7 +51,7 @@
 	const inPoint = $derived(trk?.inPoint ?? 0);
 	const outPoint = $derived(trk?.outPoint ?? 1);
 
-	const timeOf = (progress: number) => formatSeconds(progress * animationState.durationSec);
+	const timeOf = (progress: number) => formatSeconds(progress * animationState.durationSec, 2);
 
 	function add(time: number) {
 		const id = addKeyframeAt(param, time);
