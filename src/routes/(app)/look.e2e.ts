@@ -187,7 +187,7 @@ test('the Tela has the square corners of the file', async ({ page }) => {
 test('no control has the blue of the browser', async ({ page }) => {
 	await openBettona(page);
 	await openSection(page, 'animate');
-	for (const control of ['[type=checkbox]', '[type=range]', 'select']) {
+	for (const control of ['[type=checkbox]', 'select']) {
 		expect(await hues(page, control), control).toEqual([]);
 	}
 	await openSection(page, 'composition');
@@ -202,11 +202,191 @@ test('no control has the blue of the browser', async ({ page }) => {
 	expect(await hues(page, '[type=radio]')).toEqual([]);
 });
 
+test('the section you are in has a line under it and no block', async ({ page }) => {
+	await openBettona(page);
+	for (const size of [
+		[1280, 800],
+		[320, 568]
+	]) {
+		await page.setViewportSize({ width: size[0], height: size[1] });
+		for (const section of SECTIONS) {
+			await openSection(page, section);
+			await settled(page);
+			const seen = await page.getByTestId('workspace-nav').evaluate((nav) => {
+				const probe = document.createElement('i');
+				document.body.append(probe);
+				const named = (name: string) => {
+					probe.style.color = `var(--${name})`;
+					return getComputedStyle(probe).color;
+				};
+				const [foreground, primary, muted] = ['foreground', 'primary', 'muted-foreground'].map(
+					named
+				);
+				const plain = (e: Element) => {
+					const { backgroundColor, boxShadow, borderTopWidth } = getComputedStyle(e);
+					return (
+						`${backgroundColor} ${boxShadow} ${borderTopWidth}` === 'rgba(0, 0, 0, 0) none 0px'
+					);
+				};
+				const links = [...nav.querySelectorAll('a')];
+				const active = links.filter((link) => link.ariaCurrent === 'page');
+				const line = nav.querySelector('a [aria-hidden=true]')!;
+				const [under, tab] = [line.getBoundingClientRect(), active[0].getBoundingClientRect()];
+				const look = {
+					active: active.length,
+					plain: [nav, ...links].every(plain),
+					ink: getComputedStyle(active[0]).color === foreground,
+					weight: getComputedStyle(active[0]).fontWeight,
+					others: links
+						.filter((link) => link !== active[0])
+						.every((link) => {
+							const { color, fontWeight } = getComputedStyle(link);
+							return color === muted && fontWeight === '400';
+						}),
+					line: getComputedStyle(line).backgroundColor === primary,
+					thick: under.height,
+					below: Math.abs(under.bottom - tab.bottom) <= 1 && active[0].contains(line),
+					wide: under.width > tab.width / 2
+				};
+				probe.remove();
+				return look;
+			});
+			expect(seen, `${section} ${size}`).toEqual({
+				active: 1,
+				plain: true,
+				ink: true,
+				weight: '600',
+				others: true,
+				line: true,
+				thick: 2,
+				below: true,
+				wide: true
+			});
+		}
+	}
+});
+
+/** The characters drawn as icons in what is in sight: none, but for sizes (1080 × 1080) and uses (×3). */
+const charactersAsIcons = (page: Page) =>
+	page.evaluate(() =>
+		document.body.innerText
+			.split('\n')
+			.filter((line) =>
+				/[⏱↺↻▸▾▼▶×−+→←✕✓]|\p{Regional_Indicator}/u.test(
+					line.replace(/[\d.,]+ ?× ?[\d.,]+/g, '').replace(/×\d+/g, '')
+				)
+			)
+	);
+
+for (const language of ['it', 'en']) {
+	test(`no character stands for an icon (${language})`, async ({ page }) => {
+		await keepTurning(page);
+		await page.goto('/editor');
+		await page.evaluate((l) => localStorage.setItem('PARAGLIDE_LOCALE', l), language);
+		await page.reload();
+		await expect(page.getByTestId('empty-mark-bettona')).toBeVisible();
+		expect(await charactersAsIcons(page), 'empty').toEqual([]);
+		await page.getByTestId('empty-mark-bettona').click();
+		for (const section of SECTIONS) {
+			await openSection(page, section);
+			await unfold(page);
+			expect(await charactersAsIcons(page), section).toEqual([]);
+		}
+		// Without an arrival shape the row has a button to add one, and its sheet one to make it.
+		await page.getByTestId('morph-row-0').scrollIntoViewIfNeeded();
+		await page.getByTestId('morph-remove-0').click();
+		await page.getByTestId('morph-create-0').click();
+		await expect(page.getByTestId('arrival-create')).toBeVisible();
+		expect(await charactersAsIcons(page), 'arrival').toEqual([]);
+		await page.goto('/about');
+		await expect(page.getByTestId('about-back-link')).toBeVisible();
+		expect(await charactersAsIcons(page), 'about').toEqual([]);
+	});
+}
+
+test('the icon of Undo is only of Undo', async ({ page }) => {
+	await openBettona(page);
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	await page.getByTestId('ring-height-0-input').fill('0.3');
+	await page.keyboard.press('Enter');
+	await page.getByTestId('ring-color-0-hex').fill('#264653');
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('ring-height-0-reset')).toBeVisible();
+	await expect(page.getByTestId('ring-color-0-reset')).toBeVisible();
+	const shape = (testid: string) => page.getByTestId(testid).locator('svg path').getAttribute('d');
+	const undo = await shape('history-undo');
+	expect(await page.locator(`path[d="${undo}"]`).count()).toBe(1);
+	expect(await shape('ring-height-0-reset')).toBe(await shape('ring-color-0-reset'));
+});
+
+test('the stopwatch has an edge when it is off, and says what a press does', async ({ page }) => {
+	await openBettona(page);
+	await openSection(page, 'animate');
+	const stopwatches = '#app-panel button[aria-label^="Anima "]';
+	const off = await looks(page, `${stopwatches}[aria-pressed=false]`);
+	expect(off.length).toBeGreaterThan(3);
+	expect(off.filter(({ edge }) => edge < 3)).toEqual([]);
+	const blend = page.getByTestId('effect-card-morph').getByRole('button', {
+		name: 'Anima Anello 1 · Miscela'
+	});
+	await expect(blend).toHaveAttribute('title', "Togli l'animazione");
+	await blend.click();
+	await expect(blend).toHaveAttribute('title', 'Anima questo parametro');
+});
+
+test('no slider of the browser is left', async ({ page }) => {
+	await openBettona(page);
+	for (const section of SECTIONS) {
+		await openSection(page, section);
+		await unfold(page);
+		await expect(page.locator('input[type=range]'), section).toHaveCount(0);
+	}
+	expect(await page.locator('[data-slot=slider-thumb]').count()).toBeGreaterThan(10);
+});
+
+test('a handle at the lowest value stays within its slider, also in what was closed', async ({
+	page
+}) => {
+	await openBettona(page);
+	await openSection(page, 'composition');
+	await page.getByRole('button', { name: 'Caleidoscopio', exact: true }).click();
+	const rotation = page.getByTestId('param-kaleidoscope.tileRotation-slider');
+	await expect(rotation).toBeHidden();
+	await unfold(page);
+	await expect(rotation).toBeVisible();
+	const out = () =>
+		page.locator('[data-slider-field]').evaluateAll((fields) =>
+			fields
+				.filter((field) => field.checkVisibility())
+				.filter((field) => {
+					const [slider, thumb] = ['slider', 'slider-thumb'].map((slot) =>
+						field.querySelector(`[data-slot=${slot}]`)!.getBoundingClientRect()
+					);
+					return thumb.left < slider.left - 0.5 || thumb.right > slider.right + 0.5;
+				})
+				.map((field) => field.querySelector('label')!.textContent)
+		);
+	await expect.poll(out).toEqual([]);
+});
+
+for (const width of [1280, 390]) {
+	test(`the note of an animated value is clear of its slider (${width} px)`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await keepTurning(page);
+		await openBettona(page);
+		await openSection(page, 'composition');
+		const field = page.locator('[data-slider-field]', { hasText: 'Rotazione globale' });
+		const thumb = (await field.locator('[data-slot=slider-thumb]').boundingBox())!;
+		const note = (await field.getByText('È nella timeline').boundingBox())!;
+		expect(note.y - (thumb.y + thumb.height)).toBeGreaterThanOrEqual(3);
+	});
+}
+
 test('no field takes the blue of the browser when it is used', async ({ page }) => {
 	await openBettona(page);
 	for (const section of ['editor', 'composition', 'animate'] as const) {
 		await openSection(page, section);
-		const typed = 'input:not([type=range], [type=file], [type=color])';
+		const typed = 'input:not([type=file], [type=color])';
 		const fields = page.locator(`${typed}, select`).locator('visible=true');
 		const count = await fields.count();
 		expect(count, section).toBeGreaterThan(1);
@@ -223,8 +403,7 @@ test('no field takes the blue of the browser when it is used', async ({ page }) 
 
 test('the edge of a control can be seen', async ({ page }) => {
 	await openBettona(page);
-	const outlined =
-		'[data-slot=button].bg-background, input:not([type=range], [type=file], :checked), select';
+	const outlined = '[data-slot=button].bg-background, input:not([type=file], :checked), select';
 	for (const section of ['editor', 'composition', 'animate'] as const) {
 		await openSection(page, section);
 		if (section === 'editor') await page.getByRole('button', { name: /^Anello 1/ }).click();
@@ -473,7 +652,9 @@ function tooSmall(page: Page, reach: number): Promise<string[]> {
 				['left', -reach, 0],
 				['right', reach, 0]
 			].filter(([, dx, dy]) => {
-				const hit = document.elementFromPoint(x + Number(dx), y + Number(dy));
+				// Past the edge of the window there is nothing to press.
+				const across = Math.min(innerWidth - 1, Math.max(0, x + Number(dx)));
+				const hit = document.elementFromPoint(across, y + Number(dy));
 				return ![control, ...labels].some((part) => part.contains(hit));
 			});
 			if (misses.length === 0) continue;
@@ -516,7 +697,7 @@ test.describe('with a finger', () => {
 	}
 });
 
-test('each switch of the points editor answers on its own row, to the last pixel', async ({
+test('the boxes of the points editor answer on their words, each on its own row', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
@@ -524,17 +705,217 @@ test('each switch of the points editor answers on its own row, to the last pixel
 	await openSection(page, 'paths');
 	await page.getByTestId('tracciati-create').click();
 	await settled(page);
+	const editor = page.getByTestId('tracciati-editor');
+	for (const [name, on] of [
+		['Griglia', true],
+		['Aggancia', false]
+	] as const) {
+		const box = editor.getByRole('checkbox', { name, exact: true });
+		await expect(box).toBeChecked({ checked: on });
+		await editor.getByText(name, { exact: true }).click();
+		await expect(box).toBeChecked({ checked: !on });
+	}
+	await expect(page.locator('[role=switch]')).toHaveCount(0);
 	const wrong = await page.evaluate(() => {
 		const found: string[] = [];
 		for (const id of ['grid-visible-toggle', 'grid-snap-toggle']) {
 			const row = document.querySelector(`[data-testid="${id}"]`)!.closest('label')!;
-			const { top, bottom, right } = row.getBoundingClientRect();
+			const { top, bottom, left } = row.getBoundingClientRect();
 			// Whole pixels: one across two rows belongs to both.
 			for (let y = Math.ceil(top); y + 1 <= bottom; y++) {
-				if (!row.contains(document.elementFromPoint(right - 16, y))) found.push(`${id} ${y - top}`);
+				if (!row.contains(document.elementFromPoint(left + 8, y))) found.push(`${id} ${y - top}`);
 			}
 		}
 		return found;
 	});
 	expect(wrong).toEqual([]);
+});
+
+test('in Anelli the mark has no frame, then a line says where the Tela ends', async ({ page }) => {
+	await openBettona(page);
+	const tela = page.getByTestId('app-canvas').locator('canvas');
+	const [anelli] = await looks(page, '[data-testid=app-canvas] canvas');
+	expect(anelli.edge).toBe(1);
+	const before = (await tela.boundingBox())!;
+	for (const section of ['composition', 'animate'] as const) {
+		await openSection(page, section);
+		await settled(page);
+		const [{ edge, radius }] = await looks(page, '[data-testid=app-canvas] canvas');
+		expect(edge, section).toBeGreaterThan(1.1);
+		expect(radius, section).toBe('0px');
+	}
+	await openSection(page, 'composition');
+	await settled(page);
+	expect(await tela.boundingBox()).toEqual(before);
+});
+
+/** What is in sight and is not as `wrong` wants it, in the four sections and in their side panels. */
+async function everywhere(page: Page, wrong: () => string[]) {
+	const found = new Set<string>();
+	const read = async () => {
+		await settled(page);
+		for (const what of await page.evaluate(wrong)) found.add(what);
+	};
+	await openBettona(page);
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	await page.getByTestId('ring-height-0-input').fill('0.3');
+	await page.keyboard.press('Enter');
+	for (const section of SECTIONS) {
+		await openSection(page, section);
+		await unfold(page);
+		await read();
+		for (const [where, opener, inside] of [
+			['paths', 'tracciati-apply', 'apply-confirm'],
+			['editor', 'ring-shape-change-0', 'library-picker-confirm'],
+			['editor', 'ring-shape-edit-0', 'curve-editor-panel-done'],
+			['animate', 'morph-change-0', 'arrival-apply']
+		]) {
+			if (where !== section) continue;
+			await page.getByTestId(opener).click();
+			await expect(page.getByTestId(inside)).toBeVisible();
+			await read();
+			await page.keyboard.press('Escape');
+			await expect(page.getByTestId(inside)).toBeHidden();
+		}
+	}
+	return [...found];
+}
+
+test('nothing is rounder than 4 px, but a round choice and the handles of a drawing', async ({
+	page
+}) => {
+	const found = await everywhere(page, () =>
+		[...document.querySelectorAll('body *')]
+			.filter((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).borderTopLeftRadius) > 4)
+			.filter((e) => !e.matches('[type=radio], [data-curve-point], [data-curve-point] *'))
+			.map((e) => `${e.tagName} ${e.getAttribute('data-testid') ?? e.getAttribute('class')}`)
+	);
+	expect(found).toEqual([]);
+});
+
+test('600 is only for the section you are in and for an Exception', async ({ page }) => {
+	const found = await everywhere(page, () =>
+		[...document.querySelectorAll('body *')]
+			.filter((e) => e.checkVisibility() && Number(getComputedStyle(e).fontWeight) >= 600)
+			.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+			.filter((e) => !e.matches('a[aria-current=page], [data-testid$="-state"]'))
+			.map((e) => e.textContent!.trim())
+	);
+	expect(found).toEqual([]);
+});
+
+test('the two groups of Tracciati are sections like the others, and stay as they are left', async ({
+	page
+}) => {
+	await openBettona(page);
+	const title = (name: string) =>
+		page.locator('#app-panel').getByRole('heading', { level: 2, name }).getByRole('button');
+	const look = (name: string) =>
+		title(name).evaluate((e) => {
+			const { fontSize, fontWeight, height, backgroundColor, paddingLeft } = getComputedStyle(e);
+			return { fontSize, fontWeight, height, backgroundColor, paddingLeft };
+		});
+	const other = await look('Marchio');
+	await openSection(page, 'paths');
+	await settled(page);
+	await expect(title('Curve di base')).toBeVisible();
+	expect(await look('Curve di base')).toEqual(other);
+	expect(await look('Curve personalizzate')).toEqual(other);
+	await title('Curve di base').click();
+	await expect(page.getByTestId('tracciati-base-list')).toBeHidden();
+	await page.getByTestId('language-switcher').selectOption('en');
+	await expect(title('Base curves')).toHaveAttribute('aria-expanded', 'false');
+	await expect(title('Custom curves')).toHaveAttribute('aria-expanded', 'true');
+});
+
+test.describe('for who asks for reduced motion', () => {
+	test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+	/** What is in sight and would take its time to move, turn or change colour. */
+	const slow = (page: Page) =>
+		page.evaluate(() => {
+			const seconds = (list: string) => Math.max(...list.split(',').map(parseFloat));
+			return [...document.querySelectorAll('body *')]
+				.filter((e) => e.checkVisibility())
+				.filter((e) => {
+					const { transitionDuration, animationDuration } = getComputedStyle(e);
+					return seconds(transitionDuration) > 0.01 || seconds(animationDuration) > 0.01;
+				})
+				.map((e) => `${e.tagName} ${e.getAttribute('data-testid') ?? e.getAttribute('data-slot')}`);
+		});
+
+	test('panel, sheets and menus are at once in their place', async ({ page }) => {
+		await openBettona(page);
+		await expect(page.getByTestId('toast')).toBeVisible();
+		expect(await slow(page), 'notice').toEqual([]);
+
+		const panel = page.locator('#app-panel');
+		const inPlace = () => panel.evaluate((e) => e.getBoundingClientRect().left);
+		await page.getByTestId('panel-toggle').click();
+		await page.evaluate(() => new Promise(requestAnimationFrame));
+		await page.evaluate(() => new Promise(requestAnimationFrame));
+		const closed = await inPlace();
+		await page.waitForTimeout(300);
+		expect(await inPlace()).toBe(closed);
+		await page.getByTestId('panel-toggle').click();
+
+		await page.getByTestId('ring-menu-0').click();
+		await expect(page.getByRole('menu')).toBeVisible();
+		expect(await slow(page), 'menu').toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menu')).toHaveCount(0);
+
+		// A sheet waits for the end of its movement to close and give the focus back.
+		await page.getByRole('button', { name: /^Anello 1/ }).click();
+		const opener = page.getByTestId('ring-shape-change-0');
+		await opener.click();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		expect(await slow(page), 'sheet').toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(opener).toBeFocused();
+	});
+
+	test('the ring of Info stands still, the mark plays when it is asked to', async ({ page }) => {
+		const moves = async (canvas: ReturnType<Page['locator']>) => {
+			const picture = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+			const first = await picture();
+			await page.waitForTimeout(400);
+			return (await picture()) !== first;
+		};
+		await page.goto('/about');
+		const ring = page.getByTestId('about-hero-ring').locator('canvas');
+		await expect(ring).toBeVisible();
+		await page.waitForTimeout(300);
+		const empty = await ring.evaluate((c: HTMLCanvasElement) => {
+			const blank = document.createElement('canvas');
+			[blank.width, blank.height] = [c.width, c.height];
+			return blank.toDataURL() === c.toDataURL();
+		});
+		expect(empty).toBe(false);
+		expect(await moves(ring)).toBe(false);
+		// The choice can change while the page is open.
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await expect.poll(() => moves(ring)).toBe(true);
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.waitForTimeout(100);
+		expect(await moves(ring)).toBe(false);
+
+		await openBettona(page);
+		await openSection(page, 'animate');
+		// The preview of a wave moves by itself, to show how fast it goes.
+		const card = page.getByTestId('effect-card-audioBars');
+		await card.getByText('Avanzate').click();
+		await card.getByRole('button', { name: /^Anello 1/ }).click();
+		const wave = card.locator('canvas').first();
+		await expect(wave).toBeVisible();
+		await page.waitForTimeout(300);
+		expect(await moves(wave)).toBe(false);
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await expect.poll(() => moves(wave)).toBe(true);
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+
+		await page.getByTestId('timeline-play').click();
+		expect(await moves(page.getByTestId('app-canvas').locator('canvas'))).toBe(true);
+	});
 });

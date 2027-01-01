@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Sheet from '$lib/shadcn/ui/sheet/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
+	import { Plus } from 'phosphor-svelte';
 	import { resolveRingCopies } from '$lib/geometry/ring-copies';
 	import { composition } from '$lib/state/composition';
 	import { arrivalChoices, drawableRing } from '$lib/state/curve-links';
@@ -115,7 +116,7 @@
 
 			<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
 				<section class="flex flex-col gap-2">
-					<h3 class="text-xs font-semibold" id="{id}-compatible">{m.arrival_compatible()}</h3>
+					<h3 class="text-xs font-medium" id="{id}-compatible">{m.arrival_compatible()}</h3>
 					{#if choices.compatible.length > 0}
 						<div class="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="{id}-compatible">
 							{#each choices.compatible as entry (entry.id)}
@@ -129,7 +130,7 @@
 
 				{#if choices.incompatible.length > 0}
 					<section class="flex flex-col gap-2">
-						<h3 class="text-xs font-semibold text-muted-foreground">
+						<h3 class="text-xs font-medium text-muted-foreground">
 							{m.arrival_incompatible()}
 						</h3>
 						<p class="text-xs text-muted-foreground" id="{id}-incompatible">
@@ -147,6 +148,7 @@
 			<!-- Always in sight, however long the library is. -->
 			<div class="flex flex-col gap-3 border-t p-4">
 				<Button variant="outline" size="sm" onclick={create} data-testid="arrival-create">
+					<Plus size={12} />
 					{m.arrival_create()}
 				</Button>
 				{#if selected && drawn}

@@ -9,7 +9,7 @@
 
 	let { children } = $props();
 
-	// Drive cross-route View Transitions so shared elements (e.g. the SidebarNav pill,
+	// Drive cross-route View Transitions so shared elements (e.g. the SidebarNav line,
 	// tagged with `view-transition-name`) morph/slide across navigations — even when the
 	// component is destroyed and recreated because the two routes use different layouts
 	// (/paths vs the (app) group). No-ops where the API is unsupported.

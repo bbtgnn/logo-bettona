@@ -25,6 +25,8 @@ export type AnimatableParam = {
 	min: number;
 	max: number;
 	step: number;
+	/** What the value is counted in, when it is not the mark's own. */
+	unit?: '°';
 	get(): number;
 	set(v: number): void;
 	/** The value `set` keeps, for the params that take only some values. */

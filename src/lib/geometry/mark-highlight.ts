@@ -34,10 +34,12 @@ export function highlightRings(
 	}
 }
 
-/** Shows one ring in evidence, outlined: the other rings fade. */
+/** Shows one ring in evidence, outlined: the other rings fade, unless `othersInFull`. */
 export function highlightRing(
 	rings: readonly { ringId: string; item: paper.Item }[],
-	ringId: string
+	ringId: string,
+	{ othersInFull = false } = {}
 ): void {
-	highlightRings(rings, new Set([ringId]));
+	const shown = othersInFull ? rings.filter((ring) => ring.ringId === ringId) : rings;
+	highlightRings(shown, new Set([ringId]));
 }

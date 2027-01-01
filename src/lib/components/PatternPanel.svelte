@@ -138,6 +138,7 @@
 			step={1}
 			onchange={setPatternMarkRotation}
 			unit="°"
+			wraps
 			testid="pattern-mark-rotation"
 		/>
 		<SliderField
@@ -148,6 +149,7 @@
 			step={1}
 			onchange={setPatternRotation}
 			unit="°"
+			wraps
 			testid="pattern-rotation"
 		/>
 		<SliderField

@@ -205,7 +205,11 @@ describe('SliderField', () => {
 		});
 
 		it('the same angle, written another way, is not told', async () => {
-			const { rerender } = await render(SliderField, { ...props(vi.fn(), 0), unit: '°' });
+			const { rerender } = await render(SliderField, {
+				...props(vi.fn(), 0),
+				unit: '°',
+				wraps: true
+			});
 			const wrap = (asked: number) => ((asked % 360) + 360) % 360;
 			await rerender({ onchange: (asked: number) => void rerender({ value: wrap(asked) }) });
 			for (const [asked, kept] of [

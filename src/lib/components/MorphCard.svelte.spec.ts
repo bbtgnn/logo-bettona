@@ -45,7 +45,12 @@ function open() {
 	render(MorphCard, { onedit });
 	return { onedit };
 }
-const blend = (name: string) => page.getByRole('slider', { name: `${name} · Blend`, exact: true });
+const blend = (name: string) =>
+	page.getByRole('spinbutton', { name: `${name} · Blend`, exact: true });
+async function setBlend(name: string, value: string) {
+	await userEvent.fill(blend(name), value);
+	await userEvent.keyboard('{Enter}');
+}
 
 describe('MorphCard', () => {
 	beforeEach(() => {
@@ -63,7 +68,7 @@ describe('MorphCard', () => {
 		expect(row(0).element().querySelectorAll('[data-testid^="morph-shape-"] svg')).toHaveLength(2);
 		await expect.element(blend('Petals')).toBeVisible();
 		await expect.element(row(1)).toHaveTextContent('Ring 2');
-		await expect.element(row(1).getByRole('button', { name: '+ Arrival shape' })).toBeVisible();
+		await expect.element(row(1).getByRole('button', { name: 'Add arrival shape' })).toBeVisible();
 		expect(row(1).getByRole('slider').query()).toBeNull();
 	});
 
@@ -92,7 +97,7 @@ describe('MorphCard', () => {
 
 		await userEvent.click(item.getByRole('button', { name: 'Remove arrival shape · Petals' }));
 		expect(composition.rings[0].arrivalCurveId).toBeNull();
-		await expect.element(row(0).getByRole('button', { name: '+ Arrival shape' })).toBeVisible();
+		await expect.element(row(0).getByRole('button', { name: 'Add arrival shape' })).toBeVisible();
 	});
 
 	it('a removed arrival shape is told; Undo brings back the shape and its track', async () => {
@@ -130,10 +135,10 @@ describe('MorphCard', () => {
 		expect(row(0).getByRole('button').query()).toBeNull();
 	});
 
-	it('"+ Arrival shape" asks for the shape, and the chosen one starts the morph', async () => {
+	it('"Arrival shape" asks for the shape, and the chosen one starts the morph', async () => {
 		const { onedit } = open();
 		await userEvent.click(
-			page.getByRole('button', { name: '+ Arrival shape · Ring 2', exact: true })
+			page.getByRole('button', { name: 'Add arrival shape · Ring 2', exact: true })
 		);
 		await expect.element(sheet).toHaveTextContent('Arrival shape for “Ring 2”');
 		expect(composition.rings[1].arrivalCurveId).toBeNull();
@@ -213,7 +218,7 @@ describe('MorphCard', () => {
 		keyframes.setTrackEnabled(track, true);
 		scrubTo(0.5);
 		render(MorphCard);
-		await blend('Petals').fill('0.9');
+		await setBlend('Petals', '0.9');
 		expect(keyframes.tracks[track].keyframes).toHaveLength(3);
 		scrubTo(0);
 		expect(composition.rings[0].morphT).toBe(0);
@@ -223,7 +228,7 @@ describe('MorphCard', () => {
 
 	it('Blend sets the ring directly while its stopwatch is off', async () => {
 		render(MorphCard);
-		await blend('Petals').fill('0.4');
+		await setBlend('Petals', '0.4');
 		expect(composition.rings[0].morphT).toBe(0.4);
 		expect(keyframes.tracks['ring.a.morphT']).toBeUndefined();
 	});
@@ -233,7 +238,7 @@ describe('MorphCard', () => {
 		render(MorphCard);
 		reorderRings(0, 1);
 		await expect.element(row(0)).toHaveTextContent('Crown');
-		await blend('Petals').fill('0.7');
+		await setBlend('Petals', '0.7');
 		expect(composition.rings.map((r) => [r.id, r.morphT])).toEqual([
 			['b', 0],
 			['a', 0.7]

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Plus } from 'phosphor-svelte';
 	import { buttonVariants } from '$lib/shadcn/ui/button/index.js';
 	import * as DropdownMenu from '$lib/shadcn/ui/dropdown-menu/index.js';
 	import { m } from '$lib/paraglide/messages';
@@ -24,6 +25,7 @@
 		class={buttonVariants({ variant: 'outline', size: 'sm' })}
 		data-testid="timeline-animate"
 	>
+		<Plus size={12} />
 		{m.timeline_animate()}
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Content align="start" class="w-auto min-w-52">

@@ -33,9 +33,7 @@
 	<AppShell bind:open={panelOpen}>
 		{#snippet panel()}
 			<div class="divide-y divide-border">
-				<div class="p-2">
-					<SidebarNav />
-				</div>
+				<SidebarNav />
 				{@render children()}
 			</div>
 		{/snippet}

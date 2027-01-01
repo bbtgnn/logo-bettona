@@ -10,6 +10,7 @@
 		updateMonochromePalette,
 		removeMonochromePalette
 	} from '$lib/state/composition';
+	import { judgeColors } from '$lib/actions/judge-colors';
 	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { focusSoon } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
@@ -75,7 +76,7 @@
 	{#if composition.monochromePalettes[active]}
 		{@const palette = composition.monochromePalettes[active]}
 		<div class="flex flex-col gap-2 pt-1">
-			<div class="flex gap-3">
+			<div {@attach judgeColors} class="flex gap-3">
 				<div class="flex flex-col gap-1">
 					<Label for="{id}-primary" class="text-xs">{m.colors_primary()}</Label>
 					<input

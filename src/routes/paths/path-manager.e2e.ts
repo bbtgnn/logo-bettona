@@ -148,7 +148,7 @@ test('a snapped curve stays on its grid', async ({ page }) => {
 	expect(placed === start).toBe(false);
 
 	await grid.click();
-	await expect(grid).toHaveAttribute('aria-checked', 'false');
+	await expect(grid).not.toBeChecked();
 	await grid.click();
 	await shows(placed);
 	await page.getByTestId('base-curve-builtin-8').click();
@@ -352,7 +352,7 @@ test('beside Snap the editor says what Shift does', async ({ page }) => {
 	await page.getByTestId('tracciati-create').click();
 	const hint = (await page.getByText('Maiusc: vincola a 45°').boundingBox())!;
 	const snap = (await page.getByTestId('grid-snap-toggle').boundingBox())!;
-	expect(hint.x + hint.width).toBeLessThan(snap.x);
+	expect(hint.x).toBeGreaterThan(snap.x + snap.width);
 	expect(Math.abs(hint.y + hint.height / 2 - (snap.y + snap.height / 2))).toBeLessThan(2);
 });
 

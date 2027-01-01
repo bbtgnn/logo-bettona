@@ -9,7 +9,7 @@ docs/superpowers/         specs and plans, by date
 src/
 ├── lib/
 │   ├── types.ts          the shared types: Path, Ring, Composition…
-│   ├── actions/          draggable: the life of a pointer drag
+│   ├── actions/          draggable: the life of a pointer drag; judge-colors: while a colour is chosen no ring fades
 │   ├── animation/        keyframe math, timeline geometry (pure)
 │   ├── color/            colour schemes applied to rings (pure)
 │   ├── components/       everything on screen, and the presenter
@@ -51,7 +51,7 @@ src/
 
 **Files** (`src/lib/export/`): `export-still.ts` (PNG and SVG), `export-video.ts`, `file-name.ts` (what every file is called), `save-file.ts` (the only place that starts a download).
 
-**Other stores:** `tela.svelte.ts`, `layout.svelte.ts`, `background.svelte.ts`, `kaleidoscope.svelte.ts`, `keyframes.svelte.ts`, `animation.svelte.ts`. Not saved: `selection.svelte.ts`, `toasts.svelte.ts`, `export-status.svelte.ts`, `screen.svelte.ts` (whether the screen counts as a phone).
+**Other stores:** `tela.svelte.ts`, `layout.svelte.ts`, `background.svelte.ts`, `kaleidoscope.svelte.ts`, `keyframes.svelte.ts`, `animation.svelte.ts`. Not saved: `selection.svelte.ts`, `toasts.svelte.ts`, `export-status.svelte.ts`, `screen.svelte.ts` (whether the screen counts as a phone, whether less movement is asked for).
 
 ## Where to add things
 

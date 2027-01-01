@@ -2,6 +2,7 @@
 	import paper from 'paper';
 	import type { DrawableComposition } from '$lib/types';
 	import { createRenderPipeline } from '$lib/geometry/render-pipeline';
+	import { still } from '$lib/state/screen.svelte';
 
 	const HERO_COMPOSITION: DrawableComposition = {
 		baseRadius: 5,
@@ -53,7 +54,9 @@
 
 	const ANIMATION_DURATION_MS = 4000;
 
+	// An attachment: it starts again if `still` changes.
 	function setupCanvas(canvas: HTMLCanvasElement) {
+		const moves = !still.current;
 		const scope = new paper.PaperScope();
 		scope.setup(canvas);
 		const pipeline = createRenderPipeline();
@@ -86,7 +89,7 @@
 				}
 			});
 
-			rafId = requestAnimationFrame(frame);
+			if (moves) rafId = requestAnimationFrame(frame);
 		}
 
 		rafId = requestAnimationFrame(frame);

@@ -175,7 +175,6 @@
 	}
 	/* The targets of the browser's own fields (DESIGN.md, the Reach Rule): 24 px with a mouse, in
 	   the room there was, and 44 with a finger. A box to check is pressed on its words too. */
-	html [type='range'],
 	label:has(> [type='checkbox']) {
 		min-height: 1.5rem;
 		margin-block: -0.25rem;
@@ -288,14 +287,23 @@
 	}
 }
 
-/* The SidebarNav pill (view-transition-name: sidebar-nav-pill) slides between
+/* The line of SidebarNav (view-transition-name: sidebar-nav-line) slides between
    sections across navigations, including across the /paths ↔ (app) layout boundary. */
-::view-transition-group(sidebar-nav-pill) {
+::view-transition-group(sidebar-nav-line) {
 	animation-duration: 300ms;
 	animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Things are at once in their new place. Not `none`: who waits for the end of a movement, as a
+   sheet that closes, would wait for ever. What a script moves reads `still` (screen.svelte.ts). */
 @media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+	}
 	::view-transition-group(*),
 	::view-transition-old(*),
 	::view-transition-new(*) {

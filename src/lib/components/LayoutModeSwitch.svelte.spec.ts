@@ -23,7 +23,9 @@ describe('LayoutModeSwitch', () => {
 		await expect
 			.element(page.getByTestId('layout-kaleidoscope'))
 			.toHaveAttribute('aria-pressed', 'true');
-		await expect.element(page.getByLabelText('Sectors', { exact: true })).toBeInTheDocument();
+		await expect
+			.element(page.getByRole('spinbutton', { name: 'Sectors', exact: true }))
+			.toBeInTheDocument();
 		expect(page.getByTestId('single-size-input').query()).toBeNull();
 	});
 
@@ -45,7 +47,7 @@ describe('LayoutModeSwitch', () => {
 		await expect.element(page.getByTestId('pattern-size-input')).toBeInTheDocument();
 		await expect.element(page.getByTestId('pattern-spacing-input')).toBeInTheDocument();
 		expect(page.getByTestId('single-size-input').query()).toBeNull();
-		expect(page.getByLabelText('Sectors', { exact: true }).query()).toBeNull();
+		expect(page.getByRole('spinbutton', { name: 'Sectors', exact: true }).query()).toBeNull();
 	});
 
 	it('Single brings the size back', async () => {
@@ -55,7 +57,7 @@ describe('LayoutModeSwitch', () => {
 		expect(layout.mode).toBe('single');
 		await expect.element(page.getByTestId('layout-single')).toHaveAttribute('aria-pressed', 'true');
 		await expect.element(page.getByTestId('single-size-input')).toBeInTheDocument();
-		expect(page.getByLabelText('Sectors', { exact: true }).query()).toBeNull();
+		expect(page.getByRole('spinbutton', { name: 'Sectors', exact: true }).query()).toBeNull();
 	});
 
 	it('the mode is locked while a video is recording', async () => {

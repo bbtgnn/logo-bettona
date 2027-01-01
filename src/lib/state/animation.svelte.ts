@@ -335,7 +335,7 @@ const AUDIO_ZONES_PARAMS = buildAudioZonesParams({
 });
 
 // The static audio registries, surfaced for the section UIs so each slider can carry
-// a ⏱ stopwatch via AnimatableSlider (same param objects the apply-loop walks).
+// a stopwatch via AnimatableSlider (same param objects the apply-loop walks).
 export function getAudioBarsParams(): AnimatableParam[] {
 	return AUDIO_BARS_PARAMS;
 }

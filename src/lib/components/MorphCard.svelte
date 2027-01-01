@@ -21,7 +21,7 @@
 	import PathThumbnail from './PathThumbnail.svelte';
 	import { focusSoon } from './return-focus';
 	import RingCurveInfo from './RingCurveInfo.svelte';
-	import { ArrowRight } from 'phosphor-svelte';
+	import { ArrowRight, Plus } from 'phosphor-svelte';
 	import type { Path, Ring } from '$lib/types';
 
 	/** `onedit` opens the points editor of a ring's arrival shape (by ring id), in the page's panel. */
@@ -182,10 +182,11 @@
 					<Button
 						variant="outline"
 						size="sm"
-						aria-label={named(m.editor_create_morph(), ring, i)}
+						aria-label={named(m.editor_add_morph(), ring, i)}
 						data-testid="morph-create-{i}"
 						onclick={() => pick(ring)}
 					>
+						<Plus size={12} />
 						{m.editor_create_morph()}
 					</Button>
 				{:else}

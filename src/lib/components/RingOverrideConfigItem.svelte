@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { Label } from '$lib/shadcn/ui/label/index.js';
+	import { allowedValue } from '$lib/state/animatable-params';
 	import type { Snippet } from 'svelte';
 	import AnimatedNote from './AnimatedNote.svelte';
 	import AnimatedTag from './AnimatedTag.svelte';
 	import RingConfigShell from './RingConfigShell.svelte';
+	import SliderField from './SliderField.svelte';
 
 	type SliderSpec = {
 		id: string;
@@ -11,6 +12,8 @@
 		min: number;
 		max: number;
 		step: number;
+		/** The value it keeps, when it takes only some. */
+		snap?: (value: number) => number;
 		value: number;
 		/** Its value comes from the timeline. */
 		animated?: boolean;
@@ -55,27 +58,29 @@
 
 		{#if hasOverride}
 			{#each sliders as slider (slider.id)}
-				<div class="flex flex-col gap-1">
-					<div class="flex items-center gap-2">
-						<Label for={slider.id} class="text-xs">{slider.label}</Label>
-						{#if slider.animated}
-							<AnimatedTag />
-						{/if}
-					</div>
-					<input
-						id={slider.id}
-						aria-describedby={slider.animated ? `${slider.id}-note` : undefined}
-						type="range"
-						min={slider.min}
-						max={slider.max}
-						step={slider.step}
-						value={slider.value}
-						oninput={(e) => slider.oninput(Number((e.target as HTMLInputElement).value))}
-					/>
-					{#if slider.animated}
-						<AnimatedNote id="{slider.id}-note" />
-					{/if}
-				</div>
+				{#snippet tag()}
+					<AnimatedTag />
+				{/snippet}
+				{#snippet note()}
+					<AnimatedNote id="{slider.id}-note" />
+				{/snippet}
+				<SliderField
+					label={slider.label}
+					name="{title} · {slider.label}"
+					value={Number(slider.value.toFixed(2))}
+					min={slider.min}
+					max={slider.max}
+					step={slider.step}
+					onchange={(value) => {
+						const kept = allowedValue(slider, value);
+						slider.oninput(kept);
+						return kept;
+					}}
+					describedby={slider.animated ? `${slider.id}-note` : undefined}
+					adornment={slider.animated ? tag : undefined}
+					after={slider.animated ? note : undefined}
+					testid={slider.id}
+				/>
 			{/each}
 		{/if}
 	{/snippet}

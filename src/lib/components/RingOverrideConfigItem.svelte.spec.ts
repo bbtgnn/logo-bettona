@@ -43,7 +43,7 @@ describe('RingOverrideConfigItem', () => {
 			preview
 		});
 		await open();
-		expect(page.getByLabelText('Slider one').query()).toBeNull();
+		expect(page.getByTestId('s1-input').query()).toBeNull();
 	});
 
 	it('shows sliders when hasOverride is true and reports numeric input', async () => {
@@ -68,9 +68,16 @@ describe('RingOverrideConfigItem', () => {
 			preview
 		});
 		await open();
-		const input = page.getByLabelText('Slider one');
-		await expect.element(input).toBeInTheDocument();
-		await userEvent.fill(input, '7');
+		// Every ring has the same sliders: whose it is goes in the name, as in the timeline.
+		await expect
+			.element(page.getByRole('slider', { name: 'Ring 1 · Slider one', exact: true }))
+			.toBeInTheDocument();
+		await userEvent.fill(page.getByTestId('s1-input'), '7');
+		await userEvent.keyboard('{Enter}');
 		expect(got).toBe(7);
+		// The value of an effect stays within its slider.
+		await userEvent.fill(page.getByTestId('s1-input'), '70');
+		await userEvent.keyboard('{Enter}');
+		expect(got).toBe(10);
 	});
 });

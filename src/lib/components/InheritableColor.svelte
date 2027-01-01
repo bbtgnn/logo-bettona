@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { ArrowCounterClockwise } from 'phosphor-svelte';
+	import { LinkSimple } from 'phosphor-svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
+	import { judgeColors } from '$lib/actions/judge-colors';
 	import { longHex } from '$lib/color/apply';
 	import HexField from './HexField.svelte';
 	import { focusSoon } from './return-focus';
@@ -9,7 +10,7 @@
 
 	/**
 	 * A ring colour that follows the scheme until the designer picks one: then it is an
-	 * exception ("*"), and ↺ brings the scheme's colour back.
+	 * exception ("*"), and the link brings the scheme's colour back.
 	 */
 	let {
 		label,
@@ -34,7 +35,7 @@
 
 	let field = $state<HTMLInputElement>();
 
-	// ↺ goes away with the exception.
+	// The link goes away with the exception.
 	function reset() {
 		onreset();
 		focusSoon(() => field);
@@ -43,7 +44,7 @@
 
 <div class="flex flex-col gap-1">
 	<Label for="{testid}-input" class="text-xs">{label}</Label>
-	<div class="flex flex-wrap items-center gap-2">
+	<div {@attach judgeColors} class="flex flex-wrap items-center gap-2">
 		<input
 			bind:this={field}
 			id="{testid}-input"
@@ -69,7 +70,7 @@
 				onclick={reset}
 				data-testid="{testid}-reset"
 			>
-				<ArrowCounterClockwise size={12} />
+				<LinkSimple size={12} />
 			</Button>
 		{/if}
 	</div>

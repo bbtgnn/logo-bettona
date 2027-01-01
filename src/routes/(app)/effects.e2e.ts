@@ -72,7 +72,7 @@ const toggle = (page: Page, layer: string) => page.getByTestId(`layer-toggle-${l
 test('Onda has two base controls; Avanzate opens by itself when in use', async ({ page }) => {
 	await open(page, 'ring');
 	const card = page.getByTestId('effect-card-audioBars');
-	const speed = card.getByRole('slider', { name: 'Onda audio · Velocità', exact: true });
+	const speed = card.getByRole('spinbutton', { name: 'Onda audio · Velocità', exact: true });
 	await expect(card.getByRole('slider')).toHaveCount(2);
 
 	await card.getByText('Avanzate').click();
@@ -82,6 +82,7 @@ test('Onda has two base controls; Avanzate opens by itself when in use', async (
 
 	await card.getByText('Avanzate').click();
 	await speed.fill('5');
+	await speed.press('Enter');
 	await page.reload();
 	await expect(speed).toBeVisible();
 	await expect(speed).toHaveValue('5');
@@ -92,7 +93,9 @@ test('an audio effect holds the morph back, until they are combined', async ({ p
 	const notice = page.getByText('Sospeso mentre un effetto audio è acceso.');
 	const plain = await picture(page);
 	await page.getByRole('button', { name: 'Anima Anello 1 · Miscela' }).click();
-	await page.getByRole('slider', { name: 'Anello 1 · Miscela', exact: true }).fill('0.5');
+	const blend = page.getByRole('spinbutton', { name: 'Anello 1 · Miscela', exact: true });
+	await blend.fill('0.5');
+	await blend.press('Enter');
 	await expect.poll(() => picture(page)).not.toBe(plain);
 	const morphed = await picture(page);
 	await expect(notice).toBeHidden();

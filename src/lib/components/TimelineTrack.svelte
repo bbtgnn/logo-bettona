@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Plus, X } from 'phosphor-svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { keyframes } from '$lib/state/keyframes.svelte';
 	import {
@@ -192,7 +193,7 @@
 			aria-label="{m.timeline_add_keyframe()} · {label}"
 			onclick={() => add(animationState.progress)}
 		>
-			+
+			<Plus size={12} />
 		</Button>
 		<Button
 			variant="ghost"
@@ -203,7 +204,7 @@
 			data-testid="track-remove-{paramId}"
 			onclick={() => onremove?.()}
 		>
-			×
+			<X size={12} />
 		</Button>
 	</div>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->

@@ -29,7 +29,8 @@
 	const pathname = $derived(page.url?.pathname ?? '');
 </script>
 
-<nav class="@container flex rounded-lg border bg-muted/40 p-0.5" data-testid="workspace-nav">
+<!-- Straight on the panel: whoever holds it draws the hairline under it. -->
+<nav class="@container flex px-1" data-testid="workspace-nav">
 	<!-- Each tab takes the room of its name. Where the four names do not fit on a line with their
 	     icons, the icon goes above. -->
 	{#each tabs as tab (tab.href)}
@@ -38,14 +39,14 @@
 			href={tab.href}
 			data-testid={tab.testid}
 			aria-current={active ? 'page' : undefined}
-			class="relative isolate flex flex-auto items-center justify-center gap-1 rounded-md py-1.5 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground @max-[26rem]:flex-col @max-[26rem]:gap-0.5 @max-[22rem]:tracking-tight touch:min-h-11"
+			class="relative flex flex-auto items-center justify-center gap-1 py-2.5 text-xs whitespace-nowrap text-muted-foreground focus-inside transition-colors hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground @max-[26rem]:flex-col @max-[26rem]:gap-0.5 @max-[22rem]:tracking-tight touch:min-h-11"
 		>
 			{#if active}
-				<!-- One name for the block, in whichever tab it is: the change of section slides it. -->
+				<!-- One name for the line, in whichever tab it is: the change of section slides it. -->
 				<span
 					aria-hidden="true"
-					class="absolute inset-0 -z-10 rounded-md bg-primary shadow-sm"
-					style="view-transition-name: sidebar-nav-pill"
+					class="absolute inset-x-1 -bottom-px h-0.5 bg-primary"
+					style="view-transition-name: sidebar-nav-line"
 				></span>
 			{/if}
 			<tab.Icon size={12} class="shrink-0" />

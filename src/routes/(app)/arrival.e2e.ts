@@ -90,7 +90,7 @@ async function dragFirstPoint(page: Page) {
 
 async function createFromStart(page: Page, index = 0) {
 	await page.getByTestId(`morph-create-${index}`).click();
-	await page.getByRole('button', { name: '+ Crea da forma di partenza' }).click();
+	await page.getByRole('button', { name: 'Crea da forma di partenza' }).click();
 	await expect(panel(page)).toBeVisible();
 }
 

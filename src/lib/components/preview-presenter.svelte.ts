@@ -421,11 +421,12 @@ export function createPreviewPresenter() {
 			canvas.style.height = `${height}px`;
 			const { ringItems } = drawFlat(scope!, { width, height, padding: 32 }, getView());
 			shownRings = ringItems;
-			// Anelli shows the selected (or hovered) ring in evidence; the others fade.
+			// Anelli shows the selected (or hovered) ring in evidence; the others fade, but while a
+			// colour is chosen.
 			// Exports draw their own scope, so the highlight never reaches them.
 			const highlighted = getView() === 'mark' ? highlightedRingId() : null;
 			if (highlighted && ringItems.some((r) => r.ringId === highlighted)) {
-				highlightRing(ringItems, highlighted);
+				highlightRing(ringItems, highlighted, { othersInFull: selection.choosingColor });
 			}
 
 			// Behind the rings, the background chosen in Composizione. pipeline.render() cleared

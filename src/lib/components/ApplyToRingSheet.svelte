@@ -58,10 +58,7 @@
 
 <Sheet.Root bind:open>
 	<!-- On a phone, the whole width. -->
-	<Sheet.Content
-		side="right"
-		class="w-[420px] overflow-y-auto sm:w-[480px] phone:data-[side=right]:w-full phone:data-[side=right]:max-w-none"
-	>
+	<Sheet.Content side="right" class="w-[420px] overflow-y-auto sm:w-[480px]">
 		{#if entry}
 			<Sheet.Header>
 				<Sheet.Title>{m.apply_title({ name: curveName(entry) })}</Sheet.Title>
@@ -141,7 +138,7 @@
 				{/if}
 
 				<div class="flex flex-col items-center gap-1.5" data-testid="apply-result-preview">
-					<span class="self-start text-xs font-semibold text-muted-foreground">
+					<span class="self-start text-xs font-medium text-muted-foreground">
 						{m.apply_result_preview()}
 					</span>
 					<MarkPreview curveId={entry.id} {target} size={260} />

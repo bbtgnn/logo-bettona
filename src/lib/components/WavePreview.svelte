@@ -5,6 +5,7 @@
 	import { composeRingTemplate } from '$lib/geometry/compose-ring';
 	import { buildRingPath } from '$lib/geometry/bend';
 	import { paperCanvas, fitPreviewToView } from './paper-canvas.svelte';
+	import { still } from '$lib/state/screen.svelte';
 
 	// Parametric, audio-free preview of the wave the sliders sculpt. It renders the
 	// SAME bent ring the engine does (buildRingPath), so ringHeight, copies and the
@@ -36,6 +37,7 @@
 	// phaseSpeed reactively restarts the cadence when the slider moves.
 	let phase = $state(0);
 	$effect(() => {
+		if (still.current) return;
 		const speed = phaseSpeed;
 		let last = performance.now();
 		let raf = requestAnimationFrame(function loop(now: number) {

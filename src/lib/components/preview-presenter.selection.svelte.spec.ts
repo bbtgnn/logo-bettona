@@ -8,6 +8,7 @@ import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/sta
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary } from '$lib/state/path-library';
 import { hoverRing, selectRing, selection } from '$lib/state/selection.svelte';
+import { judgeColors } from '$lib/actions/judge-colors';
 import type { Path, Ring } from '$lib/types';
 
 const SHAPE: Path = {
@@ -129,6 +130,65 @@ describe('preview-presenter selection', () => {
 	afterEach(() => {
 		cleanup?.();
 		cleanup = undefined;
+	});
+	describe('while a colour is chosen', () => {
+		const strokeOf = (id: string) => lastItems().find((r) => r.ringId === id)!.item.strokeWidth;
+
+		/** Two fields of a colour and one of something else. */
+		function fields() {
+			const box = document.createElement('div');
+			box.innerHTML = '<div><input type="color"><input></div><input>';
+			document.body.append(box);
+			const [swatch, hex, other] = box.querySelectorAll('input');
+			const leave = judgeColors(box.firstElementChild as HTMLElement) as () => void;
+			return { box, swatch, hex, other, leave };
+		}
+
+		it('the other rings do not fade, and the outline stays, until the fields are left', () => {
+			mount('mark');
+			selectRing('a');
+			flushSync();
+			expect(opacityOf('b')).toBe(0.25);
+			const { box, swatch, hex, other, leave } = fields();
+			for (const field of [swatch, hex]) {
+				field.focus();
+				flushSync();
+				expect(opacityOf('b')).toBe(1);
+				expect(strokeOf('a')).toBe(2);
+				expect(strokeOf('b')).not.toBe(2);
+			}
+			other.focus();
+			flushSync();
+			expect(opacityOf('b')).toBe(0.25);
+			leave();
+			box.remove();
+		});
+
+		it('they fade again when the field goes away with its card', () => {
+			mount('mark');
+			selectRing('a');
+			const { box, swatch, leave } = fields();
+			swatch.focus();
+			flushSync();
+			expect(opacityOf('b')).toBe(1);
+			leave();
+			box.remove();
+			flushSync();
+			expect(opacityOf('b')).toBe(0.25);
+		});
+
+		it('the window of the colours, outside the page, is still part of it', () => {
+			mount('mark');
+			selectRing('a');
+			const { box, swatch, leave } = fields();
+			swatch.focus();
+			// The browser tells the field that the window lost the focus; the field keeps its place.
+			swatch.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+			flushSync();
+			expect(opacityOf('b')).toBe(1);
+			leave();
+			box.remove();
+		});
 	});
 
 	it('a white ring in evidence can be told from the white page', () => {
