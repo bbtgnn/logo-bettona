@@ -10,6 +10,7 @@
 	import { Button } from "$lib/shadcn/ui/button/index.js";
 	import XIcon from 'phosphor-svelte/lib/X';
 	import { cn, type WithoutChildrenOrChild } from "$lib/shadcn/utils.js";
+	import { m } from "$lib/paraglide/messages";
 	import type { ComponentProps } from "svelte";
 
 	let {
@@ -46,7 +47,7 @@
 				{#snippet child({ props })}
 					<Button variant="ghost" class="absolute top-3 right-3" size="icon-sm" {...props}>
 						<XIcon  />
-						<span class="sr-only">Close</span>
+						<span class="sr-only">{m.common_close()}</span>
 					</Button>
 				{/snippet}
 			</SheetPrimitive.Close>

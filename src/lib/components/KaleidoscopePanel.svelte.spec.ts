@@ -12,7 +12,7 @@ import { keyframes } from '$lib/state/keyframes.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 
 const BASE = ['Sectors', 'Repeats', 'Global scale', 'Global rotation'];
-const ADVANCED = ['Tile rotation', 'Carpet rotation', 'Distance from centre', 'Tile size'];
+const ADVANCED = ['Tile rotation', 'Carpet rotation', 'Distance from center', 'Tile size'];
 
 describe('KaleidoscopePanel', () => {
 	beforeEach(() => {
