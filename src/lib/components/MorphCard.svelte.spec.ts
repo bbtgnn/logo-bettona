@@ -78,7 +78,7 @@ describe('MorphCard', () => {
 		expect(page.getByTestId('ring-morph-config-1').query()).toBeNull();
 		expect(item.getByTestId('curve-editor').query()).toBeNull();
 		expect(item.element().querySelector('input')).toBeNull();
-		await expect.element(item.getByRole('button', { name: 'Detach' })).toBeVisible();
+		await expect.element(item.getByRole('button', { name: 'Make independent' })).toBeVisible();
 
 		await userEvent.click(item.getByRole('button', { name: 'Edit · Petals' }));
 		expect(onedit.mock.calls).toEqual([['a']]);

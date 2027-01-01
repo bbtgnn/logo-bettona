@@ -35,7 +35,7 @@ describe('AppHeader', () => {
 		// The header of a section is destroyed and created again when the section changes.
 		const { unmount } = render(AppHeader, { props });
 		expect(messages()).toEqual([
-			'Ora gli anelli usano le curve della libreria: modificare una curva cambia tutti gli anelli che la usano. «Stacca» crea una copia.'
+			'Ora gli anelli usano le curve della libreria: modificare una curva cambia tutti gli anelli che la usano. «Rendi indipendente» crea una copia.'
 		]);
 		unmount();
 		dismissToast(toasts.items[0].id);

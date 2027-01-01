@@ -21,13 +21,15 @@ describe('RingCurveInfo', () => {
 	it('shows the translated name of a base curve, which can always be detached', async () => {
 		project([ring('a', 'builtin-0')]);
 		show();
-		await expect.element(info()).toHaveTextContent(/^Forma Curva 1\s+Stacca\s+«Stacca» crea/);
+		await expect
+			.element(info())
+			.toHaveTextContent(/^Forma Curva 1\s+Rendi indipendente\s+«Rendi indipendente» crea/);
 		expect(info().element().textContent).not.toContain('usata anche da');
 		await expect.element(detach()).toBeEnabled();
 	});
 
-	it('says on the page what Stacca does, where it can be pressed', async () => {
-		const hint = '«Stacca» crea una copia usata solo da questo anello';
+	it('says on the page what the button does, where it can be pressed', async () => {
+		const hint = '«Rendi indipendente» crea una copia usata solo da questo anello';
 		project([ring('a', 'builtin-0')], [curve('u1', 'Petali', PETAL)]);
 		const { rerender } = await show();
 		await expect.element(page.getByText(hint)).toBeVisible();
@@ -53,7 +55,7 @@ describe('RingCurveInfo', () => {
 		await expect
 			.element(info())
 			.toHaveTextContent(
-				/^Forma Petali · usata anche da Corona, Anello 4 · usata anche come forma di arrivo\s+Stacca\s+«Stacca» crea/
+				/^Forma Petali · usata anche da Corona, Anello 4 · usata anche come forma di arrivo\s+Rendi indipendente\s+«Rendi indipendente» crea/
 			);
 		renameRing(1, 'Bordo');
 		await expect.element(info()).toHaveTextContent('usata anche da Bordo, Anello 4');
@@ -77,14 +79,14 @@ describe('RingCurveInfo', () => {
 		await expect
 			.element(arrivalInfo)
 			.toHaveTextContent(
-				/^Forma di arrivo Petali · usata anche come forma di partenza\s+Stacca\s+«Stacca» crea/
+				/^Forma di arrivo Petali · usata anche come forma di partenza\s+Rendi indipendente\s+«Rendi indipendente» crea/
 			);
 		await page.getByTestId('morph-detach-0').click();
 		expect(composition.rings[0].curveId).toBe('u1');
 		await rerender({ ring: composition.rings[0], index: 0, curveSlot: 'arrival' });
 		await expect
 			.element(arrivalInfo)
-			.toHaveTextContent(/^Forma di arrivo Petali \(copia\)\s+Stacca$/);
+			.toHaveTextContent(/^Forma di arrivo Petali \(copia\)\s+Rendi indipendente$/);
 		await expect.element(page.getByTestId('morph-detach-0')).toBeDisabled();
 	});
 
@@ -108,6 +110,6 @@ describe('RingCurveInfo', () => {
 		const labels = [...info().element().querySelectorAll('button')].map((b) =>
 			b.textContent?.trim()
 		);
-		expect(labels).toEqual(['Change', 'Stacca']);
+		expect(labels).toEqual(['Change', 'Rendi indipendente']);
 	});
 });

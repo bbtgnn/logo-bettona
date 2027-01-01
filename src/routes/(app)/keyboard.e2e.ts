@@ -298,7 +298,7 @@ test.describe('the focus goes', () => {
 		await expect(page.getByTestId('ring-color-0-input')).toBeFocused();
 	});
 
-	test('to the button before "Stacca"', async ({ page }) => {
+	test('to the button before "Rendi indipendente"', async ({ page }) => {
 		await openBettona(page);
 		await title(page, 'Anello 1').click();
 		await press(page.getByTestId('ring-detach-0'));

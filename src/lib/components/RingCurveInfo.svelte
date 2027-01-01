@@ -19,7 +19,7 @@
 		ring: Ring;
 		index: number;
 		curveSlot?: CurveSlot;
-		/** Buttons shown before Detach, e.g. Change and Edit in the ring card. */
+		/** Buttons shown before "Make independent", e.g. Change and Edit in the ring card. */
 		actions?: Snippet;
 	} = $props();
 
@@ -47,7 +47,7 @@
 	const detachable = $derived(curve?.builtin || otherUses.length > 0);
 	const id = $props.id();
 
-	// Detached, the button goes off: the focus goes to the one before it.
+	// Independent, the button goes off: the focus goes to the one before it.
 	function detach(e: MouseEvent) {
 		const before = (e.currentTarget as HTMLElement).previousElementSibling;
 		detachRingCurve(index, curveSlot);

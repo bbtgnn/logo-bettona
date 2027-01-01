@@ -55,7 +55,7 @@ describe('BackgroundSection', () => {
 		await expect.element(picker()).toHaveValue('#ffffff');
 		await expect.element(page.getByTestId('background-hex')).toHaveValue('#FFFFFF');
 		await expect
-			.element(page.getByRole('button', { name: 'Use palette background' }))
+			.element(page.getByRole('button', { name: "Use the palette's background" }))
 			.toBeInTheDocument();
 	});
 
@@ -89,14 +89,14 @@ describe('BackgroundSection', () => {
 	it('the palette button copies the mono background', async () => {
 		setBackgroundColor('#000000');
 		render(BackgroundSection);
-		await userEvent.click(page.getByRole('button', { name: 'Use palette background' }));
+		await userEvent.click(page.getByRole('button', { name: "Use the palette's background" }));
 		expect(background.color).toBe('#abcdef');
 	});
 
 	it('the palette button is disabled in Tavolozza with its reason', async () => {
 		colorMode.mode = 'palette';
 		render(BackgroundSection);
-		const button = page.getByRole('button', { name: 'Use palette background' });
+		const button = page.getByRole('button', { name: "Use the palette's background" });
 		await expect.element(button).toBeDisabled();
 		const reason = page.getByText('Palette mode has no background to propose');
 		await expect.element(reason).toBeVisible();

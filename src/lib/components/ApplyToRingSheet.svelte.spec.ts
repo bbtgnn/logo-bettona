@@ -87,7 +87,7 @@ describe('ApplyToRingSheet', () => {
 	it('warns when a ring would lose its arrival shape', async () => {
 		open('u3');
 		const warning = page.getByTestId('apply-morph-warning-1');
-		await expect.element(warning).toHaveTextContent('! morph');
+		await expect.element(warning).toHaveTextContent(/^loses its arrival shape$/);
 		await expect.element(page.getByTestId('apply-morph-warning-0')).not.toBeInTheDocument();
 	});
 
