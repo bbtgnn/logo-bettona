@@ -294,7 +294,16 @@
 	animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* Things are at once in their new place. Not `none`: who waits for the end of a movement, as a
+   sheet that closes, would wait for ever. What a script moves reads `still` (screen.svelte.ts). */
 @media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+	}
 	::view-transition-group(*),
 	::view-transition-old(*),
 	::view-transition-new(*) {

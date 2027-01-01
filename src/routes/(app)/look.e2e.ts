@@ -827,3 +827,95 @@ test('the two groups of Tracciati are sections like the others, and stay as they
 	await expect(title('Base curves')).toHaveAttribute('aria-expanded', 'false');
 	await expect(title('Custom curves')).toHaveAttribute('aria-expanded', 'true');
 });
+
+test.describe('for who asks for reduced motion', () => {
+	test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+	/** What is in sight and would take its time to move, turn or change colour. */
+	const slow = (page: Page) =>
+		page.evaluate(() => {
+			const seconds = (list: string) => Math.max(...list.split(',').map(parseFloat));
+			return [...document.querySelectorAll('body *')]
+				.filter((e) => e.checkVisibility())
+				.filter((e) => {
+					const { transitionDuration, animationDuration } = getComputedStyle(e);
+					return seconds(transitionDuration) > 0.01 || seconds(animationDuration) > 0.01;
+				})
+				.map((e) => `${e.tagName} ${e.getAttribute('data-testid') ?? e.getAttribute('data-slot')}`);
+		});
+
+	test('panel, sheets and menus are at once in their place', async ({ page }) => {
+		await openBettona(page);
+		await expect(page.getByTestId('toast')).toBeVisible();
+		expect(await slow(page), 'notice').toEqual([]);
+
+		const panel = page.locator('#app-panel');
+		const inPlace = () => panel.evaluate((e) => e.getBoundingClientRect().left);
+		await page.getByTestId('panel-toggle').click();
+		await page.evaluate(() => new Promise(requestAnimationFrame));
+		await page.evaluate(() => new Promise(requestAnimationFrame));
+		const closed = await inPlace();
+		await page.waitForTimeout(300);
+		expect(await inPlace()).toBe(closed);
+		await page.getByTestId('panel-toggle').click();
+
+		await page.getByTestId('ring-menu-0').click();
+		await expect(page.getByRole('menu')).toBeVisible();
+		expect(await slow(page), 'menu').toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menu')).toHaveCount(0);
+
+		// A sheet waits for the end of its movement to close and give the focus back.
+		await page.getByRole('button', { name: /^Anello 1/ }).click();
+		const opener = page.getByTestId('ring-shape-change-0');
+		await opener.click();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		expect(await slow(page), 'sheet').toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(opener).toBeFocused();
+	});
+
+	test('the ring of Info stands still, the mark plays when it is asked to', async ({ page }) => {
+		const moves = async (canvas: ReturnType<Page['locator']>) => {
+			const picture = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+			const first = await picture();
+			await page.waitForTimeout(400);
+			return (await picture()) !== first;
+		};
+		await page.goto('/about');
+		const ring = page.getByTestId('about-hero-ring').locator('canvas');
+		await expect(ring).toBeVisible();
+		await page.waitForTimeout(300);
+		const empty = await ring.evaluate((c: HTMLCanvasElement) => {
+			const blank = document.createElement('canvas');
+			[blank.width, blank.height] = [c.width, c.height];
+			return blank.toDataURL() === c.toDataURL();
+		});
+		expect(empty).toBe(false);
+		expect(await moves(ring)).toBe(false);
+		// The choice can change while the page is open.
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await expect.poll(() => moves(ring)).toBe(true);
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.waitForTimeout(100);
+		expect(await moves(ring)).toBe(false);
+
+		await openBettona(page);
+		await openSection(page, 'animate');
+		// The preview of a wave moves by itself, to show how fast it goes.
+		const card = page.getByTestId('effect-card-audioBars');
+		await card.getByText('Avanzate').click();
+		await card.getByRole('button', { name: /^Anello 1/ }).click();
+		const wave = card.locator('canvas').first();
+		await expect(wave).toBeVisible();
+		await page.waitForTimeout(300);
+		expect(await moves(wave)).toBe(false);
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await expect.poll(() => moves(wave)).toBe(true);
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+
+		await page.getByTestId('timeline-play').click();
+		expect(await moves(page.getByTestId('app-canvas').locator('canvas'))).toBe(true);
+	});
+});
