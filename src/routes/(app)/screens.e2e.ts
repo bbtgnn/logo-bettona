@@ -447,6 +447,54 @@ for (const size of [[1280, 600], PHONE, SMALL_PHONE] as Size[]) {
 	});
 }
 
+for (const size of [[1440, 900], [1280, 600], SMALL_PHONE] as Size[]) {
+	for (const section of ['composition', 'animate'] as const) {
+		test(`the export is always in sight (${section}, ${size.join('×')})`, async ({ page }) => {
+			await open(page, section, size);
+			const scroller = page.getByTestId('sidebar-content');
+			const foot = page.locator('[data-panel-foot]');
+			const buttons = foot.getByRole('button', { name: /^Esporta (SVG|PNG|video)/ });
+			const inSight = async (when: string) => {
+				await expect(buttons).toHaveCount(section === 'composition' ? 2 : 1);
+				for (const button of await buttons.all()) await expectInWindow(page, button, when);
+			};
+			await inSight('at the top');
+			await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+			await inSight('at the end');
+			const [panelBox, footBox] = [await box(scroller), await box(foot)];
+			expect(footBox.height).toBeLessThanOrEqual(panelBox.height / 3);
+
+			// A control that gets the focus, as with Tab, is not under it.
+			const covered = await page.evaluate(() => {
+				const list = document.querySelector('[data-testid="sidebar-content"]')!;
+				const under = list.querySelector('[data-panel-foot]')!;
+				const found: string[] = [];
+				const all = list.querySelectorAll<HTMLElement>(
+					'a, button, input, select, [role="slider"], [tabindex="0"]'
+				);
+				list.scrollTo(0, 0);
+				let reached = 0;
+				for (const control of all) {
+					if (under.contains(control) || !control.checkVisibility()) continue;
+					control.focus();
+					if (document.activeElement !== control) continue;
+					reached += 1;
+					const bottom = control.getBoundingClientRect().bottom;
+					if (bottom > under.getBoundingClientRect().top)
+						found.push(control.getAttribute('aria-label') ?? control.textContent ?? control.id);
+				}
+				return { found, reached };
+			});
+			expect(covered.found).toEqual([]);
+			expect(covered.reached).toBeGreaterThan(8);
+
+			// The section with the details can be closed.
+			await scroller.getByRole('button', { name: /^Esporta( video)?$/, expanded: true }).click();
+			await inSight('with its section closed');
+		});
+	}
+}
+
 /** The controls of the page that a notice is over, even in part. */
 function coveredByNotice(page: Page): Promise<string[]> {
 	return page.evaluate(() => {
