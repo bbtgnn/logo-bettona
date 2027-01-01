@@ -178,6 +178,47 @@ describe('TimelineTrack', () => {
 		expect(spy).toHaveBeenCalled();
 	});
 
+	it('a press that slips less than 3 px moves nothing; further, as much as the pointer', async () => {
+		const id = keyframes.addKeyframe(ROT, { time: 0.5, value: 10 });
+		keyframes.setTrackInPoint(ROT, 0);
+		render(TimelineTrack, { param: rotation });
+		const { width } = page.getByTestId(`track-${ROT}`).element().getBoundingClientRect();
+		// The row has measured itself.
+		await expect
+			.poll(() =>
+				getComputedStyle(page.getByTestId(`kf-${id}`).element()).getPropertyValue('--wide')
+			)
+			.toBe('24px');
+		const time = () => keyframes.tracks[ROT].keyframes[0].time;
+		const start = () => keyframes.tracks[ROT].inPoint ?? 0;
+		function drag(testid: string, by: number) {
+			const send = (type: string, clientX: number) =>
+				page
+					.getByTestId(testid)
+					.element()
+					.dispatchEvent(
+						new PointerEvent(type, {
+							bubbles: true,
+							pointerId: 1,
+							pointerType: 'mouse',
+							buttons: 1,
+							clientX
+						})
+					);
+			send('pointerdown', 100);
+			send('pointermove', 100 + by);
+			send('pointerup', 100 + by);
+		}
+		drag(`kf-${id}`, 2);
+		drag(`trim-in-${ROT}`, 2);
+		expect([time(), start()]).toEqual([0.5, 0]);
+		drag(`kf-${id}`, 5);
+		drag(`trim-in-${ROT}`, 5);
+		expect(time()).toBeCloseTo(0.5 + 5 / width, 6);
+		expect(start()).toBeCloseTo(5 / width, 6);
+		keyframes.setTrackInPoint(ROT, 0);
+	});
+
 	describe('from the keyboard', () => {
 		const at = (id: string) => page.getByTestId(`kf-${id}`).element() as HTMLElement;
 		const frames = () =>
