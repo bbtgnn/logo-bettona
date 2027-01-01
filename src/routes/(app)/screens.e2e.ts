@@ -334,6 +334,39 @@ for (const size of [TABLET, PHONE, SMALL_PHONE]) {
 	});
 }
 
+for (const size of [TABLET, PHONE, SMALL_PHONE]) {
+	test(`the names of the sections are whole and apart (${size.join('×')})`, async ({ page }) => {
+		await open(page, 'paths', size);
+		const names = await page.getByTestId('workspace-nav').evaluate((nav) =>
+			[...nav.querySelectorAll('a')].map((link) => {
+				const text = document.createRange();
+				text.selectNodeContents(link);
+				const [name, tab] = [text.getBoundingClientRect(), link.getBoundingClientRect()];
+				const whole = name.left >= tab.left && name.right <= tab.right;
+				return { text: link.innerText.trim(), left: name.left, right: name.right, whole };
+			})
+		);
+		expect(names.map(({ text }) => text)).toEqual([
+			'Tracciati',
+			'Anelli',
+			'Composizione',
+			'Animazione'
+		]);
+		expect(names.filter(({ whole }) => !whole)).toEqual([]);
+		for (let i = 1; i < names.length; i++) {
+			expect(names[i].left - names[i - 1].right, names[i].text).toBeGreaterThanOrEqual(5);
+		}
+	});
+}
+
+test('the name of a value of the timeline is whole on a small phone', async ({ page }) => {
+	await open(page, 'animate', SMALL_PHONE);
+	await page.locator('[data-keyframe]').first().click();
+	const name = page.getByTestId('timeline-inspector').getByText('Valore', { exact: true });
+	await expect(name).toBeVisible();
+	expect(await name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+});
+
 test('the points editor is whole', async ({ page }) => {
 	await open(page, 'editor', TABLET);
 	await unfold(page);

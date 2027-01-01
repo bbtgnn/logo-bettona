@@ -159,7 +159,7 @@
 				<Collapsible.Collapsible bind:open={baseOpen}>
 					<h2>
 						<Collapsible.CollapsibleTrigger
-							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
+							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold touch:min-h-11"
 						>
 							{#if baseOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
 							{m.tracciati_default_group()}
@@ -175,7 +175,7 @@
 									type="button"
 									data-testid="base-curve-{entry.id}"
 									aria-current={selected?.id === entry.id ? 'true' : undefined}
-									class="flex min-w-0 flex-1 items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted"
+									class="flex min-w-0 flex-1 items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted touch:min-h-11"
 									onclick={() => show(entry.id)}
 								>
 									<PathThumbnail path={entry.path} size={28} />
@@ -201,7 +201,7 @@
 				<Collapsible.Collapsible bind:open={customOpen}>
 					<h2>
 						<Collapsible.CollapsibleTrigger
-							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold"
+							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold touch:min-h-11"
 						>
 							{#if customOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
 							{m.tracciati_mine_group()}
@@ -268,6 +268,7 @@
 							</h2>
 							<CurveEditor
 								templatePath={selected.path}
+								curveId={selected.id}
 								readonly={selected.builtin === true}
 								onchange={(path) => editLibraryCurve(selected.id, path)}
 								gridOptions={selected.gridOptions ?? DEFAULT_GRID_OPTIONS}

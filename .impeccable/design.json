@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 2,
-	"generatedAt": "2026-12-31T10:45:11.990Z",
+	"generatedAt": "2027-01-01T01:16:23.293Z",
 	"title": "Design System: logo-bettona",
 	"extensions": {
 		"colorMeta": {
@@ -385,7 +385,7 @@
 			},
 			{
 				"name": "The Reach Rule",
-				"body": "A target is at least 24 × 24 px with a mouse and 44 × 44 px with a finger. The drawing may be smaller than its target: a 12 px handle on a 44 px area is fine.",
+				"body": "A target is at least 24 × 24 px with a mouse and 44 × 44 px with a finger. The drawing may be smaller than its target: a 12 px handle on a 44 px area is fine. What decides is the pointer, not the width of the screen (`touch:` in `layout.css`). Where handles are closer than that (keyframes, points of a curve or of the graph), the nearest one answers, each up to half the way to the next. What is taken off its centre does not jump to the pointer.",
 				"section": "layout"
 			},
 			{

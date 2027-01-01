@@ -12,6 +12,7 @@ import EditorPage from './+page.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { composition, setRingExpanded } from '$lib/state/composition';
 import { curve, project, ring } from '$lib/state/fixtures/curve-project';
+import { history } from '$lib/state/history.svelte';
 import { removeRing } from '$lib/state/animation';
 import { selectRing, selection } from '$lib/state/selection.svelte';
 
@@ -77,6 +78,51 @@ describe('Editor page', () => {
 		await expect.element(page.getByTestId('curve-editor-panel')).toBeInTheDocument();
 		removeRing(0);
 		await expect.element(page.getByTestId('curve-editor-panel')).not.toBeInTheDocument();
+	});
+
+	describe('a ring moved from the keyboard, for a screen reader', () => {
+		const shape = curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] });
+		const order = () => composition.rings.map((r) => r.id);
+		const handle = (n: number) =>
+			page.getByRole('button', { name: new RegExp(`· Ring ${n}\\b`) }).first();
+		const said = (container: HTMLElement) =>
+			container.querySelector<HTMLElement>('p[role="status"]')!;
+		const SECOND = 'Ring 2 · A: now number 2 of 3, from the inside';
+
+		async function moveDown(n: number) {
+			(handle(n).element() as HTMLElement).focus();
+			await userEvent.keyboard('{ArrowDown}');
+		}
+		beforeEach(() => project([ring('one', 'a'), ring('two', 'a'), ring('three', 'a')], [shape]));
+
+		it('Undo takes away what was said of the move, and the same move says it again', async () => {
+			const { container } = await render(EditorPage);
+			await moveDown(1);
+			expect(order()).toEqual(['two', 'one', 'three']);
+			await expect.element(said(container)).toHaveTextContent(SECOND);
+			history.undo();
+			expect(order()).toEqual(['one', 'two', 'three']);
+			await expect.element(said(container)).toHaveTextContent(/^$/);
+			await moveDown(1);
+			await expect.element(said(container)).toHaveTextContent(SECOND);
+		});
+
+		it('another ring that goes to the same place is said too, with the same words', async () => {
+			const { container } = await render(EditorPage);
+			await moveDown(1);
+			await expect.element(said(container)).toHaveTextContent(SECOND);
+			// A screen reader speaks when something is added there, not when it stays as it was.
+			let added = 0;
+			const observer = new MutationObserver((list) => {
+				for (const { addedNodes } of list) added += addedNodes.length;
+			});
+			observer.observe(said(container), { childList: true, subtree: true });
+			await moveDown(1);
+			expect(order()).toEqual(['one', 'two', 'three']);
+			await expect.poll(() => added).toBeGreaterThan(0);
+			observer.disconnect();
+			await expect.element(said(container)).toHaveTextContent(SECOND);
+		});
 	});
 
 	it('Escape deselects the ring', async () => {

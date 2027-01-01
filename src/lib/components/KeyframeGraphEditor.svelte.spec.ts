@@ -1,3 +1,4 @@
+import { flushSync } from 'svelte';
 import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -34,6 +35,7 @@ function drag(testid: string, dx: number, dy: number): Place {
 	send('pointerdown', x, y);
 	send('pointermove', x + dx, y + dy);
 	send('pointerup', x + dx, y + dy);
+	flushSync(); // as between two presses in the app: the next one is where the point is drawn
 	return [x + dx, y + dy];
 }
 async function expectAt(testid: string, [x, y]: Place) {
@@ -138,6 +140,50 @@ describe('KeyframeGraphEditor', () => {
 		send('pointermove', x + 103, y - 33);
 		send('pointerup', x + 103, y - 33);
 		await expectAt(testid, [x + 100, y - 30]);
+	});
+
+	describe('a press near a point', () => {
+		/** Presses the drawing at a place of the page, and moves from there. */
+		function press([x, y]: Place, pointerType: string, dx = 0, dy = 0) {
+			const send = (type: string, clientX: number, clientY: number) =>
+				element(`graph-${ROT}`).dispatchEvent(
+					new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType, clientX, clientY })
+				);
+			send('pointerdown', x, y);
+			if (dx || dy) send('pointermove', x + dx, y + dy);
+			send('pointerup', x + dx, y + dy);
+		}
+
+		it('takes the nearest one, from further away with a finger', () => {
+			const a = add(0.5, 180);
+			const b = add(0.5 + 20 / 968, 180);
+			const onselect = vi.fn();
+			render(KeyframeGraphEditor, { param: rotation, onselect });
+			const [ax, y] = centre(`graph-pt-${a}`);
+			const [bx] = centre(`graph-pt-${b}`);
+			const chosenAt = (x: number, pointerType: string) => {
+				onselect.mockClear();
+				press([x, y], pointerType);
+				return onselect.mock.lastCall?.[0];
+			};
+			expect(chosenAt(ax - 20, 'touch')).toBe(a);
+			expect(chosenAt(ax + 8, 'touch')).toBe(a);
+			expect(chosenAt(bx - 8, 'touch')).toBe(b);
+			expect(chosenAt(bx + 20, 'touch')).toBe(b);
+			expect(chosenAt(ax - 11, 'mouse')).toBe(a);
+			expect(chosenAt(ax - 14, 'mouse')).toBeUndefined();
+			expect(chosenAt(bx + 24, 'touch')).toBeUndefined();
+		});
+
+		it('moves it as much as the pointer, and on empty ground moves nothing', async () => {
+			const id = add(0.5, 180);
+			render(KeyframeGraphEditor, { param: rotation });
+			const [x, y] = centre(`graph-pt-${id}`);
+			press([x + 60, y], 'touch', 50, 20);
+			expect(stored(id)).toMatchObject({ time: 0.5, value: 180 });
+			press([x + 18, y], 'touch', 100, -30);
+			await expectAt(`graph-pt-${id}`, [x + 100, y - 30]);
+		});
 	});
 
 	it('a point dragged to an edge takes the limit of the param', () => {

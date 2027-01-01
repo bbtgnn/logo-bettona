@@ -23,8 +23,9 @@
 	// Like the other sections, Rings is open at each visit.
 	selection.ringsOpen = true;
 
+	const order = $derived(composition.rings.map((ring) => ring.id).join());
 	/** Where the ring moved without the mouse is now, for a screen reader. */
-	let moved = $state('');
+	let moved = $state.raw({ text: '', order: '' });
 
 	function moveRing(from: number, to: number) {
 		// Each move is a step of Undo, however quick.
@@ -32,11 +33,12 @@
 		reorderRings(from, to);
 		const ring = composition.rings[to];
 		const curve = findCurve(ring.curveId);
-		moved = m.editor_ring_moved({
+		const text = m.editor_ring_moved({
 			name: ringLabelWithCurve(ring, to, curve && curveName(curve)),
 			n: to + 1,
 			total: composition.rings.length
 		});
+		moved = { text, order };
 	}
 
 	function handleDragStart(index: number) {
@@ -103,7 +105,13 @@
 			</div>
 		{/if}
 		<!-- Always there, for a screen reader to notice what appears in it. -->
-		<p role="status" class="sr-only">{moved}</p>
+		<p role="status" class="sr-only">
+			<!-- Gone when it is no longer true, as after Undo; new at each move, or the same words
+			     would not be read again. -->
+			{#key moved}
+				{#if moved.order === order}<span>{moved.text}</span>{/if}
+			{/key}
+		</p>
 		<!-- Rings are born from a curve: adding one starts in Tracciati. -->
 		<Button
 			variant="ghost"

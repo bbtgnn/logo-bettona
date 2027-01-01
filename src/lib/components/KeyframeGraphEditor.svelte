@@ -9,6 +9,7 @@
 		type Track
 	} from '$lib/animation/keyframes';
 	import {
+		formatSeconds,
 		moveByFrames,
 		xFromTime,
 		timeFromX,
@@ -16,6 +17,7 @@
 		valueFromY
 	} from '$lib/animation/timeline-geometry';
 	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
+	import { nearest, reachOf } from '$lib/animation/reach';
 	import { m } from '$lib/paraglide/messages';
 	import { arrowOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
@@ -42,6 +44,9 @@
 	const LINE_STEP = 4;
 	// Browsers do not agree on the outline of a shape: the line is its stroke.
 	const IN_USE = 'stroke-none stroke-2 outline-none focus-visible:stroke-foreground';
+	// As far as REACH, in lib/animation/reach.ts.
+	const TAKES = 'block cursor-pointer touch-none';
+	const AREA = [TAKES, '[r:12px] touch:[r:22px]'];
 	/** Room for half of what is written by the chosen point. */
 	const LABEL_HALF = 60;
 
@@ -68,12 +73,34 @@
 	const SLIP = 3;
 	let taken = { x: 0, y: 0, dx: 0, dy: 0, moves: false };
 
-	/** Chooses a keyframe by its point, or by its handle: what is pressed is at `x`, `y`. */
-	function take(e: PointerEvent, id: string, x: number, y: number) {
-		e.stopPropagation();
-		onselect?.(id);
+	type Taken = { id: string; x: number; y: number; move: (id: string, e: PointerEvent) => void };
+	/** What is being dragged, if anything was near enough. */
+	let held = $state.raw<Taken | null>(null);
+
+	/** Chooses a keyframe by its point, or by its handle, whichever is nearest to the press. */
+	function take(e: PointerEvent) {
 		const at = inDrawing(e);
-		taken = { ...at, dx: x - at.x, dy: y - at.y, moves: false };
+		held = nearest(
+			[
+				...kfs.map((kf) => ({
+					id: kf.id,
+					x: xOf(kf.time),
+					y: yOf(kf.value),
+					move: movePoint
+				})),
+				// After the points: a handle left on its own point can be taken again.
+				...curved.map(({ from, to }) => {
+					const { time, value } = handlePoint(from, to);
+					return { id: from.id, x: xOf(time), y: yOf(value), move: moveHandle };
+				})
+			],
+			at,
+			reachOf(e.pointerType)
+		);
+		if (!held) return;
+		e.stopPropagation();
+		onselect?.(held.id);
+		taken = { ...at, dx: held.x - at.x, dy: held.y - at.y, moves: false };
 	}
 
 	/** Time and value where the pointer has brought what was taken; null if it only slipped. */
@@ -100,7 +127,7 @@
 	/** As `SliderField` writes it: without the noise of the steps. */
 	const shown = (value: number) => String(Number(value.toPrecision(12)));
 
-	const secondsOf = (time: number) => `${Number((time * animationState.durationSec).toFixed(2))}s`;
+	const secondsOf = (time: number) => formatSeconds(time * animationState.durationSec, 2);
 
 	const line = $derived.by(() => {
 		const { inPoint = 0, outPoint = 1 } = track;
@@ -213,23 +240,23 @@
 </script>
 
 <!-- A row of the timeline's stage, laid out like the ruler and the tracks (docs/adr/0004). -->
-<div class="flex gap-2">
-	<div class="relative w-40 shrink-0">
-		<p data-testid="graph-help" class="pr-10 text-[10px] text-muted-foreground">
+<div class="flex gap-6">
+	<div class="relative w-48 shrink-0 phone:w-40">
+		<p data-testid="graph-help" class="pr-10 text-xs text-muted-foreground">
 			{m.timeline_graph_help()}
 		</p>
 		{#if kfs.length > 0}
 			<!-- At the heights they mark. -->
 			<span
 				data-testid="graph-max"
-				class="absolute right-0 -translate-y-1/2 text-[10px] leading-none text-muted-foreground tabular-nums"
+				class="absolute right-0 -translate-y-1/2 text-xs leading-none text-muted-foreground tabular-nums"
 				style="top: {EDGE}px"
 			>
 				{shown(param.max)}
 			</span>
 			<span
 				data-testid="graph-min"
-				class="absolute right-0 translate-y-1/2 text-[10px] leading-none text-muted-foreground tabular-nums"
+				class="absolute right-0 translate-y-1/2 text-xs leading-none text-muted-foreground tabular-nums"
 				style="bottom: {EDGE}px"
 			>
 				{shown(param.min)}
@@ -252,8 +279,28 @@
 				data-testid="graph-{param.id}"
 				{width}
 				height={HEIGHT}
-				class="absolute inset-0 overflow-visible rounded bg-muted/40 text-foreground"
+				class={[
+					'absolute inset-0 touch-auto overflow-visible rounded bg-muted/40 text-foreground',
+					held && 'cursor-pointer'
+				]}
+				use:draggable={{
+					onStart: take,
+					onMove: (e) => held?.move(held.id, e),
+					onEnd: () => (held = null)
+				}}
 			>
+				<!-- Where a press takes something: there a finger does not scroll the timeline. -->
+				{#snippet area(x: number, y: number)}
+					<circle cx={x} cy={y} fill="transparent" class={AREA} />
+				{/snippet}
+				{#each kfs as kf (kf.id)}
+					{@render area(xOf(kf.time), yOf(kf.value))}
+				{/each}
+				{#each curved as { from, to } (from.id)}
+					{@const at = handlePoint(from, to)}
+					{@render area(xOf(at.time), yOf(at.value))}
+				{/each}
+
 				<polyline
 					data-testid="graph-curve"
 					points={line}
@@ -270,13 +317,10 @@
 						width="8"
 						height="8"
 						class={[
-							'cursor-pointer fill-foreground',
+							TAKES,
+							'fill-foreground',
 							kf.id === selectedId && 'stroke-signal-selection stroke-2'
 						]}
-						use:draggable={{
-							onStart: (e) => take(e, kf.id, xOf(kf.time), yOf(kf.value)),
-							onMove: (e) => movePoint(kf.id, e)
-						}}
 					/>
 				{/each}
 
@@ -298,11 +342,7 @@
 						cx={xOf(at.time)}
 						cy={yOf(at.value)}
 						r="4"
-						class="cursor-pointer fill-primary"
-						use:draggable={{
-							onStart: (e) => take(e, from.id, xOf(at.time), yOf(at.value)),
-							onMove: (e) => moveHandle(from.id, e)
-						}}
+						class={[TAKES, 'fill-primary']}
 					/>
 				{/each}
 
@@ -353,7 +393,7 @@
 						x={label.x}
 						y={label.y}
 						text-anchor={label.anchor}
-						class="pointer-events-none fill-foreground text-[10px] tabular-nums"
+						class="pointer-events-none fill-foreground text-xs tabular-nums"
 					>
 						{label.text}
 					</text>

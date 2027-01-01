@@ -14,7 +14,7 @@
 
 {#snippet ringExceptions()}
 	<div class="flex flex-col gap-1">
-		<p class="text-[11px] font-medium text-muted-foreground">{m.animate_ring_exceptions()}</p>
+		<p class="text-xs font-medium text-muted-foreground">{m.animate_ring_exceptions()}</p>
 		{#each composition.rings as ring, i (ring.id)}
 			<RingZoneConfigItem
 				{ring}

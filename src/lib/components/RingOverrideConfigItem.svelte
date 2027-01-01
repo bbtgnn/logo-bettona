@@ -41,7 +41,7 @@
 	{#snippet content()}
 		{@render preview()}
 
-		<div class="flex items-center gap-2">
+		<label class="flex cursor-pointer items-center gap-2 text-xs select-none">
 			<input
 				id={overrideId}
 				type="checkbox"
@@ -49,8 +49,8 @@
 				onchange={(e) => onToggle((e.target as HTMLInputElement).checked)}
 				class="h-4 w-4 cursor-pointer rounded border-input"
 			/>
-			<Label for={overrideId} class="cursor-pointer text-xs">{customizeLabel}</Label>
-		</div>
+			{customizeLabel}
+		</label>
 
 		{#if hasOverride}
 			{#each sliders as slider (slider.id)}

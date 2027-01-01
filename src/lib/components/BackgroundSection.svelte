@@ -12,6 +12,7 @@
 
 	// Tavolozza palettes carry no background: there is nothing to propose.
 	const proposed = $derived(paletteBackground());
+	const id = $props.id();
 </script>
 
 <SidebarCollapsible>
@@ -30,7 +31,7 @@
 				/>
 				{m.preview_include_background()}
 			</label>
-			<p class="-mt-2 text-[10px] text-muted-foreground">{m.composition_background_hint()}</p>
+			<p class="-mt-2 text-xs text-muted-foreground">{m.composition_background_hint()}</p>
 
 			<div class="flex items-center gap-2 text-xs">
 				<label class="flex items-center gap-2">
@@ -48,22 +49,23 @@
 				</span>
 			</div>
 
-			<!-- A disabled button gets no pointer events: the wrapper shows the reason on hover. -->
-			<span
-				class="self-start"
-				title={proposed === null ? m.composition_background_no_palette() : undefined}
-			>
+			<div class="flex flex-col items-start gap-1.5">
 				<Button
 					variant="outline"
 					size="sm"
 					data-testid="background-use-palette"
 					disabled={proposed === null}
-					title={proposed === null ? m.composition_background_no_palette() : undefined}
+					aria-describedby={proposed === null ? `${id}-no-palette` : undefined}
 					onclick={useBackgroundFromPalette}
 				>
 					{m.composition_background_use_palette()}
 				</Button>
-			</span>
+				{#if proposed === null}
+					<p id="{id}-no-palette" class="text-xs text-muted-foreground">
+						{m.composition_background_no_palette()}
+					</p>
+				{/if}
+			</div>
 		</div>
 	{/snippet}
 </SidebarCollapsible>

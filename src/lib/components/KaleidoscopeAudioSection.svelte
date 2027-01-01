@@ -23,7 +23,7 @@
 					{m.animate_kaleidoscope_follow()}
 				</label>
 				{#if !kaleidoscope.followAudio}
-					<p class="text-[11px] text-muted-foreground">{m.animate_kaleidoscope_still()}</p>
+					<p class="text-xs text-muted-foreground">{m.animate_kaleidoscope_still()}</p>
 				{/if}
 			</div>
 		{/snippet}

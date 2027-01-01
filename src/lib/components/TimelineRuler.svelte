@@ -45,7 +45,7 @@
 	bind:this={rulerEl}
 	bind:clientWidth={rulerWidth}
 	data-testid="timeline-ruler"
-	class="relative h-7 w-full cursor-col-resize rounded-md bg-muted/40 select-none"
+	class="relative h-7 w-full cursor-col-resize rounded-md bg-muted/40 select-none touch:h-11"
 	use:draggable={{
 		onStart: (e) => scrubFromEvent(e.clientX, e.shiftKey),
 		onMove: (e) => scrubFromEvent(e.clientX, e.shiftKey)
@@ -65,7 +65,7 @@
 			style="left: {xFromTime(frac, rulerWidth)}px"
 		></div>
 		<span
-			class="pointer-events-none absolute bottom-0 -translate-x-1/2 text-[10px] leading-none text-muted-foreground"
+			class="pointer-events-none absolute bottom-0 -translate-x-1/2 text-xs leading-none text-muted-foreground"
 			style="left: {xFromTime(frac, rulerWidth)}px"
 		>
 			{formatSeconds(s)}

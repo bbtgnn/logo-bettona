@@ -59,14 +59,14 @@
 		<!-- The bin is beside the button of its palette, not in it. -->
 		<div
 			class={[
-				'flex items-center rounded border pr-1.5 transition-colors',
+				'flex items-center rounded border pr-1 transition-colors touch:pr-0',
 				active === i ? 'border-foreground bg-muted' : 'border-border hover:border-muted-foreground'
 			]}
 			data-testid="palette-row-{i}"
 		>
 			<button
 				type="button"
-				class="flex min-w-0 flex-1 cursor-pointer flex-wrap gap-1 rounded p-1.5"
+				class="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1 rounded p-1.5 touch:min-h-11"
 				aria-pressed={active === i}
 				aria-label={m.colors_palette_name({ n: i + 1, count: palette.colors.length })}
 				onclick={() => setActivePalette(i)}
@@ -81,7 +81,7 @@
 			<Button
 				variant="ghost"
 				size="icon"
-				class="h-5 w-5 flex-shrink-0 text-muted-foreground hover:text-destructive"
+				class="size-6 flex-shrink-0 text-muted-foreground hover:text-destructive"
 				disabled={composition.fullPalettes.length <= 1}
 				onclick={() => deletePalette(i)}
 				aria-label={m.colors_delete_palette_n({ n: i + 1 })}

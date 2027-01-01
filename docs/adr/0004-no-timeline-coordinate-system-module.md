@@ -32,3 +32,9 @@ The decision stands, and the shared template carries more than before:
 - **Positions are shares of the lane.** Keyframes, trims and playhead are placed in percent (`percentOf`), not in pixels computed from a width read at some earlier moment: that width was not read again on zoom or resize, and they stayed behind. A row still measures its own node, but only to read the pointer.
 - **The playhead has a lane of its own,** over the stage, with the same template (`w-40` gutter + `gap-2` + `flex-1`), so its percent is a share of the same width.
 - **The graph is one more row** of the stage, under the same ruler, playhead and zoom. It draws in real pixels, so it measures itself, and reactively.
+
+## Update, 2027-01-01
+
+The decision stands. With names at 12 px the gutter is `w-48`, and `w-40` on a phone, in the four places that share it: the ruler row and the playhead's lane in `TimelinePanel`, `TimelineTrack`, `KeyframeGraphEditor`. The room between names and lane, and after the lane, is 24 px (`gap-6`, `pr-6`) in the same four places: the trims lie in it, 12 px out of the part of the track they keep, and the keyframes at the ends answer from it.
+
+A row reads its own width reactively for one thing that is not a place: how far each handle answers, which is half the way to the next one (`lib/animation/reach.ts`). Places are still shares.

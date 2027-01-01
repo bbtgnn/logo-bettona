@@ -289,7 +289,7 @@
 	"curve_also_start": "usata anche come forma di partenza",
 	"curve_also_arrival": "usata anche come forma di arrivo",
 	"curve_detach": "Stacca",
-	"curve_detach_hint": "Crea una copia usata solo da questo anello",
+	"curve_detach_hint": "«Stacca» crea una copia usata solo da questo anello",
 	"toast_dismiss": "Chiudi",
 	"toast_undo": "Annulla",
 	"toast_curve_deleted": "Curva «{name}» eliminata",

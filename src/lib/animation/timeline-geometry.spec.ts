@@ -54,6 +54,11 @@ describe('formatSeconds', () => {
 	it('rounds to one decimal', () => {
 		expect(formatSeconds(1.234)).toBe('1.2s');
 	});
+	it('writes as many decimals as asked for, without the zeros at the end', () => {
+		expect(formatSeconds(46 / 30, 2)).toBe('1.53s');
+		expect(formatSeconds(1.5, 2)).toBe('1.5s');
+		expect(formatSeconds(3, 2)).toBe('3s');
+	});
 });
 
 describe('formatMinutes', () => {

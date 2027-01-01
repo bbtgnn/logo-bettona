@@ -277,13 +277,13 @@
 				<Button
 					bind:ref={replaceButton}
 					variant="ghost"
-					class="h-6 px-2 text-[11px]"
+					class="h-6 px-2 text-xs"
 					disabled={isLoading}
 					onclick={() => fileInputEl?.click()}
 				>
 					{isLoading ? m.animate_audio_loading() : m.animate_audio_replace()}
 				</Button>
-				<Button variant="ghost" class="h-6 px-2 text-[11px]" onclick={handleRemove}>
+				<Button variant="ghost" class="h-6 px-2 text-xs" onclick={handleRemove}>
 					{m.common_remove()}
 				</Button>
 			</div>
@@ -295,7 +295,7 @@
 	{/if}
 
 	{#if hasSong}
-		<p class="text-[11px] text-muted-foreground">{m.animate_audio_play_hint()}</p>
+		<p class="text-xs text-muted-foreground">{m.animate_audio_play_hint()}</p>
 
 		<PanelDisclosure
 			label={m.common_advanced()}

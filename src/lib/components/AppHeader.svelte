@@ -22,7 +22,7 @@
 	});
 </script>
 
-<header class="flex items-center gap-2 border-b bg-background p-4">
+<header class="flex items-center gap-2 border-b bg-background p-4 touch:py-2.5 touch:max-lg:px-2">
 	<Button
 		variant="ghost"
 		size="icon-sm"
@@ -39,12 +39,12 @@
 	{#if exportStatus.rendering}
 		<RecordingStatus />
 	{:else}
-		<div class="ml-auto flex items-center gap-3">
+		<div class="ml-auto flex items-center gap-3 touch:max-lg:gap-1">
 			<UndoRedoControls />
 			<LanguageSwitcher />
 			<a
 				href={resolve('/about')}
-				class="text-sm text-muted-foreground hover:text-foreground"
+				class="inline-flex min-h-6 items-center justify-center text-sm text-muted-foreground hover:text-foreground touch:min-h-11 touch:min-w-11"
 				data-testid="header-about-link"
 			>
 				{m.header_about()}

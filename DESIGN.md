@@ -214,7 +214,7 @@ A slider stands under its name and its value, at full width. Two or three choice
 
 **The Mark Takes the Room Rule.** The mark is shown whole and as large as the free room allows. A new tool takes its place at the edge, never over the mark. What must appear over it is temporary and can be dismissed.
 
-**The Reach Rule.** A target is at least 24 × 24 px with a mouse and 44 × 44 px with a finger. The drawing may be smaller than its target: a 12 px handle on a 44 px area is fine.
+**The Reach Rule.** A target is at least 24 × 24 px with a mouse and 44 × 44 px with a finger. The drawing may be smaller than its target: a 12 px handle on a 44 px area is fine. What decides is the pointer, not the width of the screen (`touch:` in `layout.css`). Where handles are closer than that (keyframes, points of a curve or of the graph), the nearest one answers, each up to half the way to the next. What is taken off its centre does not jump to the pointer.
 
 ## Elevation & Depth
 
@@ -259,7 +259,7 @@ Three states are the same for every component:
 
 Small, with a word that says what they do.
 
-- **Shape:** 0.25rem corners, 1.75rem high in the panel, 2rem for the primary action, 1.5rem inside a notice. Side padding 0.625rem, icon and word 0.25rem apart.
+- **Shape:** 0.25rem corners, 1.75rem high in the panel, 2rem for the primary action, 1.5rem inside a notice; with a finger 2.75rem everywhere, and as wide for an icon alone. Side padding 0.625rem, icon and word 0.25rem apart.
 - **Outline:** the usual button. Sheet with an Edge line around it; Pressed Paper on hover.
 - **Default (Ink):** one in a view at most, for the action the view exists for. It also marks the chosen button in a row of exclusive ones.
 - **Ghost:** icons and secondary actions in a row. Nothing at rest, Pressed Paper on hover.
@@ -276,8 +276,8 @@ The most used tool. The name on the left, the value in a field on the right, the
 
 ### Fields and Choices
 
-- **Field:** 1.75rem high, 0.625rem of side padding, an Edge line all around. Lists of choices look the same as fields.
-- **Checkbox:** Ink when checked. **Radio:** the same, round. The browser's own blue never appears.
+- **Field:** 1.75rem high, 2.75rem with a finger, 0.625rem of side padding, an Edge line all around. Lists of choices look the same as fields.
+- **Checkbox:** Ink when checked. Its words are part of the target. **Radio:** the same, round. The browser's own blue never appears.
 - **Swatch:** a small square with the colour and an edge that shows white on white.
 
 ### Navigation
@@ -294,7 +294,7 @@ One effect of Animazione. A checkbox and the name in weight 500, then the main c
 
 ### Timeline
 
-A row for each Track, 2rem high, on Pressed Paper. Keyframes are 0.75rem diamonds in Deep Ink; the selected one has a Selection Blue ring, a line and its time. Two Trim Amber handles cut the row, and the part left out fades. The ruler stays in sight while the rows scroll, and one line in Ink says where time is.
+A row for each Track, 2rem high, 2.75rem with a finger, on Pressed Paper. Before it a column of 12rem, 10rem on a phone, holds the name, its owner on a line over it, and the two buttons of the row; with a finger the owner has the whole line. Around the row there are 1.5rem for the trims and for the keyframes at its ends. Keyframes are 0.75rem diamonds in Deep Ink; the selected one has a Selection Blue ring, a line and its time. Two Trim Amber handles, 12 px out of the part they keep, cut the row, and the part left out fades. The ruler stays in sight while the rows scroll, and one line in Ink says where time is.
 
 ### Notice
 
@@ -331,12 +331,10 @@ Movement explains where something went, nothing else. Colours change in 150ms, t
 
 ## Open Drift
 
-What the code does today against the rules above, as of 2026-12-30. Remove a row when it is fixed, and the section when it is empty. Numbers are defects of [`docs/reports/2026-12-29-critica-ui-ux.md`](docs/reports/2026-12-29-critica-ui-ux.md); the PRs are the ones it proposes.
+What the code does today against the rules above, as of 2027-01-01. Remove a row when it is fixed, and the section when it is empty. Numbers are defects of [`docs/reports/2026-12-29-critica-ui-ux.md`](docs/reports/2026-12-29-critica-ui-ux.md); the PRs are the ones it proposes.
 
 | Today                                                                                                  | Rule                                    | Defect | PR  |
 | ------------------------------------------------------------------------------------------------------ | --------------------------------------- | ------ | --- |
-| Points, keyframes and trim handles are 6 to 17 px targets                                              | The Reach Rule                          | 59     | 6   |
-| Texts at 10 and 11 px: navigation, notes, "Avanzate", times                                            | The 12 Pixel Floor                      | 60     | 6   |
 | The Tela has a frame in Anelli too                                                                     | The Square Tela Rule                    |        | 7   |
 | The sliders of Animazione are the browser's, in black: their shape changes from one browser to another | Sliders, in Components                  |        | 7   |
 | The switches of Griglia and Aggancia are pills                                                         | The Four Pixel Rule                     |        | 7   |

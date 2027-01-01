@@ -104,6 +104,17 @@ describe('CurveEditor after a drag', () => {
 		expect(edited.crds.slice(0, 2)).not.toEqual(TRAPEZE.crds.slice(0, 2));
 	});
 
+	it('a point is taken from a little way off and does not jump; further off, nothing is', async () => {
+		const { container, onchange } = mount();
+		await drag(container, { x: 160, y: 102 }, { x: 200, y: 134 });
+		expect(onchange).not.toHaveBeenCalled();
+		await drag(container, { x: 160, y: 98 }, { x: 160, y: 134 });
+		const { crds } = onchange.mock.lastCall![0];
+		expect(Math.abs(crds[2] - 100)).toBeLessThan(0.7);
+		// 36 px down, drawn at 1.44.
+		expect(Math.abs(crds[3] - 25)).toBeLessThan(0.7);
+	});
+
 	it('reports to the handler it has now', async () => {
 		const { container, props, onchange } = mount();
 		await drag(container, { x: 160, y: 88 }, { x: 200, y: 120 });
