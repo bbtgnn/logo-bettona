@@ -634,6 +634,21 @@ test('many tracks scroll under the ruler', async ({ page }) => {
 	expect(await page.evaluate(() => window.scrollY)).toBe(0);
 	// Nothing that goes under them can be taken in their place.
 	const { x, y, width } = await boxOf(page.getByTestId('timeline-ruler'));
+	// Also beside the ruler, where the trims are.
+	const under = await page.evaluate(
+		([left, right, top]) => {
+			const found = new Set<string>();
+			for (let dy = 0; dy < 28; dy += 2) {
+				for (const at of [left - 12, right + 6, right + 12]) {
+					const hit = document.elementFromPoint(at, top + dy)?.closest('[data-testid^="track-"]');
+					if (hit) found.add(`${at - left}, ${dy}`);
+				}
+			}
+			return [...found];
+		},
+		[x, x + width, y]
+	);
+	expect(under).toEqual([]);
 	await page.mouse.click(x + width / 2, y + 14);
 	await expect(page.getByLabel('Tempo corrente (digita per saltare)')).toHaveValue('0:01:15');
 });

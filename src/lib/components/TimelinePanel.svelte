@@ -478,8 +478,11 @@
 						class="relative flex flex-col gap-1.5 pr-6"
 						style="width: {zoom * 100}%"
 					>
-						<!-- In sight while the tracks scroll, over their keyframes. -->
-						<div class="sticky -top-1 z-20 -mt-1 flex items-center gap-6 bg-background pt-1">
+						<!-- In sight while the tracks scroll, over their keyframes and, on the right, over the
+						     trims past the end: it takes the room of the stage there. -->
+						<div
+							class="sticky -top-1 z-20 -mt-1 -mr-6 flex items-center gap-6 bg-background pt-1 pr-6"
+						>
 							<div class="w-48 shrink-0 phone:w-40">
 								<!-- In the place of the names of the tracks: in the bar it would take one
 								     more line, and the preview would change size. -->
