@@ -126,11 +126,13 @@ describe('timecode', () => {
 		expect(parseTimecode('03:06', 25)).toBeCloseTo(3.24, 5);
 		expect(parseTimecode('7', 25)).toBe(7);
 		expect(parseTimecode('3.2', 25)).toBeCloseTo(3.2, 5);
+		expect(parseTimecode('1,5', 30)).toBe(1.5);
 	});
 
 	it('returns null for invalid input', () => {
 		expect(parseTimecode('', 25)).toBeNull();
 		expect(parseTimecode('abc', 25)).toBeNull();
+		expect(parseTimecode('1,5,2', 25)).toBeNull();
 		expect(parseTimecode('-1', 25)).toBeNull();
 		expect(parseTimecode('1:2:3:4', 25)).toBeNull();
 	});

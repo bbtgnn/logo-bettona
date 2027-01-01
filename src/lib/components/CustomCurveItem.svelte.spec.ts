@@ -31,6 +31,17 @@ describe('CustomCurveItem', () => {
 		expect(onselect).toHaveBeenCalledWith('u1');
 	});
 
+	it('each icon has a tooltip with what it does', async () => {
+		render(CustomCurveItem, { entry: ENTRY, selected: false, onselect: vi.fn() });
+		for (const [icon, does] of [
+			['rename', 'Rename'],
+			['duplicate', 'Duplicate'],
+			['delete', 'Delete']
+		]) {
+			await expect.element(page.getByTestId(`custom-${icon}-u1`)).toHaveAttribute('title', does);
+		}
+	});
+
 	it('deletes at once and offers Undo', async () => {
 		// Close the setup as its own step, so the deletion is a step of its own.
 		flushSync();

@@ -411,6 +411,90 @@ test('Tracciati is whole on a small phone', async ({ page }) => {
 	expect(empty.right).toBeLessThanOrEqual(SMALL_PHONE[0]);
 });
 
+test('the editor does not speak of Shift to a finger', async ({ page }) => {
+	await open(page, 'paths', TABLET);
+	await page.getByTestId('tracciati-create').tap();
+	await expect(page.getByTestId('grid-snap-toggle')).toBeVisible();
+	await expect(page.getByText('Maiusc: vincola a 45°')).toBeHidden();
+});
+
+for (const size of [[1280, 600], PHONE, SMALL_PHONE] as Size[]) {
+	test(`the library scrolls to its last curve, with the preview in sight (${size.join('×')})`, async ({
+		page
+	}) => {
+		await open(page, 'editor', size);
+		await page.locator('[data-ring-title]').first().click();
+		await page.getByTestId('ring-shape-change-0').click();
+		const sheet = page.getByRole('dialog');
+		await expect(sheet).toBeVisible();
+		await settled(page);
+
+		const last = page.locator('[data-testid^="library-picker-entry-"]').last();
+		await last.scrollIntoViewIfNeeded();
+		await last.hover();
+		const preview = await box(page.getByTestId('path-preview').locator('canvas'));
+		const [sheetBox, lastBox] = [await box(sheet), await box(last)];
+		expect(lastBox.bottom).toBeLessThanOrEqual(preview.top);
+		expect(preview.left).toBeGreaterThanOrEqual(0);
+		expect(preview.right).toBeLessThanOrEqual(size[0]);
+		expect(preview.bottom).toBeLessThanOrEqual(size[1]);
+		await expectInWindow(page, page.getByTestId('library-picker-confirm'), 'Applica');
+
+		const first = await box(page.locator('[data-testid^="library-picker-entry-"]').first());
+		expect(first.left - sheetBox.left).toBeGreaterThanOrEqual(16);
+		const third = await box(page.locator('[data-testid^="library-picker-entry-"]').nth(2));
+		expect(sheetBox.right - third.right).toBeGreaterThanOrEqual(16);
+	});
+}
+
+for (const size of [[1440, 900], [1280, 600], SMALL_PHONE] as Size[]) {
+	for (const section of ['composition', 'animate'] as const) {
+		test(`the export is always in sight (${section}, ${size.join('×')})`, async ({ page }) => {
+			await open(page, section, size);
+			const scroller = page.getByTestId('sidebar-content');
+			const foot = page.locator('[data-panel-foot]');
+			const buttons = foot.getByRole('button', { name: /^Esporta (SVG|PNG|video)/ });
+			const inSight = async (when: string) => {
+				await expect(buttons).toHaveCount(section === 'composition' ? 2 : 1);
+				for (const button of await buttons.all()) await expectInWindow(page, button, when);
+			};
+			await inSight('at the top');
+			await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+			await inSight('at the end');
+			const [panelBox, footBox] = [await box(scroller), await box(foot)];
+			expect(footBox.height).toBeLessThanOrEqual(panelBox.height / 3);
+
+			// A control that gets the focus, as with Tab, is not under it.
+			const covered = await page.evaluate(() => {
+				const list = document.querySelector('[data-testid="sidebar-content"]')!;
+				const under = list.querySelector('[data-panel-foot]')!;
+				const found: string[] = [];
+				const all = list.querySelectorAll<HTMLElement>(
+					'a, button, input, select, [role="slider"], [tabindex="0"]'
+				);
+				list.scrollTo(0, 0);
+				let reached = 0;
+				for (const control of all) {
+					if (under.contains(control) || !control.checkVisibility()) continue;
+					control.focus();
+					if (document.activeElement !== control) continue;
+					reached += 1;
+					const bottom = control.getBoundingClientRect().bottom;
+					if (bottom > under.getBoundingClientRect().top)
+						found.push(control.getAttribute('aria-label') ?? control.textContent ?? control.id);
+				}
+				return { found, reached };
+			});
+			expect(covered.found).toEqual([]);
+			expect(covered.reached).toBeGreaterThan(8);
+
+			// The section with the details can be closed.
+			await scroller.getByRole('button', { name: /^Esporta( video)?$/, expanded: true }).click();
+			await inSight('with its section closed');
+		});
+	}
+}
+
 /** The controls of the page that a notice is over, even in part. */
 function coveredByNotice(page: Page): Promise<string[]> {
 	return page.evaluate(() => {

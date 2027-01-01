@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import type { Path } from '$lib/types';
 import { animationState, applyRingArrival, stopAnimation, togglePlay } from './animation';
 import { BUILTIN_CURVES } from './builtin-curves';
-import { composition, renameRing } from './composition';
+import { composition, renameRing, reorderRings } from './composition';
 import {
 	applyCurveToRing,
 	deleteCurveWithUndo,
@@ -52,7 +52,9 @@ describe('applying a curve', () => {
 		expect(applyCurveToRing(1, 'u3')).toBeNull();
 		expect(composition.rings[1].arrivalCurveId).toBeNull();
 		expect(keyframes.tracks[track('b')]).toBeUndefined();
-		expect(messages()).toEqual(['Forma di arrivo tolta: aveva un altro numero di punti (Corona)']);
+		expect(messages()).toEqual([
+			'Corona ora usa «Tre punti». Forma di arrivo tolta: aveva un altro numero di punti (Corona)'
+		]);
 
 		toasts.items[0].action!.run();
 		expect(composition.rings[1]).toMatchObject({
@@ -64,11 +66,37 @@ describe('applying a curve', () => {
 		expect(keyframes.tracks[track('b')].keyframes).toHaveLength(1);
 	});
 
-	it('applying a compatible curve shows no notice', () => {
+	it('applying a curve to a ring says so, and Undo takes it back', () => {
 		project([ring('a', 'u1', 'u2')], library(), ['a']);
 		expect(applyCurveToRing(0, 'u2')).toBeNull();
+		expect(composition.rings[0]).toMatchObject({ curveId: 'u2', arrivalCurveId: 'u2' });
+		expect(messages()).toEqual(['Anello 1 ora usa «Larga»']);
+		expect(toasts.items[0].secondaryAction).toBeUndefined();
+		toasts.items[0].action!.run();
+		expect(composition.rings[0]).toMatchObject({ curveId: 'u1', arrivalCurveId: 'u2' });
+	});
+
+	it('from Tracciati the notice also goes to the ring, wherever it is by then', () => {
+		project([ring('a', 'u1'), ring('b', 'u1')], library());
+		const opened: number[] = [];
+		applyCurveToRing(1, 'u2', (index) => opened.push(index));
+		expect(toasts.items[0].secondaryAction!.label).toBe('Vai ad Anelli');
+		reorderRings(1, 0);
+		toasts.items[0].secondaryAction!.run();
+		expect(opened).toEqual([0]);
+	});
+
+	it('the same curve again says nothing and is not a step', () => {
+		project([ring('a', 'u1', 'u2')], library(), ['a']);
+		expect(applyCurveToRing(0, 'u1')).toBeNull();
+		expect(toasts.items).toEqual([]);
+		expect(history.canUndo).toBe(false);
+	});
+
+	it('choosing an arrival shape shows no notice', () => {
+		project([ring('a', 'u1', 'u2')], library(), ['a']);
 		expect(applyRingArrival(0, 'u1')).toBeNull();
-		expect(composition.rings[0]).toMatchObject({ curveId: 'u2', arrivalCurveId: 'u1' });
+		expect(composition.rings[0]).toMatchObject({ curveId: 'u1', arrivalCurveId: 'u1' });
 		expect(toasts.items).toEqual([]);
 	});
 

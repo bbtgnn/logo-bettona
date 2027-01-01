@@ -8,7 +8,7 @@
 	import AppShell from '$lib/components/AppShell.svelte';
 	import CustomCurveItem from '$lib/components/CustomCurveItem.svelte';
 	import CurveEditor from '$lib/components/CurveEditor.svelte';
-	import { curveInList, focusSoon } from '$lib/components/return-focus';
+	import { curveInList, focusSoon, showSoon } from '$lib/components/return-focus';
 	import MarkPreview from '$lib/components/MarkPreview.svelte';
 	import EmptyMark from '$lib/components/EmptyMark.svelte';
 	import PathThumbnail from '$lib/components/PathThumbnail.svelte';
@@ -87,10 +87,14 @@
 		focusSoon(curveInList(id));
 	}
 
-	function handleCreate() {
-		show(createCurveFromArc().id);
+	/** A new curve goes at the end of the list, which may be far below. */
+	function showNew({ id }: PathLibraryEntry) {
+		show(id);
 		customOpen = true;
+		if (!phone.current) showSoon(curveInList(id));
 	}
+
+	const handleCreate = () => showNew(createCurveFromArc());
 
 	// Dedicated PaperScope for SVG import (the editor and the previews have their own).
 	const importScope = new paper.PaperScope();
@@ -115,8 +119,7 @@
 			showToast({ message: importErrorText[result.reason]({ file: file.name }) });
 			return;
 		}
-		show(addCurve({ name: curveNameFromFile(file.name), path: result.path }).id);
-		customOpen = true;
+		showNew(addCurve({ name: curveNameFromFile(file.name), path: result.path }));
 		if (result.found > 1) showToast({ message: m.toast_svg_one_of({ count: result.found }) });
 	}
 
@@ -141,7 +144,7 @@
 		if (target.kind === 'new') {
 			useCurveInNewRing(selected.id, openRing);
 		} else {
-			const error = applyCurveToRing(target.index, selected.id);
+			const error = applyCurveToRing(target.index, selected.id, openRing);
 			if (error) showToast({ message: ringPathErrorText(error) });
 		}
 	}

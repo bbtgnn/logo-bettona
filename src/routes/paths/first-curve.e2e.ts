@@ -107,7 +107,13 @@ test('a curve that breaks the morph is flagged and can be undone', async ({ page
 	);
 	await page.getByTestId('custom-name-u3').click();
 	await page.getByTestId('tracciati-apply').click();
-	await expect(page.getByTestId('apply-morph-warning-0')).toHaveText('! morph');
+	// On a line of its own, under the name of the ring and the shapes.
+	const warning = page.getByTestId('apply-morph-warning-0');
+	await expect(warning).toHaveText('perde la forma di arrivo');
+	const shapes = (await page.getByTestId('apply-shape-now-0').boundingBox())!;
+	const line = (await warning.boundingBox())!;
+	expect(line.y).toBeGreaterThanOrEqual(shapes.y + shapes.height);
+	expect(line.height).toBeLessThan(20);
 	await page.getByTestId('apply-target-existing-0').click();
 	await page.getByTestId('apply-confirm').click();
 

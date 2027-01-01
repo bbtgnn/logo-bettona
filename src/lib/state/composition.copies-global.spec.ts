@@ -28,6 +28,11 @@ describe('copies is global', () => {
 		setCopies(0);
 		expect(composition.copies).toBe(1);
 	});
+
+	it('copies stop at 360', () => {
+		setCopies(999);
+		expect(composition.copies).toBe(360);
+	});
 });
 
 describe('normalizeComposition copies backfill', () => {
@@ -54,6 +59,10 @@ describe('normalizeComposition copies backfill', () => {
 		delete legacy.copies;
 		const out = normalizeComposition(legacy as unknown as Composition);
 		expect(out.copies).toBe(8);
+	});
+
+	it('a saved mark with 999 copies keeps them', () => {
+		expect(normalizeComposition(baseComposition({ copies: 999 })).copies).toBe(999);
 	});
 
 	it('keeps an already-present global copies value (idempotent)', () => {

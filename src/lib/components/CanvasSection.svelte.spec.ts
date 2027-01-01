@@ -58,13 +58,17 @@ describe('CanvasSection', () => {
 		await expect.element(page.getByText('→ PNG 1080 × 1350 px')).toBeInTheDocument();
 	});
 
-	it('picks free proportions under the advanced part', async () => {
+	it('picks other proportions from the list with that name', async () => {
 		render(CanvasSection);
 		await userEvent.click(page.getByTestId('tela-free-toggle'));
 		await userEvent.selectOptions(page.getByLabelText('Proportions'), '3:4');
 		expect(tela.screenFormat).toBe('free');
 		expect(tela.freeRatio).toBe('3:4');
-		await expect.poll(() => selectedText(format().element())).toBe('Free proportions · 3:4');
+		await expect.poll(() => selectedText(format().element())).toBe('Other proportions · 3:4');
+		// The list it was picked from has the same name.
+		await expect
+			.element(page.getByTestId('tela-free-toggle'))
+			.toHaveAccessibleName('Other proportions');
 		await expect.element(page.getByText('→ PNG 1440 × 1920 px')).toBeInTheDocument();
 	});
 

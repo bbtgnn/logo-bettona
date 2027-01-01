@@ -23,6 +23,7 @@
 		max={percent(SIZE_SLIDER_MAX)}
 		step={1}
 		onchange={(v) => setSingleSize(v / 100)}
+		unit="%"
 		testid="single-size"
 	/>
 
@@ -38,6 +39,7 @@
 			max={percent(OFFSET_LIMIT)}
 			step={1}
 			onchange={(v) => setSingleOffsetX(v / 100)}
+			unit="%"
 			testid="single-offset-x"
 		/>
 		<SliderField
@@ -47,6 +49,7 @@
 			max={percent(OFFSET_LIMIT)}
 			step={1}
 			onchange={(v) => setSingleOffsetY(v / 100)}
+			unit="%"
 			testid="single-offset-y"
 		/>
 	</PanelDisclosure>

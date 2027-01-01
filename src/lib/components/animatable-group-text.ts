@@ -13,6 +13,7 @@ const GROUP_NAME: Record<ParamGroup, () => string> = {
 const HIDDEN: Record<HiddenReason, () => string> = {
 	'no-arrival': m.timeline_hidden_no_arrival,
 	'effect-off': m.timeline_hidden_effect_off,
+	'morph-held': m.timeline_hidden_morph_held,
 	'audio-left-out': m.timeline_hidden_left_out,
 	layout: m.timeline_hidden_layout
 };

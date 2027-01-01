@@ -967,3 +967,25 @@ test.describe('on a touch screen', () => {
 		}
 	});
 });
+
+test('while the time is typed its format takes the place of the total', async ({ page }) => {
+	await open(page);
+	const time = page.getByLabel('Tempo corrente (digita per saltare)');
+	const total = page.getByTestId('timeline-total');
+	const format = page.getByText('min:s:f');
+	const widths = async () => [
+		(await page.getByTestId('timeline-duration').boundingBox())!.x,
+		(await play(page).boundingBox())!.x
+	];
+	const before = await widths();
+	await expect(total).toBeVisible();
+	await expect(format).toBeHidden();
+	await time.focus();
+	await expect(total).toBeHidden();
+	await expect(format).toBeVisible();
+	expect(await widths()).toEqual(before);
+	await time.fill('1,5');
+	await time.press('Enter');
+	await expect(total).toBeVisible();
+	await expect(time).toHaveValue('0:01:15');
+});

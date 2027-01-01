@@ -34,6 +34,13 @@ export async function stayOn(element: HTMLElement | SVGElement): Promise<void> {
 	element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
+/** Brings a place into sight once the page shows the change, without moving the focus. */
+export async function showSoon(place: Place): Promise<void> {
+	await tick();
+	const element = place();
+	if (isFocusable(element)) element.scrollIntoView({ block: 'nearest' });
+}
+
 /** Gives the focus to the first place that takes it; at worst to the button of the panel. */
 function focusFirst(places: Place[]): void {
 	for (const place of [...places, panelButton]) {

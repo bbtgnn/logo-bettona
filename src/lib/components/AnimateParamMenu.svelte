@@ -28,9 +28,10 @@
 	</DropdownMenu.Trigger>
 	<DropdownMenu.Content align="start" class="w-auto min-w-52">
 		{#each animatableGroups() as group (group.id)}
+			<!-- A morph on hold can be prepared for when it comes back. -->
 			<DropdownMenu.Sub>
 				<DropdownMenu.SubTrigger
-					disabled={group.hidden !== null}
+					disabled={group.hidden !== null && group.hidden !== 'morph-held'}
 					class="data-disabled:text-muted-foreground data-disabled:[&_svg]:opacity-40"
 					data-testid="timeline-group-{group.id}"
 				>

@@ -10,11 +10,14 @@ describe('LanguageSwitcher', () => {
 	// Restore the base locale so this file never leaves 'it' behind for other specs.
 	afterEach(() => switchLocale('en'));
 
-	it('renders eng and ita options with flags', async () => {
+	it('writes each language in full, in itself, without flags', async () => {
 		render(LanguageSwitcher);
-		await expect.element(page.getByTestId('language-switcher')).toBeInTheDocument();
-		await expect.element(page.getByRole('option', { name: /eng/i })).toBeInTheDocument();
-		await expect.element(page.getByRole('option', { name: /ita/i })).toBeInTheDocument();
+		await expect.element(page.getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
+		const options = [...document.querySelectorAll<HTMLOptionElement>('#language option')];
+		expect(options.map((o) => [o.lang, o.textContent?.trim()])).toEqual([
+			['en', 'English'],
+			['it', 'Italiano']
+		]);
 	});
 
 	it('switches the locale when a different option is chosen', async () => {

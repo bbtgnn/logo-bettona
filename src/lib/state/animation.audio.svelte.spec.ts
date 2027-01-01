@@ -11,6 +11,7 @@ import {
 	playProblem,
 	playTurn,
 	removeRing,
+	removeSong,
 	scrubTo,
 	setAnimationAlternate,
 	setAnimationDurationSec,
@@ -241,6 +242,74 @@ describe('the song goes silent however playback ends', () => {
 			audioReady: false,
 			audioFileName: null
 		});
+	});
+});
+
+describe('a removed song', () => {
+	beforeEach(async () => {
+		await setAudioSource('file');
+		await loadAudioFile(song());
+		audioSource.setRegion(0.25, 0.75);
+		audioSource.setLoopRegion(true);
+	});
+
+	it('comes back with its part and Repeat', async () => {
+		const { restore, canRestore } = removeSong();
+		expect(animationState).toMatchObject({ audioReady: false, audioFileName: null });
+		expect(canRestore()).toBe(true);
+		await restore();
+		expect(animationState).toMatchObject({ audioReady: true, audioFileName: 'brano.wav' });
+		expect(audioSource.getRegion()).toEqual({ start: 0.25, end: 0.75 });
+		expect(audioSource.isLoopRegion()).toBe(true);
+		expect(canRestore()).toBe(false);
+	});
+
+	it('is the last one, also when the source changed while it was loading', async () => {
+		const loading = loadAudioFile(song('nuova.wav'));
+		await setAudioSource('demo');
+		await loading;
+		expect(animationState.audioFileName).toBe('nuova.wav');
+		await removeSong().restore();
+		expect(animationState.audioFileName).toBe('nuova.wav');
+	});
+
+	it('does not take the place of another one, loaded or on its way', async () => {
+		const { restore, canRestore } = removeSong();
+		const other = loadAudioFile(song('altra.wav'));
+		expect(canRestore()).toBe(false);
+		await restore();
+		await other;
+		expect(canRestore()).toBe(false);
+		await restore();
+		expect(animationState.audioFileName).toBe('altra.wav');
+		expect(audioSource.getRegion()).toEqual({ start: 0, end: 1 });
+		expect(audioSource.isLoopRegion()).toBe(false);
+	});
+
+	it('does not take the place of one on its way, also when the source changed meanwhile', async () => {
+		const { restore, canRestore } = removeSong();
+		const other = loadAudioFile(song('altra.wav'));
+		await setAudioSource('demo');
+		expect(canRestore()).toBe(false);
+		await restore();
+		await other;
+		expect(animationState.audioFileName).toBe('altra.wav');
+	});
+
+	it('can come back after another one that could not be read', async () => {
+		const { restore, canRestore } = removeSong();
+		await expect(loadAudioFile(new File(['x'], 'rotta.wav'))).rejects.toThrow();
+		expect(canRestore()).toBe(true);
+		await restore();
+		expect(animationState.audioFileName).toBe('brano.wav');
+	});
+
+	it('leaves its place to a song chosen while it comes back', async () => {
+		const back = removeSong().restore();
+		await loadAudioFile(song('altra.wav'));
+		await back;
+		expect(animationState.audioFileName).toBe('altra.wav');
+		expect(audioSource.isLoopRegion()).toBe(false);
 	});
 });
 

@@ -5,9 +5,10 @@
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import type { Locale } from '$lib/paraglide/runtime';
 
-	const OPTIONS: { value: Locale; label: string; flag: string }[] = [
-		{ value: 'en', label: 'eng', flag: '🇬🇧' },
-		{ value: 'it', label: 'ita', flag: '🇮🇹' }
+	// Each in its own language, for who does not read the one of the page.
+	const OPTIONS: { value: Locale; label: string }[] = [
+		{ value: 'en', label: 'English' },
+		{ value: 'it', label: 'Italiano' }
 	];
 
 	// The page is drawn again in the new language, this menu with it.
@@ -23,13 +24,13 @@
 		id="language"
 		data-testid="language-switcher"
 		aria-label={m.header_language()}
-		class="h-8 w-auto min-w-[5.5rem] rounded border bg-background py-1 text-sm disabled:opacity-50"
+		class="h-8 w-auto rounded border bg-background py-1 text-xs disabled:opacity-50"
 		disabled={exportStatus.rendering}
 		value={currentLocale()}
 		onchange={(e) => change((e.currentTarget as HTMLSelectElement).value as Locale)}
 	>
 		{#each OPTIONS as opt (opt.value)}
-			<option value={opt.value}>{opt.flag} {opt.label}</option>
+			<option value={opt.value} lang={opt.value}>{opt.label}</option>
 		{/each}
 	</select>
 </label>

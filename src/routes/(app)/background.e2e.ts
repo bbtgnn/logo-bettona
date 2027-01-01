@@ -82,12 +82,12 @@ async function exportedCorner(page: Page): Promise<number[]> {
 	}, bytes);
 }
 
-const picker = (page: Page) => page.getByLabel('Colore sfondo');
+const picker = (page: Page) => page.getByLabel('Colore sfondo', { exact: true });
 const include = (page: Page) => page.getByLabel('Includi sfondo');
 
 test('an old save keeps its background', async ({ page }) => {
 	await open(page, { mode: 'palette', palette: 1 });
-	await expect(hex(page)).toHaveText('#123456');
+	await expect(hex(page)).toHaveValue('#123456');
 	expect(await storedJson(page, 'composition-background')).toEqual({
 		$version: 1,
 		data: { include: true, color: NAVY }
@@ -99,9 +99,9 @@ test('in Tavolozza the colour is editable and survives a reload', async ({ page 
 	await open(page, { mode: 'palette', palette: 0 });
 	await expect(picker(page)).toBeEnabled();
 	await picker(page).fill('#336699');
-	await expect(hex(page)).toHaveText('#336699');
+	await expect(hex(page)).toHaveValue('#336699');
 	await page.reload();
-	await expect(hex(page)).toHaveText('#336699');
+	await expect(hex(page)).toHaveValue('#336699');
 	await expect.poll(() => canvasCorner(page)).toBe('#336699');
 });
 
@@ -125,6 +125,6 @@ test('changing palette in Anelli leaves the background', async ({ page }) => {
 		.poll(async () => (await storedJson(page, 'color-mode')).data)
 		.toEqual({ mode: 'monochrome', palette: 0 });
 	await page.getByTestId('nav-composition').click();
-	await expect(hex(page)).toHaveText('#123456');
+	await expect(hex(page)).toHaveValue('#123456');
 	await expect.poll(() => canvasCorner(page)).toBe(NAVY);
 });

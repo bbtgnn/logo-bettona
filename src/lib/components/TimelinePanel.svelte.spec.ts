@@ -274,7 +274,11 @@ describe('TimelinePanel', () => {
 		expect(animationState.progress).toBeCloseTo(0.5, 2);
 	});
 
-	it('ignores an invalid timecode entry (playhead unchanged)', async () => {
+	const notices = () => toasts.items.map((t) => t.message);
+	const clearNotices = () => toasts.items.forEach(({ id }) => dismissToast(id));
+
+	it('what cannot be read as a time gets a notice, and the playhead stays', async () => {
+		clearNotices();
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		animationState.durationSec = 10;
 		animationState.progress = 0.3;
@@ -283,17 +287,40 @@ describe('TimelinePanel', () => {
 		await userEvent.fill(input, 'abc');
 		await userEvent.keyboard('{Enter}');
 		expect(animationState.progress).toBeCloseTo(0.3, 2);
+		expect(notices()).toEqual([
+			'“abc” is not a time. Write minutes:seconds:frames, or seconds: 1.5'
+		]);
+		clearNotices();
+		await userEvent.clear(input);
+		await userEvent.keyboard('{Enter}');
+		expect(animationState.progress).toBeCloseTo(0.3, 2);
+		expect(notices()).toEqual([]);
 	});
 
-	it('clamps a committed timecode beyond the duration to the end', async () => {
+	it('a time past the end goes to the end, and says so', async () => {
+		clearNotices();
 		keyframes.setTrackEnabled('kaleidoscope.scale', true);
 		animationState.durationSec = 10;
 		animationState.progress = 0;
 		render(TimelinePanel);
 		const input = page.getByLabelText('Current time (type to jump)');
+		await userEvent.fill(input, '0:10:00');
+		await userEvent.keyboard('{Enter}');
+		expect(animationState.progress).toBeCloseTo(1, 2);
+		expect(notices()).toEqual([]);
 		await userEvent.fill(input, '0:20:00');
 		await userEvent.keyboard('{Enter}');
 		expect(animationState.progress).toBeCloseTo(1, 2);
+		expect(notices()).toEqual(['The timeline ends at 0:10:00.']);
+	});
+
+	it('while the time is typed, its format is told', async () => {
+		keyframes.setTrackEnabled('kaleidoscope.scale', true);
+		render(TimelinePanel);
+		const input = page.getByLabelText('Current time (type to jump)');
+		await expect.element(input).toHaveAccessibleDescription('min:s:f');
+		await userEvent.click(input);
+		await expect.element(page.getByText('min:s:f')).toBeInTheDocument();
 	});
 
 	it('shows the total duration as a frame timecode', async () => {

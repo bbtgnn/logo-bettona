@@ -386,7 +386,7 @@ export function findParam(id: string): AnimatableParam | null {
 }
 
 /** Why what a param changes does not show now: no shape to arrive at, its effect is off, … */
-export type HiddenReason = 'no-arrival' | 'effect-off' | 'audio-left-out' | 'layout';
+export type HiddenReason = 'no-arrival' | 'effect-off' | 'morph-held' | 'audio-left-out' | 'layout';
 
 export type AnimatableGroup = {
 	id: ParamGroup;
@@ -399,7 +399,8 @@ function hiddenReason(group: ParamGroup): HiddenReason | null {
 	if (group === 'kaleidoscope') return layout.mode === 'kaleidoscope' ? null : 'layout';
 	if (group === 'morph') {
 		if (composition.rings.every((ring) => ring.arrivalCurveId == null)) return 'no-arrival';
-		return layers.morph ? null : 'effect-off';
+		const status = morphStatus();
+		return status === 'on' ? null : status === 'off' ? 'effect-off' : 'morph-held';
 	}
 	if (!layers[group === 'audioZones' ? 'audioZones' : 'audioBars']) return 'effect-off';
 	return audioShows() ? null : 'audio-left-out';
@@ -760,11 +761,25 @@ export async function setAudioSource(
 	return null;
 }
 
+/** The song in use, kept to load it again. */
+let songFile: File | null = null;
+// The latest song asked for: only that one is taken (`audioSource.loadFile`).
+let latestSong = 0;
+// Not `pendingAudio`: choosing another source does not stop a song that is being read.
+let songOnItsWay = $state(false);
+
 /** Loads a song. One that does not decode throws, and changes nothing. */
 export async function loadAudioFile(file: File): Promise<void> {
-	await waitForAudio('song', audioSource.loadFile(file));
+	const request = ++latestSong;
+	songOnItsWay = true;
+	try {
+		await waitForAudio('song', audioSource.loadFile(file));
+	} finally {
+		if (request === latestSong) songOnItsWay = false;
+	}
 	const name = audioSource.getFileName();
 	if (name === null) return; // removed, or replaced by another choice, while decoding
+	if (request === latestSong) songFile = file;
 	animationState.audioFileName = name;
 	// Also connects it: after a reload File is chosen, but nothing is connected yet.
 	if (animationState.audioSource === 'file' && !animationState.audioReady) {
@@ -777,9 +792,35 @@ export function clearAudioFile(): void {
 	audioSource.clearFile();
 	latestAudioWait++;
 	pendingAudio = null;
+	latestSong++;
+	songOnItsWay = false;
+	songFile = null;
 	animationState.audioFileName = null;
 	if (animationState.audioSource === 'file') animationState.audioReady = false;
 	pauseAnimation();
+}
+
+/**
+ * `clearAudioFile` for the designer, who may change their mind: a song is not in the history.
+ * `restore` loads it again with its part and Repeat, and throws if it cannot; `canRestore`
+ * (reactive) is false once there is a song, or one is on its way.
+ */
+export function removeSong(): { restore: () => Promise<void>; canRestore: () => boolean } {
+	const file = songFile;
+	const { start, end } = audioSource.getRegion();
+	const repeat = audioSource.isLoopRegion();
+	clearAudioFile();
+	const canRestore = () => file !== null && animationState.audioFileName === null && !songOnItsWay;
+	return {
+		canRestore,
+		async restore() {
+			if (!file || !canRestore()) return;
+			await loadAudioFile(file);
+			if (songFile !== file) return; // another was chosen while it was decoding
+			audioSource.setRegion(start, end);
+			audioSource.setLoopRegion(repeat);
+		}
+	};
 }
 
 export { audioSource };

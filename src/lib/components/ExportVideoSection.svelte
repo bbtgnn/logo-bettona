@@ -15,6 +15,7 @@
 	import { exportStatus } from '$lib/state/export-status.svelte';
 	import { formatSeconds } from '$lib/state/locale.svelte';
 	import { telaVideoSize } from '$lib/state/tela.svelte';
+	import PanelFoot from './PanelFoot.svelte';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
 
 	const FORMAT_NAMES: Record<VideoFormat, string> = { mp4: 'MP4', webm: 'WebM' };
@@ -90,31 +91,33 @@
 				</label>
 			{/if}
 
-			<Button
-				bind:ref={exportButton}
-				variant="outline"
-				aria-label={chosenFormat && `${m.export_video()} · ${FORMAT_NAMES[chosenFormat]}`}
-				data-testid="export-video"
-				disabled={empty ||
-					exportStatus.rendering ||
-					formats.length === 0 ||
-					audioPending() !== null}
-				onclick={start}
-			>
-				{m.export_video()}
-			</Button>
-			<!-- Always there, for a screen reader to notice what appears in it. -->
-			<p role="status" class="text-xs font-medium">
-				{#if empty}
-					{m.export_empty()}
-				{:else if problem}
-					{problem === 'nothing' ? m.timeline_nothing() : m.timeline_one_keyframe()}
-				{/if}
-			</p>
-
 			<p class="text-xs text-muted-foreground">
-				{formats.length === 0 ? m.export_video_unsupported() : m.export_video_hint()}
+				{m.export_video_hint()}
 			</p>
 		</div>
 	{/snippet}
 </SidebarCollapsible>
+
+<PanelFoot>
+	<Button
+		bind:ref={exportButton}
+		variant="outline"
+		class="w-full"
+		aria-label={chosenFormat && `${m.export_video()} · ${FORMAT_NAMES[chosenFormat]}`}
+		data-testid="export-video"
+		disabled={empty || exportStatus.rendering || formats.length === 0 || audioPending() !== null}
+		onclick={start}
+	>
+		{m.export_video()}
+	</Button>
+	<!-- Always there, for a screen reader to notice what appears in it. -->
+	<p role="status" class="mt-1.5 text-xs font-medium empty:mt-0">
+		{#if formats.length === 0}
+			{m.export_video_unsupported()}
+		{:else if empty}
+			{m.export_empty()}
+		{:else if problem}
+			{problem === 'nothing' ? m.timeline_nothing() : m.timeline_one_keyframe()}
+		{/if}
+	</p>
+</PanelFoot>

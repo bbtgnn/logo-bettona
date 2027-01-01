@@ -322,12 +322,22 @@ function clampHeight(value: number): number {
 	return Math.min(RING_HEIGHT_RANGE.max, Math.max(RING_HEIGHT_RANGE.min, value));
 }
 
+/**
+ * The most copies that can be asked for: one for each degree. Saved data may have more, and keeps
+ * them: an old mark does not change by being opened.
+ */
+export const MAX_COPIES = 360;
+
+function clampCopies(value: number): number {
+	return Math.min(MAX_COPIES, Math.max(1, Math.floor(Number.isFinite(value) ? value : 1)));
+}
+
 export function setCopies(value: number) {
-	composition.copies = Math.max(1, Math.floor(Number.isFinite(value) ? value : 1));
+	composition.copies = clampCopies(value);
 }
 
 export function setRingCopiesOverride(index: number, value: number | null) {
-	const next = value === null ? null : Math.max(1, Math.floor(Number.isFinite(value) ? value : 1));
+	const next = value === null ? null : clampCopies(value);
 	composition.rings = composition.rings.map((ring, i) =>
 		i === index ? { ...ring, copiesOverride: next } : ring
 	);

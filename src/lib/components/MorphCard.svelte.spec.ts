@@ -16,6 +16,7 @@ import { drawableRing, editRingCurve, findCurve } from '$lib/state/curve-links';
 import { keyframes } from '$lib/state/keyframes.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { addCurve, pathLibrary } from '$lib/state/path-library';
+import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 import type { Ring } from '$lib/types';
 
 const ring = (id: string, arrival: string | null, name?: string): Ring => ({
@@ -33,6 +34,7 @@ const reset = () => {
 	setLayerEnabled('audioBars', false);
 	setCombineMorph(false);
 	for (const id of Object.keys(keyframes.tracks)) keyframes.deleteTrack(id);
+	for (const { id } of toasts.items) dismissToast(id);
 	flushSync();
 };
 const row = (i: number) => page.getByTestId(`morph-row-${i}`);
@@ -76,7 +78,7 @@ describe('MorphCard', () => {
 		expect(page.getByTestId('ring-morph-config-1').query()).toBeNull();
 		expect(item.getByTestId('curve-editor').query()).toBeNull();
 		expect(item.element().querySelector('input')).toBeNull();
-		await expect.element(item.getByRole('button', { name: 'Detach' })).toBeVisible();
+		await expect.element(item.getByRole('button', { name: 'Make independent' })).toBeVisible();
 
 		await userEvent.click(item.getByRole('button', { name: 'Edit · Petals' }));
 		expect(onedit.mock.calls).toEqual([['a']]);
@@ -91,6 +93,23 @@ describe('MorphCard', () => {
 		await userEvent.click(item.getByRole('button', { name: 'Remove arrival shape · Petals' }));
 		expect(composition.rings[0].arrivalCurveId).toBeNull();
 		await expect.element(row(0).getByRole('button', { name: '+ Arrival shape' })).toBeVisible();
+	});
+
+	it('a removed arrival shape is told; Undo brings back the shape and its track', async () => {
+		keyframes.addKeyframe('ring.a.morphT', { time: 0, value: 0.5 });
+		flushSync();
+		open();
+		await userEvent.click(page.getByTestId('effect-advanced-morph'));
+		await userEvent.click(page.getByTestId('morph-remove-0'));
+		expect(composition.rings[0].arrivalCurveId).toBeNull();
+		expect(keyframes.tracks['ring.a.morphT']).toBeUndefined();
+		expect(toasts.items.map((t) => t.message)).toEqual(['Arrival shape removed: Petals']);
+		// Its own button is gone: the focus is on the one that makes another.
+		await expect.element(page.getByTestId('morph-create-0')).toHaveFocus();
+
+		toasts.items[0].action!.run();
+		expect(composition.rings[0].arrivalCurveId).toBe('builtin-1');
+		expect(keyframes.tracks['ring.a.morphT'].keyframes).toHaveLength(1);
 	});
 
 	it('without arrival shapes has no Advanced, and without rings says what to do', async () => {

@@ -12,12 +12,14 @@
 	import { composition } from '$lib/state/composition';
 	import { arrivalEqualsStart, detachRingCurve, findCurve } from '$lib/state/curve-links';
 	import { ringLabel } from '$lib/state/ring-label';
+	import { deleteWithUndo } from '$lib/state/undo-toast';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { m } from '$lib/paraglide/messages';
 	import AnimatableSlider from './AnimatableSlider.svelte';
 	import ArrivalPickerSheet from './ArrivalPickerSheet.svelte';
 	import EffectCard from './EffectCard.svelte';
 	import PathThumbnail from './PathThumbnail.svelte';
+	import { focusSoon } from './return-focus';
 	import RingCurveInfo from './RingCurveInfo.svelte';
 	import { ArrowRight } from 'phosphor-svelte';
 	import type { Path, Ring } from '$lib/types';
@@ -58,6 +60,15 @@
 		onedit?.(ring.id);
 	}
 
+	/** The button that removed it goes with it: the focus goes to the one that makes another. */
+	function removeArrival(ring: Ring, index: number) {
+		const row = () => document.querySelector(`[data-ring-row="${CSS.escape(ring.id)}"]`);
+		deleteWithUndo(m.toast_arrival_deleted({ ring: ringLabel(ring, index) }), () =>
+			removeRingMorph(index)
+		);
+		focusSoon(() => row()?.querySelector('button'), row);
+	}
+
 	/** The same button is on every row: its accessible name adds the ring. */
 	const named = (text: string, ring: Ring, index: number) => `${text} · ${ringLabel(ring, index)}`;
 </script>
@@ -84,7 +95,7 @@
 						size="sm"
 						aria-label={named(m.editor_remove_morph(), ring, i)}
 						data-testid="morph-remove-{i}"
-						onclick={() => removeRingMorph(i)}
+						onclick={() => removeArrival(ring, i)}
 					>
 						{m.editor_remove_morph()}
 					</Button>

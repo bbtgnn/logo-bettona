@@ -3,6 +3,15 @@ import type { FullPalette, MonochromePalette } from '$lib/types';
 const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 /**
+ * Reads one colour typed or pasted, with or without its `#` and the spaces around it: three or
+ * six digits, given back as six in lower case. Null when it is not a colour.
+ */
+export function parseHex(text: string): string | null {
+	const color = `#${text.trim().replace(/^#/, '')}`;
+	return HEX_RE.test(color) ? longHex(color).toLowerCase() : null;
+}
+
+/**
  * Reads a list of colours typed or pasted: `#rgb`, `#rrggbb`, or `rrggbb` without the `#`,
  * separated by commas, semicolons, spaces or new lines. A `#` begins a new word by itself,
  * because lines pasted into a one-line field can be joined. All or nothing: `wrong` is the

@@ -275,6 +275,40 @@ test('importing an SVG adds a curve', async ({ page }) => {
 	await expect(page.locator('[data-testid^="custom-curve-"]')).toHaveCount(1);
 });
 
+test('a new or imported curve is brought into sight', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 600 });
+	const curves = Array.from({ length: 12 }, (_, i) => ({
+		id: `u${i}`,
+		name: `Curva mia ${i}`,
+		createdAt: i,
+		path: ARCH
+	}));
+	await seed(page, [], curves);
+	const last = page.locator('[data-testid^="custom-curve-"]').last();
+	const inSight = async (count: number) => {
+		await expect(page.locator('[data-testid^="custom-curve-"]')).toHaveCount(count);
+		await expect
+			.poll(async () => {
+				const row = (await last.boundingBox())!;
+				const panel = (await page.getByTestId('sidebar-content').boundingBox())!;
+				return row.y >= panel.y && row.y + row.height <= panel.y + panel.height;
+			})
+			.toBe(true);
+	};
+	await page.getByTestId('tracciati-create').click();
+	await inSight(13);
+
+	await page.getByTestId('sidebar-content').evaluate((panel) => panel.scrollTo(0, 0));
+	await page.getByTestId('tracciati-import-input').setInputFiles({
+		name: 'onda.svg',
+		mimeType: 'image/svg+xml',
+		buffer: Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 C10 20 30 20 40 0"/></svg>'
+		)
+	});
+	await inSight(14);
+});
+
 test('a file that is not an SVG says so and never leaves the computer', async ({ page }) => {
 	await seed(page, []);
 	const events: string[] = [];
@@ -311,6 +345,27 @@ test('importing a circle leaves the page working', async ({ page }) => {
 	await page.getByTestId('base-curve-builtin-8').click();
 	await expect(header(page)).toContainText(/^Curva 9 /);
 	expect(errors).toEqual([]);
+});
+
+test('beside Snap the editor says what Shift does', async ({ page }) => {
+	await seed(page, []);
+	await page.getByTestId('tracciati-create').click();
+	const hint = (await page.getByText('Maiusc: vincola a 45°').boundingBox())!;
+	const snap = (await page.getByTestId('grid-snap-toggle').boundingBox())!;
+	expect(hint.x + hint.width).toBeLessThan(snap.x);
+	expect(Math.abs(hint.y + hint.height / 2 - (snap.y + snap.height / 2))).toBeLessThan(2);
+});
+
+test('the editor says which side is outside, in the margin of its frame', async ({ page }) => {
+	await seed(page, []);
+	const editor = page.getByTestId('tracciati-editor');
+	const canvas = (await editorCanvas(page).boundingBox())!;
+	const outside = (await editor.getByText('esterno', { exact: true }).boundingBox())!;
+	const inside = (await editor.getByText('interno', { exact: true }).boundingBox())!;
+	expect(outside.y).toBeGreaterThanOrEqual(canvas.y);
+	expect(outside.y + outside.height).toBeLessThanOrEqual(canvas.y + 17);
+	expect(inside.y).toBeGreaterThanOrEqual(canvas.y + canvas.height - 17);
+	expect(inside.y + inside.height).toBeLessThanOrEqual(canvas.y + canvas.height + 1);
 });
 
 test('editor and mark sit side by side on a 1280 × 720 screen, without scrolling', async ({

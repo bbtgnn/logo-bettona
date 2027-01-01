@@ -115,7 +115,7 @@ export function formatTimecode(sec: number, fps: number): string {
 /**
  * Parses a user-typed time to seconds at the given fps. Accepts `m:ss:ff`,
  * `ss:ff` (rightmost field is always frames, like After Effects), and a bare
- * `ss` / decimal. Returns null for empty, malformed, or negative input.
+ * `ss` / decimal, with a point or a comma. Returns null for empty, malformed, or negative input.
  */
 export function parseTimecode(str: string, fps: number): number | null {
 	const f = safeFps(fps);
@@ -135,8 +135,8 @@ export function parseTimecode(str: string, fps: number): number | null {
 			return null;
 		}
 	} else {
-		if (!/^\d+(\.\d+)?$/.test(t)) return null;
-		seconds = Number(t);
+		if (!/^\d+([.,]\d+)?$/.test(t)) return null;
+		seconds = Number(t.replace(',', '.'));
 	}
 	if (!Number.isFinite(seconds) || seconds < 0) return null;
 	return seconds;

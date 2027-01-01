@@ -72,3 +72,46 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 	await expect(timeline.getByTitle('Anello 1 · Miscela')).toBeVisible();
 	await expect(keyframes).toHaveCount(2);
 });
+
+test('no English, and no shortened word, on the page in Italian', async ({ page }) => {
+	await page.goto('/editor');
+	await expect(page.getByTestId('empty-mark-bettona')).toBeVisible();
+	await page.evaluate(() => {
+		localStorage.clear();
+		localStorage.setItem('PARAGLIDE_LOCALE', 'it');
+	});
+	await page.reload();
+	await page.getByTestId('empty-mark-bettona').click();
+	await page.getByTestId('toast-dismiss').click();
+
+	const wrong = async () => {
+		for (const name of ['Close', 'About', 'lan', 'Stacca']) {
+			for (const role of ['button', 'link', 'combobox'] as const) {
+				await expect(page.getByRole(role, { name, exact: true })).toHaveCount(0);
+			}
+		}
+	};
+	const SHEETS = {
+		paths: 'tracciati-apply',
+		editor: 'ring-shape-change-0',
+		composition: null,
+		animate: 'morph-change-0'
+	};
+	for (const [section, opener] of Object.entries(SHEETS)) {
+		await page.getByTestId(`nav-${section}`).click();
+		await expect(page.getByTestId(`nav-${section}`)).toHaveAttribute('aria-current', 'page');
+		await expect(page.getByRole('link', { name: 'Info', exact: true })).toBeVisible();
+		await expect(page.getByRole('combobox', { name: 'Lingua', exact: true })).toBeVisible();
+		if (section === 'editor') await page.locator('[data-ring-title]').first().click();
+		if (section === 'animate') await page.getByTestId('effect-advanced-morph').click();
+		await wrong();
+		if (!opener) continue;
+		await page.getByTestId(opener).first().click();
+		await expect(page.getByRole('button', { name: 'Chiudi', exact: true })).toBeVisible();
+		await wrong();
+		await page.getByRole('button', { name: 'Chiudi', exact: true }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	}
+	await page.getByRole('link', { name: 'Info', exact: true }).click();
+	await expect(page).toHaveTitle('Info — logo-bettona');
+});

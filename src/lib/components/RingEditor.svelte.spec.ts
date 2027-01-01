@@ -56,8 +56,8 @@ describe('RingEditor', () => {
 		render(RingEditor, { ring: composition.rings[0], index: 0 });
 		await page.getByTestId('ring-shape-change-0').click();
 		await expect
-			.element(page.getByTestId('library-picker-entry-start'))
-			.toHaveAttribute('aria-current', 'true');
+			.element(page.getByTestId('library-picker-entry-start').getByRole('radio'))
+			.toBeChecked();
 		await page.getByTestId('library-picker-entry-builtin-2').click();
 		await page.getByTestId('library-picker-confirm').click();
 		expect(composition.rings[0].curveId).toBe('builtin-2');
@@ -88,7 +88,9 @@ describe('RingEditor', () => {
 		await page.getByTestId('library-picker-confirm').click();
 		expect(composition.rings[0]).toMatchObject({ curveId: 'builtin-10', arrivalCurveId: null });
 		const notice = toasts.items.at(-1)!;
-		expect(notice.message).toMatch(/^Arrival shape removed.*\(Ring 1\)$/);
+		expect(notice.message).toMatch(
+			/^Ring 1 now uses “Curve 11”\. Arrival shape removed.*\(Ring 1\)$/
+		);
 		notice.action!.run();
 		expect(composition.rings[0]).toMatchObject({ curveId: 'start', arrivalCurveId: 'arrival' });
 	});

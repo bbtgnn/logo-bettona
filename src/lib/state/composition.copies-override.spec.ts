@@ -9,6 +9,12 @@ describe('setRingCopiesOverride', () => {
 		addRingWithCurve('builtin-0');
 	});
 
+	it('copies of a ring stop at 360', () => {
+		addRingWithCurve('builtin-0');
+		setRingCopiesOverride(0, 999);
+		expect(composition.rings[0].copiesOverride).toBe(360);
+	});
+
 	it('sets a numeric override on a ring (applies to the innermost ring too)', () => {
 		setRingCopiesOverride(0, 12);
 		expect(composition.rings[0].copiesOverride).toBe(12);

@@ -22,6 +22,7 @@
 		handle: { radius: 4, fillColor: CANVAS_COLORS.ink },
 		handleLine: { strokeColor: CANVAS_COLORS.line, strokeWidth: 1 },
 		grid: { strokeColor: CANVAS_COLORS.grid, strokeWidth: 1 },
+		beside: { strokeColor: CANVAS_COLORS.line },
 		padding: 16,
 		paddingRect: { strokeColor: CANVAS_COLORS.line, strokeWidth: 1 }
 	};
@@ -56,6 +57,8 @@
 		readonly?: boolean;
 	} = $props();
 
+	const id = $props.id();
+
 	// The canvas is as wide as its box; 0 while the box is not in sight.
 	let boxWidth = $state(0);
 	const side = $derived(boxWidth > 0 ? Math.min(size, boxWidth) : size);
@@ -63,6 +66,8 @@
 	let advancedOpen = $state(false);
 	// Whether the last shape could not be drawn: the editor says so and waits for the next one.
 	let failed = $state(false);
+
+	const hasShape = $derived(!failed && templatePath !== null);
 
 	type Drawn = {
 		points: (PointRef & Pt)[];
@@ -319,6 +324,23 @@
 			gridTop - frame.y * scale
 		);
 
+		// The copies beside it in the ring, which mirrors the curve on its sides (`buildRingPath`):
+		// how they join is seen here while it is drawn.
+		const beside = new paper.Group();
+		beside.applyMatrix = false;
+		group.insertChild(0, beside);
+		function drawBeside() {
+			const { left, right } = paperPath.bounds;
+			beside.removeChildren();
+			for (const side of [left, right]) {
+				const copy = paperPath.clone({ insert: false });
+				copy.strokeColor = new paper.Color(EDITOR_STYLE.beside.strokeColor);
+				copy.scale(-1, 1, new paper.Point(side, 0));
+				beside.addChild(copy);
+			}
+		}
+		drawBeside();
+
 		if (!editable) {
 			scope.view.update();
 			return;
@@ -494,6 +516,7 @@
 			movePoint(paperPath, { segment, part }, group.globalToLocal(to), smoothNodes[segment]);
 			// Handles go with their anchor, but what is drawn of them does not by itself.
 			syncHandleItems(segment);
+			drawBeside();
 			emitEdit();
 			scope.view.update();
 		};
@@ -514,7 +537,7 @@
 		style:width="{size}px"
 		style:max-width="100%"
 	>
-		{#if failed || !templatePath}
+		{#if !hasShape}
 			<span class="absolute text-xs text-muted-foreground">
 				{failed ? m.curve_editor_failed() : m.curve_editor_empty()}
 			</span>
@@ -529,7 +552,20 @@
 				class="block"
 				role="img"
 				aria-label={m.curve_drawing()}
+				aria-describedby={hasShape ? `${id}-sides` : undefined}
 			></canvas>
+			{#if hasShape}
+				<!-- In the margin of the frame. -->
+				<span
+					class="pointer-events-none absolute inset-x-0 top-0 text-center text-xs text-muted-foreground"
+					aria-hidden="true">{m.curve_editor_outside()}</span
+				>
+				<span
+					class="pointer-events-none absolute inset-x-0 bottom-0 text-center text-xs text-muted-foreground"
+					aria-hidden="true">{m.curve_editor_inside()}</span
+				>
+				<span id="{id}-sides" hidden>{m.curve_editor_sides()}</span>
+			{/if}
 			<!-- For the keyboard, over the points of the canvas, which the pointer takes as before. -->
 			{#each drawn?.points ?? [] as point (`${point.segment}-${point.part}`)}
 				<button
@@ -588,6 +624,10 @@
 				class="-my-[3px] flex min-h-6 items-center justify-between text-xs touch:my-0 touch:min-h-11"
 			>
 				<span>{m.tracciati_grid_snap()}</span>
+				<!-- A finger has no Shift. -->
+				<span class="mr-3 ml-auto text-muted-foreground touch:hidden">
+					{m.tracciati_grid_constrain_hint()}
+				</span>
 				<Switch
 					checked={gridOptions.snap}
 					onCheckedChange={(v) => ongridoptionschange?.({ ...gridOptions, snap: v })}
@@ -618,9 +658,6 @@
 							class="w-full"
 						/>
 					</label>
-					<span class="text-xs leading-tight text-muted-foreground">
-						{m.tracciati_grid_constrain_hint()}
-					</span>
 				</Collapsible.CollapsibleContent>
 			</Collapsible.Collapsible>
 		</div>

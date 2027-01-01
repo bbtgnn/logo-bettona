@@ -28,6 +28,16 @@ describe('SinglePanel', () => {
 		expect(layout.single.size).toBe(1.5);
 	});
 
+	it('each value is in percent', async () => {
+		layout.single.offsetX = 0.1;
+		render(SinglePanel);
+		for (const name of ['size', 'offset-x', 'offset-y']) {
+			await expect
+				.element(page.getByTestId(`single-${name}-input`))
+				.toHaveAccessibleDescription('%');
+		}
+	});
+
 	it('keeps the offset closed until asked', async () => {
 		layout.single.offsetX = 0;
 		layout.single.offsetY = 0;

@@ -248,6 +248,7 @@
 
 	// Editable current-time field. While not focused it mirrors the live
 	// playhead time; on focus it switches to an edit buffer; committing jumps via scrubTo.
+	const id = $props.id();
 	let editingTime = $state(false);
 	let timeBuffer = $state('');
 	const currentSec = $derived(animationState.progress * animationState.durationSec);
@@ -259,9 +260,18 @@
 		if (!editingTime) return;
 		const parsed = parseTimecode(timeBuffer, animationState.fps);
 		editingTime = false;
-		if (parsed === null || animationState.durationSec <= 0) return;
-		const clamped = Math.max(0, Math.min(parsed, animationState.durationSec));
-		scrubTo(clamped / animationState.durationSec);
+		const { durationSec, fps } = animationState;
+		if (parsed === null) {
+			const text = timeBuffer.trim();
+			if (text !== '') showToast({ message: m.timeline_time_invalid({ text }) });
+			return;
+		}
+		if (durationSec <= 0) return;
+		// The end as it is written, in whole frames, may be a little past the end itself.
+		if (parsed > durationSec + 0.5 / fps) {
+			showToast({ message: m.timeline_time_past_end({ time: formatTimecode(durationSec, fps) }) });
+		}
+		scrubTo(Math.min(parsed, durationSec) / durationSec);
 	}
 	function onTimeKeydown(e: KeyboardEvent) {
 		if (e.key === 'Enter') {
@@ -328,8 +338,17 @@
 						oninput={(e) => (timeBuffer = (e.target as HTMLInputElement).value)}
 						onkeydown={onTimeKeydown}
 						onblur={commitTime}
+						aria-describedby="{id}-time-format"
 					/>
-					/ {formatTimecode(animationState.durationSec, animationState.fps)}
+					<!-- One over the other: the bar stays as wide as it was. -->
+					<span class="grid *:[grid-area:1/1]">
+						<span class={{ invisible: editingTime }} data-testid="timeline-total">
+							/ {formatTimecode(animationState.durationSec, animationState.fps)}
+						</span>
+						<span id="{id}-time-format" class={{ invisible: !editingTime }}>
+							{m.timeline_time_format()}
+						</span>
+					</span>
 				</span>
 				<label class="flex items-center gap-1 text-xs text-muted-foreground">
 					{m.timeline_duration_label()}

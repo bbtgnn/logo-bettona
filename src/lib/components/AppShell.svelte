@@ -50,9 +50,10 @@
 		]}
 	>
 		<!-- `scroll-p` is the room of the line around what has the focus: scrolled into sight, it
-		     is not cut at the edge. -->
+		     is not cut at the edge, nor is it under the foot of the panel (PanelFoot). -->
 		<div
-			class="no-scrollbar flex min-h-0 flex-1 scroll-p-1 flex-col overflow-auto"
+			class="no-scrollbar flex min-h-0 flex-1 scroll-p-1 scroll-pb-[calc(var(--panel-foot,0px)+0.25rem)] flex-col overflow-auto"
+			data-panel-scroller
 			data-testid="sidebar-content"
 		>
 			{@render panel()}

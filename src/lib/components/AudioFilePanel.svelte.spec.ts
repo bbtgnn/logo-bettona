@@ -5,7 +5,7 @@ import { switchLocale } from '$lib/state/locale.svelte';
 
 const animApi = vi.hoisted(() => ({
 	loadAudioFile: vi.fn<(file: File) => Promise<void>>(async () => {}),
-	clearAudioFile: vi.fn(),
+	removeSong: vi.fn(),
 	audioSource: {
 		getPeaks: vi.fn(() => [] as { min: number; max: number }[]),
 		getDuration: vi.fn(() => 0),
@@ -25,6 +25,7 @@ vi.mock('$lib/state/animation', async (original) => ({
 }));
 
 import { animationState } from '$lib/state/animation';
+import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 import AudioFilePanel from './AudioFilePanel.svelte';
 
 const advanced = page.getByTestId('audio-advanced-toggle');
@@ -89,11 +90,41 @@ describe('AudioFilePanel', () => {
 		expect(page.getByRole('button', { name: /^(play|pause)$/i }).query()).toBeNull();
 	});
 
-	it('Remove forgets the song', async () => {
-		songLoaded();
-		render(AudioFilePanel);
-		await userEvent.click(page.getByRole('button', { name: 'Remove' }));
-		expect(animApi.clearAudioFile).toHaveBeenCalledOnce();
+	describe('Remove', () => {
+		const restore = vi.fn<() => Promise<void>>();
+		let canRestore = true;
+		const notices = () => toasts.items.map((t) => t.message);
+		async function remove() {
+			songLoaded();
+			animApi.removeSong.mockReturnValue({ restore, canRestore: () => canRestore });
+			render(AudioFilePanel);
+			await userEvent.click(page.getByRole('button', { name: 'Remove' }));
+		}
+		beforeEach(() => {
+			canRestore = true;
+			restore.mockReset().mockResolvedValue();
+			for (const { id } of toasts.items) dismissToast(id);
+		});
+
+		it('forgets the song and says so; Undo brings it back', async () => {
+			await remove();
+			expect(animApi.removeSong).toHaveBeenCalledOnce();
+			expect(notices()).toEqual(['Song removed: “brano.mp3”']);
+			const undo = toasts.items[0].action!;
+			expect(undo.label).toBe('Undo');
+			expect(undo.available!()).toBe(true);
+			undo.run();
+			expect(restore).toHaveBeenCalledOnce();
+			canRestore = false;
+			expect(undo.available!()).toBe(false);
+		});
+
+		it('says when the song cannot come back', async () => {
+			await remove();
+			restore.mockRejectedValue(new Error('gone'));
+			toasts.items[0].action!.run();
+			await vi.waitFor(() => expect(notices().at(-1)).toMatch(/Could not decode audio/));
+		});
 	});
 
 	it('a failed Replace says so and keeps the song', async () => {

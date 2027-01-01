@@ -2,14 +2,43 @@ import { page, userEvent } from 'vitest/browser';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import KaleidoscopePanel from './KaleidoscopePanel.svelte';
-import { kaleidoscope, setCircularMask } from '$lib/state/kaleidoscope.svelte';
+import {
+	DEFAULT_KALEIDOSCOPE,
+	kaleidoscope,
+	setCircularMask,
+	setTileRotation
+} from '$lib/state/kaleidoscope.svelte';
+import { keyframes } from '$lib/state/keyframes.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 
 const BASE = ['Sectors', 'Repeats', 'Global scale', 'Global rotation'];
-const ADVANCED = ['Tile rotation', 'Carpet rotation', 'Distance from centre', 'Tile size'];
+const ADVANCED = ['Tile rotation', 'Carpet rotation', 'Distance from center', 'Tile size'];
 
 describe('KaleidoscopePanel', () => {
-	beforeEach(() => switchLocale('en'));
+	beforeEach(() => {
+		switchLocale('en');
+		Object.assign(kaleidoscope, DEFAULT_KALEIDOSCOPE);
+		for (const id of Object.keys(keyframes.tracks)) keyframes.deleteTrack(id);
+	});
+
+	const advanced = () => page.getByTestId('kaleido-advanced-toggle');
+
+	it.each([
+		['a value is not at its start', () => setTileRotation(30)],
+		['a value is animated', () => keyframes.setTrackEnabled('kaleidoscope.tileSize', true)],
+		['the circular mask is off', () => setCircularMask(false)]
+	])('Advanced is open when %s', async (_, change) => {
+		change();
+		render(KaleidoscopePanel);
+		await expect.element(advanced()).toHaveAttribute('aria-expanded', 'true');
+	});
+
+	it('Advanced stays closed when only what is always shown changed', async () => {
+		setTileRotation(DEFAULT_KALEIDOSCOPE.tileRotation);
+		kaleidoscope.sectors = 12;
+		render(KaleidoscopePanel);
+		await expect.element(advanced()).toHaveAttribute('aria-expanded', 'false');
+	});
 
 	it('wires a static slider to its setter', async () => {
 		render(KaleidoscopePanel);
@@ -33,9 +62,8 @@ describe('KaleidoscopePanel', () => {
 	});
 
 	it('the advanced part holds the other controls and the mask', async () => {
-		setCircularMask(true);
 		render(KaleidoscopePanel);
-		await userEvent.click(page.getByTestId('kaleido-advanced-toggle'));
+		await userEvent.click(advanced());
 		for (const name of ADVANCED) {
 			await expect.element(page.getByLabelText(name, { exact: true })).toBeVisible();
 		}

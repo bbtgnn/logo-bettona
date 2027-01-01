@@ -90,10 +90,10 @@
 
 					{#each rings as ring, i (ring.id)}
 						{@const now = drawableRing(ring).templatePath}
-						<!-- On a phone the name has a line of its own, beside the choice: shapes and warning
-						     go below it. -->
+						<!-- The warning has a line of its own. On a phone the name too, beside the choice, with
+						     the shapes below it. -->
 						<label
-							class="flex items-center gap-3 rounded border p-2 text-sm hover:bg-muted phone:flex-wrap phone:gap-y-1.5"
+							class="flex flex-wrap items-center gap-3 gap-y-1.5 rounded border p-2 text-sm hover:bg-muted"
 							data-testid="apply-target-existing-{i}"
 						>
 							<input
@@ -125,23 +125,18 @@
 									<PathThumbnail path={entry.path} size={24} />
 								</span>
 							</span>
-							<span
-								class={[
-									'w-14 shrink-0 text-right text-xs font-medium text-destructive',
-									!drops[i] && 'phone:hidden'
-								]}
-							>
-								{#if drops[i]}
-									<span data-testid="apply-morph-warning-{i}">{m.apply_morph_warning()}</span>
-								{/if}
-							</span>
+							{#if drops[i]}
+								<span
+									class="basis-full pl-7 text-xs text-destructive"
+									data-testid="apply-morph-warning-{i}">{m.apply_morph_warning()}</span
+								>
+							{/if}
 						</label>
 					{/each}
 				</div>
 				{#if drops.includes(true)}
-					<p class="text-xs text-muted-foreground">
-						<span class="font-medium text-destructive">{m.apply_morph_warning()}</span>
-						<span id="{id}-morph">{m.apply_morph_warning_hint()}</span>
+					<p id="{id}-morph" class="text-xs text-muted-foreground">
+						{m.apply_morph_warning_hint()}
 					</p>
 				{/if}
 

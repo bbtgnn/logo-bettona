@@ -10,6 +10,7 @@
 	import { LAYOUT_LABELS, layout } from '$lib/state/layout.svelte';
 	import { formatSeconds } from '$lib/state/locale.svelte';
 	import { m } from '$lib/paraglide/messages';
+	import PanelFoot from './PanelFoot.svelte';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
 	import { tela, telaMmLabel, telaPixelSize } from '$lib/state/tela.svelte';
 
@@ -73,23 +74,26 @@
 					</Button>
 				</div>
 			{/if}
-
-			<div class="flex gap-2" bind:this={buttons}>
-				{#each KINDS as { kind, label } (kind)}
-					<Button
-						variant="outline"
-						class="flex-1"
-						disabled={empty || exportStatus.rendering || exportStatus.preparing !== null}
-						onclick={(e) => start(kind, e.currentTarget)}
-					>
-						{exportStatus.preparing === kind ? m.export_preparing() : label()}
-					</Button>
-				{/each}
-			</div>
-			{#if empty}
-				<p class="text-xs font-medium">{m.export_empty()}</p>
-			{/if}
 			<p class="text-xs text-muted-foreground">{m.composition_export_hint()}</p>
 		</div>
 	{/snippet}
 </SidebarCollapsible>
+
+<PanelFoot>
+	<div class="flex gap-2" bind:this={buttons}>
+		{#each KINDS as { kind, label } (kind)}
+			<Button
+				variant="outline"
+				class="flex-1"
+				disabled={empty || exportStatus.rendering || exportStatus.preparing !== null}
+				onclick={(e) => start(kind, e.currentTarget)}
+			>
+				{exportStatus.preparing === kind ? m.export_preparing() : label()}
+			</Button>
+		{/each}
+	</div>
+	<!-- Always there, for a screen reader to notice what appears in it. -->
+	<p role="status" class="mt-1.5 text-xs font-medium empty:mt-0">
+		{#if empty}{m.export_empty()}{/if}
+	</p>
+</PanelFoot>
