@@ -140,7 +140,7 @@ describe('preview-presenter selection', () => {
 			box.innerHTML = '<div><input type="color"><input></div><input>';
 			document.body.append(box);
 			const [swatch, hex, other] = box.querySelectorAll('input');
-			const leave = judgeColors(box.firstElementChild as HTMLElement);
+			const leave = judgeColors(box.firstElementChild as HTMLElement) as () => void;
 			return { box, swatch, hex, other, leave };
 		}
 
