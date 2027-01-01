@@ -187,7 +187,7 @@ test('the Tela has the square corners of the file', async ({ page }) => {
 test('no control has the blue of the browser', async ({ page }) => {
 	await openBettona(page);
 	await openSection(page, 'animate');
-	for (const control of ['[type=checkbox]', '[type=range]', 'select']) {
+	for (const control of ['[type=checkbox]', 'select']) {
 		expect(await hues(page, control), control).toEqual([]);
 	}
 	await openSection(page, 'composition');
@@ -202,11 +202,59 @@ test('no control has the blue of the browser', async ({ page }) => {
 	expect(await hues(page, '[type=radio]')).toEqual([]);
 });
 
+test('no slider of the browser is left', async ({ page }) => {
+	await openBettona(page);
+	for (const section of SECTIONS) {
+		await openSection(page, section);
+		await unfold(page);
+		await expect(page.locator('input[type=range]'), section).toHaveCount(0);
+	}
+	expect(await page.locator('[data-slot=slider-thumb]').count()).toBeGreaterThan(10);
+});
+
+test('a handle at the lowest value stays within its slider, also in what was closed', async ({
+	page
+}) => {
+	await openBettona(page);
+	await openSection(page, 'composition');
+	await page.getByRole('button', { name: 'Caleidoscopio', exact: true }).click();
+	const rotation = page.getByTestId('param-kaleidoscope.tileRotation-slider');
+	await expect(rotation).toBeHidden();
+	await unfold(page);
+	await expect(rotation).toBeVisible();
+	const out = () =>
+		page.locator('[data-slider-field]').evaluateAll((fields) =>
+			fields
+				.filter((field) => field.checkVisibility())
+				.filter((field) => {
+					const [slider, thumb] = ['slider', 'slider-thumb'].map((slot) =>
+						field.querySelector(`[data-slot=${slot}]`)!.getBoundingClientRect()
+					);
+					return thumb.left < slider.left - 0.5 || thumb.right > slider.right + 0.5;
+				})
+				.map((field) => field.querySelector('label')!.textContent)
+		);
+	await expect.poll(out).toEqual([]);
+});
+
+for (const width of [1280, 390]) {
+	test(`the note of an animated value is clear of its slider (${width} px)`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await keepTurning(page);
+		await openBettona(page);
+		await openSection(page, 'composition');
+		const field = page.locator('[data-slider-field]', { hasText: 'Rotazione globale' });
+		const thumb = (await field.locator('[data-slot=slider-thumb]').boundingBox())!;
+		const note = (await field.getByText('È nella timeline').boundingBox())!;
+		expect(note.y - (thumb.y + thumb.height)).toBeGreaterThanOrEqual(3);
+	});
+}
+
 test('no field takes the blue of the browser when it is used', async ({ page }) => {
 	await openBettona(page);
 	for (const section of ['editor', 'composition', 'animate'] as const) {
 		await openSection(page, section);
-		const typed = 'input:not([type=range], [type=file], [type=color])';
+		const typed = 'input:not([type=file], [type=color])';
 		const fields = page.locator(`${typed}, select`).locator('visible=true');
 		const count = await fields.count();
 		expect(count, section).toBeGreaterThan(1);
@@ -223,8 +271,7 @@ test('no field takes the blue of the browser when it is used', async ({ page }) 
 
 test('the edge of a control can be seen', async ({ page }) => {
 	await openBettona(page);
-	const outlined =
-		'[data-slot=button].bg-background, input:not([type=range], [type=file], :checked), select';
+	const outlined = '[data-slot=button].bg-background, input:not([type=file], :checked), select';
 	for (const section of ['editor', 'composition', 'animate'] as const) {
 		await openSection(page, section);
 		if (section === 'editor') await page.getByRole('button', { name: /^Anello 1/ }).click();
@@ -473,7 +520,9 @@ function tooSmall(page: Page, reach: number): Promise<string[]> {
 				['left', -reach, 0],
 				['right', reach, 0]
 			].filter(([, dx, dy]) => {
-				const hit = document.elementFromPoint(x + Number(dx), y + Number(dy));
+				// Past the edge of the window there is nothing to press.
+				const across = Math.min(innerWidth - 1, Math.max(0, x + Number(dx)));
+				const hit = document.elementFromPoint(across, y + Number(dy));
 				return ![control, ...labels].some((part) => part.contains(hit));
 			});
 			if (misses.length === 0) continue;

@@ -148,7 +148,7 @@ test('an old save with the kaleidoscope on opens in Caleidoscopio, and is saved'
 		'bettona-kaleidoscope': { $version: 1, data: { enabled: true, sectors: 12 } }
 	});
 	await expect(page.getByTestId('layout-kaleidoscope')).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.getByLabel('Settori', { exact: true })).toHaveValue('12');
+	await expect(page.getByRole('spinbutton', { name: 'Settori', exact: true })).toHaveValue('12');
 	expect((await storedJson(page, 'bettona-layout'))?.data?.mode).toBe('kaleidoscope');
 });
 

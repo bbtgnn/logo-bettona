@@ -162,11 +162,12 @@ test('an animated parameter changed in Composizione keeps the change', async ({ 
 	await play(page).click();
 	await goTo(page, '0:00:12'); // 40 % of a second, at 30 frames
 
-	const slider = page.getByRole('slider', { name: 'Rotazione globale', exact: true });
+	const slider = page.getByRole('spinbutton', { name: 'Rotazione globale', exact: true });
 	await page.getByTestId('nav-composition').click();
 	await expect(page.getByText('animato', { exact: true })).toHaveCount(1);
 	await expect(slider).toHaveValue('72');
 	await slider.fill('300');
+	await slider.press('Enter');
 
 	await page.getByTestId('nav-animate').click();
 	await expect(diamonds(page)).toHaveCount(3);

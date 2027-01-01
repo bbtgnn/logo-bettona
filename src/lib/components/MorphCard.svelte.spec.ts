@@ -45,7 +45,12 @@ function open() {
 	render(MorphCard, { onedit });
 	return { onedit };
 }
-const blend = (name: string) => page.getByRole('slider', { name: `${name} · Blend`, exact: true });
+const blend = (name: string) =>
+	page.getByRole('spinbutton', { name: `${name} · Blend`, exact: true });
+async function setBlend(name: string, value: string) {
+	await userEvent.fill(blend(name), value);
+	await userEvent.keyboard('{Enter}');
+}
 
 describe('MorphCard', () => {
 	beforeEach(() => {
@@ -213,7 +218,7 @@ describe('MorphCard', () => {
 		keyframes.setTrackEnabled(track, true);
 		scrubTo(0.5);
 		render(MorphCard);
-		await blend('Petals').fill('0.9');
+		await setBlend('Petals', '0.9');
 		expect(keyframes.tracks[track].keyframes).toHaveLength(3);
 		scrubTo(0);
 		expect(composition.rings[0].morphT).toBe(0);
@@ -223,7 +228,7 @@ describe('MorphCard', () => {
 
 	it('Blend sets the ring directly while its stopwatch is off', async () => {
 		render(MorphCard);
-		await blend('Petals').fill('0.4');
+		await setBlend('Petals', '0.4');
 		expect(composition.rings[0].morphT).toBe(0.4);
 		expect(keyframes.tracks['ring.a.morphT']).toBeUndefined();
 	});
@@ -233,7 +238,7 @@ describe('MorphCard', () => {
 		render(MorphCard);
 		reorderRings(0, 1);
 		await expect.element(row(0)).toHaveTextContent('Crown');
-		await blend('Petals').fill('0.7');
+		await setBlend('Petals', '0.7');
 		expect(composition.rings.map((r) => [r.id, r.morphT])).toEqual([
 			['b', 0],
 			['a', 0.7]

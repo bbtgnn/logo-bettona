@@ -597,6 +597,7 @@
 									min={selected.param.min}
 									max={selected.param.max}
 									step={selected.param.step}
+									unit={selected.param.unit}
 									onchange={setValueOf(selected.param, selected.kf.id)}
 									testid="timeline-value"
 								/>

@@ -20,7 +20,11 @@
 		onchange,
 		testid,
 		unit,
-		adornment
+		name = label,
+		describedby,
+		before,
+		adornment,
+		after
 	}: {
 		label: string;
 		value: number;
@@ -31,8 +35,16 @@
 		testid: string;
 		/** What the value is counted in, written inside the field. */
 		unit?: '%' | '°';
+		/** The accessible name, when the label is shorter: whose value it is is told around it. */
+		name?: string;
+		/** The id of what explains the value, for a screen reader. */
+		describedby?: string;
+		/** Before the label, e.g. the stopwatch. */
+		before?: Snippet;
 		/** Shown after the label, e.g. whether the value is inherited. */
 		adornment?: Snippet;
+		/** Under the slider. */
+		after?: Snippet;
 	} = $props();
 
 	const id = $props.id();
@@ -67,7 +79,7 @@
 		// Less than a step away it is rounding, and an arrow at the end of the range needs no words.
 		if (typed && isReported && isMine && distance(next, value) > step * (1 - 1e-6)) {
 			const [asked, kept] = [next, value].map((n) => withUnit(formatNumber(n)));
-			showToast({ message: m.toast_value_kept({ label, asked, kept }) });
+			showToast({ message: m.toast_value_kept({ label: name, asked, kept }) });
 		}
 	}
 
@@ -85,6 +97,10 @@
 		else if (e.key === 'Escape') draft = null;
 	}
 
+	// In a closed part the slider has no width to keep its handle within, and would not measure
+	// it again when the part opens: the change of positioning makes it.
+	let width = $state(0);
+
 	// The slider snaps a value off its step and reports it without being touched: only
 	// what the designer does with it (pointer or keys) is reported.
 	let touching = false;
@@ -92,8 +108,15 @@
 
 <svelte:window onpointerup={() => (touching = false)} />
 
-<div class="flex flex-col gap-1.5 touch:gap-0" data-slider-field>
+<!-- What is before the label is right over a handle at the lowest value: a little more room keeps
+     their targets apart. -->
+<div
+	class={['flex flex-col touch:gap-0', before ? 'gap-2.5' : 'gap-1.5']}
+	data-slider-field
+	bind:clientWidth={width}
+>
 	<div class="flex items-center gap-2">
+		{@render before?.()}
 		<label for={id} class="min-w-0 flex-1 truncate text-xs">{label}</label>
 		{@render adornment?.()}
 		<div class="relative">
@@ -106,7 +129,9 @@
 				onblur={(e) => commit(e.currentTarget)}
 				onchange={(e) => commit(e.currentTarget)}
 				{onkeydown}
-				aria-describedby={unit && `${id}-unit`}
+				aria-label={name === label ? undefined : name}
+				aria-describedby={[unit && `${id}-unit`, describedby].filter(Boolean).join(' ') ||
+					undefined}
 				class={['h-7 w-20 text-xs', unit && 'pr-6']}
 				data-testid="{testid}-input"
 			/>
@@ -131,9 +156,12 @@
 		onpointerdowncapture={() => (touching = true)}
 		onkeydowncapture={() => (touching = true)}
 		onkeyupcapture={() => (touching = false)}
-		thumbLabel={label}
+		thumbPositioning={width === 0 ? 'exact' : 'contain'}
+		thumbLabel={name}
+		thumbDescribedby={describedby}
 		thumbValueText={unit && withUnit(formatNumber(value))}
-		class="touch:my-4 touch:mb-1"
+		class={['touch:mb-1', before ? 'touch:mt-5' : 'touch:mt-4']}
 		data-testid="{testid}-slider"
 	/>
+	{@render after?.()}
 </div>

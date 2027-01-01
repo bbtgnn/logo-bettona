@@ -46,6 +46,7 @@ export const KALEIDO_PARAMS: KaleidoParam[] = [
 		min: 0,
 		max: 360,
 		step: 1,
+		unit: '°',
 		get: () => kaleidoscope.globalRotation,
 		set: setGlobalRotation
 	}),
@@ -54,6 +55,7 @@ export const KALEIDO_PARAMS: KaleidoParam[] = [
 		min: 0,
 		max: 360,
 		step: 1,
+		unit: '°',
 		get: () => kaleidoscope.tileRotation,
 		set: setTileRotation
 	}),
@@ -62,6 +64,7 @@ export const KALEIDO_PARAMS: KaleidoParam[] = [
 		min: 0,
 		max: 360,
 		step: 1,
+		unit: '°',
 		get: () => kaleidoscope.carpetRotation,
 		set: setCarpetRotation
 	}),

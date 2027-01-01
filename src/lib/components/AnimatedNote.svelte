@@ -6,4 +6,4 @@
 </script>
 
 <!-- What "animated" means, under a slider that is not the timeline's. -->
-<p {id} class="text-xs text-muted-foreground">{m.param_animated_hint()}</p>
+<p {id} class="mt-0.5 text-xs text-muted-foreground touch:mt-2">{m.param_animated_hint()}</p>

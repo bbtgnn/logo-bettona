@@ -38,6 +38,7 @@
 			min: param.min,
 			max: param.max,
 			step: param.step,
+			snap: param.snap,
 			value: param.get(),
 			animated: keyframes.tracks[param.id]?.enabled ?? false,
 			oninput: (value: number) => changeParam(param, value)

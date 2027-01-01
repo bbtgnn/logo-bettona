@@ -111,6 +111,32 @@ test('every section has its title, its headings and names for its drawings', asy
 	}
 });
 
+test('the sliders of Animazione follow the arrows too, and the playhead', async ({ page }) => {
+	await openBettona(page);
+	await openSection(page, 'animate');
+	const named = { name: 'Anello 1 · Miscela', exact: true };
+	const blend = page.getByTestId('effect-card-morph').getByRole('slider', named);
+	const field = page.getByTestId('effect-card-morph').getByRole('spinbutton', named);
+	const value = async () => Number(await blend.getAttribute('aria-valuenow'));
+	const before = await value();
+	await blend.focus();
+	// Held: one press that repeats.
+	for (let i = 0; i < 5; i++) await page.keyboard.down('ArrowRight');
+	await page.keyboard.up('ArrowRight');
+	await expect(blend).toBeFocused();
+	expect(await value()).toBeCloseTo(before + 0.05);
+	await page.getByTestId('history-undo').click();
+	expect(await value()).toBeCloseTo(before);
+
+	const keyframes = await page.locator('[data-keyframe]').count();
+	await page.getByTestId('timeline-play').click();
+	const shown = await field.inputValue();
+	await expect.poll(() => field.inputValue()).not.toBe(shown);
+	await page.waitForTimeout(500);
+	await page.getByTestId('timeline-play').click();
+	expect(await page.locator('[data-keyframe]').count()).toBe(keyframes);
+});
+
 test('the title follows the language', async ({ page }) => {
 	await openBettona(page);
 	for (const [section, english] of [

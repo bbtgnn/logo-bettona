@@ -43,7 +43,8 @@ describe('RingZoneConfigItem', () => {
 		composition.rings = [ring(true)];
 		render(RingZoneConfigItem, { ring: composition.rings[0], index: 0, globalDefault: DEFAULT });
 		await userEvent.click(page.getByRole('button', { name: /Ring 1/ }));
-		await userEvent.fill(page.getByLabelText('Bass intensity'), '0.8');
+		await userEvent.fill(page.getByTestId('ring-bass-0-input'), '0.8');
+		await userEvent.keyboard('{Enter}');
 		expect(composition.rings[0].zoneConfig!.bass).toBeCloseTo(0.8);
 	});
 });
