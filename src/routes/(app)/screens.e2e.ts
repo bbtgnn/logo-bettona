@@ -359,6 +359,14 @@ for (const size of [TABLET, PHONE, SMALL_PHONE]) {
 	});
 }
 
+test('the name of a value of the timeline is whole on a small phone', async ({ page }) => {
+	await open(page, 'animate', SMALL_PHONE);
+	await page.locator('[data-keyframe]').first().click();
+	const name = page.getByTestId('timeline-inspector').getByText('Valore', { exact: true });
+	await expect(name).toBeVisible();
+	expect(await name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+});
+
 test('the points editor is whole', async ({ page }) => {
 	await open(page, 'editor', TABLET);
 	await unfold(page);

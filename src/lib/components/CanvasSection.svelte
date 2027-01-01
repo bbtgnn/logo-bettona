@@ -98,14 +98,14 @@
 
 				<Collapsible.Collapsible bind:open={freeOpen}>
 					<Collapsible.CollapsibleTrigger
-						class="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+						class="-mt-1 flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50 touch:mt-0 touch:min-h-11"
 						data-testid="tela-free-toggle"
 						disabled={locked}
 					>
 						{#if freeOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
 						{m.tela_free()}
 					</Collapsible.CollapsibleTrigger>
-					<Collapsible.CollapsibleContent class="flex flex-col gap-1 pt-1.5">
+					<Collapsible.CollapsibleContent class="flex flex-col gap-1 pt-0.5 touch:pt-0">
 						<Label for="tela-free-ratio" class="text-xs">{m.tela_free_ratio()}</Label>
 						<select
 							id="tela-free-ratio"

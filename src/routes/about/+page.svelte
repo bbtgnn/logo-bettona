@@ -11,7 +11,7 @@
 		<div class="mx-auto flex max-w-[1100px] items-center px-6 py-3">
 			<a
 				href={resolve('/editor')}
-				class="text-sm text-muted-foreground hover:text-foreground"
+				class="inline-flex min-h-6 items-center text-sm text-muted-foreground hover:text-foreground touch:min-h-11"
 				data-testid="about-back-link"
 			>
 				{m.about_back()}

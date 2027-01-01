@@ -38,7 +38,7 @@
 			href={tab.href}
 			data-testid={tab.testid}
 			aria-current={active ? 'page' : undefined}
-			class="relative isolate flex flex-auto items-center justify-center gap-1 rounded-md py-1.5 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground @max-[26rem]:flex-col @max-[26rem]:gap-0.5 @max-[22rem]:tracking-tight"
+			class="relative isolate flex flex-auto items-center justify-center gap-1 rounded-md py-1.5 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground @max-[26rem]:flex-col @max-[26rem]:gap-0.5 @max-[22rem]:tracking-tight touch:min-h-11"
 		>
 			{#if active}
 				<!-- One name for the block, in whichever tab it is: the change of section slides it. -->

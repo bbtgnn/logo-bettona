@@ -21,9 +21,9 @@
 
 <div class="rounded border bg-background" data-testid={testid}>
 	<Collapsible.Collapsible bind:open>
-		<div class="flex items-center gap-1 px-2 py-1.5">
+		<div class="flex items-center gap-1 px-2 py-1 touch:py-0">
 			<Collapsible.CollapsibleTrigger
-				class="flex min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium hover:text-foreground"
+				class="flex min-h-6 min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium hover:text-foreground touch:min-h-11"
 			>
 				{#if open}
 					<CaretDown size={14} class="shrink-0" />

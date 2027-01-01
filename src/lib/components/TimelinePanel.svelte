@@ -294,7 +294,7 @@
 			<button
 				type="button"
 				aria-label={m.timeline_toggle()}
-				class="flex items-center gap-1.5 text-sm font-medium text-foreground"
+				class="flex min-h-6 items-center gap-1.5 text-sm font-medium text-foreground touch:min-h-11"
 				onclick={() => (open = !open)}
 			>
 				<span
@@ -426,6 +426,7 @@
 						<Button
 							variant="ghost"
 							size="sm"
+							class="touch:min-w-11"
 							aria-label={m.timeline_zoom_out()}
 							onclick={zoomOut}
 							disabled={zoom <= ZOOM_MIN}
@@ -441,6 +442,7 @@
 						<Button
 							variant="ghost"
 							size="sm"
+							class="touch:min-w-11"
 							aria-label={m.timeline_zoom_in()}
 							onclick={zoomIn}
 							disabled={zoom >= ZOOM_MAX}
@@ -455,7 +457,10 @@
 
 	{#if open}
 		<!-- One height whatever it shows: the preview above does not change size while working. -->
-		<div data-testid="timeline-body" class="flex h-[260px] flex-col gap-2 px-3 pb-3">
+		<div
+			data-testid="timeline-body"
+			class="flex h-[260px] flex-col gap-2 px-3 pb-3 touch:h-[300px]"
+		>
 			{#if armedParams.length === 0}
 				<p data-testid="timeline-empty" class="p-2 text-xs text-muted-foreground">
 					{playProblem() && !problem ? m.timeline_nothing() : m.timeline_no_tracks()}
@@ -467,11 +472,11 @@
 					<!-- The room on the right is for the half of the last keyframe past the end. -->
 					<div
 						data-testid={view === 'graph' ? 'timeline-graph' : 'timeline-tracks'}
-						class="relative flex flex-col gap-1.5 pr-3"
+						class="relative flex flex-col gap-1.5 pr-6"
 						style="width: {zoom * 100}%"
 					>
 						<!-- In sight while the tracks scroll, over their keyframes. -->
-						<div class="sticky -top-1 z-20 -mt-1 flex items-center gap-2 bg-background pt-1">
+						<div class="sticky -top-1 z-20 -mt-1 flex items-center gap-6 bg-background pt-1">
 							<div class="w-48 shrink-0 phone:w-40">
 								<!-- In the place of the names of the tracks: in the bar it would take one
 								     more line, and the preview would change size. -->
@@ -515,7 +520,7 @@
 						{/if}
 						<!-- One playhead over ruler and lanes, in a lane of its own laid out like theirs, so
 						that its place is a share of the same width (docs/adr/0004). -->
-						<div class="pointer-events-none absolute inset-0 flex gap-2 pr-3">
+						<div class="pointer-events-none absolute inset-0 flex gap-6 pr-6">
 							<span class="w-48 shrink-0 phone:w-40"></span>
 							<div class="relative flex-1">
 								<div
@@ -557,9 +562,9 @@
 				</div>
 				<!-- Out of the zoomed stage, so it stays in sight. Its room is there also with nothing
 				chosen: a row must not go under it, nor its buttons under the pointer, at a press. -->
-				<div class="@container h-10 shrink-0">
+				<div class="@container h-10 shrink-0 touch:h-19">
 					{#if selected}
-						<div data-testid="timeline-inspector" class="flex items-end gap-3">
+						<div data-testid="timeline-inspector" class="flex items-end gap-3 phone:gap-2">
 							<div class="w-56 min-w-0">
 								<SliderField
 									label={m.timeline_value()}

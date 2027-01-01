@@ -26,7 +26,7 @@
 			<div class="flex flex-1 rounded-md border border-input text-xs">
 				{#each modes as mode (mode)}
 					<button
-						class="flex-1 py-1 transition-colors first:rounded-l-[3px] last:rounded-r-[3px] {colorMode.mode ===
+						class="flex-1 py-1 transition-colors first:rounded-l-[3px] last:rounded-r-[3px] touch:min-h-11 {colorMode.mode ===
 						mode
 							? 'bg-foreground text-background'
 							: 'hover:bg-muted'}"

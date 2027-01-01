@@ -22,14 +22,14 @@
 
 <Collapsible.Collapsible bind:open>
 	<Collapsible.CollapsibleTrigger
-		class="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+		class="-mt-1 flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground touch:mt-0 touch:min-h-11"
 		aria-label={of ? `${label} · ${of}` : undefined}
 		data-testid={testid}
 	>
 		{#if open}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
 		{label}
 	</Collapsible.CollapsibleTrigger>
-	<Collapsible.CollapsibleContent class="flex flex-col gap-3 pt-1.5">
+	<Collapsible.CollapsibleContent class="flex flex-col gap-3 pt-0.5 touch:pt-0">
 		{@render children()}
 	</Collapsible.CollapsibleContent>
 </Collapsible.Collapsible>

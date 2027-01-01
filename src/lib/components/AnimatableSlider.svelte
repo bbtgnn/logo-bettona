@@ -24,7 +24,7 @@
 				aria-label={m.editor_animate_param({ label: param.label })}
 				aria-pressed={armed}
 				title={m.editor_animate_this_param()}
-				class="grid h-5 w-5 shrink-0 place-items-center rounded text-xs {armed
+				class="grid size-6 shrink-0 place-items-center rounded text-xs touch:size-11 {armed
 					? 'bg-primary text-primary-foreground'
 					: 'bg-muted text-muted-foreground'}"
 				onclick={toggle}

@@ -198,17 +198,17 @@
 	onpointerleave={() => hoverRing(null)}
 >
 	<Collapsible.Collapsible bind:open onOpenChange={handleOpenChange}>
-		<div class="flex items-center gap-1 px-2 py-1.5">
+		<div class="flex items-center gap-1 px-2 py-1.5 touch:gap-0 touch:p-0">
 			<button
 				type="button"
 				onkeydown={moveWithArrows}
-				class="cursor-grab text-muted-foreground hover:text-foreground"
+				class="relative z-10 -mx-1 grid size-6 shrink-0 cursor-grab place-items-center text-muted-foreground hover:text-foreground touch:mx-0 touch:-mr-2 touch:size-11"
 				aria-label="{m.editor_ring_drag()} · {label}"
 			>
 				<DotsSixVertical size={16} />
 			</button>
 			<Collapsible.CollapsibleTrigger
-				class="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-medium hover:text-foreground"
+				class="flex min-h-6 min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-medium hover:text-foreground touch:min-h-11"
 				onclick={() => selectRing(ring.id)}
 				data-ring-title={ring.id}
 			>
@@ -244,7 +244,7 @@
 			</Collapsible.CollapsibleTrigger>
 			{#if exceptions > 0}
 				<span
-					class="shrink-0 text-xs text-muted-foreground tabular-nums"
+					class="shrink-0 text-xs text-muted-foreground tabular-nums touch:ml-1"
 					role="img"
 					aria-label={m.editor_ring_exceptions({ count: exceptions })}
 					title={m.editor_ring_exceptions({ count: exceptions })}
@@ -252,7 +252,7 @@
 				>
 			{/if}
 			<span
-				class="size-3 shrink-0 rounded border border-input"
+				class="size-3 shrink-0 rounded border border-input touch:ml-1"
 				style:background-color={resolveRingColor(ring)}
 				aria-hidden="true"
 				data-color={resolveRingColor(ring)}
@@ -260,7 +260,7 @@
 			></span>
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
-					class="inline-flex h-6 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+					class="inline-flex size-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground touch:size-11"
 					aria-label="{m.editor_ring_actions()} · {label}"
 					data-testid="ring-menu-{index}"
 				>

@@ -214,7 +214,7 @@
 </script>
 
 <!-- A row of the timeline's stage, laid out like the ruler and the tracks (docs/adr/0004). -->
-<div class="flex gap-2">
+<div class="flex gap-6">
 	<div class="relative w-48 shrink-0 phone:w-40">
 		<p data-testid="graph-help" class="pr-10 text-xs text-muted-foreground">
 			{m.timeline_graph_help()}

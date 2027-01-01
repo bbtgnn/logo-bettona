@@ -58,6 +58,8 @@
 		onselect?.(id);
 	}
 
+	const dim = $derived(['text-muted-foreground', hidden && 'opacity-50']);
+
 	let addButton = $state<HTMLElement | null>(null);
 
 	function onKeyframeKey(e: KeyboardEvent & { currentTarget: HTMLElement }, kf: Keyframe) {
@@ -101,26 +103,34 @@
 	}
 </script>
 
-<div class="flex items-center gap-2">
-	<div class="flex w-48 shrink-0 items-center gap-1 phone:w-40">
-		<span class="min-w-0 flex-1 text-muted-foreground {hidden ? 'opacity-50' : ''}" title={label}>
-			<!-- The owner on its own line: a long name never hides the param. -->
-			{#if ownerName && paramName}
-				<span class="block truncate text-xs leading-tight">{ownerName}</span>
-				<span
-					class="block truncate text-xs leading-tight phone:line-clamp-2 phone:whitespace-normal"
-				>
-					{paramName}
-				</span>
-			{:else}
-				<span class="block truncate text-xs">{label}</span>
-			{/if}
-		</span>
+<div class="flex items-center gap-6">
+	<!-- With a finger the buttons take the room: the owner goes on a line of its own over them. -->
+	<div
+		class="grid w-48 shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 phone:w-40 touch:gap-x-0"
+		title={label}
+	>
+		<!-- The owner on its own line: a long name never hides the param. -->
+		{#if ownerName && paramName}
+			<span class={['truncate text-xs leading-tight touch:col-span-3', dim]}>{ownerName}</span>
+			<span
+				class={[
+					'truncate text-xs leading-tight phone:line-clamp-2 phone:whitespace-normal touch:line-clamp-2 touch:whitespace-normal',
+					dim
+				]}
+			>
+				{paramName}
+			</span>
+		{:else}
+			<span class={['row-span-2 truncate text-xs touch:line-clamp-2 touch:whitespace-normal', dim]}>
+				{label}
+			</span>
+		{/if}
 		<Button
 			bind:ref={addButton}
 			variant="outline"
 			size="sm"
-			class="h-6 w-6 shrink-0 p-0"
+			class="col-start-2 row-span-2 row-start-1 h-6 w-6 p-0 touch:row-start-2 touch:min-w-11"
+			title={m.timeline_add_keyframe()}
 			aria-label="{m.timeline_add_keyframe()} · {label}"
 			onclick={() => add(animationState.progress)}
 		>
@@ -129,7 +139,7 @@
 		<Button
 			variant="ghost"
 			size="sm"
-			class="h-6 w-6 shrink-0 p-0"
+			class="col-start-3 row-span-2 row-start-1 h-6 w-6 p-0 touch:row-start-2 touch:min-w-11"
 			aria-label="{m.timeline_remove_track()} · {label}"
 			title={m.timeline_remove_track()}
 			data-testid="track-remove-{paramId}"

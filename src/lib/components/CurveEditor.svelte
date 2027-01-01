@@ -588,7 +588,7 @@
 		<div class="flex flex-col gap-1.5">
 			<div class="flex items-end gap-2">
 				<!-- The same room with and without a point: nothing below moves. -->
-				<div class="h-12 min-w-0 flex-1">
+				<div class="h-12 min-w-0 flex-1 touch:h-16">
 					{#if chosenPoint}
 						<CurvePointFields
 							name={nameOf(chosenPoint)}
@@ -611,7 +611,9 @@
 					{m.curve_editor_fit()}
 				</Button>
 			</div>
-			<label class="flex items-center justify-between text-xs">
+			<label
+				class="-my-[3px] flex min-h-6 items-center justify-between text-xs touch:my-0 touch:min-h-11"
+			>
 				<span>{m.tracciati_grid_visible()}</span>
 				<Switch
 					checked={gridOptions.visible}
@@ -620,7 +622,9 @@
 					data-testid="grid-visible-toggle"
 				/>
 			</label>
-			<label class="flex items-center justify-between text-xs">
+			<label
+				class="-my-[3px] flex min-h-6 items-center justify-between text-xs touch:my-0 touch:min-h-11"
+			>
 				<span>{m.tracciati_grid_snap()}</span>
 				<Switch
 					checked={gridOptions.snap}
@@ -631,14 +635,14 @@
 			</label>
 			<Collapsible.Collapsible bind:open={advancedOpen}>
 				<Collapsible.CollapsibleTrigger
-					class="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+					class="-mt-1 flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground touch:mt-0 touch:min-h-11"
 					data-testid="curve-editor-advanced"
 				>
 					{#if advancedOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
 					{m.curve_editor_advanced()}
 				</Collapsible.CollapsibleTrigger>
-				<Collapsible.CollapsibleContent class="flex flex-col gap-1.5 pt-1.5">
-					<label class="flex items-center gap-2 text-xs">
+				<Collapsible.CollapsibleContent class="flex flex-col gap-1.5 pt-0.5 touch:pt-0">
+					<label class="flex items-center gap-2 text-xs touch:min-h-11">
 						<span class="shrink-0">{m.tracciati_grid_density()}</span>
 						<Slider
 							type="single"

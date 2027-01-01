@@ -64,6 +64,14 @@ async function unfold(page: Page) {
 	await expect(closed).toHaveCount(0);
 }
 
+/** The sections have faded into each other: until then a picture of them covers the page. */
+async function settled(page: Page) {
+	await page.evaluate(async () => {
+		await new Promise(requestAnimationFrame);
+		await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
+	});
+}
+
 type Look = { what: string; radius: string; edge: number; fill: number };
 
 /**
@@ -435,3 +443,71 @@ for (const [width, height] of [
 		expect(small).toEqual({});
 	});
 }
+
+/**
+ * The controls in sight that do not answer `reach` pixels from their middle, up, down, left and
+ * right. Out of it: what is off, and the handles of timeline, graph and curve, where the nearest
+ * one answers.
+ */
+function tooSmall(page: Page, reach: number): Promise<string[]> {
+	return page.evaluate((reach) => {
+		const controls = document.querySelectorAll<HTMLElement>(
+			'button, a, input:not([type=file]), select, [role=slider], [role=switch]'
+		);
+		const found = new Set<string>();
+		let tried = 0;
+		for (const control of controls) {
+			if (!control.checkVisibility({ visibilityProperty: true })) continue;
+			if (control.matches(':disabled, [data-disabled], [data-drag], [data-curve-point]')) continue;
+			if (control.closest('[inert], .sr-only')) continue;
+			tried++;
+			control.scrollIntoView({ block: 'center', inline: 'nearest' });
+			const labels = [...((control as HTMLInputElement).labels ?? [])];
+			// Pressing the label presses what is in it: they are one target.
+			const target = labels.find((label) => label.contains(control)) ?? control;
+			const { left, top, width, height } = target.getBoundingClientRect();
+			const [x, y] = [left + width / 2, top + height / 2];
+			const misses = [
+				['up', 0, -reach],
+				['down', 0, reach],
+				['left', -reach, 0],
+				['right', reach, 0]
+			].filter(([, dx, dy]) => {
+				const hit = document.elementFromPoint(x + Number(dx), y + Number(dy));
+				return ![control, ...labels].some((part) => part.contains(hit));
+			});
+			if (misses.length === 0) continue;
+			const name =
+				control.getAttribute('aria-label') || target.innerText.trim() || control.dataset.testid;
+			const size = `${Math.round(width)}×${Math.round(height)}`;
+			found.add(`${name}, ${size}: ${misses.map(([side]) => side).join(' ')}`);
+		}
+		return tried > 10 ? [...found] : [`only ${tried} controls tried`];
+	}, reach);
+}
+
+for (const section of SECTIONS) {
+	test(`a mouse finds 24 px (${section})`, async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await keepTurning(page);
+		await openBettona(page);
+		await openSection(page, section);
+		await unfold(page);
+		await settled(page);
+		expect(await tooSmall(page, 11)).toEqual([]);
+	});
+}
+
+test.describe('with a finger', () => {
+	test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+	for (const section of SECTIONS) {
+		test(`a finger finds 44 px (${section})`, async ({ page }) => {
+			await keepTurning(page);
+			await openBettona(page);
+			await openSection(page, section);
+			await unfold(page);
+			await settled(page);
+			expect(await tooSmall(page, 21)).toEqual([]);
+		});
+	}
+});
