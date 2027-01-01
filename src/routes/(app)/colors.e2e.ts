@@ -192,3 +192,25 @@ test('a save in the old Manual mode opens with the same look', async ({ page }) 
 	expect(await storedJson(page, 'bettona-backup:color-mode:v1')).toEqual(mode(1, 'manual'));
 	await expect(page.getByTestId('colors-mode-monochrome')).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('while a colour is chosen every ring is seen in full', async ({ page }) => {
+	await open(page, saved(4, june));
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	await page.mouse.move(0, 0);
+	/** How dark the darkest point of the mark is on the ring beside the chosen one: 0 is black. */
+	const darkest = () =>
+		canvas(page).evaluate((c: HTMLCanvasElement) => {
+			const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+			let least = 255;
+			for (let i = 0; i < data.length; i += 4) {
+				if (data[i + 3] === 255)
+					least = Math.min(least, Math.max(data[i], data[i + 1], data[i + 2]));
+			}
+			return least;
+		});
+	await expect.poll(darkest).toBeGreaterThan(100);
+	await page.getByTestId('ring-color-0-hex').focus();
+	await expect.poll(darkest).toBeLessThan(10);
+	await page.getByTestId('ring-height-0-input').focus();
+	await expect.poll(darkest).toBeGreaterThan(100);
+});

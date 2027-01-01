@@ -2,6 +2,7 @@
 	import { LinkSimple } from 'phosphor-svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Label } from '$lib/shadcn/ui/label/index.js';
+	import { judgeColors } from '$lib/actions/judge-colors';
 	import { longHex } from '$lib/color/apply';
 	import HexField from './HexField.svelte';
 	import { focusSoon } from './return-focus';
@@ -43,7 +44,7 @@
 
 <div class="flex flex-col gap-1">
 	<Label for="{testid}-input" class="text-xs">{label}</Label>
-	<div class="flex flex-wrap items-center gap-2">
+	<div {@attach judgeColors} class="flex flex-wrap items-center gap-2">
 		<input
 			bind:this={field}
 			id="{testid}-input"

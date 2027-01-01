@@ -11,6 +11,8 @@ export const selection = $state<{
 	hoveredId: string | null;
 	/** The ring whose arrival shape is in the points editor: the still canvas shows it there. */
 	editedArrivalId: string | null;
+	/** A colour of a ring or of a palette is being chosen: colours are judged together. */
+	choosingColor: boolean;
 	/** Whether the Rings section, with the cards, is open in Anelli. */
 	ringsOpen: boolean;
 	/** Grows at each `openRings`: the card of the selected ring comes into view again. */
@@ -23,6 +25,7 @@ export const selection = $state<{
 	selectedId: null,
 	hoveredId: null,
 	editedArrivalId: null,
+	choosingColor: false,
 	ringsOpen: true,
 	openings: 0,
 	curveId: null,
@@ -39,6 +42,10 @@ export function hoverRing(id: string | null): void {
 
 export function showArrivalOf(id: string | null): void {
 	if (selection.editedArrivalId !== id) selection.editedArrivalId = id;
+}
+
+export function choosingColor(on: boolean): void {
+	if (selection.choosingColor !== on) selection.choosingColor = on;
 }
 
 export function chooseCurve(id: string): void {
