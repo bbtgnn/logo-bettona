@@ -206,7 +206,7 @@ Two parts: the panel, and what it works on. The panel is `clamp(20rem, 40vw, 28r
 
 On a phone (the `phone` variant: under 40rem, or under 48rem in portrait) the panel comes from below and takes 55% of the height; the mark stays in sight above it. It is the same tool, not a reduced one.
 
-The rhythm is tight inside a group and open between groups: 0.25–0.375rem between a name and its control, 0.75rem between controls, 1rem above and below the title of a section. In a panel the side padding is 0.75rem. A section opens and closes on its title, with a caret in front.
+The rhythm is tight inside a group and open between groups: 0.25–0.375rem between a name and its control, 0.75rem between controls, 1rem above and below the title of a section. In a panel the side padding is 0.75rem. A section opens and closes on its title, with a caret in front. What the panel exists for, such as the export, stays in sight in a foot at its bottom: Table Edge, a Hairline above, 0.5rem of padding, at most a third of the panel. What has the focus is never under it.
 
 A slider stands under its name and its value, at full width. Two or three choices that exclude each other are buttons in a row; more than that is a list.
 
@@ -271,14 +271,16 @@ The most used tool. The name on the left, the value in a field on the right, the
 
 - **Track:** a 2 px line in Edge; the filled part is Ink, 0.25rem high.
 - **Thumb:** 0.75rem, Sheet with a Deep Ink line, 0.25rem corners.
-- **Value:** it can be typed, and the field accepts what the slider does not reach. What is typed waits for Enter or for leaving the field; an arrow changes the mark at once.
+- **Value:** it can be typed, and the field accepts what the slider does not reach. What is typed waits for Enter or for leaving the field; an arrow changes the mark at once. When a typed value cannot be kept, a notice says what was asked and what it is now.
+- **Unit:** % or ° in Pencil inside the field, at the right, and said by the slider with its value. A number without a unit is one of the mark's own.
 - **Exceptions:** in Marchio, a small Outline button before the value says how many rings do not follow it, and opens them.
 
 ### Fields and Choices
 
 - **Field:** 1.75rem high, 2.75rem with a finger, 0.625rem of side padding, an Edge line all around. Lists of choices look the same as fields.
 - **Checkbox:** Ink when checked. Its words are part of the target. **Radio:** the same, round. The browser's own blue never appears.
-- **Swatch:** a small square with the colour and an edge that shows white on white.
+- **Swatch:** a small square with the colour and an edge that shows white on white. Beside one that can be changed there is a field for the hex code, in upper case.
+- **Choice from the library:** a press chooses, and the foot of the sheet shows what it would make, with the button that applies it.
 
 ### Navigation
 
@@ -340,5 +342,5 @@ What the code does today against the rules above, as of 2027-01-01. Remove a row
 | The switches of Griglia and Aggancia are pills                                                         | The Four Pixel Rule                     |        | 7   |
 | The active section is a black block with a shadow, in a box                                            | Navigation, in Components; the Ink Rule |        | 7   |
 | Small headings in Tracciati and in the side panels are 600                                             | The Weight Means Something Rule         |        | 7   |
-| ⏱, × and + are characters, and the languages have flags; an Exception is reset with the icon of Undo   | Icons from Phosphor, one meaning each   | 73     | 7   |
+| ⏱, × and + are characters; an Exception is reset with the icon of Undo                                 | Icons from Phosphor, one meaning each   | 73     | 7   |
 | Panels still slide with "reduce motion" on                                                             | Motion, in Components                   | 80     | 7   |
