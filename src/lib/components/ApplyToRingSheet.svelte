@@ -141,7 +141,7 @@
 				{/if}
 
 				<div class="flex flex-col items-center gap-1.5" data-testid="apply-result-preview">
-					<span class="self-start text-xs font-semibold text-muted-foreground">
+					<span class="self-start text-xs font-medium text-muted-foreground">
 						{m.apply_result_preview()}
 					</span>
 					<MarkPreview curveId={entry.id} {target} size={260} />

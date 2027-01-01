@@ -116,7 +116,7 @@
 
 			<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
 				<section class="flex flex-col gap-2">
-					<h3 class="text-xs font-semibold" id="{id}-compatible">{m.arrival_compatible()}</h3>
+					<h3 class="text-xs font-medium" id="{id}-compatible">{m.arrival_compatible()}</h3>
 					{#if choices.compatible.length > 0}
 						<div class="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="{id}-compatible">
 							{#each choices.compatible as entry (entry.id)}
@@ -130,7 +130,7 @@
 
 				{#if choices.incompatible.length > 0}
 					<section class="flex flex-col gap-2">
-						<h3 class="text-xs font-semibold text-muted-foreground">
+						<h3 class="text-xs font-medium text-muted-foreground">
 							{m.arrival_incompatible()}
 						</h3>
 						<p class="text-xs text-muted-foreground" id="{id}-incompatible">

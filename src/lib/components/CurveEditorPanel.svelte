@@ -143,7 +143,7 @@
 			<div class="min-w-0 flex-1">
 				<h2
 					id="{id}-title"
-					class="text-sm font-semibold outline-none"
+					class="text-sm font-medium outline-none"
 					tabindex="-1"
 					{@attach (heading) => heading.focus()}
 				>
