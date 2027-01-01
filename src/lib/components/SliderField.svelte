@@ -58,6 +58,11 @@
 		// on showing what was asked for.
 		await tick();
 		if (draft === null && field.value !== shown) field.value = shown;
+		// Less than a step away it is rounding, and an arrow at the end of the range needs no words.
+		if (typed && isReported && isMine && Math.abs(next - value) > step * (1 - 1e-6)) {
+			const [asked, kept] = [next, value].map((n) => withUnit(formatNumber(n)));
+			showToast({ message: m.toast_value_kept({ label, asked, kept }) });
+		}
 	}
 
 	/** Typing, and taking it back, say how they change the text; the arrows of the field do not. */

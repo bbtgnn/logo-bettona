@@ -303,6 +303,7 @@
 	"toast_arrival_deleted": "Arrival shape removed: {ring}",
 	"toast_curve_applied": "{ring} now uses “{curve}”",
 	"toast_song_removed": "Song removed: “{name}”",
+	"toast_value_kept": "{label}: {asked} is not possible, it is now {kept}",
 	"toast_curve_deleted_in_use": "Curve “{name}” deleted. Own copy for: {rings}",
 	"toast_ring_created": "{ring} created",
 	"toast_go_to_rings": "Go to Rings",

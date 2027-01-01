@@ -1,7 +1,9 @@
 import { page, userEvent } from 'vitest/browser';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import SliderField from './SliderField.svelte';
+import { switchLocale } from '$lib/state/locale.svelte';
+import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 
 const props = (onchange = vi.fn(), value = 5, step = 1) => ({
 	label: 'Copies',
@@ -146,5 +148,75 @@ describe('SliderField', () => {
 		for (let i = 0; i < 5; i++) await userEvent.keyboard('{ArrowRight}');
 		expect(onchange).toHaveBeenLastCalledWith(13);
 		expect(document.activeElement).toBe(thumb.element());
+	});
+
+	it('the unit is in the field and in what the slider says', async () => {
+		const { rerender } = await render(SliderField, { ...props(vi.fn(), 12), unit: '%' });
+		await expect.element(input()).toHaveAccessibleDescription('%');
+		const thumb = page.getByRole('slider', { name: 'Copies' });
+		await expect.element(thumb).toHaveAttribute('aria-valuetext', '12 %');
+		await rerender({ ...props(vi.fn(), 20), unit: '°' });
+		await expect.element(thumb).toHaveAttribute('aria-valuetext', '20°');
+		await rerender({ ...props(vi.fn(), 20), unit: undefined });
+		await expect.element(thumb).not.toHaveAttribute('aria-valuetext');
+		await expect.element(input()).not.toHaveAttribute('aria-describedby');
+	});
+
+	describe('a value that is not kept', () => {
+		const notices = () => toasts.items.map((t) => t.message);
+		beforeEach(() => {
+			switchLocale('en');
+			for (const { id } of toasts.items) dismissToast(id);
+		});
+		/** A field whose setter keeps what `keep` makes of a value. */
+		async function field(keep: (asked: number) => number, start = 5, step = 1) {
+			const { rerender } = await render(SliderField, props(vi.fn(), start, step));
+			const onchange = vi.fn((asked: number) => void rerender({ value: keep(asked) }));
+			await rerender({ onchange });
+			return onchange;
+		}
+		async function type(value: string) {
+			await userEvent.fill(input(), value);
+			await userEvent.keyboard('{Enter}');
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+
+		it('is told when it was typed', async () => {
+			await field((asked) => Math.max(1, asked));
+			await type('0');
+			expect(notices()).toEqual(['Copies: 0 is not possible, it is now 1']);
+			await expect.element(input()).toHaveValue(1);
+		});
+
+		it('is told also when nothing changes, once', async () => {
+			await field(() => 5);
+			await type('-3');
+			await userEvent.tab();
+			expect(notices()).toEqual(['Copies: -3 is not possible, it is now 5']);
+		});
+
+		it('is written as the language writes it, with its unit', async () => {
+			switchLocale('it');
+			const { rerender } = await render(SliderField, props(vi.fn(), 1, 0.5));
+			await rerender({ unit: '%', onchange: () => void rerender({ value: 2.5 }) });
+			await type('0.5');
+			expect(notices()).toEqual(['Copies: 0,5 % non è possibile, ora è 2,5 %']);
+			switchLocale('en');
+		});
+
+		it('less than a step away it is not told', async () => {
+			await field(Math.floor);
+			await type('8.5');
+			await expect.element(input()).toHaveValue(8);
+			expect(notices()).toEqual([]);
+		});
+
+		it('an arrow at the end of the range says nothing', async () => {
+			await field((asked) => Math.max(1, asked), 1);
+			(input().element() as HTMLElement).focus();
+			await userEvent.keyboard('{ArrowDown}');
+			await userEvent.tab();
+			expect(notices()).toEqual([]);
+		});
 	});
 });

@@ -303,6 +303,7 @@
 	"toast_arrival_deleted": "Forma di arrivo tolta: {ring}",
 	"toast_curve_applied": "{ring} ora usa «{curve}»",
 	"toast_song_removed": "Canzone tolta: «{name}»",
+	"toast_value_kept": "{label}: {asked} non è possibile, ora è {kept}",
 	"toast_curve_deleted_in_use": "Curva «{name}» eliminata. Copia propria per: {rings}",
 	"toast_ring_created": "{ring} creato",
 	"toast_go_to_rings": "Vai ad Anelli",
