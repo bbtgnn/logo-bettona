@@ -36,7 +36,7 @@
 
 - **The e2e do not try the site as it is published:** they make their own build, without `BASE_PATH`, because their addresses start with `/`. What breaks only under `/logo-bettona/` is found by looking at the live site.
 - **Every fresh build downloads two inlang plugins** from a CDN, at `@latest` (`project.inlang/settings.json`): a bad day there, or a bad release, stops the tests and the publication.
-- **Some components of the library were edited by hand** (`src/lib/shadcn/ui/`: `button`, `input`, `slider`, `dropdown-menu`, `sheet`), for the corners, edges and thumb of `DESIGN.md`, the unit that a slider says, and the word of the cross that closes a sheet. Adding them again with the shadcn command puts the old look and the English "Close" back; `look.e2e.ts` and `names.e2e.ts` fail if it happens.
+- **Some components of the library were edited by hand** (`src/lib/shadcn/ui/`: `button`, `input`, `slider`, `dropdown-menu`, `sheet`), for the corners, edges and thumb of `DESIGN.md`, the unit that a slider says, the word of the cross that closes a sheet, the room beside it and the width of a sheet on a phone. Adding them again with the shadcn command puts the old look and the English "Close" back; `look.e2e.ts` and `names.e2e.ts` fail if it happens.
 - **About 250 old lint errors** since ESLint 10. New code should add none; the lint is not a gate until they are gone.
 - `.cursor/` holds tools of another assistant: about 320 files, unrelated to the app.
 

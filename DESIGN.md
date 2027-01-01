@@ -120,7 +120,7 @@ components:
 
 # Design System: logo-bettona
 
-This file says how the app looks and why. What it does and for whom is in [`PRODUCT.md`](PRODUCT.md); the words are in [`CONTEXT.md`](CONTEXT.md). Where the code does not follow a rule yet, the last section, [Open Drift](#open-drift), says so: there the rule is right and the code is late.
+This file says how the app looks and why. What it does and for whom is in [`PRODUCT.md`](PRODUCT.md); the words are in [`CONTEXT.md`](CONTEXT.md). Where the code does not follow a rule, the rule is right and the code is late: say it in `.planning/codebase/CONCERNS.md` until it is mended.
 
 ## Overview
 
@@ -267,7 +267,7 @@ Small, with a word that says what they do.
 
 ### Sliders
 
-The most used tool. The name on the left, the value in a field on the right, the slider below at full width.
+The most used tool. The name on the left, the value in a field on the right, the slider below at full width. One slider for the whole tool: where a parameter can be animated, its stopwatch comes before the name, solid Ink when it is in the timeline.
 
 - **Track:** a 2 px line in Edge; the filled part is Ink, 0.25rem high.
 - **Thumb:** 0.75rem, Sheet with a Deep Ink line, 0.25rem corners.
@@ -288,7 +288,7 @@ Four sections, always in the same order, in one row at the top of the panel, wit
 
 ### Ring Row
 
-The ring, picked up as a whole: a handle, a caret, the thumbnail of its curve, its name, `*n` when it has Exceptions, its colour, its menu. A ring without a name is told by its position, with its curve beside it in Pencil (Deep Ink on Pressed Paper): the number changes when rings move, the curve does not. Selected, its line becomes Deep Ink; under the pointer, the row is Pressed Paper. The ring selected or under the pointer is in evidence in the mark: a 2 px outline in Selection Blue, and the others fade. None of it reaches an exported file.
+The ring, picked up as a whole: a handle, a caret, the thumbnail of its curve, its name, `*n` when it has Exceptions, its colour, its menu. A ring without a name is told by its position, with its curve beside it in Pencil (Deep Ink on Pressed Paper): the number changes when rings move, the curve does not. Selected, its line becomes Deep Ink; under the pointer, the row is Pressed Paper. The ring selected or under the pointer is in evidence in the mark: a 2 px outline in Selection Blue, and the others fade. While a colour is being chosen they do not fade, because colours are judged together; the outline stays. None of it reaches an exported file.
 
 ### Effect Card
 
@@ -304,7 +304,7 @@ The answer to an action, under the header and beside the panel, never on the con
 
 ### Motion
 
-Movement explains where something went, nothing else. Colours change in 150ms, the panel opens in 200ms, the line of the navigation slides in 300ms (`cubic-bezier(0.4, 0, 0.2, 1)`). Nothing in the interface moves by itself: in this app, what is animated is the mark. With "reduce motion" on, things are simply in their new place.
+Movement explains where something went, nothing else. Colours change in 150ms, the panel opens in 200ms, the line of the navigation slides in 300ms (`cubic-bezier(0.4, 0, 0.2, 1)`). Nothing in the interface moves by itself: in this app, what is animated is the mark. The one exception is a drawing that shows a movement: the ring of Info, the preview of a wave. With "reduce motion" on, things are simply in their new place, and those drawings stand still; the mark still plays when it is asked to.
 
 ## Do's and Don'ts
 
@@ -330,17 +330,3 @@ Movement explains where something went, nothing else. Colours change in 150ms, t
 - **Don't** use a character or an emoji as an icon.
 - **Don't** use the `.dark` theme or the `chart-*` colours of `layout.css`: they came with the component library and are not part of this system.
 - **Don't** put anything permanent over the mark.
-
-## Open Drift
-
-What the code does today against the rules above, as of 2027-01-01. Remove a row when it is fixed, and the section when it is empty. Numbers are defects of [`docs/reports/2026-12-29-critica-ui-ux.md`](docs/reports/2026-12-29-critica-ui-ux.md); the PRs are the ones it proposes.
-
-| Today                                                                                                  | Rule                                    | Defect | PR  |
-| ------------------------------------------------------------------------------------------------------ | --------------------------------------- | ------ | --- |
-| The Tela has a frame in Anelli too                                                                     | The Square Tela Rule                    |        | 7   |
-| The sliders of Animazione are the browser's, in black: their shape changes from one browser to another | Sliders, in Components                  |        | 7   |
-| The switches of Griglia and Aggancia are pills                                                         | The Four Pixel Rule                     |        | 7   |
-| The active section is a black block with a shadow, in a box                                            | Navigation, in Components; the Ink Rule |        | 7   |
-| Small headings in Tracciati and in the side panels are 600                                             | The Weight Means Something Rule         |        | 7   |
-| ⏱, × and + are characters; an Exception is reset with the icon of Undo                                 | Icons from Phosphor, one meaning each   | 73     | 7   |
-| Panels still slide with "reduce motion" on                                                             | Motion, in Components                   | 80     | 7   |
