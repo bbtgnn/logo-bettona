@@ -515,3 +515,26 @@ test.describe('with a finger', () => {
 		});
 	}
 });
+
+test('each switch of the points editor answers on its own row, to the last pixel', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openBettona(page);
+	await openSection(page, 'paths');
+	await page.getByTestId('tracciati-create').click();
+	await settled(page);
+	const wrong = await page.evaluate(() => {
+		const found: string[] = [];
+		for (const id of ['grid-visible-toggle', 'grid-snap-toggle']) {
+			const row = document.querySelector(`[data-testid="${id}"]`)!.closest('label')!;
+			const { top, bottom, right } = row.getBoundingClientRect();
+			// Whole pixels: one across two rows belongs to both.
+			for (let y = Math.ceil(top); y + 1 <= bottom; y++) {
+				if (!row.contains(document.elementFromPoint(right - 16, y))) found.push(`${id} ${y - top}`);
+			}
+		}
+		return found;
+	});
+	expect(wrong).toEqual([]);
+});

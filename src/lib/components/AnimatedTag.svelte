@@ -2,10 +2,7 @@
 	import { m } from '$lib/paraglide/messages';
 </script>
 
-<!-- On a slider that is not the timeline's: what it changes there is a keyframe. -->
-<span
-	class="rounded bg-primary px-1 text-xs leading-4 text-primary-foreground"
-	title={m.param_animated_hint()}
->
+<!-- On a slider that is not the timeline's: what it changes there is a keyframe (AnimatedNote). -->
+<span class="rounded bg-primary px-1 text-xs leading-4 text-primary-foreground">
 	{m.param_animated()}
 </span>

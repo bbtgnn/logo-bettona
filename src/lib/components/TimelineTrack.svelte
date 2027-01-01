@@ -86,15 +86,16 @@
 		'before:h-8 before:w-(--wide) touch:before:h-11 touch:before:w-(--touch-wide)'
 	];
 
-	// What is taken off its centre stays as far from the pointer as it was. A finger must first
-	// go this many pixels, and more sideways than up or down: until then it may be scrolling.
+	// What is taken off its centre stays as far from the pointer as it was. Pressing
+	// also chooses: nothing moves until the pointer has gone this many pixels. A finger must go
+	// more sideways than up or down too: until then it may be scrolling.
 	const SLIP = 3;
 	let taken = 0;
 	let pressed = { x: 0, y: 0 };
 	let moves = false;
 	function goes(e: PointerEvent): boolean {
 		const [dx, dy] = [Math.abs(e.clientX - pressed.x), Math.abs(e.clientY - pressed.y)];
-		moves ||= e.pointerType !== 'touch' || (dx >= SLIP && dx > dy);
+		moves ||= dx >= SLIP && (e.pointerType !== 'touch' || dx > dy);
 		return moves;
 	}
 	const pointerTime = (e: PointerEvent) => {

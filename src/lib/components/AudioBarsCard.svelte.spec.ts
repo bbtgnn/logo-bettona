@@ -91,6 +91,9 @@ describe('AudioBarsCard', () => {
 		render(AudioBarsCard);
 		await userEvent.click(page.getByRole('button', { name: /^Ring 2/ }));
 		await expect.element(page.getByText('animated')).toBeVisible();
+		await expect
+			.element(page.getByLabelText('Crests', { exact: true }))
+			.toHaveAccessibleDescription('It is in the timeline: you change it at the playhead.');
 		await page.getByLabelText('Crests', { exact: true }).fill('7');
 		expect(keyframes.tracks[id].keyframes.map((k) => [k.time, k.value])).toEqual([[0, 7]]);
 		expect(composition.rings[1].waveConfig).toMatchObject({ crests: 7, amplitudeGain: 0.3 });

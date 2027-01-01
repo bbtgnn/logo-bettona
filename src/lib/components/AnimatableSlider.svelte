@@ -2,6 +2,7 @@
 	import { keyframes } from '$lib/state/keyframes.svelte';
 	import { animateParam, changeParam } from '$lib/state/animation';
 	import { m } from '$lib/paraglide/messages';
+	import AnimatedNote from './AnimatedNote.svelte';
 	import AnimatedTag from './AnimatedTag.svelte';
 	import type { AnimatableParam } from '$lib/state/animatable-params';
 
@@ -9,6 +10,8 @@
 	let { param, animatable = true }: { param: AnimatableParam; animatable?: boolean } = $props();
 
 	const armed = $derived(keyframes.tracks[param.id]?.enabled ?? false);
+	/** Changed here, but the timeline's: the slider says what that means. */
+	const elsewhere = $derived(armed && !animatable);
 
 	function toggle() {
 		if (armed) keyframes.setTrackEnabled(param.id, false);
@@ -38,13 +41,14 @@
 		<span class="text-xs">
 			{param.paramName ?? param.label} ({Number(param.get().toFixed(2))})
 		</span>
-		{#if armed && !animatable}
+		{#if elsewhere}
 			<AnimatedTag />
 		{/if}
 	</div>
 	<input
 		id="k-{param.id}"
 		aria-label={param.label}
+		aria-describedby={elsewhere ? `k-${param.id}-note` : undefined}
 		type="range"
 		min={param.min}
 		max={param.max}
@@ -52,4 +56,7 @@
 		value={param.get()}
 		oninput={(e) => changeParam(param, Number((e.target as HTMLInputElement).value))}
 	/>
+	{#if elsewhere}
+		<AnimatedNote id="k-{param.id}-note" />
+	{/if}
 </div>
