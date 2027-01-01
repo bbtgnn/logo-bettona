@@ -418,6 +418,47 @@ test('the editor does not speak of Shift to a finger', async ({ page }) => {
 	await expect(page.getByText('Maiusc: vincola a 45°')).toBeHidden();
 });
 
+for (const size of [DESKTOP, TABLET, PHONE, SMALL_PHONE]) {
+	test(`no title goes under the cross of a side sheet, as wide as a phone (${size.join('×')})`, async ({
+		page
+	}) => {
+		await open(page, 'editor', size);
+		for (const [section, opener] of [
+			['editor', 'ring-shape-change-0'],
+			['animate', 'morph-change-0'],
+			['paths', 'tracciati-apply']
+		] as const) {
+			if (section !== 'editor') await goTo(page, section);
+			if (section === 'paths' && size[0] < 640) await togglePanel(page);
+			if (section === 'editor') await page.locator('[data-ring-title]').first().click();
+			if (section === 'animate') {
+				await page.getByTestId('effect-card-morph').getByText('Avanzate').click();
+			}
+			await page.getByTestId(opener).click();
+			const sheet = page.getByRole('dialog');
+			await expect(sheet).toBeVisible();
+			await settled(page);
+			if (size[0] < 640) expect.soft((await box(sheet)).left, section).toBe(0);
+			const under = await sheet.evaluate((e) => {
+				const cross = e.querySelector('[data-slot="sheet-close"], :scope > button:last-of-type')!;
+				const { left, bottom } = cross.getBoundingClientRect();
+				const found: string[] = [];
+				for (const line of e.querySelectorAll('[data-slot="sheet-header"] > *')) {
+					const words = document.createRange();
+					words.selectNodeContents(line);
+					for (const at of words.getClientRects()) {
+						if (at.right > left && at.top < bottom) found.push(line.textContent!.trim());
+					}
+				}
+				return found;
+			});
+			expect.soft(under, section).toEqual([]);
+			await page.keyboard.press('Escape');
+			await expect(sheet).toBeHidden();
+		}
+	});
+}
+
 for (const size of [[1280, 600], PHONE, SMALL_PHONE] as Size[]) {
 	test(`the library scrolls to its last curve, with the preview in sight (${size.join('×')})`, async ({
 		page

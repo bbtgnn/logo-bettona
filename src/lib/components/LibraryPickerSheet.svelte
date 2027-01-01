@@ -67,11 +67,7 @@
 
 <Sheet.Root bind:open>
 	<!-- On a phone, the whole width. -->
-	<Sheet.Content
-		side="right"
-		class="phone:data-[side=right]:w-full phone:data-[side=right]:max-w-none"
-		onOpenAutoFocus={handleOpenFocus}
-	>
+	<Sheet.Content side="right" onOpenAutoFocus={handleOpenFocus}>
 		<Sheet.Header>
 			<Sheet.Title id="{id}-title">{m.library_title()}</Sheet.Title>
 			<Sheet.Description>{m.library_desc()}</Sheet.Description>

@@ -58,10 +58,7 @@
 
 <Sheet.Root bind:open>
 	<!-- On a phone, the whole width. -->
-	<Sheet.Content
-		side="right"
-		class="w-[420px] overflow-y-auto sm:w-[480px] phone:data-[side=right]:w-full phone:data-[side=right]:max-w-none"
-	>
+	<Sheet.Content side="right" class="w-[420px] overflow-y-auto sm:w-[480px]">
 		{#if entry}
 			<Sheet.Header>
 				<Sheet.Title>{m.apply_title({ name: curveName(entry) })}</Sheet.Title>
