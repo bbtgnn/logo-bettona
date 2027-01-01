@@ -595,6 +595,7 @@
 							<Button
 								variant="ghost"
 								size="sm"
+								class="touch:min-w-11"
 								title={m.timeline_delete_keyframe()}
 								onclick={deleteSelected}
 							>

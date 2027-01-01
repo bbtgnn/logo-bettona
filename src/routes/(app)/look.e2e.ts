@@ -493,6 +493,7 @@ for (const section of SECTIONS) {
 		await openBettona(page);
 		await openSection(page, section);
 		await unfold(page);
+		if (section === 'animate') await page.locator('[data-keyframe]').nth(1).press('Enter');
 		await settled(page);
 		expect(await tooSmall(page, 11)).toEqual([]);
 	});
@@ -506,6 +507,9 @@ test.describe('with a finger', () => {
 			await openBettona(page);
 			await openSection(page, section);
 			await unfold(page);
+			// The controls of a chosen keyframe too: not one at the lowest value, which puts the
+			// slider against the edge of the screen.
+			if (section === 'animate') await page.locator('[data-keyframe]').nth(1).press('Enter');
 			await settled(page);
 			expect(await tooSmall(page, 21)).toEqual([]);
 		});
