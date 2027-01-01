@@ -29,7 +29,7 @@ function reset() {
 
 async function open(onadded = vi.fn()) {
 	render(AnimateParamMenu, { onadded });
-	await userEvent.click(page.getByRole('button', { name: '+ Animate parameter' }));
+	await userEvent.click(page.getByRole('button', { name: 'Animate parameter' }));
 	return onadded;
 }
 

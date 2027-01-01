@@ -266,6 +266,74 @@ test('the section you are in has a line under it and no block', async ({ page })
 	}
 });
 
+/** The characters drawn as icons in what is in sight: none, but for sizes (1080 × 1080) and uses (×3). */
+const charactersAsIcons = (page: Page) =>
+	page.evaluate(() =>
+		document.body.innerText
+			.split('\n')
+			.filter((line) =>
+				/[⏱↺↻▸▾▼▶×−+→←✕✓]|\p{Regional_Indicator}/u.test(
+					line.replace(/[\d.,]+ ?× ?[\d.,]+/g, '').replace(/×\d+/g, '')
+				)
+			)
+	);
+
+for (const language of ['it', 'en']) {
+	test(`no character stands for an icon (${language})`, async ({ page }) => {
+		await keepTurning(page);
+		await page.goto('/editor');
+		await page.evaluate((l) => localStorage.setItem('PARAGLIDE_LOCALE', l), language);
+		await page.reload();
+		await expect(page.getByTestId('empty-mark-bettona')).toBeVisible();
+		expect(await charactersAsIcons(page), 'empty').toEqual([]);
+		await page.getByTestId('empty-mark-bettona').click();
+		for (const section of SECTIONS) {
+			await openSection(page, section);
+			await unfold(page);
+			expect(await charactersAsIcons(page), section).toEqual([]);
+		}
+		// Without an arrival shape the row has a button to add one, and its sheet one to make it.
+		await page.getByTestId('morph-row-0').scrollIntoViewIfNeeded();
+		await page.getByTestId('morph-remove-0').click();
+		await page.getByTestId('morph-create-0').click();
+		await expect(page.getByTestId('arrival-create')).toBeVisible();
+		expect(await charactersAsIcons(page), 'arrival').toEqual([]);
+		await page.goto('/about');
+		await expect(page.getByTestId('about-back-link')).toBeVisible();
+		expect(await charactersAsIcons(page), 'about').toEqual([]);
+	});
+}
+
+test('the icon of Undo is only of Undo', async ({ page }) => {
+	await openBettona(page);
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	await page.getByTestId('ring-height-0-input').fill('0.3');
+	await page.keyboard.press('Enter');
+	await page.getByTestId('ring-color-0-hex').fill('#264653');
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('ring-height-0-reset')).toBeVisible();
+	await expect(page.getByTestId('ring-color-0-reset')).toBeVisible();
+	const shape = (testid: string) => page.getByTestId(testid).locator('svg path').getAttribute('d');
+	const undo = await shape('history-undo');
+	expect(await page.locator(`path[d="${undo}"]`).count()).toBe(1);
+	expect(await shape('ring-height-0-reset')).toBe(await shape('ring-color-0-reset'));
+});
+
+test('the stopwatch has an edge when it is off, and says what a press does', async ({ page }) => {
+	await openBettona(page);
+	await openSection(page, 'animate');
+	const stopwatches = '#app-panel button[aria-label^="Anima "]';
+	const off = await looks(page, `${stopwatches}[aria-pressed=false]`);
+	expect(off.length).toBeGreaterThan(3);
+	expect(off.filter(({ edge }) => edge < 3)).toEqual([]);
+	const blend = page.getByTestId('effect-card-morph').getByRole('button', {
+		name: 'Anima Anello 1 · Miscela'
+	});
+	await expect(blend).toHaveAttribute('title', "Togli l'animazione");
+	await blend.click();
+	await expect(blend).toHaveAttribute('title', 'Anima questo parametro');
+});
+
 test('no slider of the browser is left', async ({ page }) => {
 	await openBettona(page);
 	for (const section of SECTIONS) {

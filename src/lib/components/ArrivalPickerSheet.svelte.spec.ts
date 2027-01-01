@@ -100,7 +100,7 @@ describe('ArrivalPickerSheet', () => {
 		project([ring('a', 'short')], [curve('short', 'Two points', LINE)]);
 		const { onapply, oncreate } = open();
 		await expect.element(page.getByText(/^No compatible curve\./)).toBeVisible();
-		await userEvent.click(page.getByRole('button', { name: '+ Create from starting shape' }));
+		await userEvent.click(page.getByRole('button', { name: 'Create from starting shape' }));
 		await expect.poll(() => oncreate.mock.calls.length).toBe(1);
 		// Once closed: what it opens next can take the focus.
 		expect(sheet.query()).toBeNull();

@@ -68,7 +68,7 @@ describe('MorphCard', () => {
 		expect(row(0).element().querySelectorAll('[data-testid^="morph-shape-"] svg')).toHaveLength(2);
 		await expect.element(blend('Petals')).toBeVisible();
 		await expect.element(row(1)).toHaveTextContent('Ring 2');
-		await expect.element(row(1).getByRole('button', { name: '+ Arrival shape' })).toBeVisible();
+		await expect.element(row(1).getByRole('button', { name: 'Add arrival shape' })).toBeVisible();
 		expect(row(1).getByRole('slider').query()).toBeNull();
 	});
 
@@ -97,7 +97,7 @@ describe('MorphCard', () => {
 
 		await userEvent.click(item.getByRole('button', { name: 'Remove arrival shape · Petals' }));
 		expect(composition.rings[0].arrivalCurveId).toBeNull();
-		await expect.element(row(0).getByRole('button', { name: '+ Arrival shape' })).toBeVisible();
+		await expect.element(row(0).getByRole('button', { name: 'Add arrival shape' })).toBeVisible();
 	});
 
 	it('a removed arrival shape is told; Undo brings back the shape and its track', async () => {
@@ -135,10 +135,10 @@ describe('MorphCard', () => {
 		expect(row(0).getByRole('button').query()).toBeNull();
 	});
 
-	it('"+ Arrival shape" asks for the shape, and the chosen one starts the morph', async () => {
+	it('"Arrival shape" asks for the shape, and the chosen one starts the morph', async () => {
 		const { onedit } = open();
 		await userEvent.click(
-			page.getByRole('button', { name: '+ Arrival shape · Ring 2', exact: true })
+			page.getByRole('button', { name: 'Add arrival shape · Ring 2', exact: true })
 		);
 		await expect.element(sheet).toHaveTextContent('Arrival shape for “Ring 2”');
 		expect(composition.rings[1].arrivalCurveId).toBeNull();

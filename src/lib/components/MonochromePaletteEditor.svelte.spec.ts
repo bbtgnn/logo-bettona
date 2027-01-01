@@ -29,7 +29,7 @@ describe('MonochromePaletteEditor', () => {
 	it('says the palette background is only a proposal, applied from Composition', async () => {
 		render(MonochromePaletteEditor);
 		await expect
-			.element(page.getByText('Proposed: apply it in Composition → Background.'))
+			.element(page.getByText('Proposed: apply it in Composition, Background.'))
 			.toBeInTheDocument();
 	});
 

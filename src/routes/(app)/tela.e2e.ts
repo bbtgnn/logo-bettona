@@ -85,7 +85,7 @@ test('an old print format opens in Stampa, converted with a backup', async ({ pa
 	await pressed(page, 'tela-destination-print');
 	expect(await selectedText(page, 'tela-print-format')).toBe('A4');
 	await pressed(page, 'tela-orientation-landscape');
-	await expect(page.getByText('→ 3508 × 2480 px')).toBeVisible();
+	await expect(page.getByText('3508 × 2480 px', { exact: true })).toBeVisible();
 	expect((await storedJson(page, 'canvas-format')).$version).toBe(2);
 	expect(await storedJson(page, 'bettona-backup:canvas-format:v1')).toEqual(old);
 });

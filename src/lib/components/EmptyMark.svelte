@@ -37,10 +37,7 @@
 		>
 			{firstDoor.label}
 		</Button>
-		<span class="text-xs text-muted-foreground">
-			<span aria-hidden="true">→</span>
-			<span id="{id}-first">{firstDoor.detail}</span>
-		</span>
+		<span id="{id}-first" class="text-xs text-muted-foreground">{firstDoor.detail}</span>
 	</div>
 	<div class="flex flex-col gap-1">
 		<Button

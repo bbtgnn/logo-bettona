@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Timer } from 'phosphor-svelte';
+	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { keyframes } from '$lib/state/keyframes.svelte';
 	import { animateParam, changeParam } from '$lib/state/animation';
 	import { allowedValue, type AnimatableParam } from '$lib/state/animatable-params';
@@ -28,18 +30,16 @@
 </script>
 
 {#snippet stopwatch()}
-	<button
-		type="button"
+	<Button
+		variant={armed ? 'default' : 'outline'}
+		size="icon-xs"
 		aria-label={m.editor_animate_param({ label })}
 		aria-pressed={armed}
-		title={m.editor_animate_this_param()}
-		class="grid size-6 shrink-0 place-items-center rounded text-xs touch:size-11 {armed
-			? 'bg-primary text-primary-foreground'
-			: 'bg-muted text-muted-foreground'}"
+		title={armed ? m.editor_unanimate_this_param() : m.editor_animate_this_param()}
 		onclick={toggle}
 	>
-		⏱
-	</button>
+		<Timer size={14} />
+	</Button>
 {/snippet}
 
 {#snippet tag()}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { Trash } from 'phosphor-svelte';
+	import { CaretDown, CaretRight, Minus, Plus, Trash } from 'phosphor-svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { Input } from '$lib/shadcn/ui/input/index.js';
 	import { keyframes } from '$lib/state/keyframes.svelte';
@@ -307,11 +307,7 @@
 				class="flex min-h-6 items-center gap-1.5 text-sm font-medium text-foreground touch:min-h-11"
 				onclick={() => (open = !open)}
 			>
-				<span
-					class="inline-block text-muted-foreground transition-transform {open ? 'rotate-90' : ''}"
-				>
-					▸
-				</span>
+				{#if open}<CaretDown size={14} />{:else}<CaretRight size={14} />{/if}
 				{m.timeline_title()}
 			</button>
 			{#if open}
@@ -450,7 +446,7 @@
 							onclick={zoomOut}
 							disabled={zoom <= ZOOM_MIN}
 						>
-							−
+							<Minus size={12} />
 						</Button>
 						<span
 							data-testid="timeline-zoom"
@@ -466,7 +462,7 @@
 							onclick={zoomIn}
 							disabled={zoom >= ZOOM_MAX}
 						>
-							+
+							<Plus size={12} />
 						</Button>
 					</div>
 				{/if}

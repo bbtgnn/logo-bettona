@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Sheet from '$lib/shadcn/ui/sheet/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
+	import { Plus } from 'phosphor-svelte';
 	import { resolveRingCopies } from '$lib/geometry/ring-copies';
 	import { composition } from '$lib/state/composition';
 	import { arrivalChoices, drawableRing } from '$lib/state/curve-links';
@@ -147,6 +148,7 @@
 			<!-- Always in sight, however long the library is. -->
 			<div class="flex flex-col gap-3 border-t p-4">
 				<Button variant="outline" size="sm" onclick={create} data-testid="arrival-create">
+					<Plus size={12} />
 					{m.arrival_create()}
 				</Button>
 				{#if selected && drawn}

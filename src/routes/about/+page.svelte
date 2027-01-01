@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ArrowLeft } from 'phosphor-svelte';
 	import AboutHeroRing from '$lib/components/AboutHeroRing.svelte';
 	import { resolve } from '$app/paths';
 	import { m } from '$lib/paraglide/messages';
@@ -11,9 +12,10 @@
 		<div class="mx-auto flex max-w-[1100px] items-center px-6 py-3">
 			<a
 				href={resolve('/editor')}
-				class="inline-flex min-h-6 items-center text-sm text-muted-foreground hover:text-foreground touch:min-h-11"
+				class="inline-flex min-h-6 items-center gap-1 text-sm text-muted-foreground hover:text-foreground touch:min-h-11"
 				data-testid="about-back-link"
 			>
+				<ArrowLeft size={14} />
 				{m.about_back()}
 			</a>
 		</div>

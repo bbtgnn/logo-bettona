@@ -55,7 +55,7 @@ describe('CanvasSection', () => {
 		render(CanvasSection);
 		await userEvent.selectOptions(format(), 'post-portrait');
 		expect(tela.screenFormat).toBe('post-portrait');
-		await expect.element(page.getByText('→ PNG 1080 × 1350 px')).toBeInTheDocument();
+		await expect.element(page.getByText('PNG 1080 × 1350 px')).toBeInTheDocument();
 	});
 
 	it('picks other proportions from the list with that name', async () => {
@@ -69,7 +69,7 @@ describe('CanvasSection', () => {
 		await expect
 			.element(page.getByTestId('tela-free-toggle'))
 			.toHaveAccessibleName('Other proportions');
-		await expect.element(page.getByText('→ PNG 1440 × 1920 px')).toBeInTheDocument();
+		await expect.element(page.getByText('PNG 1440 × 1920 px')).toBeInTheDocument();
 	});
 
 	it('opens the advanced part when the tela is in free proportions', async () => {
@@ -87,11 +87,11 @@ describe('CanvasSection', () => {
 			.element(page.getByTestId('tela-orientation-portrait'))
 			.toHaveAttribute('aria-pressed', 'true');
 		expect(selectedText(page.getByLabelText('Resolution').element())).toBe('300 DPI');
-		await expect.element(page.getByText('→ 2480 × 3508 px')).toBeInTheDocument();
+		await expect.element(page.getByText('2480 × 3508 px')).toBeInTheDocument();
 		await expect.element(page.getByText('SVG in mm: 210 × 297 (print-ready)')).toBeInTheDocument();
 
 		await userEvent.click(page.getByTestId('tela-orientation-landscape'));
-		await expect.element(page.getByText('→ 3508 × 2480 px')).toBeInTheDocument();
+		await expect.element(page.getByText('3508 × 2480 px')).toBeInTheDocument();
 		await expect.element(page.getByText('SVG in mm: 297 × 210 (print-ready)')).toBeInTheDocument();
 	});
 
