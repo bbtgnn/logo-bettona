@@ -206,6 +206,8 @@ Two parts: the panel, and what it works on. The panel is `clamp(20rem, 40vw, 28r
 
 On a phone (the `phone` variant: under 40rem, or under 48rem in portrait) the panel comes from below and takes 55% of the height; the mark stays in sight above it. It is the same tool, not a reduced one.
 
+With little height (the `short` variant: under 42rem, as a small phone, a phone lying down or a page at 400%) what is chosen from comes before its preview: the preview gets smaller, with its buttons beside it, and every button can still be reached.
+
 The rhythm is tight inside a group and open between groups: 0.25–0.375rem between a name and its control, 0.75rem between controls, 1rem above and below the title of a section. In a panel the side padding is 0.75rem. A section opens and closes on its title, with a caret in front. What the panel exists for, such as the export, stays in sight in a foot at its bottom: Table Edge, a Hairline above, 0.5rem of padding, at most a third of the panel. What has the focus is never under it.
 
 A slider stands under its name and its value, at full width. Two or three choices that exclude each other are buttons in a row; more than that is a list.
