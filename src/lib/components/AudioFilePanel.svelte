@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { CANVAS_COLORS } from '$lib/color/canvas-colors';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
-	import { animationState, audioSource, clearAudioFile, loadAudioFile } from '$lib/state/animation';
+	import { animationState, audioSource, loadAudioFile, removeSong } from '$lib/state/animation';
+	import { showToast } from '$lib/state/toasts.svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { slideOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
@@ -233,8 +234,17 @@
 
 	function handleRemove() {
 		loadFailed = false;
-		clearAudioFile();
+		const name = animationState.audioFileName ?? '';
+		const { restore, canRestore } = removeSong();
 		focusSoon(() => zone);
+		showToast({
+			message: m.toast_song_removed({ name }),
+			action: {
+				label: m.toast_undo(),
+				run: () => restore().catch(() => showToast({ message: m.animate_audio_decode_error() })),
+				available: canRestore
+			}
+		});
 	}
 </script>
 

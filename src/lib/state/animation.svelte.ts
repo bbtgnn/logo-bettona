@@ -760,11 +760,16 @@ export async function setAudioSource(
 	return null;
 }
 
+/** The song in use, kept to load it again. */
+let songFile: File | null = null;
+
 /** Loads a song. One that does not decode throws, and changes nothing. */
 export async function loadAudioFile(file: File): Promise<void> {
+	const request = latestAudioWait + 1;
 	await waitForAudio('song', audioSource.loadFile(file));
 	const name = audioSource.getFileName();
 	if (name === null) return; // removed, or replaced by another choice, while decoding
+	if (request === latestAudioWait) songFile = file;
 	animationState.audioFileName = name;
 	// Also connects it: after a reload File is chosen, but nothing is connected yet.
 	if (animationState.audioSource === 'file' && !animationState.audioReady) {
@@ -777,9 +782,34 @@ export function clearAudioFile(): void {
 	audioSource.clearFile();
 	latestAudioWait++;
 	pendingAudio = null;
+	songFile = null;
 	animationState.audioFileName = null;
 	if (animationState.audioSource === 'file') animationState.audioReady = false;
 	pauseAnimation();
+}
+
+/**
+ * `clearAudioFile` for the designer, who may change their mind: a song is not in the history.
+ * `restore` loads it again with its part and Repeat, and throws if it cannot; `canRestore`
+ * (reactive) is false once there is a song, or one is on its way.
+ */
+export function removeSong(): { restore: () => Promise<void>; canRestore: () => boolean } {
+	const file = songFile;
+	const { start, end } = audioSource.getRegion();
+	const repeat = audioSource.isLoopRegion();
+	clearAudioFile();
+	const canRestore = () =>
+		file !== null && animationState.audioFileName === null && pendingAudio !== 'song';
+	return {
+		canRestore,
+		async restore() {
+			if (!file || !canRestore()) return;
+			await loadAudioFile(file);
+			if (songFile !== file) return; // another was chosen while it was decoding
+			audioSource.setRegion(start, end);
+			audioSource.setLoopRegion(repeat);
+		}
+	};
 }
 
 export { audioSource };
