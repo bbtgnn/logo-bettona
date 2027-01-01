@@ -32,6 +32,18 @@ describe('PatternPanel', () => {
 		await expect.element(page.getByTestId('pattern-spacing-input')).toHaveValue(10);
 	});
 
+	it('each value has its unit', async () => {
+		layout.pattern.arrangement = 'bricks';
+		layout.pattern.markRotation = 30; // not at its start: Advanced is open
+		render(PatternPanel);
+		for (const name of ['size', 'spacing', 'row-shift', 'offset-x', 'offset-y']) {
+			await expect.element(input(name)).toHaveAccessibleDescription('%');
+		}
+		for (const name of ['mark-rotation', 'rotation']) {
+			await expect.element(input(name)).toHaveAccessibleDescription('°');
+		}
+	});
+
 	it('sets the size of the marks, not the Single one', async () => {
 		layout.single.size = 0.8;
 		render(PatternPanel);

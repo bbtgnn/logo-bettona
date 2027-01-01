@@ -21,6 +21,11 @@ export function currentLocale(): Locale {
 	return current;
 }
 
+/** A number as the current language writes it: 2,5 in Italian. */
+export function formatNumber(value: number): string {
+	return new Intl.NumberFormat(current, { maximumFractionDigits: 10 }).format(value);
+}
+
 /** Seconds as the current language writes them, with one or two decimals: 1,25 in Italian. */
 export function formatSeconds(seconds: number): string {
 	return new Intl.NumberFormat(current, {

@@ -78,6 +78,7 @@
 		max={percent(SIZE_SLIDER_MAX)}
 		step={1}
 		onchange={(v) => setPatternSize(v / 100)}
+		unit="%"
 		testid="pattern-size"
 	/>
 	<SliderField
@@ -87,6 +88,7 @@
 		max={percent(SPACING_SLIDER_MAX)}
 		step={1}
 		onchange={(v) => setPatternSpacing(v / 100)}
+		unit="%"
 		testid="pattern-spacing"
 	/>
 
@@ -112,6 +114,7 @@
 				max={percent(SPACING_SLIDER_MAX)}
 				step={1}
 				onchange={(v) => setPatternSpacingY(v / 100)}
+				unit="%"
 				testid="pattern-spacing-y"
 			/>
 		{/if}
@@ -123,6 +126,7 @@
 				max={100}
 				step={1}
 				onchange={(v) => setPatternRowShift(v / 100)}
+				unit="%"
 				testid="pattern-row-shift"
 			/>
 		{/if}
@@ -133,6 +137,7 @@
 			max={360}
 			step={1}
 			onchange={setPatternMarkRotation}
+			unit="°"
 			testid="pattern-mark-rotation"
 		/>
 		<SliderField
@@ -142,6 +147,7 @@
 			max={360}
 			step={1}
 			onchange={setPatternRotation}
+			unit="°"
 			testid="pattern-rotation"
 		/>
 		<SliderField
@@ -151,6 +157,7 @@
 			max={percent(OFFSET_LIMIT)}
 			step={1}
 			onchange={(v) => setPatternOffsetX(v / 100)}
+			unit="%"
 			testid="pattern-offset-x"
 		/>
 		<SliderField
@@ -160,6 +167,7 @@
 			max={percent(OFFSET_LIMIT)}
 			step={1}
 			onchange={(v) => setPatternOffsetY(v / 100)}
+			unit="%"
 			testid="pattern-offset-y"
 		/>
 	</PanelDisclosure>

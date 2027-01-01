@@ -8,10 +8,13 @@
 		orientation = 'horizontal',
 		class: className,
 		thumbLabel,
+		thumbValueText,
 		...restProps
 	}: WithoutChildrenOrChild<SliderPrimitive.RootProps> & {
 		/** The accessible name of the thumb, which is what a screen reader announces. */
 		thumbLabel?: string;
+		/** What it says for its value, when the number alone is not enough. */
+		thumbValueText?: string;
 	} = $props();
 </script>
 
@@ -51,6 +54,7 @@ get along, so we shut typescript up by casting `value` to `never`.
 				data-slot="slider-thumb"
 				index={thumb.index}
 				aria-label={thumbLabel}
+				aria-valuetext={thumbValueText}
 				class="relative block size-3 shrink-0 rounded border border-foreground bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-1 active:ring-1 disabled:pointer-events-none disabled:opacity-50 touch:after:-inset-[17px]"
 			/>
 		{/each}
