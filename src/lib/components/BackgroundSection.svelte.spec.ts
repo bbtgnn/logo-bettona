@@ -98,9 +98,14 @@ describe('BackgroundSection', () => {
 		render(BackgroundSection);
 		const button = page.getByRole('button', { name: 'Use palette background' });
 		await expect.element(button).toBeDisabled();
+		const reason = page.getByText('Palette mode has no background to propose');
+		await expect.element(reason).toBeVisible();
 		await expect
 			.element(button)
-			.toHaveAttribute('title', 'Palette mode has no background to propose');
+			.toHaveAccessibleDescription('Palette mode has no background to propose');
+		colorMode.mode = 'monochrome';
+		await expect.element(button).toBeEnabled();
+		expect(reason.query()).toBeNull();
 	});
 
 	it('a colour drag is one undo step', async () => {

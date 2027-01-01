@@ -88,8 +88,22 @@ describe('ApplyToRingSheet', () => {
 		open('u3');
 		const warning = page.getByTestId('apply-morph-warning-1');
 		await expect.element(warning).toHaveTextContent('! morph');
-		await expect.element(warning).toHaveAttribute('title', m.apply_morph_warning_hint());
 		await expect.element(page.getByTestId('apply-morph-warning-0')).not.toBeInTheDocument();
+	});
+
+	it('says what the warning means once, under the list, and only when there is one', async () => {
+		const { rerender } = await open('u3');
+		const hint = page.getByText(m.apply_morph_warning_hint());
+		await expect.element(hint).toBeVisible();
+		expect(hint.elements()).toHaveLength(1);
+		const choice = (testId: string) => page.getByTestId(testId).getByRole('radio');
+		await expect
+			.element(choice('apply-target-existing-1'))
+			.toHaveAccessibleDescription(m.apply_morph_warning_hint());
+		await expect.element(choice('apply-target-existing-0')).not.toHaveAccessibleDescription();
+		await rerender({ entry: findCurve('u2')! });
+		await expect.element(page.getByText('Apply “Larga”')).toBeInTheDocument();
+		expect(hint.query()).toBeNull();
 	});
 
 	it('previews the result of the choice', async () => {

@@ -44,6 +44,9 @@
 			.join(' · ')
 	);
 
+	const detachable = $derived(curve?.builtin || otherUses.length > 0);
+	const id = $props.id();
+
 	// Detached, the button goes off: the focus goes to the one before it.
 	function detach(e: MouseEvent) {
 		const before = (e.currentTarget as HTMLElement).previousElementSibling;
@@ -77,13 +80,16 @@
 				variant="outline"
 				size="sm"
 				aria-label="{m.curve_detach()} · {ringLabel(ring, index)}"
-				title={m.curve_detach_hint()}
-				disabled={!curve.builtin && otherUses.length === 0}
+				aria-describedby={detachable ? `${id}-detach` : undefined}
+				disabled={!detachable}
 				onclick={detach}
 				data-testid="{testid}-detach-{index}"
 			>
 				{m.curve_detach()}
 			</Button>
 		</div>
+		{#if detachable}
+			<p id="{id}-detach" class="text-xs text-muted-foreground">{m.curve_detach_hint()}</p>
+		{/if}
 	</div>
 {/if}

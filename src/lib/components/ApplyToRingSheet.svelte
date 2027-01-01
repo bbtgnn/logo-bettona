@@ -42,6 +42,10 @@
 			: m.editor_ring_label({ index: index + 1 });
 	}
 
+	const id = $props.id();
+	/** Whether this curve would take the arrival shape away from each ring. */
+	const drops = $derived(rings.map((_, i) => entry !== null && arrivalWouldDrop(i, entry.id)));
+
 	function confirm() {
 		if (!entry) return;
 		// Guard: rings can shrink under the sheet; a stale index would dereference
@@ -86,7 +90,6 @@
 
 					{#each rings as ring, i (ring.id)}
 						{@const now = drawableRing(ring).templatePath}
-						{@const drops = arrivalWouldDrop(i, entry.id)}
 						<!-- On a phone the name has a line of its own, beside the choice: shapes and warning
 						     go below it. -->
 						<label
@@ -98,6 +101,7 @@
 								name="apply-target"
 								value={i}
 								checked={selected === i}
+								aria-describedby={drops[i] ? `${id}-morph` : undefined}
 								onchange={() => (selected = i)}
 							/>
 							<span
@@ -124,18 +128,22 @@
 							<span
 								class={[
 									'w-14 shrink-0 text-right text-xs font-medium text-destructive',
-									!drops && 'phone:hidden'
+									!drops[i] && 'phone:hidden'
 								]}
 							>
-								{#if drops}
-									<span title={m.apply_morph_warning_hint()} data-testid="apply-morph-warning-{i}"
-										>{m.apply_morph_warning()}</span
-									>
+								{#if drops[i]}
+									<span data-testid="apply-morph-warning-{i}">{m.apply_morph_warning()}</span>
 								{/if}
 							</span>
 						</label>
 					{/each}
 				</div>
+				{#if drops.includes(true)}
+					<p class="text-xs text-muted-foreground">
+						<span class="font-medium text-destructive">{m.apply_morph_warning()}</span>
+						<span id="{id}-morph">{m.apply_morph_warning_hint()}</span>
+					</p>
+				{/if}
 
 				<div class="flex flex-col items-center gap-1.5" data-testid="apply-result-preview">
 					<span class="self-start text-xs font-semibold text-muted-foreground">

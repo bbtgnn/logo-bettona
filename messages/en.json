@@ -289,7 +289,7 @@
 	"curve_also_start": "also the starting shape",
 	"curve_also_arrival": "also the arrival shape",
 	"curve_detach": "Detach",
-	"curve_detach_hint": "Make a copy only this ring uses",
+	"curve_detach_hint": "“Detach” makes a copy only this ring uses",
 	"toast_dismiss": "Dismiss",
 	"toast_undo": "Undo",
 	"toast_curve_deleted": "Curve “{name}” deleted",
