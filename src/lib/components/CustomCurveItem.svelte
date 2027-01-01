@@ -99,6 +99,7 @@
 				size="icon"
 				class="h-7 w-7 text-muted-foreground hover:text-foreground"
 				aria-label="{m.tracciati_rename()} · {name}"
+				title={m.tracciati_rename()}
 				data-testid="custom-rename-{entry.id}"
 				onclick={() => (renaming = true)}
 			>
@@ -110,6 +111,7 @@
 			size="icon"
 			class="h-7 w-7 text-muted-foreground hover:text-foreground"
 			aria-label="{m.tracciati_duplicate()} · {name}"
+			title={m.tracciati_duplicate()}
 			data-testid="custom-duplicate-{entry.id}"
 			onclick={duplicate}
 		>
@@ -120,6 +122,7 @@
 			size="icon"
 			class="h-7 w-7 text-muted-foreground hover:text-destructive"
 			aria-label="{m.common_delete()} · {name}"
+			title={m.common_delete()}
 			data-testid="custom-delete-{entry.id}"
 			onclick={remove}
 		>
