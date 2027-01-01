@@ -156,9 +156,10 @@
 {#key currentLocale()}
 	<AppShell bind:open={panelOpen}>
 		{#snippet panel()}
-			<div class="flex flex-col gap-2 p-2">
+			<div class="border-b">
 				<SidebarNav />
-
+			</div>
+			<div class="flex flex-col gap-2 p-2">
 				<Collapsible.Collapsible bind:open={baseOpen}>
 					<h2>
 						<Collapsible.CollapsibleTrigger

@@ -202,6 +202,70 @@ test('no control has the blue of the browser', async ({ page }) => {
 	expect(await hues(page, '[type=radio]')).toEqual([]);
 });
 
+test('the section you are in has a line under it and no block', async ({ page }) => {
+	await openBettona(page);
+	for (const size of [
+		[1280, 800],
+		[320, 568]
+	]) {
+		await page.setViewportSize({ width: size[0], height: size[1] });
+		for (const section of SECTIONS) {
+			await openSection(page, section);
+			await settled(page);
+			const seen = await page.getByTestId('workspace-nav').evaluate((nav) => {
+				const probe = document.createElement('i');
+				document.body.append(probe);
+				const named = (name: string) => {
+					probe.style.color = `var(--${name})`;
+					return getComputedStyle(probe).color;
+				};
+				const [foreground, primary, muted] = ['foreground', 'primary', 'muted-foreground'].map(
+					named
+				);
+				const plain = (e: Element) => {
+					const { backgroundColor, boxShadow, borderTopWidth } = getComputedStyle(e);
+					return (
+						`${backgroundColor} ${boxShadow} ${borderTopWidth}` === 'rgba(0, 0, 0, 0) none 0px'
+					);
+				};
+				const links = [...nav.querySelectorAll('a')];
+				const active = links.filter((link) => link.ariaCurrent === 'page');
+				const line = nav.querySelector('a [aria-hidden=true]')!;
+				const [under, tab] = [line.getBoundingClientRect(), active[0].getBoundingClientRect()];
+				const look = {
+					active: active.length,
+					plain: [nav, ...links].every(plain),
+					ink: getComputedStyle(active[0]).color === foreground,
+					weight: getComputedStyle(active[0]).fontWeight,
+					others: links
+						.filter((link) => link !== active[0])
+						.every((link) => {
+							const { color, fontWeight } = getComputedStyle(link);
+							return color === muted && fontWeight === '400';
+						}),
+					line: getComputedStyle(line).backgroundColor === primary,
+					thick: under.height,
+					below: Math.abs(under.bottom - tab.bottom) <= 1 && active[0].contains(line),
+					wide: under.width > tab.width / 2
+				};
+				probe.remove();
+				return look;
+			});
+			expect(seen, `${section} ${size}`).toEqual({
+				active: 1,
+				plain: true,
+				ink: true,
+				weight: '600',
+				others: true,
+				line: true,
+				thick: 2,
+				below: true,
+				wide: true
+			});
+		}
+	}
+});
+
 test('no slider of the browser is left', async ({ page }) => {
 	await openBettona(page);
 	for (const section of SECTIONS) {

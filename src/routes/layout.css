@@ -287,9 +287,9 @@
 	}
 }
 
-/* The SidebarNav pill (view-transition-name: sidebar-nav-pill) slides between
+/* The line of SidebarNav (view-transition-name: sidebar-nav-line) slides between
    sections across navigations, including across the /paths ↔ (app) layout boundary. */
-::view-transition-group(sidebar-nav-pill) {
+::view-transition-group(sidebar-nav-line) {
 	animation-duration: 300ms;
 	animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
