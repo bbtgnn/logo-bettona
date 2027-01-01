@@ -35,4 +35,6 @@ The decision stands, and the shared template carries more than before:
 
 ## Update, 2027-01-01
 
-The decision stands. With names at 12 px the gutter is `w-48`, and `w-40` on a phone, in the four places that share it: the ruler row and the playhead's lane in `TimelinePanel`, `TimelineTrack`, `KeyframeGraphEditor`.
+The decision stands. With names at 12 px the gutter is `w-48`, and `w-40` on a phone, in the four places that share it: the ruler row and the playhead's lane in `TimelinePanel`, `TimelineTrack`, `KeyframeGraphEditor`. The room between names and lane, and after the lane, is 24 px (`gap-6`, `pr-6`) in the same four places: the trims lie in it, 12 px out of the part of the track they keep, and the keyframes at the ends answer from it.
+
+A row reads its own width reactively for one thing that is not a place: how far each handle answers, which is half the way to the next one (`lib/animation/reach.ts`). Places are still shares.

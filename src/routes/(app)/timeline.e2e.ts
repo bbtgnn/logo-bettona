@@ -409,9 +409,13 @@ test('keyframes, trims and playhead stay on their time at any width', async ({ p
 	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });
 	await goTo(page, '0:01:15');
 	const places = async () => {
-		const items = ['kf-k0', 'kf-k1', `trim-out-${ROTATION}`, 'playhead'];
+		const items = ['kf-k0', 'kf-k1', 'playhead'];
 		const found = [];
 		for (const testid of items) found.push(await percentIn(page, page.getByTestId(testid)));
+		const end = (await page.getByTestId(`trim-out-${ROTATION}`).boundingBox())!;
+		const lane = (await page.getByTestId(`track-${ROTATION}`).boundingBox())!;
+		// The trims are 12 px out of the part they keep.
+		found.push(((end.x + end.width / 2 - 12 - lane.x) / lane.width) * 100);
 		return found.map((percent) => Math.round(percent));
 	};
 	const width = async () => (await page.getByTestId(`track-${ROTATION}`).boundingBox())!.width;
@@ -421,12 +425,12 @@ test('keyframes, trims and playhead stay on their time at any width', async ({ p
 		['1280 px', () => page.setViewportSize({ width: 1280, height: 1200 })],
 		['no sidebar', () => page.getByTestId('panel-toggle').click()]
 	];
-	expect(await places()).toEqual([0, 100, 100, 50]);
+	expect(await places()).toEqual([0, 100, 50, 100]);
 	for (const [name, change] of steps) {
 		const before = await width();
 		await change();
 		await expect.poll(async () => Math.abs((await width()) - before), name).toBeGreaterThan(50);
-		await expect.poll(places, name).toEqual([0, 100, 100, 50]);
+		await expect.poll(places, name).toEqual([0, 100, 50, 100]);
 	}
 });
 
@@ -748,6 +752,104 @@ test('a keyframe dragged past another one stays with the pointer', async ({ page
 	await page.mouse.move(at(50), y);
 	await page.mouse.up();
 	expect(Math.abs((await percentIn(page, second)) - 50)).toBeLessThan(1);
+});
+
+/** Two keyframes this many pixels apart, in the middle of the lane, and where they are. */
+async function openTwoClose(page: Page, apart: number) {
+	await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });
+	const { width } = (await page.getByTestId(`track-${ROTATION}`).boundingBox())!;
+	const times = [0.5, 0.5 + apart / width];
+	await open(page, {
+		'bettona-layout': KALEIDOSCOPE,
+		'bettona-keyframes': rotation([times[0], 0], [times[1], 90])
+	});
+	const two = times.map((time) => page.getByTestId(`kf-k${time}`));
+	await two[1].hover(); // the pages cross-fade
+	await page.mouse.move(0, 0);
+	const lane = (await page.getByTestId(`track-${ROTATION}`).boundingBox())!;
+	return { two, at: times.map((time) => lane.x + time * lane.width), y: lane.y + lane.height / 2 };
+}
+const chosen = (two: Locator[]) =>
+	Promise.all(two.map(async (one) => (await one.getAttribute('aria-pressed')) === 'true'));
+
+test('the nearest of two close keyframes answers a mouse, and does not jump', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const { two, at, y } = await openTwoClose(page, 10);
+	await page.mouse.click(at[0] - 20, y);
+	expect(await chosen(two)).toEqual([false, false]);
+	await page.mouse.click(at[1] + 10, y);
+	expect(await chosen(two)).toEqual([false, true]);
+	await page.mouse.click(at[0] - 10, y);
+	expect(await chosen(two)).toEqual([true, false]);
+	await page.mouse.click(at[1] - 3, y);
+	expect(await chosen(two)).toEqual([false, true]);
+
+	await page.mouse.move(at[0] - 10, y);
+	await page.mouse.down();
+	await page.mouse.move(at[0] - 60, y, { steps: 3 });
+	await page.mouse.up();
+	const box = (await two[0].boundingBox())!;
+	expect(Math.abs(box.x + box.width / 2 - at[0] + 50)).toBeLessThan(1.5);
+});
+
+test.describe('with a finger', () => {
+	test.use({ viewport: { width: 1024, height: 1366 }, isMobile: true, hasTouch: true });
+
+	test('the nearest of two close keyframes answers', async ({ page }) => {
+		const { two, at, y } = await openTwoClose(page, 20);
+		// Closer than this the browser itself gives a tap on nothing to the button beside.
+		await page.touchscreen.tap(at[1] + 80, y);
+		expect(await chosen(two)).toEqual([false, false]);
+		for (const [x, which] of [
+			[at[0] - 8, 0],
+			[at[1] + 8, 1],
+			[at[0] - 20, 0],
+			[at[1] + 20, 1],
+			[at[0] + 7, 0],
+			[at[1] - 7, 1]
+		]) {
+			await page.touchscreen.tap(x, y);
+			expect(await chosen(two), `${x - at[0]}`).toEqual([which === 0, which === 1]);
+		}
+	});
+
+	test('a keyframe at an end of the track, and the trim there, can each be taken', async ({
+		page,
+		context
+	}) => {
+		await open(page, { 'bettona-layout': KALEIDOSCOPE, 'bettona-keyframes': rotating(180) });
+		const cdp = await context.newCDPSession(page);
+		const track = page.getByTestId(`track-${ROTATION}`);
+		await page.getByTestId('kf-k0').hover(); // the pages cross-fade
+		const lane = (await track.boundingBox())!;
+		const y = lane.y + lane.height / 2;
+		async function drag(from: number, by: number) {
+			const touch = (type: 'touchStart' | 'touchMove', x: number) =>
+				cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y }] });
+			await touch('touchStart', from);
+			for (let i = 1; i <= 4; i++) await touch('touchMove', from + (by * i) / 4);
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		}
+		const trim = async (name: string) =>
+			Number(await page.getByTestId(`trim-${name}-${ROTATION}`).getAttribute('aria-valuenow'));
+		const right = lane.x + lane.width;
+		// From outside of the row, the trims: by as much as the finger.
+		await drag(lane.x - 16, 60);
+		await drag(right + 16, -60);
+		expect(Math.abs((await trim('in')) * lane.width - 60)).toBeLessThan(1.5);
+		expect(Math.abs((await trim('out')) * lane.width - lane.width + 60)).toBeLessThan(1.5);
+		expect(await percentIn(page, page.getByTestId('kf-k0'))).toBeCloseTo(0, 0);
+		await drag(lane.x + 60 - 16, -60);
+		await drag(right - 60 + 16, 60);
+		expect([await trim('in'), await trim('out')]).toEqual([0, 1]);
+		// From their middle, the keyframes.
+		await drag(lane.x, 60);
+		await drag(right, -60);
+		expect([await trim('in'), await trim('out')]).toEqual([0, 1]);
+		const share = (60 / lane.width) * 100;
+		expect(await percentIn(page, page.getByTestId('kf-k0'))).toBeCloseTo(share, 0);
+		expect(await percentIn(page, page.getByTestId('kf-k1'))).toBeCloseTo(100 - share, 0);
+	});
 });
 
 test.describe('on a touch screen', () => {

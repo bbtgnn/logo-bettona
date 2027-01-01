@@ -468,8 +468,11 @@
 			{:else}
 				<!-- `scroll-pt` is the ruler: what is scrolled into sight does not stop under it. The
 				     padding is the room of the line around what has the focus at the edges. -->
-				<div class="-m-1 min-h-0 flex-1 scroll-p-1 scroll-pt-10 overflow-auto p-1">
-					<!-- The room on the right is for the half of the last keyframe past the end. -->
+				<div
+					class="-m-1 min-h-0 flex-1 scroll-p-1 scroll-pt-10 overflow-auto p-1 touch:scroll-pt-14"
+				>
+					<!-- The room on the right, as that before the lane, is for the trims and for what the
+					keyframes at the ends answer. -->
 					<div
 						data-testid={view === 'graph' ? 'timeline-graph' : 'timeline-tracks'}
 						class="relative flex flex-col gap-1.5 pr-6"
@@ -541,7 +544,7 @@
 										aria-valuenow={currentSec}
 										aria-valuetext={formatTimecode(currentSec, animationState.fps)}
 										onkeydown={onPlayheadKey}
-										class="pointer-events-auto sticky top-0 z-30 block h-7 w-3 -translate-x-1/2 cursor-grab"
+										class="pointer-events-auto sticky top-0 z-30 block h-7 w-3 -translate-x-1/2 cursor-grab touch:h-11"
 										use:draggable={{
 											onStart: (e) => {
 												e.stopPropagation();

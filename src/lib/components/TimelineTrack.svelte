@@ -14,6 +14,7 @@
 		moveByFrames,
 		slideByFrames
 	} from '$lib/animation/timeline-geometry';
+	import { REACH, reaches } from '$lib/animation/reach';
 	import { m } from '$lib/paraglide/messages';
 	import { arrowOf, slideOf } from '$lib/actions/arrow-keys';
 	import { draggable } from '$lib/actions/draggable';
@@ -44,12 +45,55 @@
 	const { label, ownerName, paramName } = $derived(param);
 
 	let rowEl = $state<HTMLDivElement>();
+	let width = $state(0);
 
 	const kfs = $derived(keyframes.tracks[paramId]?.keyframes ?? []);
 	const selectedKf = $derived(kfs.find((k) => k.id === selectedId) ?? null);
 	const trk = $derived(keyframes.tracks[paramId]);
 	const inPoint = $derived(trk?.inPoint ?? 0);
 	const outPoint = $derived(trk?.outPoint ?? 1);
+
+	/** The trims lie out of the part they keep: on it they would be under its first keyframe. */
+	const TRIM_OUT = 12;
+	/** The room on each side of the row: past it there are the buttons. */
+	const ROOM = 24;
+
+	// The nearest handle answers: each has the room up to half the way to the next one.
+	const areas = $derived.by(() => {
+		const handles = [
+			...kfs.map((kf) => ({ key: kf.id, x: kf.time * width })),
+			{ key: 'in', x: inPoint * width - TRIM_OUT },
+			{ key: 'out', x: outPoint * width + TRIM_OUT }
+		].sort((a, b) => a.x - b.x);
+		const places = handles.map(({ x }) => x / Math.max(1, width));
+		const within = (reach: number) =>
+			reaches(places, width, reach).map(({ before, after }, i) => ({
+				before: Math.min(before, handles[i].x + ROOM),
+				after: Math.min(after, width + ROOM - handles[i].x)
+			}));
+		const [mouse, touch] = [within(REACH.mouse), within(REACH.touch)];
+		return Object.fromEntries(
+			handles.map(({ key }, i) => [key, areaStyle(mouse[i]) + areaStyle(touch[i], 'touch-')])
+		);
+	});
+	const areaStyle = ({ before, after }: { before: number; after: number }, pointer = '') =>
+		`--${pointer}wide: ${before + after}px; --${pointer}shift: ${(after - before) / 2}px;`;
+	// Only the area answers, not the shape: of two that overlap, each keeps its half.
+	const AREA = [
+		'pointer-events-none before:pointer-events-auto before:absolute before:top-1/2 before:left-1/2',
+		'before:h-8 before:w-(--wide) touch:before:h-11 touch:before:w-(--touch-wide)'
+	];
+
+	// What is taken off its centre stays as far from the pointer as it was.
+	let taken = 0;
+	const pointerTime = (e: PointerEvent) => {
+		const { left } = rowEl!.getBoundingClientRect();
+		return timeFromX(e.clientX - left + taken, width);
+	};
+	function take(e: PointerEvent, time: number) {
+		e.stopPropagation();
+		taken = rowEl!.getBoundingClientRect().left + time * width - e.clientX;
+	}
 
 	const timeOf = (progress: number) => formatSeconds(progress * animationState.durationSec, 2);
 
@@ -103,7 +147,7 @@
 	}
 </script>
 
-<div class="flex items-center gap-6">
+<div class="flex items-center gap-6 touch:items-end">
 	<!-- With a finger the buttons take the room: the owner goes on a line of its own over them. -->
 	<div
 		class="grid w-48 shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1 phone:w-40 touch:gap-x-0"
@@ -152,7 +196,8 @@
 	<div
 		bind:this={rowEl}
 		data-testid="track-{paramId}"
-		class="relative h-8 flex-1 rounded-md bg-muted/40"
+		bind:clientWidth={width}
+		class="relative h-8 flex-1 rounded-md bg-muted/40 touch:h-11"
 		ondblclick={onDblClick}
 	>
 		{#if hidden}
@@ -170,24 +215,26 @@
 				data-keyframe
 				aria-label={m.timeline_keyframe_at({ time: timeOf(kf.time), label })}
 				aria-pressed={kf.id === selectedId}
-				class="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border bg-foreground {kf.id ===
-				selectedId
-					? 'ring-2 ring-signal-selection'
-					: ''} {hidden ? 'opacity-40' : ''}"
-				style="left: {percentOf(kf.time)}"
+				class={[
+					'absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border bg-foreground',
+					AREA,
+					// Upright, on a diamond that is not.
+					'before:[transform:translate(-50%,-50%)_rotate(-45deg)_translateX(var(--shift))]',
+					'touch:before:[transform:translate(-50%,-50%)_rotate(-45deg)_translateX(var(--touch-shift))]',
+					kf.id === selectedId && 'ring-2 ring-signal-selection',
+					hidden && 'opacity-40'
+				]}
+				style="left: {percentOf(kf.time)}; {areas[kf.id]}"
 				onclick={() => onselect?.(kf.id)}
 				onkeydown={(e) => onKeyframeKey(e, kf)}
 				use:draggable={{
 					onStart: (e) => {
-						e.stopPropagation();
+						take(e, kf.time);
 						onselect?.(kf.id);
 					},
 					onMove: (e) => {
 						if (!rowEl) return;
-						const rect = rowEl.getBoundingClientRect();
-						keyframes.moveKeyframe(paramId, kf.id, {
-							time: timeFromX(e.clientX - rect.left, rect.width)
-						});
+						keyframes.moveKeyframe(paramId, kf.id, { time: pointerTime(e) });
 						refreshPreview();
 					}
 				}}
@@ -217,14 +264,18 @@
 			aria-valuenow={inPoint}
 			aria-valuetext={timeOf(inPoint)}
 			onkeydown={(e) => onTrimKey(e, inPoint, (point) => keyframes.setTrackInPoint(paramId, point))}
-			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-signal-trim"
-			style="left: {percentOf(inPoint)}"
+			class={[
+				'absolute top-0 bottom-0 w-1.5 -translate-x-[15px] cursor-ew-resize rounded-xs bg-signal-trim',
+				AREA,
+				'before:[transform:translate(-50%,-50%)_translateX(var(--shift))]',
+				'touch:before:[transform:translate(-50%,-50%)_translateX(var(--touch-shift))]'
+			]}
+			style="left: {percentOf(inPoint)}; {areas.in}"
 			use:draggable={{
-				onStart: (e) => e.stopPropagation(),
+				onStart: (e) => take(e, inPoint),
 				onMove: (e) => {
 					if (!rowEl) return;
-					const rect = rowEl.getBoundingClientRect();
-					keyframes.setTrackInPoint(paramId, timeFromX(e.clientX - rect.left, rect.width));
+					keyframes.setTrackInPoint(paramId, pointerTime(e));
 					refreshPreview();
 				}
 			}}
@@ -240,14 +291,18 @@
 			aria-valuetext={timeOf(outPoint)}
 			onkeydown={(e) =>
 				onTrimKey(e, outPoint, (point) => keyframes.setTrackOutPoint(paramId, point))}
-			class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 cursor-ew-resize bg-signal-trim"
-			style="left: {percentOf(outPoint)}"
+			class={[
+				'absolute top-0 bottom-0 w-1.5 translate-x-[9px] cursor-ew-resize rounded-xs bg-signal-trim',
+				AREA,
+				'before:[transform:translate(-50%,-50%)_translateX(var(--shift))]',
+				'touch:before:[transform:translate(-50%,-50%)_translateX(var(--touch-shift))]'
+			]}
+			style="left: {percentOf(outPoint)}; {areas.out}"
 			use:draggable={{
-				onStart: (e) => e.stopPropagation(),
+				onStart: (e) => take(e, outPoint),
 				onMove: (e) => {
 					if (!rowEl) return;
-					const rect = rowEl.getBoundingClientRect();
-					keyframes.setTrackOutPoint(paramId, timeFromX(e.clientX - rect.left, rect.width));
+					keyframes.setTrackOutPoint(paramId, pointerTime(e));
 					refreshPreview();
 				}
 			}}

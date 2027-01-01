@@ -364,3 +364,39 @@ test('a handle out of the canvas does not shift the drawing when it is in use', 
 	expect((await canvas.boundingBox())!.x).toBe(before.x);
 	expect((await middleOf(handle)).x).toBeLessThanOrEqual(before.x + before.width);
 });
+
+test.describe('with a finger', () => {
+	test.use({ viewport: { width: 1024, height: 1366 }, isMobile: true, hasTouch: true });
+
+	test('the nearest of a point and its handle answers', async ({ page }) => {
+		// Point 2 has a handle 8 units from it: about 15 px.
+		const close = { ...ARCH, crds: ARCH.crds.with(8, 108) };
+		await seed(page, savedBefore.replaceAll(JSON.stringify(ARCH), JSON.stringify(close)));
+		const drawn = async () =>
+			(await storedCurves(page)).find(({ id }) => !id.startsWith('builtin'))!;
+		const curve = await drawn();
+		await openCurveEditor(page, curve.id);
+		const editor = page.getByTestId('tracciati-editor');
+		const point = editor.getByRole('button', { name: 'Punto 2', exact: true });
+		const handle = editor.getByRole('button', { name: 'Maniglia in uscita del punto 2' });
+		await expect(point).toBeVisible();
+		await point.scrollIntoViewIfNeeded();
+		const [p, h] = [await middleOf(point), await middleOf(handle)];
+		expect(h.x - p.x).toBeGreaterThan(12);
+		expect(h.x - p.x).toBeLessThan(20);
+		const pressed = async () => [
+			await point.getAttribute('aria-pressed'),
+			await handle.getAttribute('aria-pressed')
+		];
+		await page.touchscreen.tap(p.x, p.y - 40);
+		expect(await pressed()).toEqual(['false', 'false']);
+		await page.touchscreen.tap(h.x + 8, h.y);
+		await expect.poll(pressed).toEqual(['false', 'true']);
+		await page.touchscreen.tap(p.x - 8, p.y);
+		await expect.poll(pressed).toEqual(['true', 'false']);
+		await page.touchscreen.tap(h.x, h.y + 18);
+		await expect.poll(pressed).toEqual(['false', 'true']);
+		// A tap moves nothing.
+		expect((await drawn()).path).toEqual(curve.path);
+	});
+});

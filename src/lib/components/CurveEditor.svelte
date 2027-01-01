@@ -10,6 +10,7 @@
 	import { snapToGrid, constrainTo45, lineFrom, type Grid, type Pt } from '$lib/geometry/grid-snap';
 	import { fitFrame, frameHolds } from '$lib/geometry/editor-frame';
 	import { curvePoints, isSmooth, movePoint, type PointRef } from '$lib/geometry/curve-points';
+	import { nearest, reachOf } from '$lib/animation/reach';
 	import { toPaperPath, fromPaperPath } from '$lib/geometry/path-codec';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { m } from '$lib/paraglide/messages';
@@ -209,6 +210,7 @@
 		scope.activate();
 		scope.project.clear();
 		drawn = null;
+		scope.view.onMouseDown = scope.view.onMouseDrag = scope.view.onMouseUp = null;
 
 		const { padding, paddingRect, anchor, handle, handleLine, grid } = EDITOR_STYLE;
 		const viewBounds = scope.view.bounds;
@@ -257,6 +259,11 @@
 		// paper's MouseEvent type omits `.event`; the DOM event is there at runtime.
 		function shiftHeld(ev: paper.MouseEvent): boolean {
 			return !!(ev as unknown as { event: MouseEvent }).event?.shiftKey;
+		}
+		/** Paper passes on the browser's event, of a mouse or of a finger. */
+		function reachOfPress(ev: paper.MouseEvent): number {
+			const { type } = (ev as unknown as { event: Event }).event;
+			return reachOf(type.startsWith('touch') ? 'touch' : 'mouse');
 		}
 		const toPaper = (p: Pt) => new paper.Point(p.x, p.y);
 
@@ -378,33 +385,33 @@
 			inLine: paper.Path | null;
 		};
 		const handleItems = new Map<number, HandleItems>();
+		/** All that can be taken, the last on top. */
+		const items: (PointRef & { item: paper.Path.Circle })[] = [];
 
 		// Helper: sync all handle visual positions for a segment (call after anchor or handle moves)
 		function syncHandleItems(segIdx: number) {
-			const items = handleItems.get(segIdx);
-			if (!items) return;
+			const drawnOf = handleItems.get(segIdx);
+			if (!drawnOf) return;
 			const seg = segments[segIdx];
 			const anchorVP = group.localToGlobal(seg.point);
-			if (items.outCircle && items.outLine) {
+			if (drawnOf.outCircle && drawnOf.outLine) {
 				const hvp = group.localToGlobal(seg.point.add(seg.handleOut));
-				items.outCircle.position = hvp;
-				items.outLine.firstSegment.point = anchorVP;
-				items.outLine.lastSegment.point = hvp;
+				drawnOf.outCircle.position = hvp;
+				drawnOf.outLine.firstSegment.point = anchorVP;
+				drawnOf.outLine.lastSegment.point = hvp;
 			}
-			if (items.inCircle && items.inLine) {
+			if (drawnOf.inCircle && drawnOf.inLine) {
 				const hvp = group.localToGlobal(seg.point.add(seg.handleIn));
-				items.inCircle.position = hvp;
-				items.inLine.firstSegment.point = anchorVP;
-				items.inLine.lastSegment.point = hvp;
+				drawnOf.inCircle.position = hvp;
+				drawnOf.inLine.firstSegment.point = anchorVP;
+				drawnOf.inLine.lastSegment.point = hvp;
 			}
 		}
 
 		// 1. Render handle lines and handle circles for any segment with non-zero handles (behind anchors)
 		for (const [segIdx, seg] of segments.entries()) {
-			const smooth = smoothNodes[segIdx];
 			const anchorViewPos = group.localToGlobal(seg.point);
 
-			// Build items first so drag handlers can cross-reference each other
 			let outCircle: paper.Path.Circle | null = null;
 			let outLine: paper.Path | null = null;
 			let inCircle: paper.Path.Circle | null = null;
@@ -441,63 +448,10 @@
 			// Register into map so anchor drag can sync these items
 			handleItems.set(segIdx, { outCircle, outLine, inCircle, inLine });
 
-			// Assign drag handlers with cross-references for smooth mirroring
-			if (outCircle && outLine) {
-				const capturedOutCircle = outCircle;
-
-				let outGrab = new paper.Point(0, 0);
-				capturedOutCircle.onMouseDown = (ev: paper.MouseEvent) => {
-					press({ segment: segIdx, part: 'out' });
-					outGrab = capturedOutCircle.position.subtract(ev.point);
-				};
-
-				capturedOutCircle.onMouseDrag = (ev: paper.MouseEvent) => {
-					// 45° origin for a handle is its anchor.
-					let newViewPos = resolveDrag(ev, outGrab, group.localToGlobal(seg.point));
-					newViewPos = clamp(newViewPos);
-
-					const to = group.globalToLocal(newViewPos);
-					movePoint(paperPath, { segment: segIdx, part: 'out' }, to, smooth);
-
-					syncHandleItems(segIdx);
-					emitEdit();
-					scope.view.update();
-				};
-
-				capturedOutCircle.onMouseUp = () => {
-					setDragging(false);
-				};
-
-				capturedOutCircle.bringToFront();
-			}
-
-			if (inCircle && inLine) {
-				const capturedInCircle = inCircle;
-
-				let inGrab = new paper.Point(0, 0);
-				capturedInCircle.onMouseDown = (ev: paper.MouseEvent) => {
-					press({ segment: segIdx, part: 'in' });
-					inGrab = capturedInCircle.position.subtract(ev.point);
-				};
-
-				capturedInCircle.onMouseDrag = (ev: paper.MouseEvent) => {
-					let newViewPos = resolveDrag(ev, inGrab, group.localToGlobal(seg.point));
-					newViewPos = clamp(newViewPos);
-
-					const to = group.globalToLocal(newViewPos);
-					movePoint(paperPath, { segment: segIdx, part: 'in' }, to, smooth);
-
-					syncHandleItems(segIdx);
-					emitEdit();
-					scope.view.update();
-				};
-
-				capturedInCircle.onMouseUp = () => {
-					setDragging(false);
-				};
-
-				capturedInCircle.bringToFront();
-			}
+			if (outCircle) items.push({ segment: segIdx, part: 'out', item: outCircle });
+			if (inCircle) items.push({ segment: segIdx, part: 'in', item: inCircle });
+			outCircle?.bringToFront();
+			inCircle?.bringToFront();
 		}
 
 		// 2. Render anchor circles on top (all segments)
@@ -509,37 +463,45 @@
 			circle.strokeColor = new paper.Color(anchor.strokeColor);
 			circle.strokeWidth = anchor.strokeWidth;
 
-			let anchorGrab = new paper.Point(0, 0);
-			let anchorStart = circle.position.clone();
-			circle.onMouseDown = (ev: paper.MouseEvent) => {
-				press({ segment: segIdx, part: 'anchor' });
-				anchorGrab = circle.position.subtract(ev.point);
-				anchorStart = circle.position.clone();
-			};
-
-			circle.onMouseDrag = (ev: paper.MouseEvent) => {
-				let newViewPos = resolveDrag(ev, anchorGrab, anchorStart);
-				newViewPos = clamp(newViewPos);
-				circle.position = newViewPos;
-
-				const to = group.globalToLocal(newViewPos);
-				movePoint(paperPath, { segment: segIdx, part: 'anchor' }, to, smoothNodes[segIdx]);
-
-				// Sync handle circles and lines for this anchor (handles are relative, but view positions are stale)
-				syncHandleItems(segIdx);
-
-				// Emit updated path
-				emitEdit();
-
-				scope.view.update();
-			};
-
-			circle.onMouseUp = () => {
-				setDragging(false);
-			};
-
 			circle.bringToFront();
+			items.push({ segment: segIdx, part: 'anchor', item: circle });
 		}
+
+		// One press for the whole drawing, which takes what is nearest to it.
+		let held:
+			| (PointRef & { item: paper.Path.Circle; grab: paper.Point; start: paper.Point })
+			| null = null;
+		scope.view.onMouseDown = (ev: paper.MouseEvent) => {
+			const places = items.map((one) => ({
+				...one,
+				x: one.item.position.x,
+				y: one.item.position.y
+			}));
+			const taken = nearest(places, ev.point, reachOfPress(ev));
+			if (!taken) return;
+			press(taken);
+			const { segment, part, item } = taken;
+			const start = item.position.clone();
+			held = { segment, part, item, start, grab: start.subtract(ev.point) };
+		};
+		scope.view.onMouseDrag = (ev: paper.MouseEvent) => {
+			if (!held) return;
+			const { segment, part, item, grab, start } = held;
+			// 45° origin for a handle is its anchor.
+			const origin = part === 'anchor' ? start : group.localToGlobal(segments[segment].point);
+			const to = clamp(resolveDrag(ev, grab, origin));
+			if (part === 'anchor') item.position = to;
+			movePoint(paperPath, { segment, part }, group.globalToLocal(to), smoothNodes[segment]);
+			// Handles go with their anchor, but what is drawn of them does not by itself.
+			syncHandleItems(segment);
+			emitEdit();
+			scope.view.update();
+		};
+		scope.view.onMouseUp = () => {
+			if (!held) return;
+			held = null;
+			setDragging(false);
+		};
 
 		scope.view.update();
 	}
