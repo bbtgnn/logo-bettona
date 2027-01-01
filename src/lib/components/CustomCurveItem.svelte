@@ -86,7 +86,7 @@
 				data-testid="custom-name-{entry.id}"
 				data-curve-name={entry.id}
 				aria-current={selected ? 'true' : undefined}
-				class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs hover:bg-muted touch:min-h-11"
+				class="flex h-7 min-w-0 flex-1 scroll-my-2 items-center gap-2 rounded-md px-1 text-left text-xs hover:bg-muted touch:min-h-11"
 				onclick={() => onselect(entry.id)}
 			>
 				<PathThumbnail path={entry.path} size={20} />
