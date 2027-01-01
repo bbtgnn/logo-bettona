@@ -286,6 +286,24 @@ describe('a removed song', () => {
 		expect(audioSource.isLoopRegion()).toBe(false);
 	});
 
+	it('does not take the place of one on its way, also when the source changed meanwhile', async () => {
+		const { restore, canRestore } = removeSong();
+		const other = loadAudioFile(song('altra.wav'));
+		await setAudioSource('demo');
+		expect(canRestore()).toBe(false);
+		await restore();
+		await other;
+		expect(animationState.audioFileName).toBe('altra.wav');
+	});
+
+	it('can come back after another one that could not be read', async () => {
+		const { restore, canRestore } = removeSong();
+		await expect(loadAudioFile(new File(['x'], 'rotta.wav'))).rejects.toThrow();
+		expect(canRestore()).toBe(true);
+		await restore();
+		expect(animationState.audioFileName).toBe('brano.wav');
+	});
+
 	it('leaves its place to a song chosen while it comes back', async () => {
 		const back = removeSong().restore();
 		await loadAudioFile(song('altra.wav'));

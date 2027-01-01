@@ -765,11 +765,18 @@ export async function setAudioSource(
 let songFile: File | null = null;
 // The latest song asked for: only that one is taken (`audioSource.loadFile`).
 let latestSong = 0;
+// Not `pendingAudio`: choosing another source does not stop a song that is being read.
+let songOnItsWay = $state(false);
 
 /** Loads a song. One that does not decode throws, and changes nothing. */
 export async function loadAudioFile(file: File): Promise<void> {
 	const request = ++latestSong;
-	await waitForAudio('song', audioSource.loadFile(file));
+	songOnItsWay = true;
+	try {
+		await waitForAudio('song', audioSource.loadFile(file));
+	} finally {
+		if (request === latestSong) songOnItsWay = false;
+	}
 	const name = audioSource.getFileName();
 	if (name === null) return; // removed, or replaced by another choice, while decoding
 	if (request === latestSong) songFile = file;
@@ -786,6 +793,7 @@ export function clearAudioFile(): void {
 	latestAudioWait++;
 	pendingAudio = null;
 	latestSong++;
+	songOnItsWay = false;
 	songFile = null;
 	animationState.audioFileName = null;
 	if (animationState.audioSource === 'file') animationState.audioReady = false;
@@ -802,8 +810,7 @@ export function removeSong(): { restore: () => Promise<void>; canRestore: () => 
 	const { start, end } = audioSource.getRegion();
 	const repeat = audioSource.isLoopRegion();
 	clearAudioFile();
-	const canRestore = () =>
-		file !== null && animationState.audioFileName === null && pendingAudio !== 'song';
+	const canRestore = () => file !== null && animationState.audioFileName === null && !songOnItsWay;
 	return {
 		canRestore,
 		async restore() {
