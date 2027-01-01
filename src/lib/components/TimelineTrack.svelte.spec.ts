@@ -150,6 +150,17 @@ describe('TimelineTrack', () => {
 		await expect.element(page.getByTestId('trim-out-trim.param')).toBeInTheDocument();
 	});
 
+	it('each trim has a tooltip with what it does', async () => {
+		keyframes.setTrackEnabled('trim.param', true);
+		render(TimelineTrack, { param: { ...rotation, id: 'trim.param' } });
+		await expect
+			.element(page.getByTestId('trim-in-trim.param'))
+			.toHaveAttribute('title', 'Trim start: before this the track moves nothing');
+		await expect
+			.element(page.getByTestId('trim-out-trim.param'))
+			.toHaveAttribute('title', 'Trim end: after this the track moves nothing');
+	});
+
 	// Pixels would stay behind when the zoom or the window changes the width of the row.
 	it('places everything as a share of the row', async () => {
 		const TRIMMED = 'trim.share';

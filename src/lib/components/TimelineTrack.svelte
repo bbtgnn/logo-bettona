@@ -273,6 +273,7 @@
 			role="slider"
 			tabindex="0"
 			aria-label="{m.timeline_trim_in()} · {label}"
+			title={m.timeline_trim_in_hint()}
 			aria-valuemin={0}
 			aria-valuemax={1}
 			aria-valuenow={inPoint}
@@ -299,6 +300,7 @@
 			role="slider"
 			tabindex="0"
 			aria-label="{m.timeline_trim_out()} · {label}"
+			title={m.timeline_trim_out_hint()}
 			aria-valuemin={0}
 			aria-valuemax={1}
 			aria-valuenow={outPoint}
