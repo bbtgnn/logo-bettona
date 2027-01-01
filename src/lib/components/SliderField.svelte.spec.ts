@@ -204,6 +204,23 @@ describe('SliderField', () => {
 			switchLocale('en');
 		});
 
+		it('the same angle, written another way, is not told', async () => {
+			const { rerender } = await render(SliderField, { ...props(vi.fn(), 0), unit: '°' });
+			const wrap = (asked: number) => ((asked % 360) + 360) % 360;
+			await rerender({ onchange: (asked: number) => void rerender({ value: wrap(asked) }) });
+			for (const [asked, kept] of [
+				['-45', 315],
+				['400', 40]
+			] as const) {
+				await type(asked);
+				await expect.element(input()).toHaveValue(kept);
+			}
+			expect(notices()).toEqual([]);
+			await rerender({ onchange: () => void rerender({ value: 90 }) });
+			await type('-45');
+			expect(notices()).toEqual(['Copies: -45° is not possible, it is now 90°']);
+		});
+
 		it('less than a step away it is not told', async () => {
 			await field(Math.floor);
 			await type('8.5');

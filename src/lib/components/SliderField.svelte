@@ -46,6 +46,12 @@
 
 	const withUnit = (number: string) => (unit === '%' ? `${number} %` : number + (unit ?? ''));
 
+	/** How far what was kept is from what was asked: a full turn is no distance. */
+	function distance(asked: number, kept: number): number {
+		const gap = Math.abs(asked - kept);
+		return unit === '°' ? Math.min(gap % 360, 360 - (gap % 360)) : gap;
+	}
+
 	async function commit(field: HTMLInputElement, typed = true) {
 		if (draft === null) return;
 		const next = draft.trim() === '' ? Number.NaN : Number(draft);
@@ -59,7 +65,7 @@
 		await tick();
 		if (draft === null && field.value !== shown) field.value = shown;
 		// Less than a step away it is rounding, and an arrow at the end of the range needs no words.
-		if (typed && isReported && isMine && Math.abs(next - value) > step * (1 - 1e-6)) {
+		if (typed && isReported && isMine && distance(next, value) > step * (1 - 1e-6)) {
 			const [asked, kept] = [next, value].map((n) => withUnit(formatNumber(n)));
 			showToast({ message: m.toast_value_kept({ label, asked, kept }) });
 		}
