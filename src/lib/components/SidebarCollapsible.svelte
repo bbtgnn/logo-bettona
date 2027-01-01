@@ -5,11 +5,12 @@
 
 	type Props = {
 		open?: boolean;
+		contentTestid?: string;
 		trigger: Snippet<[{ open: boolean }]>;
 		content: Snippet<[{ open: boolean }]>;
 	};
 
-	let { open = $bindable(true), trigger, content }: Props = $props();
+	let { open = $bindable(true), contentTestid, trigger, content }: Props = $props();
 </script>
 
 <Collapsible.Collapsible bind:open>
@@ -26,7 +27,7 @@
 		</Collapsible.CollapsibleTrigger>
 	</h2>
 
-	<Collapsible.CollapsibleContent class="flex flex-col gap-3 px-3 pb-3">
+	<Collapsible.CollapsibleContent class="flex flex-col gap-3 px-3 pb-3" data-testid={contentTestid}>
 		{@render content?.({ open })}
 	</Collapsible.CollapsibleContent>
 </Collapsible.Collapsible>

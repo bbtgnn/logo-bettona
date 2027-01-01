@@ -1,9 +1,9 @@
 <script lang="ts">
-	import * as Collapsible from '$lib/shadcn/ui/collapsible/index.js';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import paper from 'paper';
 	import { tick } from 'svelte';
-	import { CaretDown, CaretRight, Copy, Plus, UploadSimple } from 'phosphor-svelte';
+	import { Copy, Plus, UploadSimple } from 'phosphor-svelte';
+	import SidebarCollapsible from '$lib/components/SidebarCollapsible.svelte';
 	import SidebarNav from '$lib/components/SidebarNav.svelte';
 	import AppShell from '$lib/components/AppShell.svelte';
 	import CustomCurveItem from '$lib/components/CustomCurveItem.svelte';
@@ -156,101 +156,84 @@
 {#key currentLocale()}
 	<AppShell bind:open={panelOpen}>
 		{#snippet panel()}
-			<div class="border-b">
+			<div class="divide-y divide-border">
 				<SidebarNav />
-			</div>
-			<div class="flex flex-col gap-2 p-2">
-				<Collapsible.Collapsible bind:open={baseOpen}>
-					<h2>
-						<Collapsible.CollapsibleTrigger
-							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold touch:min-h-11"
-						>
-							{#if baseOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
-							{m.tracciati_default_group()}
-						</Collapsible.CollapsibleTrigger>
-					</h2>
-					<Collapsible.CollapsibleContent
-						class="flex flex-col gap-1 p-1"
-						data-testid="tracciati-base-list"
-					>
-						{#each builtins as entry (entry.id)}
-							<div class="flex items-center gap-1">
-								<button
-									type="button"
-									data-testid="base-curve-{entry.id}"
-									aria-current={selected?.id === entry.id ? 'true' : undefined}
-									class="flex min-w-0 flex-1 items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted touch:min-h-11"
-									onclick={() => show(entry.id)}
-								>
-									<PathThumbnail path={entry.path} size={28} />
-									<span class="min-w-0 flex-1 truncate">{curveName(entry)}</span>
-									<CurveUses curveId={entry.id} />
-								</button>
-								<Button
-									variant="ghost"
-									size="icon"
-									class="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
-									aria-label="{m.tracciati_duplicate_to_edit()} · {curveName(entry)}"
-									title={m.tracciati_duplicate_to_edit()}
-									data-testid="base-copy-{entry.id}"
-									onclick={() => duplicateToEdit(entry)}
-								>
-									<Copy size={14} />
-								</Button>
-							</div>
-						{/each}
-					</Collapsible.CollapsibleContent>
-				</Collapsible.Collapsible>
 
-				<Collapsible.Collapsible bind:open={customOpen}>
-					<h2>
-						<Collapsible.CollapsibleTrigger
-							class="flex w-full items-center gap-1 rounded-md bg-muted/40 px-2 py-1.5 text-xs font-semibold touch:min-h-11"
-						>
-							{#if customOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
-							{m.tracciati_mine_group()}
-						</Collapsible.CollapsibleTrigger>
-					</h2>
-					<Collapsible.CollapsibleContent
-						class="flex flex-col gap-1.5 p-1"
-						data-testid="tracciati-custom-list"
-					>
-						<div class="flex gap-1">
-							<Button
-								variant="outline"
-								size="sm"
-								class="flex-1"
-								data-testid="tracciati-create"
-								onclick={handleCreate}
-							>
-								<Plus size={14} />
-								{m.tracciati_create_curve()}
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								class="flex-1"
-								data-testid="tracciati-import"
-								onclick={() => importInput?.click()}
-							>
-								<UploadSimple size={14} />
-								{m.editor_import_svg()}
-							</Button>
-							<input
-								bind:this={importInput}
-								type="file"
-								accept=".svg,image/svg+xml"
-								class="hidden"
-								aria-label={m.editor_import_svg()}
-								data-testid="tracciati-import-input"
-								onchange={handleImport}
-							/>
+				<SidebarCollapsible bind:open={baseOpen} contentTestid="tracciati-base-list">
+					{#snippet trigger()}{m.tracciati_default_group()}{/snippet}
+					{#snippet content()}
+						<div class="flex flex-col gap-1">
+							{#each builtins as entry (entry.id)}
+								<div class="flex items-center gap-1">
+									<button
+										type="button"
+										data-testid="base-curve-{entry.id}"
+										aria-current={selected?.id === entry.id ? 'true' : undefined}
+										class="flex min-w-0 flex-1 items-center gap-2 rounded-md border p-1.5 text-left text-xs hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted touch:min-h-11"
+										onclick={() => show(entry.id)}
+									>
+										<PathThumbnail path={entry.path} size={28} />
+										<span class="min-w-0 flex-1 truncate">{curveName(entry)}</span>
+										<CurveUses curveId={entry.id} />
+									</button>
+									<Button
+										variant="ghost"
+										size="icon"
+										class="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+										aria-label="{m.tracciati_duplicate_to_edit()} · {curveName(entry)}"
+										title={m.tracciati_duplicate_to_edit()}
+										data-testid="base-copy-{entry.id}"
+										onclick={() => duplicateToEdit(entry)}
+									>
+										<Copy size={14} />
+									</Button>
+								</div>
+							{/each}
 						</div>
-						{#each mine as entry (entry.id)}
-							<CustomCurveItem {entry} selected={selected?.id === entry.id} onselect={show} />
-						{/each}
-					</Collapsible.CollapsibleContent>
-				</Collapsible.Collapsible>
+					{/snippet}
+				</SidebarCollapsible>
+
+				<SidebarCollapsible bind:open={customOpen} contentTestid="tracciati-custom-list">
+					{#snippet trigger()}{m.tracciati_mine_group()}{/snippet}
+					{#snippet content()}
+						<div class="flex flex-col gap-1.5">
+							<div class="flex gap-1">
+								<Button
+									variant="outline"
+									size="sm"
+									class="flex-1"
+									data-testid="tracciati-create"
+									onclick={handleCreate}
+								>
+									<Plus size={14} />
+									{m.tracciati_create_curve()}
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									class="flex-1"
+									data-testid="tracciati-import"
+									onclick={() => importInput?.click()}
+								>
+									<UploadSimple size={14} />
+									{m.editor_import_svg()}
+								</Button>
+								<input
+									bind:this={importInput}
+									type="file"
+									accept=".svg,image/svg+xml"
+									class="hidden"
+									aria-label={m.editor_import_svg()}
+									data-testid="tracciati-import-input"
+									onchange={handleImport}
+								/>
+							</div>
+							{#each mine as entry (entry.id)}
+								<CustomCurveItem {entry} selected={selected?.id === entry.id} onselect={show} />
+							{/each}
+						</div>
+					{/snippet}
+				</SidebarCollapsible>
 			</div>
 		{/snippet}
 
@@ -267,7 +250,7 @@
 					</p>
 					<div class="flex max-w-full flex-wrap items-start justify-center gap-6">
 						<section class="flex max-w-full flex-col gap-2" data-testid="tracciati-editor">
-							<h2 class="text-xs font-semibold text-muted-foreground">
+							<h2 class="text-xs font-medium text-muted-foreground">
 								{m.tracciati_editor_title()}
 							</h2>
 							<CurveEditor
@@ -292,7 +275,7 @@
 							{/if}
 						</section>
 						<section class="flex max-w-full flex-col gap-2" data-testid="tracciati-in-mark">
-							<h2 class="text-xs font-semibold text-muted-foreground">
+							<h2 class="text-xs font-medium text-muted-foreground">
 								{m.tracciati_in_mark()}
 							</h2>
 							{#if composition.rings.length === 0}

@@ -697,7 +697,7 @@ test.describe('with a finger', () => {
 	}
 });
 
-test('each switch of the points editor answers on its own row, to the last pixel', async ({
+test('the boxes of the points editor answer on their words, each on its own row', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
@@ -705,17 +705,125 @@ test('each switch of the points editor answers on its own row, to the last pixel
 	await openSection(page, 'paths');
 	await page.getByTestId('tracciati-create').click();
 	await settled(page);
+	const editor = page.getByTestId('tracciati-editor');
+	for (const [name, on] of [
+		['Griglia', true],
+		['Aggancia', false]
+	] as const) {
+		const box = editor.getByRole('checkbox', { name, exact: true });
+		await expect(box).toBeChecked({ checked: on });
+		await editor.getByText(name, { exact: true }).click();
+		await expect(box).toBeChecked({ checked: !on });
+	}
+	await expect(page.locator('[role=switch]')).toHaveCount(0);
 	const wrong = await page.evaluate(() => {
 		const found: string[] = [];
 		for (const id of ['grid-visible-toggle', 'grid-snap-toggle']) {
 			const row = document.querySelector(`[data-testid="${id}"]`)!.closest('label')!;
-			const { top, bottom, right } = row.getBoundingClientRect();
+			const { top, bottom, left } = row.getBoundingClientRect();
 			// Whole pixels: one across two rows belongs to both.
 			for (let y = Math.ceil(top); y + 1 <= bottom; y++) {
-				if (!row.contains(document.elementFromPoint(right - 16, y))) found.push(`${id} ${y - top}`);
+				if (!row.contains(document.elementFromPoint(left + 8, y))) found.push(`${id} ${y - top}`);
 			}
 		}
 		return found;
 	});
 	expect(wrong).toEqual([]);
+});
+
+test('in Anelli the mark has no frame, then a line says where the Tela ends', async ({ page }) => {
+	await openBettona(page);
+	const tela = page.getByTestId('app-canvas').locator('canvas');
+	const [anelli] = await looks(page, '[data-testid=app-canvas] canvas');
+	expect(anelli.edge).toBe(1);
+	const before = (await tela.boundingBox())!;
+	for (const section of ['composition', 'animate'] as const) {
+		await openSection(page, section);
+		await settled(page);
+		const [{ edge, radius }] = await looks(page, '[data-testid=app-canvas] canvas');
+		expect(edge, section).toBeGreaterThan(1.1);
+		expect(radius, section).toBe('0px');
+	}
+	await openSection(page, 'composition');
+	await settled(page);
+	expect(await tela.boundingBox()).toEqual(before);
+});
+
+/** What is in sight and is not as `wrong` wants it, in the four sections and in their side panels. */
+async function everywhere(page: Page, wrong: () => string[]) {
+	const found = new Set<string>();
+	const read = async () => {
+		await settled(page);
+		for (const what of await page.evaluate(wrong)) found.add(what);
+	};
+	await openBettona(page);
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	await page.getByTestId('ring-height-0-input').fill('0.3');
+	await page.keyboard.press('Enter');
+	for (const section of SECTIONS) {
+		await openSection(page, section);
+		await unfold(page);
+		await read();
+		for (const [where, opener, inside] of [
+			['paths', 'tracciati-apply', 'apply-confirm'],
+			['editor', 'ring-shape-change-0', 'library-picker-confirm'],
+			['editor', 'ring-shape-edit-0', 'curve-editor-panel-done'],
+			['animate', 'morph-change-0', 'arrival-apply']
+		]) {
+			if (where !== section) continue;
+			await page.getByTestId(opener).click();
+			await expect(page.getByTestId(inside)).toBeVisible();
+			await read();
+			await page.keyboard.press('Escape');
+			await expect(page.getByTestId(inside)).toBeHidden();
+		}
+	}
+	return [...found];
+}
+
+test('nothing is rounder than 4 px, but a round choice and the handles of a drawing', async ({
+	page
+}) => {
+	const found = await everywhere(page, () =>
+		[...document.querySelectorAll('body *')]
+			.filter((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).borderTopLeftRadius) > 4)
+			.filter((e) => !e.matches('[type=radio], [data-curve-point], [data-curve-point] *'))
+			.map((e) => `${e.tagName} ${e.getAttribute('data-testid') ?? e.getAttribute('class')}`)
+	);
+	expect(found).toEqual([]);
+});
+
+test('600 is only for the section you are in and for an Exception', async ({ page }) => {
+	const found = await everywhere(page, () =>
+		[...document.querySelectorAll('body *')]
+			.filter((e) => e.checkVisibility() && Number(getComputedStyle(e).fontWeight) >= 600)
+			.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+			.filter((e) => !e.matches('a[aria-current=page], [data-testid$="-state"]'))
+			.map((e) => e.textContent!.trim())
+	);
+	expect(found).toEqual([]);
+});
+
+test('the two groups of Tracciati are sections like the others, and stay as they are left', async ({
+	page
+}) => {
+	await openBettona(page);
+	const title = (name: string) =>
+		page.locator('#app-panel').getByRole('heading', { level: 2, name }).getByRole('button');
+	const look = (name: string) =>
+		title(name).evaluate((e) => {
+			const { fontSize, fontWeight, height, backgroundColor, paddingLeft } = getComputedStyle(e);
+			return { fontSize, fontWeight, height, backgroundColor, paddingLeft };
+		});
+	const other = await look('Marchio');
+	await openSection(page, 'paths');
+	await settled(page);
+	await expect(title('Curve di base')).toBeVisible();
+	expect(await look('Curve di base')).toEqual(other);
+	expect(await look('Curve personalizzate')).toEqual(other);
+	await title('Curve di base').click();
+	await expect(page.getByTestId('tracciati-base-list')).toBeHidden();
+	await page.getByTestId('language-switcher').selectOption('en');
+	await expect(title('Base curves')).toHaveAttribute('aria-expanded', 'false');
+	await expect(title('Custom curves')).toHaveAttribute('aria-expanded', 'true');
 });
