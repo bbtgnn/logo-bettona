@@ -53,6 +53,17 @@ describe('AnimateParamMenu', () => {
 		expect(group('ringWave').query()).toBeNull();
 	});
 
+	it('the morph on hold says so, and can still be added', async () => {
+		setLayerEnabled('audioZones', true);
+		const onadded = await open();
+		await expect.element(group('morph')).toHaveTextContent('on hold: an audio effect is on');
+		await expect.element(group('morph')).not.toHaveAttribute('data-disabled');
+		await userEvent.click(group('morph'));
+		await userEvent.click(item('ring.a.morphT'));
+		expect(onadded).toHaveBeenCalledOnce();
+		expect(keyframes.tracks['ring.a.morphT'].enabled).toBe(true);
+	});
+
 	it('says that no ring has an arrival shape', async () => {
 		project([ring('b', 'builtin-0')]);
 		await open();

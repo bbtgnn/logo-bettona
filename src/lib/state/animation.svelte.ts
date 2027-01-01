@@ -386,7 +386,7 @@ export function findParam(id: string): AnimatableParam | null {
 }
 
 /** Why what a param changes does not show now: no shape to arrive at, its effect is off, … */
-export type HiddenReason = 'no-arrival' | 'effect-off' | 'audio-left-out' | 'layout';
+export type HiddenReason = 'no-arrival' | 'effect-off' | 'morph-held' | 'audio-left-out' | 'layout';
 
 export type AnimatableGroup = {
 	id: ParamGroup;
@@ -399,7 +399,8 @@ function hiddenReason(group: ParamGroup): HiddenReason | null {
 	if (group === 'kaleidoscope') return layout.mode === 'kaleidoscope' ? null : 'layout';
 	if (group === 'morph') {
 		if (composition.rings.every((ring) => ring.arrivalCurveId == null)) return 'no-arrival';
-		return layers.morph ? null : 'effect-off';
+		const status = morphStatus();
+		return status === 'on' ? null : status === 'off' ? 'effect-off' : 'morph-held';
 	}
 	if (!layers[group === 'audioZones' ? 'audioZones' : 'audioBars']) return 'effect-off';
 	return audioShows() ? null : 'audio-left-out';

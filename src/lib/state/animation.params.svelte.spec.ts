@@ -10,6 +10,7 @@ import {
 	getAllAnimatableParams,
 	playProblem,
 	scrubTo,
+	setCombineMorph,
 	setLayerEnabled,
 	stopAnimation
 } from './animation.svelte';
@@ -65,6 +66,24 @@ describe('animatableGroups', () => {
 
 	it('has no group for the wave of single rings while no ring has its own', () => {
 		expect(animatableGroups().map((g) => g.id)).not.toContain('ringWave');
+	});
+
+	it('says that an audio effect holds the morph back, until the two are combined', () => {
+		setLayerEnabled('audioBars', true);
+		try {
+			expect(hidden().morph).toBe('morph-held');
+			setCombineMorph(true);
+			expect(hidden().morph).toBeNull();
+			setCombineMorph(false);
+			// A kaleidoscope that does not follow the audio leaves the morph awake.
+			setLayoutMode('kaleidoscope');
+			setFollowAudio(false);
+			expect(hidden().morph).toBeNull();
+		} finally {
+			setFollowAudio(true);
+			setCombineMorph(false);
+			setLayerEnabled('audioBars', false);
+		}
 	});
 
 	it('says why a change would not show', () => {
