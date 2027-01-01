@@ -27,9 +27,11 @@
 	let draft = $state<string | null>(null);
 	const color = $derived(longHex(value).toLowerCase());
 	const shown = $derived(draft ?? color.toUpperCase());
-	/** The last text that was not a colour, and the colour it left as it was. */
-	let refused = $state.raw<{ text: string; color: string } | null>(null);
-	const wrong = $derived(refused?.color === color ? refused.text : null);
+	/** The last text that was not a colour: forgotten for good as soon as the colour changes. */
+	let wrong = $derived.by<string | null>(() => {
+		void color;
+		return null;
+	});
 
 	function commit() {
 		if (draft === null) return;
@@ -38,7 +40,7 @@
 		if (text === '') return;
 		const next = parseHex(text);
 		if (next === null) {
-			refused = { text: text.length > 20 ? `${text.slice(0, 20)}…` : text, color };
+			wrong = text.length > 20 ? `${text.slice(0, 20)}…` : text;
 		} else if (next !== color) onchange(next);
 	}
 
@@ -53,7 +55,7 @@
 	value={shown}
 	oninput={(e) => {
 		draft = e.currentTarget.value;
-		refused = null;
+		wrong = null;
 	}}
 	onblur={commit}
 	{onkeydown}

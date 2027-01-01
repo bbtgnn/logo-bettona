@@ -75,6 +75,10 @@ describe('HexField', () => {
 		await expect.element(why()).toBeInTheDocument();
 		await rerender({ value: '#ffffff' });
 		await expect.element(why()).not.toBeInTheDocument();
+		// Undo brings back the colour, not the reason.
+		await rerender({ value: '#264653' });
+		await expect.element(field()).toHaveValue('#264653');
+		await expect.element(why()).not.toBeInTheDocument();
 	});
 
 	it('emptied, it shows its colour again, with nothing to say', async () => {
