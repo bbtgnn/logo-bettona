@@ -411,6 +411,35 @@ test('Tracciati is whole on a small phone', async ({ page }) => {
 	expect(empty.right).toBeLessThanOrEqual(SMALL_PHONE[0]);
 });
 
+for (const size of [[1280, 600], PHONE, SMALL_PHONE] as Size[]) {
+	test(`the library scrolls to its last curve, with the preview in sight (${size.join('×')})`, async ({
+		page
+	}) => {
+		await open(page, 'editor', size);
+		await page.locator('[data-ring-title]').first().click();
+		await page.getByTestId('ring-shape-change-0').click();
+		const sheet = page.getByRole('dialog');
+		await expect(sheet).toBeVisible();
+		await settled(page);
+
+		const last = page.locator('[data-testid^="library-picker-entry-"]').last();
+		await last.scrollIntoViewIfNeeded();
+		await last.hover();
+		const preview = await box(page.getByTestId('path-preview').locator('canvas'));
+		const [sheetBox, lastBox] = [await box(sheet), await box(last)];
+		expect(lastBox.bottom).toBeLessThanOrEqual(preview.top);
+		expect(preview.left).toBeGreaterThanOrEqual(0);
+		expect(preview.right).toBeLessThanOrEqual(size[0]);
+		expect(preview.bottom).toBeLessThanOrEqual(size[1]);
+		await expectInWindow(page, page.getByTestId('library-picker-confirm'), 'Applica');
+
+		const first = await box(page.locator('[data-testid^="library-picker-entry-"]').first());
+		expect(first.left - sheetBox.left).toBeGreaterThanOrEqual(16);
+		const third = await box(page.locator('[data-testid^="library-picker-entry-"]').nth(2));
+		expect(sheetBox.right - third.right).toBeGreaterThanOrEqual(16);
+	});
+}
+
 /** The controls of the page that a notice is over, even in part. */
 function coveredByNotice(page: Page): Promise<string[]> {
 	return page.evaluate(() => {

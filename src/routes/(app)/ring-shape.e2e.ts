@@ -119,7 +119,7 @@ test('Change shows the curve in use and applies another', async ({ page }) => {
 	await seed(page);
 	await page.getByTestId('ring-shape-change-0').click();
 	const inUse = page.getByTestId('library-picker-entry-u1');
-	await expect(inUse).toHaveAttribute('aria-current', 'true');
+	await expect(inUse.getByRole('radio')).toBeChecked();
 	await expect(inUse).toContainText('in uso');
 	await page.getByTestId('library-picker-entry-builtin-3').click();
 	await page.getByTestId('library-picker-confirm').click();
