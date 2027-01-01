@@ -7,6 +7,8 @@
 @custom-variant phone (@media (width < 40rem) or ((width < 48rem) and (orientation: portrait)));
 /* What is pressed with a finger: its target is 44 px (DESIGN.md, the Reach Rule). */
 @custom-variant touch (@media (pointer: coarse));
+/* Little height: a small phone, a phone lying down, a page at 400 %. */
+@custom-variant short (@media (height < 42rem));
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
 

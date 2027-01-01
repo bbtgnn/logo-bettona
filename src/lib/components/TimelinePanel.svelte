@@ -303,7 +303,7 @@
 		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 			<button
 				type="button"
-				aria-label={m.timeline_toggle()}
+				aria-expanded={open}
 				class="flex min-h-6 items-center gap-1.5 text-sm font-medium text-foreground touch:min-h-11"
 				onclick={() => (open = !open)}
 			>

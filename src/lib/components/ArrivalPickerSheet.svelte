@@ -107,14 +107,19 @@
 {/snippet}
 
 <Sheet.Root bind:open onOpenChangeComplete={handleOpenChangeComplete}>
-	<Sheet.Content side="right" class="w-[420px] sm:w-[480px]" onCloseAutoFocus={handleCloseFocus}>
+	<Sheet.Content
+		side="right"
+		class="w-[420px] overflow-y-auto sm:w-[480px]"
+		onCloseAutoFocus={handleCloseFocus}
+	>
 		{#if ring}
 			<Sheet.Header>
 				<Sheet.Title>{m.arrival_title({ ring: ringLabel(ring, index) })}</Sheet.Title>
 				<Sheet.Description>{m.arrival_desc()}</Sheet.Description>
 			</Sheet.Header>
 
-			<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
+			<!-- Never less than a curve: where not even that fits, the whole sheet scrolls. -->
+			<div class="relative flex min-h-26 flex-1 flex-col gap-4 overflow-y-auto px-4">
 				<section class="flex flex-col gap-2">
 					<h3 class="text-xs font-medium" id="{id}-compatible">{m.arrival_compatible()}</h3>
 					{#if choices.compatible.length > 0}
@@ -145,14 +150,29 @@
 				{/if}
 			</div>
 
-			<!-- Always in sight, however long the library is. -->
-			<div class="flex flex-col gap-3 border-t p-4">
-				<Button variant="outline" size="sm" onclick={create} data-testid="arrival-create">
+			<!-- Always in sight, however long the library is. With little height the preview is smaller,
+			     and has its buttons beside it. -->
+			<div
+				class={[
+					'flex flex-col gap-3 border-t p-4',
+					selected && drawn && 'short:grid short:grid-cols-[auto_1fr]'
+				]}
+			>
+				<Button
+					variant="outline"
+					size="sm"
+					class="short:col-span-2"
+					onclick={create}
+					data-testid="arrival-create"
+				>
 					<Plus size={12} />
 					{m.arrival_create()}
 				</Button>
 				{#if selected && drawn}
-					<div class="flex flex-col items-center gap-2" data-testid="arrival-preview">
+					<div
+						class="flex flex-col items-center gap-2 short:contents short:*:first:row-span-2 short:*:first:size-24! short:*:last:justify-self-start"
+						data-testid="arrival-preview"
+					>
 						<RingMorphPreview
 							path={drawn.templatePath}
 							secondaryPath={selected.path}
@@ -166,7 +186,7 @@
 						/>
 					</div>
 				{/if}
-				<div class="flex justify-end gap-2">
+				<div class="flex items-end justify-end gap-2">
 					<Button variant="outline" size="sm" onclick={() => (open = false)}>
 						{m.common_back()}
 					</Button>

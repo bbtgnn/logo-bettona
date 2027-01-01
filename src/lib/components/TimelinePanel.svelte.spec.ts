@@ -46,6 +46,15 @@ describe('TimelinePanel', () => {
 		await expect.element(page.getByTestId('timeline-body')).toBeInTheDocument();
 	});
 
+	it('its title says whether it is open', async () => {
+		render(TimelinePanel);
+		const title = page.getByRole('button', { name: 'Timeline', exact: true });
+		await expect.element(title).toHaveAttribute('aria-expanded', 'true');
+		await userEvent.click(title);
+		await expect.element(title).toHaveAttribute('aria-expanded', 'false');
+		expect(page.getByTestId('timeline-body').query()).toBeNull();
+	});
+
 	it('is locked while a video is recorded: also Space is for whoever has the focus', async () => {
 		setLayerEnabled('audioBars', true);
 		render(TimelinePanel);
@@ -72,9 +81,9 @@ describe('TimelinePanel', () => {
 	it('chevron collapses the open panel and re-expands it', async () => {
 		render(TimelinePanel);
 		await expect.element(page.getByTestId('timeline-body')).toBeInTheDocument();
-		await userEvent.click(page.getByRole('button', { name: 'Show/hide timeline' }));
+		await userEvent.click(page.getByRole('button', { name: 'Timeline', exact: true }));
 		expect(page.getByTestId('timeline-body').query()).toBeNull();
-		await userEvent.click(page.getByRole('button', { name: 'Show/hide timeline' }));
+		await userEvent.click(page.getByRole('button', { name: 'Timeline', exact: true }));
 		await expect.element(page.getByTestId('timeline-body')).toBeInTheDocument();
 	});
 
@@ -613,7 +622,7 @@ describe('TimelinePanel', () => {
 					exportStatus.rendering = false;
 				}
 				expect(left()).toEqual([8, 20]);
-				await userEvent.click(page.getByRole('button', { name: 'Show/hide timeline' }));
+				await userEvent.click(page.getByRole('button', { name: 'Timeline', exact: true }));
 				await userEvent.keyboard('{Delete}');
 				expect(left()).toEqual([8, 20]);
 			});
@@ -700,7 +709,7 @@ describe('TimelinePanel', () => {
 
 		it('from the keyboard does the same, also with the timeline closed', async () => {
 			render(TimelinePanel);
-			await userEvent.click(page.getByRole('button', { name: 'Show/hide timeline' }));
+			await userEvent.click(page.getByRole('button', { name: 'Timeline', exact: true }));
 			await userEvent.keyboard(' ');
 			expect(animationState.isPlaying).toBe(false);
 			await expect.element(notice()).toHaveTextContent(/^Nothing to animate\./);

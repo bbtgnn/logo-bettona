@@ -147,6 +147,35 @@ test('only the curves that fit can be chosen, and one Annulla takes the choice b
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
 });
 
+test.describe('with little height', () => {
+	test.use({ hasTouch: true, isMobile: true });
+
+	for (const [width, height] of [
+		[320, 568],
+		[844, 390], // a phone lying down
+		[320, 256] // a page at 400 %
+	])
+		test(`at ${width}×${height} a curve can be seen whole, chosen and applied`, async ({
+			page
+		}) => {
+			await open(page, [{ arrivalCurveId: 'builtin-1' }]);
+			await page.getByTestId('effect-advanced-morph').click();
+			await page.getByTestId('morph-change-0').click();
+			await page.setViewportSize({ width, height });
+			const sheet = page.getByRole('dialog');
+			const option = sheet.getByTestId('arrival-option-builtin-4');
+			await option.scrollIntoViewIfNeeded();
+			await expect(option).toBeInViewport({ ratio: 1 });
+			await option.click();
+			const apply = sheet.getByTestId('arrival-apply');
+			await apply.scrollIntoViewIfNeeded();
+			await expect(apply).toBeInViewport({ ratio: 1 });
+			await expect(sheet.getByTestId('ring-morph-preview-canvas')).toBeInViewport();
+			await apply.click();
+			await expect(sheet).toHaveCount(0);
+		});
+});
+
 test('a shape no curve fits can still get its arrival shape', async ({ page }) => {
 	await open(page, [{ curveId: 'u2' }]);
 	await page.getByTestId('morph-create-0').click();
