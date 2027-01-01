@@ -763,14 +763,16 @@ export async function setAudioSource(
 
 /** The song in use, kept to load it again. */
 let songFile: File | null = null;
+// The latest song asked for: only that one is taken (`audioSource.loadFile`).
+let latestSong = 0;
 
 /** Loads a song. One that does not decode throws, and changes nothing. */
 export async function loadAudioFile(file: File): Promise<void> {
-	const request = latestAudioWait + 1;
+	const request = ++latestSong;
 	await waitForAudio('song', audioSource.loadFile(file));
 	const name = audioSource.getFileName();
 	if (name === null) return; // removed, or replaced by another choice, while decoding
-	if (request === latestAudioWait) songFile = file;
+	if (request === latestSong) songFile = file;
 	animationState.audioFileName = name;
 	// Also connects it: after a reload File is chosen, but nothing is connected yet.
 	if (animationState.audioSource === 'file' && !animationState.audioReady) {
@@ -783,6 +785,7 @@ export function clearAudioFile(): void {
 	audioSource.clearFile();
 	latestAudioWait++;
 	pendingAudio = null;
+	latestSong++;
 	songFile = null;
 	animationState.audioFileName = null;
 	if (animationState.audioSource === 'file') animationState.audioReady = false;

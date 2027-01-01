@@ -264,6 +264,15 @@ describe('a removed song', () => {
 		expect(canRestore()).toBe(false);
 	});
 
+	it('is the last one, also when the source changed while it was loading', async () => {
+		const loading = loadAudioFile(song('nuova.wav'));
+		await setAudioSource('demo');
+		await loading;
+		expect(animationState.audioFileName).toBe('nuova.wav');
+		await removeSong().restore();
+		expect(animationState.audioFileName).toBe('nuova.wav');
+	});
+
 	it('does not take the place of another one, loaded or on its way', async () => {
 		const { restore, canRestore } = removeSong();
 		const other = loadAudioFile(song('altra.wav'));
