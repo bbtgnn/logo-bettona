@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowCounterClockwise } from 'phosphor-svelte';
+	import { LinkSimple } from 'phosphor-svelte';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import SliderField from './SliderField.svelte';
 	import { focusSoon } from './return-focus';
@@ -7,7 +7,7 @@
 
 	/**
 	 * A ring value that follows the mark until the designer changes it: then it is an
-	 * exception ("*"), and ↺ brings the mark's value back.
+	 * exception ("*"), and the link brings the mark's value back.
 	 */
 	let {
 		label,
@@ -35,7 +35,7 @@
 
 	const isException = $derived(override != null);
 
-	// ↺ goes away with the exception: the focus stays on the value, on its slider, where Undo
+	// The link goes away with the exception: the focus stays on the value, on its slider, where Undo
 	// is that of the project and not of a text field.
 	function reset(e: MouseEvent) {
 		const field = (e.currentTarget as HTMLElement).closest('[data-slider-field]');
@@ -61,7 +61,7 @@
 				onclick={reset}
 				data-testid="{testid}-reset"
 			>
-				<ArrowCounterClockwise size={12} />
+				<LinkSimple size={12} />
 			</Button>
 		{/if}
 	{/snippet}
