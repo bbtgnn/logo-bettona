@@ -141,7 +141,7 @@
 		if (target.kind === 'new') {
 			useCurveInNewRing(selected.id, openRing);
 		} else {
-			const error = applyCurveToRing(target.index, selected.id);
+			const error = applyCurveToRing(target.index, selected.id, openRing);
 			if (error) showToast({ message: ringPathErrorText(error) });
 		}
 	}
