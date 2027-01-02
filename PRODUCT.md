@@ -28,10 +28,9 @@ The mark is live, not drawn: curves, rings, colours, layout and motion stay edit
 
 ## Operating Context
 
-Four sections, one job each:
+Three sections, one job each:
 
-- **Tracciati** (Paths, `/paths`): where shapes are born. Library of base and custom curves, point editor, SVG import.
-- **Anelli** (Rings, `/editor`): where shapes become a mark. The mark decides radius, height, copies, colours; a ring can make an exception.
+- **Marchio** (Mark, `/editor`): first what you work on (the whole mark, a ring, a new ring), then its controls. For a ring: its curve, chosen among the base ones and your own, with the point editor and SVG import; its sizes and colour. The mark decides radius, height, copies, colours; a ring can make an exception.
 - **Composizione** (Composition, `/composition`): where the mark becomes an image. Destination (screen or print), background, layout, PNG and SVG export.
 - **Animazione** (Animate, `/animate`): how the mark moves. Effects, song or microphone, timeline with keyframes, video export.
 
@@ -47,6 +46,8 @@ The files go on to other tools: SVG to Illustrator, PNG to social and print, vid
 - The "Dati" effect is parked on purpose and shown as "In arrivo".
 
 **Closed decisions, not to be reopened** (`docs/superpowers/specs/2026-12-16-redesign-ux-4-sezioni-design.md`):
+
+The four sections of that document became three on 2027-01-02 (`docs/superpowers/specs/2027-01-02-percorso-intero-design.md`): a curve is chosen where its ring is.
 
 - 1A: the app starts empty, with two doors: choose a curve, or start from the Bettona mark.
 - 2A: curves work as symbols; rings are linked to the library.

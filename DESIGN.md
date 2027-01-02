@@ -102,7 +102,7 @@ components:
   ring-row:
     backgroundColor: '{colors.background}'
     rounded: '{rounded.base}'
-    padding: '0.375rem 0.5rem'
+    padding: '0.25rem 0.5rem'
   effect-card:
     rounded: '{rounded.base}'
     padding: '0.5rem'
@@ -227,7 +227,7 @@ A shadow means that something is over the page for a moment and will go away: a 
 ### Shadow Vocabulary
 
 - **Floating** (`shadow-md`, `0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`): menus and notices.
-- **Over the page** (`shadow-lg`, `0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`): the side panels that choose a curve, and the enlarged preview beside them.
+- **Over the page** (`shadow-lg`, `0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`): the side panel that chooses an arrival shape, and the enlarged preview beside it.
 
 ### Named Rules
 
@@ -243,7 +243,7 @@ Three shapes stand outside it because they mean something: the Tela is square, a
 
 **The Four Pixel Rule.** Buttons, fields, sliders, checkboxes, menus, rows, cards and notices all have 0.25rem corners. No second radius for larger things, no pills. Where parts touch in one bar, only the outer corners are softened.
 
-**The Square Tela Rule.** The Tela is shown with the corners it is exported with: square, at every size. In Anelli the mark lies straight on the page, with no frame. In Composizione and Animazione a line marks the edge of the Tela, because there the edge is information: it says where the file ends.
+**The Square Tela Rule.** The Tela is shown with the corners it is exported with: square, at every size. In Marchio the mark lies straight on the page, with no frame. In Composizione and Animazione a line marks the edge of the Tela, because there the edge is information: it says where the file ends.
 
 **The Line Before Box Rule.** To separate, try a space, then a Hairline, then a box. A box is for a thing you can pick up, switch on or choose as a whole (a ring, an effect, a palette). Never a box in a box.
 
@@ -275,22 +275,24 @@ The most used tool. The name on the left, the value in a field on the right, the
 - **Thumb:** 0.75rem, Sheet with a Deep Ink line, 0.25rem corners.
 - **Value:** it can be typed, and the field accepts what the slider does not reach. What is typed waits for Enter or for leaving the field; an arrow changes the mark at once. When a typed value cannot be kept, a notice says what was asked and what it is now.
 - **Unit:** % or ° in Pencil inside the field, at the right, and said by the slider with its value. A number without a unit is one of the mark's own.
-- **Exceptions:** in Marchio, a small Outline button before the value says how many rings do not follow it, and opens them.
+- **Exceptions:** in Marchio, a small Outline button before the value says how many rings do not follow it, and chooses the first.
 
 ### Fields and Choices
 
 - **Field:** 1.75rem high, 2.75rem with a finger, 0.625rem of side padding, an Edge line all around. Lists of choices look the same as fields.
 - **Checkbox:** Ink when checked. Its words are part of the target. **Radio:** the same, round. The browser's own blue never appears.
 - **Swatch:** a small square with the colour and an edge that shows white on white. Beside one that can be changed there is a field for the hex code, in upper case.
-- **Choice from the library:** a press chooses, and the foot of the sheet shows what it would make, with the button that applies it.
+- **Choice of a curve:** the curve is drawn as the ring it makes, filled, with its name and the other rings that use it. Under the pointer, or the focus, the mark shows the result; a press applies it, and Undo goes back. The one in use has a 2 px line in Deep Ink. The designer's own have a menu in the corner. An arrival shape is still chosen in a side panel: a press chooses, and the button at its foot applies.
 
 ### Navigation
 
-Four sections, always in the same order, in one row at the top of the panel, with no box around them. The one you are in is Deep Ink in weight 600, with a 2 px line in Ink under it; the others are Pencil. All four lie straight on Table Edge. The line slides to the new section in 300ms.
+Three sections, always in the same order, in one row at the top of the panel, with no box around them. The one you are in is Deep Ink in weight 600, with a 2 px line in Ink under it; the others are Pencil. All three lie straight on Table Edge. The line slides to the new section in 300ms.
 
 ### Ring Row
 
-The ring, picked up as a whole: a handle, a caret, the thumbnail of its curve, its name, `*n` when it has Exceptions, its colour, its menu. A ring without a name is told by its position, with its curve beside it in Pencil (Deep Ink on Pressed Paper): the number changes when rings move, the curve does not. Selected, its line becomes Deep Ink; under the pointer, the row is Pressed Paper. The ring selected or under the pointer is in evidence in the mark: a 2 px outline in Selection Blue, and the others fade. While a colour is being chosen they do not fade, because colours are judged together; the outline stays. None of it reaches an exported file.
+Marchio begins with what you work on: a list with the whole mark, each ring, and the button that adds one. What is chosen has a Deep Ink line, and under the list there are only its controls. The list scrolls in 40% of the window at most, so that the curves stay within reach; on a phone it is a row that scrolls sideways, and the button that adds a ring stays at its end.
+
+In a row, the ring: a handle, the thumbnail of its curve, its name, `*n` when it has Exceptions, its colour, its menu. A ring without a name is told by its position, with its curve beside it in Pencil (Deep Ink on Pressed Paper): the number changes when rings move, the curve does not. Selected, its line becomes Deep Ink; under the pointer, the row is Pressed Paper. The ring selected or under the pointer is in evidence in the mark: a 2 px outline in Selection Blue, and the others fade; so it is for a curve that is tried. While a colour is being chosen they do not fade, because colours are judged together; the outline stays. None of it reaches an exported file.
 
 ### Effect Card
 
@@ -302,7 +304,7 @@ A row for each Track, 2rem high, 2.75rem with a finger, on Pressed Paper. Before
 
 ### Notice
 
-The answer to an action, under the header and beside the panel, never on the controls. A short sentence, at most two buttons (the first is almost always Undo) and a cross. One line, `shadow-md`. It goes away by itself after 6 seconds, but not while the pointer or the focus is on it: then it has its 6 seconds again. An export that failed stays until it is dismissed.
+The answer to an action, under the header and beside the panel, never on the controls. A short sentence, at most one button (almost always Undo) and a cross. One line, `shadow-md`. It goes away by itself after 6 seconds, but not while the pointer or the focus is on it: then it has its 6 seconds again. An export that failed stays until it is dismissed.
 
 ### Motion
 

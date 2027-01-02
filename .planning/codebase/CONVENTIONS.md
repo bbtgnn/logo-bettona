@@ -6,7 +6,7 @@
 
 - Prettier decides the form: tabs, single quotes, no trailing commas, 100 columns.
 - TypeScript strict. No `any` in the app's code; saved data comes in as `unknown` and goes through a `normalize…` function.
-- Code, comments, tests, commits and documents for developers are in English. The interface is in Italian and English. Names of sections and features stay as the interface says them in Italian (Tela, Singolo, Anelli).
+- Code, comments, tests, commits and documents for developers are in English. The interface is in Italian and English. Names of sections and features stay as the interface says them in Italian (Tela, Singolo, Marchio).
 
 ## Names
 

@@ -1,6 +1,6 @@
 # Structure
 
-**Analysis date:** 2026-12-30
+**Analysis date:** 2027-01-02
 
 ```
 messages/                 it.json and en.json: every text of the app
@@ -9,7 +9,7 @@ docs/superpowers/         specs and plans, by date
 src/
 ├── lib/
 │   ├── types.ts          the shared types: Path, Ring, Composition…
-│   ├── actions/          draggable: the life of a pointer drag; judge-colors: while a colour is chosen no ring fades
+│   ├── actions/          draggable: the life of a pointer drag; grid-keys: the arrows in a grid; judge-colors: while a colour is chosen no ring fades
 │   ├── animation/        keyframe math, timeline geometry (pure)
 │   ├── color/            colour schemes applied to rings (pure)
 │   ├── components/       everything on screen, and the presenter
@@ -20,21 +20,20 @@ src/
 │   ├── shadcn/           vendored interface pieces: do not edit by hand (`ui/sidebar` is unused: see AppShell)
 │   └── paraglide/        generated from messages/, not in git
 └── routes/
-    ├── paths/            Tracciati
-    ├── (app)/            editor (Anelli), composition, animate + their shared layout
+    ├── paths/            only sends to editor: it was a section
+    ├── (app)/            editor (Marchio), composition, animate + their shared layout
     └── about/
 ```
 
 ## Where things are
 
-**Around every section:** `AppShell` (header, content, and the panel that is beside or below), `AppHeader`, `RecordingStatus` (in the header while a video is recorded), `SidebarNav` (the four tabs), `Toaster`, `OutdatedTabNotice`.
+**Around every section:** `AppShell` (header, content, and the panel that is beside or below), `AppHeader`, `RecordingStatus` (in the header while a video is recorded), `SidebarNav` (the three tabs), `Toaster`, `OutdatedTabNotice`.
 
 **A section's panel** is its page plus these components:
 
 | Section      | Page                             | Main components                                                                                                                                                           |
 | ------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tracciati    | `paths/+page.svelte`             | `CurveEditor`, `CustomCurveItem`, `MarkPreview`, `ApplyToRingSheet`                                                                                                       |
-| Anelli       | `(app)/editor/+page.svelte`      | `MarkSection`, `ColorsSection`, `RingEditor`, `LibraryPickerSheet`, `CurveEditorPanel`                                                                                    |
+| Marchio      | `(app)/editor/+page.svelte`      | `WorkList` (`RingRow`); for a ring `CurveChooser` (`CurveTile`, `CurveMenu`), `RingValues`, `CurveEditorPanel`; for the whole mark `MarkSection`, `ColorsSection`         |
 | Composizione | `(app)/composition/+page.svelte` | `CanvasSection`, `BackgroundSection`, `LayoutModeSwitch`, `SinglePanel`, `PatternPanel`, `KaleidoscopePanel`, `ExportSection`                                             |
 | Animazione   | `(app)/animate/+page.svelte`     | `EffectsSection` with its cards (`MorphCard`, `AudioBarsCard`, `AudioZonesCard`), `AudioSourceSection`, `KaleidoscopeAudioSection`, `ExportVideoSection`, `TimelinePanel` |
 
@@ -44,7 +43,8 @@ src/
 
 - `path-library.ts`: the library. `builtin-curves.ts`: the eight base curves, and the three that were (`RETIRED_CURVES`), kept for the works that use them.
 - `composition.ts`: rings, palettes, colour scheme. `composition-persistence.svelte.ts`: how they are saved, and every old format.
-- `curve-links.ts`: which ring uses which curve, and what a change to a curve does. `curve-actions.ts`: the same, with notices.
+- `curve-links.ts`: which ring uses which curve, and what a change to a curve does. `curve-actions.ts`: the same, with notices. `import-curve.ts`: a curve from an SVG file.
+- `selection.svelte.ts`: what Marchio works on, and the curve that is tried. `mark-scene.ts`: the mark to show for them.
 - `ring-curves.ts`, `ring-label.ts`, `ring-exceptions.ts`: a ring resolved, named, and compared with the mark.
 
 **Colours of the interface:** the tokens of `src/routes/layout.css`, and for what a canvas draws the same values in `src/lib/color/canvas-colors.ts`. Nowhere else.

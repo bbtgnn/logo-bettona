@@ -44,7 +44,7 @@ const juneV3 = {
 	}
 };
 
-/** Opens Anelli, in Italian, on this saved composition. */
+/** Opens Marchio, in Italian, on this saved composition. */
 async function open(page: Page, saved: object) {
 	await page.goto('/editor');
 	await expect(page.getByTestId('nav-editor')).toBeVisible();
@@ -116,9 +116,9 @@ test('a save with values off the slider steps opens unchanged', async ({ page })
 		}
 	};
 	await open(page, offStep);
+	await expect(page.getByTestId('mark-height-input')).toHaveValue('0.125');
 	await page.getByRole('button', { name: /^Anello 2\b/ }).click();
 	await expect(page.getByTestId('ring-spacing-1-input')).toHaveValue('2.3');
-	await expect(page.getByTestId('mark-height-input')).toHaveValue('0.125');
 	await page.waitForTimeout(500);
 	expect(await stored(page)).toEqual(offStep);
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
@@ -134,39 +134,31 @@ test('a height typed key by key is the height', async ({ page }) => {
 	await expect.poll(async () => (await stored(page)).data.ringHeight).toBe(0.3);
 });
 
-const ringsSection = (page: Page) => page.getByRole('button', { name: /^Anelli \(/ });
-/** The name field of Anello 1: seen only when its card, and the section, are open. */
-const firstCard = (page: Page) => page.getByTestId('ring-name-0');
+const firstRing = (page: Page) => page.getByTestId('ring-row-0').locator('[data-ring-title]');
 
 test('from an exception of the mark to the ring that makes it', async ({ page }) => {
 	await open(page, juneV3);
-	await ringsSection(page).click();
-	await expect(page.getByTestId('ring-row-0')).toBeHidden();
-
 	const exceptions = page.getByTestId('mark-exceptions-height');
 	await expect(exceptions).toHaveText('Eccezioni: 1');
 	await exceptions.click();
-	await expect(firstCard(page)).toBeInViewport();
-	await expect(page.getByTestId('ring-row-0')).toHaveAttribute('aria-current', 'true');
-
-	// Again, with everything open already but the card out of view.
-	await exceptions.scrollIntoViewIfNeeded();
-	await page.getByTestId('colors-reapply').scrollIntoViewIfNeeded();
-	await expect(firstCard(page)).not.toBeInViewport();
-	await exceptions.evaluate((button: HTMLElement) => button.click());
-	await expect(firstCard(page)).toBeInViewport();
+	await expect(firstRing(page)).toHaveAttribute('aria-current', 'true');
+	await expect(firstRing(page)).toBeFocused();
+	await expect(page.getByTestId('ring-height-0-state')).toHaveText('*');
 });
 
-test('a click on a ring of the mark opens its card, even with the Rings section closed', async ({
+test('a click on a ring of the mark chooses it, and brings its row into sight', async ({
 	page
 }) => {
-	await open(page, juneV3);
-	const clickFirstRing = () => canvas(page).click(); // the centre of the mark
-	await clickFirstRing();
-	await expect(firstCard(page)).toBeInViewport();
-	// Closed while the ring is still selected: the same click opens it again.
-	await ringsSection(page).click();
-	await expect(firstCard(page)).toBeHidden();
-	await clickFirstRing();
-	await expect(firstCard(page)).toBeInViewport();
+	const rings = Array.from({ length: 30 }, (_, i) => ({
+		...juneV3.data.rings[i % 4],
+		id: `r${i}`
+	}));
+	await open(page, { ...juneV3, data: { ...juneV3.data, rings } });
+	await page.getByTestId('ring-row-29').scrollIntoViewIfNeeded();
+	await expect(firstRing(page)).not.toBeInViewport();
+	await canvas(page).click(); // the centre of the mark
+	await expect(firstRing(page)).toHaveAttribute('aria-current', 'true');
+	await expect(firstRing(page)).toBeInViewport({ ratio: 1 });
+	// However many the rings are, the curves are there without scrolling.
+	await expect(page.getByTestId('curve-tile-builtin-0')).toBeInViewport({ ratio: 1 });
 });

@@ -75,9 +75,9 @@ async function seed(page: Page) {
 	await expect(page.getByTestId('ring-row-0')).toBeVisible();
 }
 
-async function openCard(page: Page) {
+async function chooseRing(page: Page) {
 	const trigger = page.getByRole('button', { name: /^Ring 1\b/ });
-	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+	await trigger.click();
 	await expect(page.getByTestId('ring-name-0')).toBeVisible();
 }
 
@@ -102,7 +102,7 @@ test('deleting a ring offers Undo, which brings it back with its animation', asy
 
 test('one drag on the height slider is one undo step', async ({ page }) => {
 	await seed(page);
-	await openCard(page);
+	await chooseRing(page);
 	const slider = page.getByTestId('ring-height-0-slider');
 	const thumb = slider.locator('[role=slider]');
 	const before = await thumb.getAttribute('aria-valuenow');
@@ -159,7 +159,7 @@ test('Cmd/Ctrl+Z in a text field is left to the field', async ({ page }) => {
 	await page.getByTestId('ring-menu-0').click();
 	await page.getByTestId('ring-duplicate-0').click();
 	await expect(page.getByTestId('ring-row-1')).toBeVisible();
-	await openCard(page);
+	await chooseRing(page);
 	await page.getByTestId('ring-name-0').focus();
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(page.getByTestId('ring-row-1')).toBeVisible();
@@ -169,22 +169,20 @@ test('Cmd/Ctrl+Z in a text field is left to the field', async ({ page }) => {
 	await expect(page.getByTestId('ring-row-1')).toHaveCount(0);
 });
 
-test('the copy of a ring shows itself, and its card follows it to another place', async ({
-	page
-}) => {
+test('the copy of a ring is chosen, and stays so in another place', async ({ page }) => {
 	await page.goto('/editor');
 	await page.getByTestId('empty-mark-bettona').click();
-	const rows = page.getByRole('listitem');
+	const rows = page.locator('[data-testid^="ring-row-"]');
+	const title = (index: number) => rows.nth(index).locator('[data-ring-title]');
 	const nameField = (index: number) => page.getByTestId(`ring-name-${index}`);
 	await expect(rows).toHaveCount(4);
 	await page.getByTestId('ring-menu-3').click();
 	await page.getByTestId('ring-duplicate-3').click();
 	await expect(rows).toHaveCount(5);
-	await expect(rows.nth(4)).toHaveAttribute('aria-current', 'true');
-	// The whole card, down to its last control, once it has finished opening.
-	await expect(nameField(4)).toBeInViewport();
-	await expect(page.getByTestId('ring-color-4-state')).toBeInViewport({ ratio: 1 });
-	await expect(nameField(3)).toBeHidden();
+	await expect(title(4)).toHaveAttribute('aria-current', 'true');
+	await expect(rows.nth(4)).toBeInViewport({ ratio: 1 });
+	await expect(nameField(4)).toBeVisible();
+	await expect(nameField(3)).toHaveCount(0);
 
 	// While the menu closes, Playwright scrolls the list to look for the handle, then scrolls
 	// it again with the button pressed: that starts no drag.
@@ -193,32 +191,27 @@ test('the copy of a ring shows itself, and its card follows it to another place'
 		.nth(4)
 		.getByRole('button', { name: /^Move: drag/ })
 		.dragTo(rows.nth(1));
-	await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
+	await expect(title(1)).toHaveAttribute('aria-current', 'true');
 	await expect(nameField(1)).toBeVisible();
-	await expect(nameField(4)).toBeHidden();
-
-	await page.reload();
-	await expect(nameField(1)).toBeVisible();
-	await expect(nameField(4)).toBeHidden();
+	await expect(nameField(4)).toHaveCount(0);
 });
 
 test('undo works after moving to another section', async ({ page }) => {
 	await seed(page);
 	await page.getByTestId('ring-menu-0').click();
 	await page.getByTestId('ring-delete-0').click();
-	await page.getByTestId('nav-paths').click();
+	await page.getByTestId('nav-composition').click();
 	await page.getByTestId('history-undo').click();
 	await page.getByTestId('nav-editor').click();
 	await expect(page.getByTestId('ring-row-0')).toBeVisible();
 });
 
 test('visiting every section adds no undo step', async ({ page }) => {
-	await page.goto('/paths');
+	await page.goto('/editor');
 	await expect(page.getByTestId('nav-editor')).toBeVisible();
 	await page.evaluate(() => localStorage.clear());
 	await page.reload();
-	await expect(page.getByTestId('tracciati-base-list')).toBeVisible();
-	await page.getByTestId('nav-editor').click();
+	await expect(page.getByTestId('curve-chooser')).toBeVisible();
 	await page.getByTestId('nav-composition').click();
 	await page.getByTestId('nav-animate').click();
 	await expect(page.getByTestId('timeline-play')).toBeVisible();
@@ -230,28 +223,31 @@ test('deleting a curve right after leaving a playing timeline offers Undo, which
 	page
 }) => {
 	await seed(page);
-	await page.getByTestId('nav-paths').click();
-	await page.getByTestId('tracciati-create').click();
+	await chooseRing(page);
+	await page.getByTestId('curve-create').click();
 	// The seeded ring starts from curve 11, no longer a base one, and its arrival shape equals
 	// it: the conversion made a custom curve of each. The library holds those and the new one, last.
-	const deleteCurve = page.locator('[data-testid^="custom-delete-"]');
-	await expect(deleteCurve).toHaveCount(3);
-	const deleteNew = page.getByTestId((await deleteCurve.last().getAttribute('data-testid'))!);
+	const menus = page.locator('[data-testid^="curve-menu-"]');
+	await expect(menus).toHaveCount(3);
+	const menuOfNew = page.getByTestId((await menus.last().getAttribute('data-testid'))!);
+	// Not used any more, its place is taken by no copy when it goes.
+	await page.getByTestId('curve-tile-builtin-0').click();
 	await expect(page.getByTestId('history-undo')).toBeEnabled();
 
 	await page.getByTestId('nav-animate').click();
 	await page.getByTestId('timeline-play').click();
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
-	// Leaving Animate pauses it: the step of the new curve can be undone again.
-	await page.getByTestId('nav-paths').click();
+	// Leaving Animate pauses it: what was done before can be undone again.
+	await page.getByTestId('nav-editor').click();
 	await expect(page.getByTestId('history-undo')).toBeEnabled();
 
-	await deleteNew.click();
-	await expect(deleteNew).toHaveCount(0);
-	await expect(deleteCurve).toHaveCount(2);
+	await menuOfNew.click();
+	await page.getByRole('menuitem', { name: 'Delete' }).click();
+	await expect(menuOfNew).toHaveCount(0);
+	await expect(menus).toHaveCount(2);
 	await page.getByTestId('toast-action').click();
-	await expect(deleteNew).toHaveCount(1);
-	await expect(deleteCurve).toHaveCount(3);
+	await expect(menuOfNew).toHaveCount(1);
+	await expect(menus).toHaveCount(3);
 });
 
 test('deleting a ring right after leaving a playing timeline offers Undo, which brings it back', async ({

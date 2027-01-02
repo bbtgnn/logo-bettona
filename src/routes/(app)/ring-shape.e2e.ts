@@ -7,7 +7,7 @@ const ARCH: Shape = {
 	crds: [20, 150, 50, 150, 70, 50, 100, 50, 130, 50, 150, 150, 180, 150]
 };
 
-/** Two rings on the user curve "Arco", in Italian, on Anelli with the first card open. */
+/** Two rings on the user curve "Arco", in Italian, with the first ring chosen. */
 async function seed(
 	page: Page,
 	curve: { id: string; name: string; builtin?: boolean } = { id: 'u1', name: 'Arco' }
@@ -51,7 +51,7 @@ async function seed(
 	}, entry);
 	await page.reload();
 	await page.getByRole('button', { name: /^Anello 1\b/ }).click();
-	await expect(page.getByTestId('ring-curve-info-0')).toContainText(entry.name);
+	await expect(page.getByTestId(`curve-tile-${entry.id}`)).toHaveAttribute('aria-pressed', 'true');
 }
 
 const stored = (page: Page) =>
@@ -83,7 +83,7 @@ async function dragFirstAnchor(page: Page, canvas: Locator, dy: number) {
 test('Edit opens the editor beside the mark, and the mark follows', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await seed(page);
-	await page.getByTestId('ring-shape-edit-0').click();
+	await page.getByTestId('curve-edit').click();
 	await expect(panel(page)).toContainText('Modifica «Arco»');
 	await expect(panel(page)).toContainText('Usata anche da Anello 2');
 
@@ -96,6 +96,9 @@ test('Edit opens the editor beside the mark, and the mark follows', async ({ pag
 	await dragFirstAnchor(page, panel(page).locator('canvas'), -40);
 	await expect.poll(() => pathOf(page, 'u1')).not.toEqual(ARCH);
 	await expect.poll(async () => (await markCanvas(page).screenshot()).equals(before)).toBe(false);
+	await page.getByTestId('history-undo').click();
+	await expect.poll(() => pathOf(page, 'u1')).toEqual(ARCH);
+	await expect(page.getByTestId('history-undo')).toBeDisabled();
 
 	await page.getByTestId('curve-editor-panel-done').click();
 	await expect(panel(page)).toHaveCount(0);
@@ -103,34 +106,32 @@ test('Edit opens the editor beside the mark, and the mark follows', async ({ pag
 
 test('Detach keeps the other ring as it was', async ({ page }) => {
 	await seed(page);
-	await page.getByTestId('ring-detach-0').click();
+	await page.getByTestId('curve-detach').click();
 	const [first, second] = (await stored(page)).rings;
 	expect(first.curveId).not.toBe('u1');
 	expect(second.curveId).toBe('u1');
 
-	await page.getByTestId('ring-shape-edit-0').click();
+	await page.getByTestId('curve-edit').click();
 	await expect(panel(page)).toContainText('Modifica «Arco (copia)»');
 	await dragFirstAnchor(page, panel(page).locator('canvas'), -40);
 	await expect.poll(() => pathOf(page, first.curveId)).not.toEqual(ARCH);
 	expect(await pathOf(page, 'u1')).toEqual(ARCH);
 });
 
-test('Change shows the curve in use and applies another', async ({ page }) => {
+test('the curve in use is marked, and another one takes its place', async ({ page }) => {
 	await seed(page);
-	await page.getByTestId('ring-shape-change-0').click();
-	const inUse = page.getByTestId('library-picker-entry-u1');
-	await expect(inUse.getByRole('radio')).toBeChecked();
-	await expect(inUse).toContainText('in uso');
-	await page.getByTestId('library-picker-entry-builtin-3').click();
-	await page.getByTestId('library-picker-confirm').click();
-	await expect(page.getByTestId('ring-curve-info-0')).toContainText('Curva 4');
+	await expect(page.getByTestId('curve-tile-u1')).toContainText('Anello 2');
+	await page.getByTestId('curve-tile-builtin-3').click();
+	await expect(page.getByTestId('curve-tile-builtin-3')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('curve-tile-u1')).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.getByTestId('ring-curve-name-0')).toHaveText('Curva 4');
 	expect((await stored(page)).rings.map((r) => r.curveId)).toEqual(['builtin-3', 'u1']);
 });
 
 test('closing the sidebar takes the panel with it', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await seed(page);
-	await page.getByTestId('ring-shape-edit-0').click();
+	await page.getByTestId('curve-edit').click();
 	await expect(panel(page)).toBeInViewport();
 
 	await page.getByTestId('panel-toggle').click();
@@ -151,7 +152,7 @@ for (const [width, height] of [
 		await page.setViewportSize({ width, height });
 		// A base curve with the shape of the arch, so that the drag knows where its points are.
 		await seed(page, { id: 'builtin-0', name: 'Curva 1', builtin: true });
-		await page.getByTestId('ring-shape-edit-0').click();
+		await page.getByTestId('curve-edit').click();
 		await expect(panel(page)).toContainText('la prima modifica crea una copia');
 
 		const canvas = panel(page).locator('canvas');

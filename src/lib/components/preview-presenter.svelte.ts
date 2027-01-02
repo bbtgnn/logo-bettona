@@ -6,6 +6,7 @@ import { background as compositionBackground } from '$lib/state/background.svelt
 import { animationState, audioShows, morphStatus } from '$lib/state/animation';
 import { composition } from '$lib/state/composition';
 import { drawableComposition } from '$lib/state/curve-links';
+import { markScene, type MarkScene } from '$lib/state/mark-scene';
 import {
 	createRenderPipeline,
 	type RenderInput,
@@ -20,7 +21,8 @@ import {
 	highlightedRingId,
 	hoverRing,
 	openRingFromCanvas,
-	selection
+	selection,
+	target
 } from '$lib/state/selection.svelte';
 import { BASE_LONG_SIDE, proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
@@ -45,7 +47,7 @@ const REST_FRACTION = 0.45;
 const KALEIDOSCOPE_MAX_PX = 800;
 
 /**
- * What the canvas shows, one per section: Anelli the still mark (never the kaleidoscope),
+ * What the canvas shows, one per section: Marchio the still mark (never the kaleidoscope),
  * Composizione the still layout, Animazione the layout in motion with its audio effects.
  */
 export type PreviewView = 'mark' | 'layout' | 'animation';
@@ -61,7 +63,7 @@ function poseFor(view: PreviewView): Partial<RenderInput> {
 	// A still view has no audio, so nothing holds the morph back there.
 	const still = { ignoreMorph: morph === 'off', ignoreWave: true, ignoreZoneDrive: true };
 	if (view === 'mark') return still;
-	// Composizione and Animazione lay the mark out; Anelli shows it fitted, without layout.
+	// Composizione and Animazione lay the mark out; Marchio shows it fitted, without layout.
 	const placement = layoutPlacement();
 	if (view === 'layout' || !audioShows()) return { ...still, placement };
 	const { audioBars, audioZones } = animationState.layers;
@@ -85,9 +87,16 @@ function ringAtArrival(view: PreviewView): string | null {
 	return ring?.arrivalCurveId != null ? ring.id : null;
 }
 
+/** Marchio while a curve is tried: the mark as the curve would make it. */
+function triedScene(view: PreviewView): MarkScene | null {
+	const where = target();
+	if (view !== 'mark' || selection.triedCurveId === null || where === null) return null;
+	return markScene(selection.triedCurveId, where);
+}
+
 /** What to draw in a view and how: the rings as they are, but the one whose arrival is edited. */
 function sceneFor(view: PreviewView): Pick<RenderInput, 'composition'> & Partial<RenderInput> {
-	const scene = drawableComposition();
+	const scene = triedScene(view)?.mark ?? drawableComposition();
 	const pose = poseFor(view);
 	const editedId = ringAtArrival(view);
 	if (editedId === null) return { composition: scene, ...pose };
@@ -387,7 +396,7 @@ export function createPreviewPresenter() {
 		// The rings on screen, for picking one under the pointer.
 		let shownRings: RenderResult['ringItems'] = [];
 
-		// Anelli only: the canvas picks rings. Other views ignore the pointer.
+		// Marchio only: the canvas picks rings. Other views ignore the pointer.
 		function ringUnder(e: MouseEvent): string | null {
 			// The page may show the canvas smaller than it is drawn (the layout shrinks it):
 			// bring the pointer from the canvas box to the view's own pixels.
@@ -438,10 +447,11 @@ export function createPreviewPresenter() {
 				getView()
 			);
 			shownRings = ringItems;
-			// Anelli shows the selected (or hovered) ring in evidence; the others fade, but while a
+			// Marchio shows the selected (or hovered) ring in evidence, or the one a curve is tried on; the others fade, but while a
 			// colour is chosen.
 			// Exports draw their own scope, so the highlight never reaches them.
-			const highlighted = getView() === 'mark' ? highlightedRingId() : null;
+			const highlighted =
+				getView() === 'mark' ? (triedScene('mark')?.highlightedId ?? highlightedRingId()) : null;
 			if (highlighted && ringItems.some((r) => r.ringId === highlighted)) {
 				highlightRing(ringItems, highlighted, { othersInFull: selection.choosingColor });
 			}

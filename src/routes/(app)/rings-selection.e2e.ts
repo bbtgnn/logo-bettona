@@ -2,12 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * A new profile in Italian with the Bettona mark (4 rings), reloaded on Anelli so the undo
+ * A new profile in Italian with the Bettona mark (4 rings), reloaded so the undo
  * history starts empty.
  */
 async function bettonaOnRings(page: Page) {
-	await page.goto('/paths');
-	await expect(page.getByTestId('tracciati-base-list')).toBeVisible();
+	await page.goto('/editor');
+	await expect(page.getByTestId('curve-chooser')).toBeVisible();
 	await page.evaluate(() => {
 		localStorage.clear();
 		localStorage.setItem('PARAGLIDE_LOCALE', 'it');
@@ -24,8 +24,11 @@ async function bettonaOnRings(page: Page) {
 
 const canvas = (page: Page) => page.getByTestId('app-canvas').locator('canvas').first();
 const rowTrigger = (page: Page, index: number) =>
-	page.getByTestId(`ring-row-${index}`).locator('[data-slot="collapsible-trigger"]');
-const selectedRow = (page: Page) => page.locator('[data-testid^="ring-row-"][aria-current="true"]');
+	page.getByTestId(`ring-row-${index}`).locator('[data-ring-title]');
+const selectedRow = (page: Page) =>
+	page
+		.locator('[data-testid^="ring-row-"]')
+		.filter({ has: page.locator('[data-ring-title][aria-current="true"]') });
 const snapshot = (page: Page) =>
 	canvas(page).evaluate((el) => (el as HTMLCanvasElement).toDataURL());
 
@@ -52,33 +55,27 @@ async function clickBackground(page: Page) {
 	await canvas(page).click({ position: { x: 2, y: 2 } });
 }
 
-async function closeCards(page: Page) {
-	for (let i = 0; i < 4; i++) {
-		if (await page.getByTestId(`ring-name-${i}`).isVisible()) await rowTrigger(page, i).click();
-		await expect(page.getByTestId(`ring-name-${i}`)).toBeHidden();
-	}
-}
-
-test('clicking a ring in the canvas selects it and opens its card', async ({ page }) => {
+test('clicking a ring in the canvas chooses it, with its curve and its values', async ({
+	page
+}) => {
 	await bettonaOnRings(page);
-	await closeCards(page);
 	await clickBackground(page);
 	await expect(selectedRow(page)).toHaveCount(0);
 
 	await canvas(page).click({ position: await inkPoint(page) });
 	await expect(selectedRow(page)).toHaveCount(1);
-	await expect(selectedRow(page).locator('[data-testid^="ring-name-"]')).toBeVisible();
+	await expect(page.getByTestId('curve-chooser')).toBeVisible();
+	await expect(page.locator('[data-testid^="ring-name-"]')).toBeVisible();
 });
 
 test('a ring is chosen in a small preview', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 500 });
 	await bettonaOnRings(page);
-	await closeCards(page);
 	await clickBackground(page);
 	await expect(canvas(page)).toBeInViewport({ ratio: 1 });
 	await canvas(page).click({ position: await inkPoint(page) });
 	await expect(selectedRow(page)).toHaveAttribute('data-testid', 'ring-row-3');
-	await expect(page.getByTestId('ring-name-3')).toBeVisible();
+	await expect(page.getByTestId('curve-chooser')).toContainText('Curva di Anello 4');
 });
 
 test('clicking a row dims the other rings, clicking the background brings them back', async ({
@@ -89,7 +86,7 @@ test('clicking a row dims the other rings, clicking the background brings them b
 	const plain = await snapshot(page);
 
 	await rowTrigger(page, 0).click();
-	await expect(page.getByTestId('ring-row-0')).toHaveAttribute('aria-current', 'true');
+	await expect(rowTrigger(page, 0)).toHaveAttribute('aria-current', 'true');
 	await expect.poll(() => snapshot(page)).not.toBe(plain);
 
 	await clickBackground(page);
@@ -109,7 +106,7 @@ test('the PNG export has no highlight', async ({ page }) => {
 	const plain = await exportPng();
 	await page.getByTestId('nav-editor').click();
 	await rowTrigger(page, 0).click();
-	await expect(page.getByTestId('ring-row-0')).toHaveAttribute('aria-current', 'true');
+	await expect(rowTrigger(page, 0)).toHaveAttribute('aria-current', 'true');
 	const selected = await exportPng();
 	expect(selected.equals(plain)).toBe(true);
 });

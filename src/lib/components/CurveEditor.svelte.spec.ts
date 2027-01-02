@@ -59,13 +59,12 @@ describe('CurveEditor explains itself', () => {
 	const TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 100, 0, 200, 100] };
 	const LINE = [161, 161, 161]; // CANVAS_COLORS.line
 
-	function mount(readonly = false) {
+	function mount() {
 		const onchange = vi.fn();
 		const { container } = render(CurveEditor, {
 			templatePath: TRIANGLE,
 			gridOptions: { ...DEFAULT_GRID_OPTIONS, visible: false },
-			onchange,
-			readonly
+			onchange
 		});
 		return { container, onchange, canvas: container.querySelector('canvas')! };
 	}
@@ -94,8 +93,8 @@ describe('CurveEditor explains itself', () => {
 			.toHaveAccessibleDescription(/top.*outside.*bottom.*inside/i);
 	});
 
-	it.each([false, true])('draws the copies beside the curve (read-only: %s)', async (readonly) => {
-		const { canvas } = mount(readonly);
+	it('draws the copies beside the curve', async () => {
+		const { canvas } = mount();
 		// A copy is the curve mirrored on its side, as the ring joins them.
 		await expect.poll(() => lineAt(canvas, 6, 222)).toBe(true);
 		expect(lineAt(canvas, 314, 222)).toBe(true);
@@ -348,7 +347,7 @@ describe('CurveEditor from the keyboard', () => {
 	const focusOn = (name: string) => (button(name).element() as HTMLElement).focus();
 	const field = (axis: 'X' | 'Y') => page.getByRole('spinbutton', { name: axis, exact: true });
 
-	function mount(gridOptions: Partial<GridOptions> = {}, readonly = false) {
+	function mount(gridOptions: Partial<GridOptions> = {}) {
 		const onchange = vi.fn((path: Path) => {
 			props.templatePath = path;
 		});
@@ -359,8 +358,7 @@ describe('CurveEditor from the keyboard', () => {
 			templatePath: ARCH,
 			gridOptions: { ...DEFAULT_GRID_OPTIONS, ...gridOptions } as GridOptions,
 			onchange,
-			ongridoptionschange,
-			readonly
+			ongridoptionschange
 		});
 		const { container } = render(CurveEditor, props);
 		return { container, props, onchange, ongridoptionschange };
@@ -518,13 +516,6 @@ describe('CurveEditor from the keyboard', () => {
 		await userEvent.keyboard('{ArrowLeft}');
 		expect(crds(props).slice(10, 12)).toEqual([228, 100]);
 	});
-
-	it('read-only has neither buttons nor fields', async () => {
-		const { container } = mount({}, true);
-		await expect.element(page.getByTestId('curve-editor')).toBeInTheDocument();
-		expect(names(container)).toEqual([]);
-		expect(page.getByText('Choose a point to read its X and Y').query()).toBeNull();
-	});
 });
 
 describe('CurveEditor in a narrow box', () => {
@@ -635,27 +626,5 @@ describe('CurveEditor in a narrow box', () => {
 		expect(ongridoptionschange).toHaveBeenCalledTimes(1);
 		// The same point, now that 200 units take 228 px.
 		expectPointAt(canvas, { x: 16 + crds[2] * 1.14, y: 16 + (crds[3] + 50) * 1.14 });
-	});
-});
-
-describe('CurveEditor read-only', () => {
-	const TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 100, 0, 200, 100] };
-
-	it('a read-only editor has no grid controls and ignores drags', async () => {
-		const onchange = vi.fn();
-		const { container } = render(CurveEditor, {
-			templatePath: TRIANGLE,
-			gridOptions: DEFAULT_GRID_OPTIONS,
-			onchange,
-			readonly: true
-		});
-		expect(container.querySelector('[data-testid="grid-visible-toggle"]')).toBeNull();
-		expect(container.querySelector('[data-testid="grid-snap-toggle"]')).toBeNull();
-		const canvas = page.elementLocator(container.querySelector('canvas')!);
-		await userEvent.dragAndDrop(canvas, canvas, {
-			sourcePosition: { x: 160, y: 88 },
-			targetPosition: { x: 200, y: 120 }
-		});
-		expect(onchange).not.toHaveBeenCalled();
 	});
 });

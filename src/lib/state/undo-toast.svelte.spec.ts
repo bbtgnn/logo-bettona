@@ -75,17 +75,4 @@ describe('withUndoNotice', () => {
 		expect(history.undo()).toBe(true);
 		expect($state.snapshot(store)).toEqual({ name: 'y', items: ['a', 'b', 'c'] });
 	});
-
-	it('offers a second action next to Undo', () => {
-		const go = () => {};
-		withUndoNotice(
-			() => {
-				store.name = 'z';
-				return 'renamed';
-			},
-			{ secondaryAction: { label: 'Go', run: go } }
-		);
-		expect(latestNotice().action).toBeDefined();
-		expect(latestNotice().secondaryAction).toEqual({ label: 'Go', run: go });
-	});
 });

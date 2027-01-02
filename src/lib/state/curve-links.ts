@@ -64,11 +64,6 @@ export function ringsByUse(id: string): { shape: number[]; arrival: number[] } {
 	return { shape: inSlot('shape'), arrival: inSlot('arrival') };
 }
 
-/** The rings that use a curve, as starting or arrival shape: in ring order, each once. */
-export function ringsUsingCurve(id: string): number[] {
-	return [...new Set(curveUses(id).map((use) => use.index))];
-}
-
 /**
  * Whether making `curveId` the starting shape of the ring would take its arrival shape away:
  * the two would no longer have as many points (the rule of `dropMismatchedArrivals`).

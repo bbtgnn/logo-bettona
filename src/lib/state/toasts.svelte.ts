@@ -4,12 +4,11 @@ export type ToastAction = {
 	/** Reactive: the action is offered only while it returns true (default: always). */
 	available?: () => boolean;
 };
-/** `action` is Undo; `secondaryAction` comes after it (e.g. "Go to Rings"). */
+/** `action` is Undo. */
 export type Toast = {
 	id: number;
 	message: string;
 	action?: ToastAction;
-	secondaryAction?: ToastAction;
 };
 
 export const TOAST_DURATION_MS = 6000;
@@ -67,7 +66,6 @@ export function dismissToast(id: number): void {
 export function showToast(input: {
 	message: string;
 	action?: ToastAction;
-	secondaryAction?: ToastAction;
 	/** Null: until it is closed. */
 	durationMs?: number | null;
 }): number {
@@ -77,8 +75,7 @@ export function showToast(input: {
 		{
 			id,
 			message: input.message,
-			action: input.action,
-			secondaryAction: input.secondaryAction
+			action: input.action
 		}
 	];
 	for (const dropped of next.slice(0, Math.max(0, next.length - TOAST_LIMIT))) forget(dropped.id);

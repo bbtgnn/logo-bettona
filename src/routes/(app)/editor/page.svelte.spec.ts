@@ -1,23 +1,71 @@
 import { page, userEvent } from 'vitest/browser';
-import { describe, expect, it, beforeEach, vi } from 'vitest';
-
-const goto = vi.hoisted(() => vi.fn());
-vi.mock('$app/navigation', async (original) => ({
-	...(await original<typeof import('$app/navigation')>()),
-	goto
-}));
-import { resolve } from '$app/paths';
+import { describe, expect, it, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import EditorPage from './+page.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
-import { composition, setRingExpanded } from '$lib/state/composition';
-import { curve, project, ring } from '$lib/state/fixtures/curve-project';
+import { composition } from '$lib/state/composition';
+import { closeStep, curve, project, ring } from '$lib/state/fixtures/curve-project';
 import { history } from '$lib/state/history.svelte';
 import { removeRing } from '$lib/state/animation';
 import { selectRing, selection } from '$lib/state/selection.svelte';
 
 describe('Editor page', () => {
-	beforeEach(() => switchLocale('en'));
+	const shape = curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] });
+	const title = (n: number) => page.getByRole('button', { name: new RegExp(`^Ring ${n}`) });
+
+	beforeEach(() => {
+		switchLocale('en');
+		selectRing(null);
+	});
+
+	it('on arrival shows the values of the whole mark, and no curve', async () => {
+		project([ring('one', 'a')], [shape]);
+		render(EditorPage);
+		await expect.element(page.getByTestId('work-whole')).toHaveAttribute('aria-current', 'true');
+		await expect.element(page.getByTestId('mark-copies-input')).toBeInTheDocument();
+		await expect.element(page.getByTestId('colors-reapply')).toBeInTheDocument();
+		expect(page.getByTestId('curve-chooser').query()).toBeNull();
+	});
+
+	it('a ring shows its curve and its values, and nothing of the mark', async () => {
+		project([ring('one', 'a'), ring('two', 'a')], [shape]);
+		render(EditorPage);
+		await title(2).click();
+		await expect.element(page.getByRole('heading', { name: 'Curve of Ring 2' })).toBeVisible();
+		await expect.element(page.getByTestId('ring-height-1-input')).toBeInTheDocument();
+		expect(page.getByTestId('mark-copies-input').query()).toBeNull();
+		expect(page.getByTestId('colors-reapply').query()).toBeNull();
+	});
+
+	it('a ring that goes away leaves the whole mark, and comes back with Undo', async () => {
+		project([ring('one', 'a'), ring('two', 'a')], [shape]);
+		render(EditorPage);
+		await title(2).click();
+		removeRing(1);
+		closeStep();
+		await expect.element(page.getByTestId('mark-copies-input')).toBeInTheDocument();
+		history.undo();
+		await expect.element(page.getByTestId('ring-height-1-input')).toBeInTheDocument();
+	});
+
+	it('adding a ring shows the curves only, and the first press on one makes it', async () => {
+		project([ring('one', 'a')], [shape]);
+		render(EditorPage);
+		await page.getByTestId('rings-add').click();
+		await expect.element(page.getByTestId('curve-chooser')).toBeVisible();
+		expect(page.getByTestId(/^ring-height-/).query()).toBeNull();
+		expect(page.getByTestId('mark-copies-input').query()).toBeNull();
+		await page.getByTestId('curve-tile-builtin-2').click();
+		expect(composition.rings.map((r) => r.curveId)).toEqual(['a', 'builtin-2']);
+		await expect.element(page.getByRole('heading', { name: 'Curve of Ring 2' })).toBeVisible();
+	});
+
+	it('with no rings shows the curves, not the values of a mark that is not there', async () => {
+		project([]);
+		render(EditorPage);
+		await expect.element(page.getByTestId('curve-chooser')).toBeVisible();
+		expect(page.getByTestId('mark-copies-input').query()).toBeNull();
+	});
 
 	it('does not render the Animation section', async () => {
 		render(EditorPage);
@@ -30,58 +78,28 @@ describe('Editor page', () => {
 		expect(page.getByLabelText('Sectors', { exact: true }).query()).toBeNull();
 	});
 
-	it('adds rings only through Tracciati: the add button goes to Paths', async () => {
-		project([ring('one', 'a')], [curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] })]);
-		goto.mockClear();
-		render(EditorPage);
-		await page.getByTestId('rings-add').click();
-		expect(goto).toHaveBeenCalledWith(resolve('/paths'));
-		expect(composition.rings).toHaveLength(1);
-	});
-
 	it('tells the order of the rings in the list header', async () => {
+		project([ring('one', 'a'), ring('two', 'a')], [shape]);
 		render(EditorPage);
 		await expect.element(page.getByText('(inside out)')).toBeInTheDocument();
 	});
 
-	it('shows an empty-state message pointing to Tracciati when there are no rings', async () => {
-		composition.rings = [];
-		render(EditorPage);
-		await expect
-			.element(page.getByText('No rings yet. Create one from Paths.'))
-			.toBeInTheDocument();
-	});
-
-	it('opens the panel for the ring being edited, one at a time', async () => {
-		project(
-			[ring('one', 'a'), { ...ring('two', 'a'), name: 'Petali' }],
-			[curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] })]
-		);
-		setRingExpanded('one', true);
-		setRingExpanded('two', true);
+	it('opens the points editor of the ring, and closes it with the ring', async () => {
+		project([ring('one', 'a'), { ...ring('two', 'a'), name: 'Petali' }], [shape]);
 		render(EditorPage);
 		const panel = page.getByTestId('curve-editor-panel');
-		await page.getByTestId('ring-shape-edit-0').click();
-		await expect.element(panel).toHaveTextContent('Ring 1');
-		await page.getByTestId('ring-shape-edit-1').click();
+		selectRing('two');
+		await page.getByTestId('curve-edit').click();
 		await expect.element(panel).toHaveTextContent('Ring 2 “Petali”');
-		expect(page.getByTestId('curve-editor-panel').elements()).toHaveLength(1);
 		await page.getByTestId('curve-editor-panel-done').click();
+		await expect.element(panel).not.toBeInTheDocument();
+		await page.getByTestId('curve-edit').click();
+		await expect.element(panel).toBeInTheDocument();
+		removeRing(1);
 		await expect.element(panel).not.toBeInTheDocument();
 	});
 
-	it('closes the panel when its ring is deleted', async () => {
-		project([ring('one', 'a')], [curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] })]);
-		setRingExpanded('one', true);
-		render(EditorPage);
-		await page.getByTestId('ring-shape-edit-0').click();
-		await expect.element(page.getByTestId('curve-editor-panel')).toBeInTheDocument();
-		removeRing(0);
-		await expect.element(page.getByTestId('curve-editor-panel')).not.toBeInTheDocument();
-	});
-
 	describe('a ring moved from the keyboard, for a screen reader', () => {
-		const shape = curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] });
 		const order = () => composition.rings.map((r) => r.id);
 		const handle = (n: number) =>
 			page.getByRole('button', { name: new RegExp(`· Ring ${n}\\b`) }).first();
@@ -125,11 +143,33 @@ describe('Editor page', () => {
 		});
 	});
 
-	it('Escape deselects the ring', async () => {
-		project([ring('one', 'a')], [curve('a', 'A', { cmds: ['M', 'L'], crds: [0, 0, 10, 10] })]);
+	it('Escape goes back to the whole mark, with the focus', async () => {
+		project([ring('one', 'a')], [shape]);
 		render(EditorPage);
-		selectRing('one');
+		await title(1).click();
+		(page.getByTestId('curve-edit').element() as HTMLElement).focus();
 		await userEvent.keyboard('{Escape}');
 		expect(selection.selectedId).toBeNull();
+		await expect.element(page.getByTestId('work-whole')).toHaveFocus();
+	});
+
+	it('Escape in the points editor closes it, and the ring is still the one in use', async () => {
+		project([ring('one', 'a')], [shape]);
+		render(EditorPage);
+		await title(1).click();
+		await page.getByTestId('curve-edit').click();
+		await expect.element(page.getByTestId('curve-editor-panel')).toBeInTheDocument();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByTestId('curve-editor-panel')).not.toBeInTheDocument();
+		expect(selection.selectedId).toBe('one');
+		await expect.element(page.getByTestId('curve-edit')).toHaveFocus();
+	});
+
+	it('Escape leaves a ring that was being added', async () => {
+		project([ring('one', 'a')], [shape]);
+		render(EditorPage);
+		await page.getByTestId('rings-add').click();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByTestId('mark-copies-input')).toBeInTheDocument();
 	});
 });

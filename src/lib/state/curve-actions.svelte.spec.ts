@@ -9,7 +9,8 @@ import {
 	deleteCurveWithUndo,
 	editLibraryCurve,
 	editRingCurveWithNotice,
-	useCurveInNewRing
+	useCurveInNewRing,
+	useNewCurve
 } from './curve-actions';
 import { drawableRing, findCurve } from './curve-links';
 import {
@@ -26,7 +27,8 @@ import {
 import { history } from './history.svelte';
 import { keyframes } from './keyframes.svelte';
 import { switchLocale } from './locale.svelte';
-import { pathLibrary } from './path-library';
+import { addCurve, pathLibrary } from './path-library';
+import { selection, startAdding } from './selection.svelte';
 import { dismissToast, toasts } from './toasts.svelte';
 
 const messages = () => toasts.items.map((t) => t.message);
@@ -66,24 +68,13 @@ describe('applying a curve', () => {
 		expect(keyframes.tracks[track('b')].keyframes).toHaveLength(1);
 	});
 
-	it('applying a curve to a ring says so, and Undo takes it back', () => {
+	it('applying a curve to a ring is a step without a notice: the mark shows it', () => {
 		project([ring('a', 'u1', 'u2')], library(), ['a']);
 		expect(applyCurveToRing(0, 'u2')).toBeNull();
 		expect(composition.rings[0]).toMatchObject({ curveId: 'u2', arrivalCurveId: 'u2' });
-		expect(messages()).toEqual(['Anello 1 ora usa «Larga»']);
-		expect(toasts.items[0].secondaryAction).toBeUndefined();
-		toasts.items[0].action!.run();
+		expect(messages()).toEqual([]);
+		history.undo();
 		expect(composition.rings[0]).toMatchObject({ curveId: 'u1', arrivalCurveId: 'u2' });
-	});
-
-	it('from Tracciati the notice also goes to the ring, wherever it is by then', () => {
-		project([ring('a', 'u1'), ring('b', 'u1')], library());
-		const opened: number[] = [];
-		applyCurveToRing(1, 'u2', (index) => opened.push(index));
-		expect(toasts.items[0].secondaryAction!.label).toBe('Vai ad Anelli');
-		reorderRings(1, 0);
-		toasts.items[0].secondaryAction!.run();
-		expect(opened).toEqual([0]);
 	});
 
 	it('the same curve again says nothing and is not a step', () => {
@@ -235,56 +226,65 @@ describe('deleting a curve', () => {
 });
 
 describe('using a curve in a new ring', () => {
-	it('a curve used in a new ring is one undo step with a notice', () => {
-		project([], library());
+	it('a curve used in a new ring is one undo step, without a notice: the ring is chosen', () => {
+		project([ring('a', 'u1')], library());
 		const curves = pathLibrary.entries.length;
-		useCurveInNewRing('builtin-0', () => {});
-		expect(composition.rings.map((r) => r.curveId)).toEqual(['builtin-0']);
-		expect(messages()).toEqual(['Anello 1 creato']);
+		startAdding();
+		const before = selection.openings;
+		const id = useCurveInNewRing('builtin-0');
+		expect(composition.rings.map((r) => r.curveId)).toEqual(['u1', 'builtin-0']);
+		expect(composition.rings[1].id).toBe(id);
+		expect(messages()).toEqual([]);
+		expect(selection).toMatchObject({ selectedId: id, adding: false });
+		expect(selection.openings).toBeGreaterThan(before);
 
-		toasts.items[0].action!.run();
-		expect(composition.rings).toEqual([]);
+		expect(history.undo()).toBe(true);
+		expect(composition.rings.map((r) => r.id)).toEqual(['a']);
 		expect(pathLibrary.entries).toHaveLength(curves);
 		expect(history.undo()).toBe(false);
-	});
-
-	it('the second action opens the ring it created', () => {
-		project([ring('a', 'u1'), ring('b', 'u2')], library());
-		const opened: number[] = [];
-		useCurveInNewRing('u3', (index) => opened.push(index));
-		expect(messages()).toEqual(['Anello 3 creato']);
-		expect(toasts.items[0].secondaryAction!.label).toBe('Vai ad Anelli');
-		toasts.items[0].secondaryAction!.run();
-		expect(opened).toEqual([2]);
 	});
 
 	it('pauses playback before creating, so Undo works', () => {
 		project([ring('a', 'u1')], library());
 		togglePlay();
 		flushSync();
-		useCurveInNewRing('u2', () => {});
+		useCurveInNewRing('u2');
 		expect(animationState.isPlaying).toBe(false);
-		expect(toasts.items[0].action!.available!()).toBe(true);
-		toasts.items[0].action!.run();
+		expect(history.undo()).toBe(true);
 		expect(composition.rings.map((r) => r.id)).toEqual(['a']);
 	});
+});
 
-	it('Go to Rings follows the ring it made when the rings move', () => {
-		project([ring('a', 'u1'), ring('b', 'u2')], library());
-		const opened: number[] = [];
-		useCurveInNewRing('u3', (index) => opened.push(index));
-		const made = composition.rings[2];
-		composition.rings = [made, composition.rings[0], composition.rings[1]];
-		toasts.items[0].secondaryAction!.run();
-		expect(opened).toEqual([0]);
+describe('a curve just made', () => {
+	const made = () => addCurve({ name: 'Nuova', path: THREE_POINTS });
+
+	it('goes to the ring in the same step that makes it', () => {
+		project([ring('a', 'u1')], library());
+		useNewCurve(made, { kind: 'existing', index: 0 });
+		expect(userCurves()).toContain('Nuova');
+		expect(findCurve(composition.rings[0].curveId)!.name).toBe('Nuova');
+		expect(messages()).toEqual([]);
+		history.undo();
+		expect(userCurves()).not.toContain('Nuova');
+		expect(composition.rings[0].curveId).toBe('u1');
+		expect(history.undo()).toBe(false);
 	});
 
-	it('Go to Rings is offered only while the ring it made exists', () => {
-		project([ring('a', 'u1')], library());
-		useCurveInNewRing('u2', () => {});
-		const go = toasts.items[0].secondaryAction!;
-		expect(go.available!()).toBe(true);
-		expect(history.undo()).toBe(true);
-		expect(go.available!()).toBe(false);
+	it('makes the ring it is for, in the same step', () => {
+		project([], library());
+		useNewCurve(made, { kind: 'new' });
+		expect(composition.rings).toHaveLength(1);
+		expect(selection.selectedId).toBe(composition.rings[0].id);
+		history.undo();
+		expect(composition.rings).toEqual([]);
+		expect(userCurves()).not.toContain('Nuova');
+	});
+
+	it('says when it takes the arrival shape away', () => {
+		project([ring('a', 'u1', 'u2')], library());
+		useNewCurve(made, { kind: 'existing', index: 0 });
+		expect(messages()).toEqual([
+			'Anello 1 ora usa «Nuova». Forma di arrivo tolta: aveva un altro numero di punti (Anello 1)'
+		]);
 	});
 });

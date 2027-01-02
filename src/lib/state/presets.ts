@@ -10,6 +10,7 @@ import {
 } from './composition';
 import { keyframes } from './keyframes.svelte';
 import { newRingId } from './ring-id';
+import { selectRing } from './selection.svelte';
 import { withUndoNotice } from './undo-toast';
 
 /**
@@ -51,6 +52,7 @@ function animateMorphs(rings: Ring[]): void {
 export function startFromBettona(): void {
 	withUndoNotice(() => {
 		removeAllRings();
+		selectRing(null);
 		const rings = bettonaRings();
 		composition.rings = rings;
 		setCopies(BETTONA_SETTINGS.copies);

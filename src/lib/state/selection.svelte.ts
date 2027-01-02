@@ -1,39 +1,57 @@
-import { composition, setRingExpanded } from './composition';
+import { composition } from './composition';
+import type { ApplyTarget } from './path-library';
 
 /**
- * The ring picked in the Anelli list or on the canvas, the one under the pointer, the one
- * whose arrival shape is being edited, whether the Rings section is open, and the curve
- * chosen in Tracciati.
+ * What the designer works on in Marchio (the whole mark, a ring or a ring to add), the ring under
+ * the pointer, the curve being tried, and the ring whose arrival shape is being edited.
  * Plain state: it is not saved and never becomes an undo step.
  */
 export const selection = $state<{
+	/** The ring picked in the list or on the canvas. */
 	selectedId: string | null;
+	/** A ring is being added: the curve chosen next makes it. */
+	adding: boolean;
 	hoveredId: string | null;
+	/** The curve under the pointer or the focus: the canvas shows the mark with it. */
+	triedCurveId: string | null;
 	/** The ring whose arrival shape is in the points editor: the still canvas shows it there. */
 	editedArrivalId: string | null;
 	/** A colour of a ring or of a palette is being chosen: colours are judged together. */
 	choosingColor: boolean;
-	/** Whether the Rings section, with the cards, is open in Anelli. */
-	ringsOpen: boolean;
-	/** Grows at each `openRings`: the card of the selected ring comes into view again. */
+	/** Grows at each `openRing`: the row of the selected ring comes into view again. */
 	openings: number;
-	/** The curve chosen in Tracciati; one that is gone gives way to the choice before it. */
-	curveId: string | null;
-	/** The choices before `curveId`, the latest last, each curve once. */
-	earlierCurveIds: string[];
 }>({
 	selectedId: null,
+	adding: false,
 	hoveredId: null,
+	triedCurveId: null,
 	editedArrivalId: null,
 	choosingColor: false,
-	ringsOpen: true,
-	openings: 0,
-	curveId: null,
-	earlierCurveIds: []
+	openings: 0
 });
 
+/** Chooses a ring or, with null, the whole mark. */
 export function selectRing(id: string | null): void {
 	if (selection.selectedId !== id) selection.selectedId = id;
+	selection.adding = false;
+	selection.triedCurveId = null;
+}
+
+/** From now on, until something else is chosen, a curve makes a new ring. */
+export function startAdding(): void {
+	selectRing(null);
+	selection.adding = true;
+}
+
+export function tryCurve(id: string | null): void {
+	if (selection.triedCurveId !== id) selection.triedCurveId = id;
+}
+
+/** Where a curve goes: the chosen ring, a new one, or nowhere while the whole mark is chosen. */
+export function target(): ApplyTarget | null {
+	if (selection.adding || composition.rings.length === 0) return { kind: 'new' };
+	const index = composition.rings.findIndex((ring) => ring.id === selection.selectedId);
+	return index < 0 ? null : { kind: 'existing', index };
 }
 
 export function hoverRing(id: string | null): void {
@@ -48,24 +66,6 @@ export function choosingColor(on: boolean): void {
 	if (selection.choosingColor !== on) selection.choosingColor = on;
 }
 
-export function chooseCurve(id: string): void {
-	const { curveId, earlierCurveIds } = selection;
-	if (curveId === id) return;
-	selection.curveId = id;
-	if (curveId === null) return;
-	selection.earlierCurveIds = [...earlierCurveIds.filter((earlier) => earlier !== id), curveId];
-}
-
-/**
- * The latest chosen curve that is still in `curves`. What is gone stays chosen: Undo of a new
- * curve goes back to the one before it, and Redo to the new one.
- */
-export function chosenCurve<T extends { id: string }>(curves: T[]): T | undefined {
-	const { curveId, earlierCurveIds } = selection;
-	const latest = [...earlierCurveIds, curveId].findLast((id) => curves.some((c) => c.id === id));
-	return curves.find((curve) => curve.id === latest);
-}
-
 /** The ring to show in evidence: the hovered one, else the selected one; a ring that is gone counts as none. */
 export function highlightedRingId(): string | null {
 	const exists = (id: string | null) =>
@@ -74,16 +74,14 @@ export function highlightedRingId(): string | null {
 	return exists(selection.selectedId) ? selection.selectedId : null;
 }
 
-/** Opens the cards of these rings, selects the first of them and brings it into view. */
-export function openRings(ids: string[]): void {
-	selectRing(ids[0] ?? null);
-	if (ids.length === 0) return;
-	for (const id of ids) setRingExpanded(id, true);
-	selection.ringsOpen = true;
+/** Chooses a ring from elsewhere than its row, which comes into view. */
+export function openRing(id: string): void {
+	selectRing(id);
 	selection.openings += 1;
 }
 
-/** A click on the canvas: selects the ring under it and opens its card; on no ring, deselects. */
+/** A click on the canvas: chooses the ring under it; on no ring, the whole mark. */
 export function openRingFromCanvas(id: string | null): void {
-	openRings(id === null ? [] : [id]);
+	if (id === null) selectRing(null);
+	else openRing(id);
 }

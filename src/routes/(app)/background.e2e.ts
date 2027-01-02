@@ -115,7 +115,7 @@ test('Includi off gives a transparent PNG, on gives the colour', async ({ page }
 	expect(await exportedCorner(page)).toEqual([0x12, 0x34, 0x56, 255]);
 });
 
-test('changing palette in Anelli leaves the background', async ({ page }) => {
+test('changing palette in Marchio leaves the background', async ({ page }) => {
 	await open(page, { mode: 'monochrome', palette: 1 });
 	await page.getByTestId('nav-editor').click();
 	const palettes = page.getByRole('button', { name: /^(Tavolozza|Palette) \d/ });

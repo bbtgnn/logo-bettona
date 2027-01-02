@@ -21,7 +21,7 @@ async function open(page: Page, layers: Record<string, boolean> = {}) {
 			return element;
 		} as unknown as typeof Audio;
 	});
-	await page.goto('/paths');
+	await page.goto('/editor');
 	await page.evaluate(
 		(animation) => {
 			localStorage.clear();

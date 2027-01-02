@@ -29,7 +29,7 @@ export function clampOffset(n: number): number {
 
 /**
  * The square the mark is fitted into, and its centre. Without a placement: the viewport's
- * short side less the padding on both sides, centred (Anelli, previews, the kaleidoscope tile).
+ * short side less the padding on both sides, centred (Marchio, the kaleidoscope tile).
  */
 export function markFrame(
 	viewport: { width: number; height: number; padding?: number },

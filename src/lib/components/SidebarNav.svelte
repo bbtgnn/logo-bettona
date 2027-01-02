@@ -2,10 +2,9 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { m } from '$lib/paraglide/messages';
-	import { BezierCurve, PencilSimple, Stack, FilmStrip } from 'phosphor-svelte';
+	import { PencilSimple, Stack, FilmStrip } from 'phosphor-svelte';
 
 	const tabs = [
-		{ href: resolve('/paths'), label: () => m.nav_paths(), testid: 'nav-paths', Icon: BezierCurve },
 		{
 			href: resolve('/editor'),
 			label: () => m.nav_editor(),
@@ -31,7 +30,7 @@
 
 <!-- Straight on the panel: whoever holds it draws the hairline under it. -->
 <nav class="@container flex px-1" data-testid="workspace-nav">
-	<!-- Each tab takes the room of its name. Where the four names do not fit on a line with their
+	<!-- Each tab takes the room of its name. Where the three names do not fit on a line with their
 	     icons, the icon goes above. -->
 	{#each tabs as tab (tab.href)}
 		{@const active = pathname.startsWith(tab.href)}

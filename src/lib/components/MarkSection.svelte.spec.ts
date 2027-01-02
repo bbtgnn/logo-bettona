@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import MarkSection from './MarkSection.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
-import { composition, isRingExpanded, setRingCopiesOverride } from '$lib/state/composition';
-import { selection } from '$lib/state/selection.svelte';
+import { composition, setRingCopiesOverride } from '$lib/state/composition';
+import { selection, startAdding, target } from '$lib/state/selection.svelte';
 import { project, ring } from '$lib/state/fixtures/curve-project';
 
 describe('MarkSection', () => {
@@ -15,12 +15,19 @@ describe('MarkSection', () => {
 		expect(composition.rings).toHaveLength(4);
 	});
 
-	it('clears the mark, and is off when it is empty', async () => {
+	it('loading the Bettona mark ends the adding of a ring', async () => {
+		project([ring('a', 'builtin-3')]);
+		startAdding();
+		render(MarkSection);
+		await page.getByTestId('mark-load-bettona').click();
+		expect(target()).toBeNull();
+	});
+
+	it('clears the mark', async () => {
 		project([ring('a', 'builtin-3')]);
 		render(MarkSection);
 		await page.getByTestId('mark-clear').click();
 		expect(composition.rings).toEqual([]);
-		await expect.element(page.getByTestId('mark-clear')).toBeDisabled();
 	});
 
 	it('sets copies, base radius, spacing and height of the mark', async () => {
@@ -42,10 +49,10 @@ describe('MarkSection', () => {
 		});
 	});
 
-	it('names the block Mark and the spacing Spacing', async () => {
+	it('names the block Sizes and the spacing Spacing', async () => {
 		switchLocale('en');
 		render(MarkSection);
-		await expect.element(page.getByText('Mark', { exact: true })).toBeInTheDocument();
+		await expect.element(page.getByText('Sizes', { exact: true })).toBeInTheDocument();
 		await expect.element(page.getByText('Spacing', { exact: true })).toBeInTheDocument();
 		await expect.element(page.getByText('Height', { exact: true })).toBeInTheDocument();
 	});
@@ -69,7 +76,7 @@ describe('MarkSection', () => {
 		});
 	});
 
-	it('says how many rings make an exception to a value, and opens them', async () => {
+	it('says how many rings make an exception to a value, and chooses the first', async () => {
 		switchLocale('en');
 		project([ring('a', 'builtin-3'), { ...ring('b', 'builtin-3'), name: 'Corona' }]);
 		render(MarkSection);
@@ -89,7 +96,6 @@ describe('MarkSection', () => {
 
 		await exceptions('copies').click();
 		expect(selection.selectedId).toBe('a');
-		expect([isRingExpanded('a'), isRingExpanded('b')]).toEqual([true, true]);
 	});
 
 	it('says that the first ring of the Bettona mark has its own height', async () => {

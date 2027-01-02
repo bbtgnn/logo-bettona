@@ -57,7 +57,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 
 /** Animazione from this saved data, with the ring above. */
 async function open(page: Page, stores: Stores = {}, locale = 'it') {
-	await page.goto('/paths');
+	await page.goto('/editor');
 	await page.evaluate(
 		([language, entries]) => {
 			localStorage.clear();
@@ -519,7 +519,7 @@ const boxOf = async (item: Locator) => (await item.boundingBox())!;
 
 /** Animazione with the Bettona mark: four rings, each with its track. */
 async function openBettona(page: Page) {
-	await page.goto('/paths');
+	await page.goto('/editor');
 	await page.evaluate(() => {
 		localStorage.clear();
 		localStorage.setItem('PARAGLIDE_LOCALE', 'it');

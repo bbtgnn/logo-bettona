@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test('a renamed ring keeps its name in Apply, Animate and the timeline', async ({ page }) => {
-	await page.goto('/paths');
+test('a renamed ring keeps its name in Marchio, Animate and the timeline', async ({ page }) => {
+	await page.goto('/editor');
 	await expect(page.getByTestId('nav-editor')).toBeVisible();
 	await page.evaluate(() => {
 		localStorage.clear();
@@ -34,7 +34,7 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 	});
 	await page.reload();
 	await page.getByTestId('nav-editor').click();
-	await expect(page.getByTestId('nav-editor')).toHaveText('Anelli');
+	await expect(page.getByTestId('nav-editor')).toHaveText('Marchio');
 
 	await page.getByRole('button', { name: /^Anello 1\b/ }).click();
 	await page.getByTestId('ring-name-0').fill('Petali');
@@ -55,18 +55,14 @@ test('a renamed ring keeps its name in Apply, Animate and the timeline', async (
 		.locator('[data-testid^="kf-"]');
 	await expect(keyframes).toHaveCount(2);
 
-	// Apply, after a reload.
-	await page.getByTestId('nav-paths').click();
-	await expect(page.getByTestId('tracciati-base-list')).toBeVisible();
+	// Marchio, after a reload.
+	await page.getByTestId('nav-editor').click();
+	await expect(page.getByTestId('work-whole')).toBeVisible();
 	await page.reload();
-	await page.getByTestId('base-curve-builtin-0').click();
-	await page.getByTestId('tracciati-apply').click();
-	await expect(page.getByTestId('apply-target-existing-0')).toContainText('Petali');
-	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Petali', exact: true }).click();
+	await expect(page.getByTestId('curve-chooser')).toContainText('Curva di Petali');
 
 	// Without a name the ring goes back to its position; its keyframes stay.
-	await page.getByTestId('nav-editor').click();
-	// The card comes back open, as it was left: clicking it would close it.
 	await page.getByTestId('ring-name-0').fill('');
 	await page.getByTestId('nav-animate').click();
 	await expect(timeline.getByTitle('Anello 1 · Miscela')).toBeVisible();
@@ -92,8 +88,7 @@ test('no English, and no shortened word, on the page in Italian', async ({ page 
 		}
 	};
 	const SHEETS = {
-		paths: 'tracciati-apply',
-		editor: 'ring-shape-change-0',
+		editor: null,
 		composition: null,
 		animate: 'morph-change-0'
 	};
@@ -102,7 +97,14 @@ test('no English, and no shortened word, on the page in Italian', async ({ page 
 		await expect(page.getByTestId(`nav-${section}`)).toHaveAttribute('aria-current', 'page');
 		await expect(page.getByRole('link', { name: 'Info', exact: true })).toBeVisible();
 		await expect(page.getByRole('combobox', { name: 'Lingua', exact: true })).toBeVisible();
-		if (section === 'editor') await page.locator('[data-ring-title]').first().click();
+		if (section === 'editor') {
+			await wrong();
+			await page.locator('[data-ring-title]').first().click();
+			await page.getByTestId('curve-edit').click();
+			await expect(page.getByTestId('curve-editor-panel')).toBeVisible();
+			await wrong();
+			await page.getByTestId('curve-editor-panel-done').click();
+		}
 		if (section === 'animate') await page.getByTestId('effect-advanced-morph').click();
 		await wrong();
 		if (!opener) continue;

@@ -13,7 +13,9 @@ import {
 } from './curve-links';
 import { curveName } from './curve-name';
 import { ringLabel, ringNames } from './ring-label';
-import { showToast, type ToastAction } from './toasts.svelte';
+import type { ApplyTarget } from './path-library';
+import { openRing, tryCurve } from './selection.svelte';
+import { showToast } from './toasts.svelte';
 import { withUndoNotice } from './undo-toast';
 
 /**
@@ -28,50 +30,63 @@ function arrivalRemovedMessage(ringIds: string[]): string | null {
 	return m.toast_arrival_removed({ rings: ringNames(composition.rings, indexes) });
 }
 
-/** "Go to Rings", for a notice about a ring: it follows the ring by id, while it exists. */
-function goToRing(ringId: () => string | null, openRing: (index: number) => void): ToastAction {
-	const position = () => composition.rings.findIndex((ring) => ring.id === ringId());
-	return {
-		label: m.toast_go_to_rings(),
-		run: () => {
-			const at = position();
-			if (at >= 0) openRing(at);
-		},
-		available: () => position() >= 0
-	};
+/**
+ * Makes the curve the ring's starting shape. Returns what to tell of it, if anything: the mark
+ * shows the change, but not that the arrival shape went away.
+ */
+function startFrom(index: number, curveId: string): string | null {
+	const result = setRingCurve(index, 'shape', curveId);
+	if (!result.ok) return null;
+	const removed = arrivalRemovedMessage(result.arrivalRemovedFrom);
+	if (removed === null) return null;
+	const applied = m.toast_curve_applied({
+		ring: ringLabel(composition.rings[index], index),
+		curve: curveName(findCurve(curveId)!)
+	});
+	return `${applied}. ${removed}`;
+}
+
+/** Makes a ring from the curve, outside the others, and chooses it. */
+function addRingFrom(curveId: string): string {
+	addRingWithCurve(curveId);
+	const { id } = composition.rings.at(-1)!;
+	openRing(id);
+	return id;
 }
 
 /**
- * Makes a library curve the ring's starting shape. Returns why it was refused, or null. It is
- * a step of its own, with a notice to undo it that also says when the arrival shape went away.
- * With `openRing`, where the rings are not in sight, the notice offers to go to the ring. An
- * arrival shape is chosen with `applyRingArrival` (animation.svelte.ts).
+ * Makes a library curve the ring's starting shape, as a step of its own. Returns why it was
+ * refused, or null. Only when the arrival shape goes away with it, a notice says so. An arrival
+ * shape is chosen with `applyRingArrival` (animation.svelte.ts).
  */
-export function applyCurveToRing(
-	index: number,
-	curveId: string,
-	openRing?: (index: number) => void
-): RingCurveError | null {
+export function applyCurveToRing(index: number, curveId: string): RingCurveError | null {
+	tryCurve(null);
 	const ring = composition.rings[index];
-	if (ring?.curveId === curveId) return null;
-	let refused: RingCurveError | null = null;
-	withUndoNotice(
-		() => {
-			const result = setRingCurve(index, 'shape', curveId);
-			if (!result.ok) {
-				refused = result.reason;
-				return null;
-			}
-			const applied = m.toast_curve_applied({
-				ring: ringLabel(ring, index),
-				curve: curveName(findCurve(curveId)!)
-			});
-			const removed = arrivalRemovedMessage(result.arrivalRemovedFrom);
-			return removed === null ? applied : `${applied}. ${removed}`;
-		},
-		{ secondaryAction: openRing && goToRing(() => ring.id, openRing) }
-	);
-	return refused;
+	if (!ring) return 'ring-not-found';
+	if (!findCurve(curveId)) return 'curve-not-found';
+	if (ring.curveId !== curveId) withUndoNotice(() => startFrom(index, curveId));
+	return null;
+}
+
+/** Makes a new ring from a library curve, as a step of its own, and chooses it. Gives its id. */
+export function useCurveInNewRing(curveId: string): string {
+	let id = '';
+	withUndoNotice(() => {
+		id = addRingFrom(curveId);
+		return null;
+	});
+	return id;
+}
+
+/** Makes a curve and gives it to a ring, there or new: one step for both. */
+export function useNewCurve(make: () => PathLibraryEntry, where: ApplyTarget): void {
+	tryCurve(null);
+	withUndoNotice(() => {
+		const curve = make();
+		if (where.kind === 'existing') return startFrom(where.index, curve.id);
+		addRingFrom(curve.id);
+		return null;
+	});
 }
 
 /** Without an action: the edit is still going on, and undoing it is the history's job. */
@@ -123,22 +138,4 @@ export function deleteCurveWithUndo(entry: PathLibraryEntry): void {
 			? m.toast_curve_deleted({ name })
 			: m.toast_curve_deleted_in_use({ name, rings: ringNames(composition.rings, indexes) });
 	});
-}
-
-/**
- * Makes a new ring, outside the others, that uses the curve: one undo step, with a notice
- * that can undo it or open the ring.
- */
-export function useCurveInNewRing(curveId: string, openRing: (index: number) => void): void {
-	const index = composition.rings.length;
-	let ringId: string | null = null;
-	withUndoNotice(
-		() => {
-			addRingWithCurve(curveId);
-			const ring = composition.rings[index];
-			ringId = ring.id;
-			return m.toast_ring_created({ ring: ringLabel(ring, index) });
-		},
-		{ secondaryAction: goToRing(() => ringId, openRing) }
-	);
 }

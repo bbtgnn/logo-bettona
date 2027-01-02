@@ -27,9 +27,9 @@ describe('About page', () => {
 	});
 
 	it.each([
-		['en', ['Paths', 'Rings', 'Composition', 'Animate']],
-		['it', ['Tracciati', 'Anelli', 'Composizione', 'Animazione']]
-	] as const)('"How to use it" follows the four sections of the app (%s)', (locale, sections) => {
+		['en', ['Mark', 'Composition', 'Animate']],
+		['it', ['Marchio', 'Composizione', 'Animazione']]
+	] as const)('"How to use it" follows the three sections of the app (%s)', (locale, sections) => {
 		switchLocale(locale);
 		render(AboutPage);
 		const items = [...page.getByTestId('about-how').element().querySelectorAll('li')];

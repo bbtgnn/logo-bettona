@@ -67,7 +67,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 
 /** Animazione from this saved data, with a ring that morphs. */
 async function open(page: Page, stores: Record<string, unknown>) {
-	await page.goto('/paths');
+	await page.goto('/editor');
 	await page.evaluate(
 		(entries) => {
 			localStorage.clear();

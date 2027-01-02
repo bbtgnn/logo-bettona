@@ -23,19 +23,6 @@ export function normalizeColorMode(data: unknown): ColorModeState {
 	return { mode, palette };
 }
 
-/** The cards of the rings, by ring id: a card follows its ring when the order changes. */
-export type CompositionUiState = { expandedRings: Record<string, boolean> };
-
-export function normalizeUiState(data: unknown): CompositionUiState {
-	const expandedRings: Record<string, boolean> = {};
-	if (isRecord(data) && isRecord(data.expandedRings)) {
-		for (const [key, value] of Object.entries(data.expandedRings)) {
-			if (typeof value === 'boolean') expandedRings[key] = value;
-		}
-	}
-	return { expandedRings };
-}
-
 export function validPath(value: unknown): Path | null {
 	if (!isRecord(value) || !Array.isArray(value.cmds) || !Array.isArray(value.crds)) return null;
 	if (!value.cmds.every((c) => typeof c === 'string' && PATH_COMMANDS.includes(c))) return null;
