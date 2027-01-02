@@ -24,6 +24,11 @@ describe('curveName', () => {
 		};
 		expect(curveName(mine)).toBe('Petali');
 	});
+
+	it('goes by the name of its own once it is no longer a base curve', () => {
+		switchLocale('it');
+		expect(curveName({ ...BUILTIN_CURVES[1], name: 'Onda', builtin: undefined })).toBe('Onda');
+	});
 });
 
 describe('curveNameFromFile', () => {
