@@ -231,12 +231,16 @@ test('the pattern survives a reload and is undone with Cmd/Ctrl+Z', async ({ pag
 });
 
 test('Play moves every mark of the pattern together; Anelli shows one mark', async ({ page }) => {
+	// Here the tela of Animazione is 600 px wide, and a mark is every 165 px: whole pixels.
+	await page.setViewportSize({ width: 1440, height: 1050 });
 	await page.goto('/paths');
 	// The Bettona mark comes with its morph already animated.
 	await page.getByTestId('empty-mark-bettona').click();
 	await page.getByTestId('nav-composition').click();
 	await page.getByTestId('layout-pattern').click();
 	await page.getByTestId('nav-animate').click();
+	const tela = page.getByTestId('app-canvas').locator('canvas');
+	await expect.poll(async () => (await tela.boundingBox())!.width).toBe(600);
 	const still = await picture(page);
 	expect(await repeatsEvery(page, still, 165)).toBe(true);
 
@@ -308,6 +312,8 @@ test('advanced values survive a reload with their part open, and are undone', as
 });
 
 test('a turned pattern plays; Anelli keeps its one mark as it was', async ({ page }) => {
+	// Higher than wide, the tela is as large in every section: the pictures can be compared.
+	await page.setViewportSize({ width: 820, height: 1180 });
 	await page.goto('/paths');
 	await page.getByTestId('empty-mark-bettona').click();
 	await page.getByTestId('nav-composition').click();

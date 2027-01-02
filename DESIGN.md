@@ -202,7 +202,7 @@ Numbers that change while you look at them use tabular figures (`tabular-nums`).
 
 ## Layout
 
-Two parts: the panel, and what it works on. The panel is `clamp(20rem, 40vw, 28rem)` wide, on the left, as high as the window, and it scrolls on its own. The rest belongs to the mark, under a header with 1rem of padding and a line below it. Closed, the panel gives all its room to the mark.
+Two parts: the panel, and what it works on. The panel is `clamp(20rem, 40vw, 22.5rem)` wide, on the left, as high as the window, and it scrolls on its own. The rest belongs to the mark, under a header with 1rem of padding and a line below it. Closed, the panel gives all its room to the mark.
 
 On a phone (the `phone` variant: under 40rem, or under 48rem in portrait) the panel comes from below and takes 55% of the height; the mark stays in sight above it. It is the same tool, not a reduced one.
 

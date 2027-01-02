@@ -195,7 +195,7 @@ test('on a tablet the mark has more room than the panel', async ({ page }) => {
 	expect((await box(canvas(page))).width).toBeGreaterThanOrEqual(440);
 	expect((await box(panel(page))).width).toBeLessThanOrEqual(330);
 	await page.setViewportSize({ width: 1280, height: 720 });
-	await expect.poll(async () => (await box(panel(page))).width).toBe(448);
+	await expect.poll(async () => (await box(panel(page))).width).toBe(360);
 });
 
 for (const size of [
@@ -807,3 +807,42 @@ test('on a phone the header does not hide what takes the focus', async ({ page }
 	});
 	expect(hidden).toEqual([]);
 });
+
+for (const [size, least] of [
+	[[1440, 900], 780],
+	[[2560, 1440], 1300]
+] as [Size, number][]) {
+	test(`the mark takes the room there is (${size.join('×')})`, async ({ page }) => {
+		await open(page, 'editor', size);
+		for (const section of ['editor', 'composition'] as const) {
+			await goTo(page, section);
+			await expect
+				.poll(async () => (await box(canvas(page))).width, section)
+				.toBeGreaterThan(least);
+			const { width, height } = await box(canvas(page));
+			expect(Math.abs(width - height), section).toBeLessThanOrEqual(1);
+			await expectInWindow(page, canvas(page), section);
+			const scrolls = await page.evaluate(() => {
+				const { scrollHeight, clientHeight } = document.documentElement;
+				return scrollHeight - clientHeight;
+			});
+			expect(scrolls, section).toBe(0);
+		}
+	});
+}
+
+for (const size of [DESKTOP, [1440, 900]] as Size[]) {
+	test(`the panel takes 360 px, and what is in it fits (${size.join('×')})`, async ({ page }) => {
+		await open(page, 'paths', size);
+		for (const locale of ['it', 'en']) {
+			await page.evaluate((l) => localStorage.setItem('PARAGLIDE_LOCALE', l), locale);
+			await page.reload();
+			for (const section of SECTIONS) {
+				await goTo(page, section);
+				expect((await box(panel(page))).width, `${section}, ${locale}`).toBe(360);
+				await unfold(page);
+				expect(await cutInPanel(page), `${section}, ${locale}`).toEqual([]);
+			}
+		}
+	});
+}

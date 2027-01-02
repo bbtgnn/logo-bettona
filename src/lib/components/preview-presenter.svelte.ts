@@ -1,4 +1,5 @@
 import paper from 'paper';
+import { untrack } from 'svelte';
 import { telaPixelSize, telaProportion, telaSvgSize } from '$lib/state/tela.svelte';
 import { setSvgSize } from '$lib/geometry/svg-size';
 import { background as compositionBackground } from '$lib/state/background.svelte';
@@ -21,23 +22,27 @@ import {
 	openRingFromCanvas,
 	selection
 } from '$lib/state/selection.svelte';
-import { proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
+import { BASE_LONG_SIDE, proportionToCanvasSize } from '$lib/geometry/aspect-ratio';
 import { kaleidoscope } from '$lib/state/kaleidoscope.svelte';
 import { layout, layoutPlacement } from '$lib/state/layout.svelte';
 import { renderKaleidoscopeToCanvas, generateKaleidoscopeSVG } from '$lib/geometry/kaleidoscope';
 import { composeTileWithBackground } from '$lib/geometry/kaleidoscope-tile';
 import { exportStatus } from '$lib/state/export-status.svelte';
 
-// Offscreen square tile rendered as the kaleidoscope source, on screen and for the SVG.
+// Offscreen square tile rendered as the kaleidoscope source: for the SVG, and the least on screen.
 const TILE_PX = 600;
-const TILE_PADDING = 32;
+// Around the mark that fills its view, for a side of BASE_LONG_SIDE: it grows with the view.
+const MARK_PADDING = 32;
 // However large the export: a square of 4096 px a side already takes 64 MB.
 const TILE_MAX_PX = 4096;
 // Rest mark fills this fraction of the frame, leaving headroom for petals to open
 // toward the edge. Coupled with ZONE_BASS_REACH (bend.ts), the polar-space zone push.
 const REST_FRACTION = 0.45;
-// Longest side of the canvas in pixels; the aspect ratio sets the other side.
-const CANVAS_LONG_SIDE = 600;
+
+// The kaleidoscope is drawn as fine as the screen up to so many pixels, then shown larger: every
+// frame copies the tile in each sector. At 990 px 3 frames in 10 came late for a screen of 120 Hz,
+// at 800 1 in 100 (measured in 2027-01).
+const KALEIDOSCOPE_MAX_PX = 800;
 
 /**
  * What the canvas shows, one per section: Anelli the still mark (never the kaleidoscope),
@@ -145,9 +150,10 @@ export function createPreviewPresenter() {
 	let currentTile: HTMLCanvasElement | undefined;
 	let kaleidoFrame: number | null = null;
 
-	function baseCanvasSize() {
+	/** The tela with this longest side. Without one, as the SVG draws it, whatever is on screen. */
+	function canvasSize(longSide = BASE_LONG_SIDE): PixelSize {
 		const p = telaProportion();
-		return proportionToCanvasSize(p.width, p.height, CANVAS_LONG_SIDE);
+		return proportionToCanvasSize(p.width, p.height, longSide);
 	}
 
 	/** A canvas of exactly this size, whatever the screen's pixel ratio, to draw on with paper. */
@@ -180,16 +186,19 @@ export function createPreviewPresenter() {
 	function drawTile(target: paper.PaperScope, px: number, view: PreviewView): RenderResult {
 		return pipeline!.render({
 			scope: target,
-			viewport: { width: px, height: px, padding: (TILE_PADDING * px) / TILE_PX },
+			viewport: { width: px, height: px, padding: (MARK_PADDING * px) / BASE_LONG_SIDE },
 			...sceneFor(view),
 			// The tile is the kaleidoscope's source: the mark fills it, the Singolo placement does not apply.
 			placement: undefined
 		});
 	}
 
-	function renderTile(view: PreviewView): HTMLCanvasElement {
+	/** The source for a visible canvas of this size; a dense screen draws it finer by itself. */
+	function renderTile(view: PreviewView, size: PixelSize): HTMLCanvasElement {
 		ensureTileScope();
-		drawTile(tileScope!, TILE_PX, view);
+		const { pixelRatio } = tileScope!.view;
+		const px = Math.ceil(Math.min(size.width, size.height) / pixelRatio);
+		drawTile(tileScope!, Math.max(TILE_PX, px), view);
 		// The tile stays transparent; the kaleidoscope paints the background itself.
 		return composeTileWithBackground(tileCanvas!, null);
 	}
@@ -208,7 +217,7 @@ export function createPreviewPresenter() {
 		if (!canvasEl) return;
 		const ctx = canvasEl.getContext('2d');
 		if (!ctx) return;
-		const tile = (currentTile ??= renderTile(view));
+		const tile = (currentTile ??= renderTile(view, canvasEl));
 		renderKaleidoscopeToCanvas(ctx, tile, tile.width, tile.height, kaleidoParams(), {
 			width: canvasEl.width,
 			height: canvasEl.height
@@ -224,8 +233,7 @@ export function createPreviewPresenter() {
 		const params = kaleidoParams({
 			drawBackground: includeBackground ? kaleidoscope.drawBackground : false
 		});
-		// The tela at screen size, whatever the visible canvas shows now.
-		return generateKaleidoscopeSVG(tileSvg, params, baseCanvasSize());
+		return generateKaleidoscopeSVG(tileSvg, params, canvasSize());
 	}
 
 	/** Draws a flat view: the mark, repeated over the tela when the layout is Pattern. */
@@ -246,7 +254,7 @@ export function createPreviewPresenter() {
 	}
 
 	function flatSvg(includeBackground: boolean): string | null {
-		const { width, height } = baseCanvasSize();
+		const { width, height } = canvasSize();
 		const off = new paper.PaperScope();
 		off.setup(document.createElement('canvas'));
 		// Off screen, so the visible canvas never flickers.
@@ -365,7 +373,12 @@ export function createPreviewPresenter() {
 		};
 	}
 
-	function attach(canvas: HTMLCanvasElement, getView: () => PreviewView = () => 'layout') {
+	/** `getLongSide`: the longest side of the canvas in CSS pixels; the tela gives the other. */
+	function attach(
+		canvas: HTMLCanvasElement,
+		getView: () => PreviewView = () => 'layout',
+		getLongSide: () => number = () => BASE_LONG_SIDE
+	) {
 		canvasEl = canvas;
 		scope = new paper.PaperScope();
 		scope.setup(canvas);
@@ -409,7 +422,7 @@ export function createPreviewPresenter() {
 			if (showsKaleidoscope()) return;
 			// The canvas has the proportions of the tela; the render pipeline applies this as
 			// the paper view size, so changing the format reshapes the canvas.
-			const { width, height } = baseCanvasSize();
+			const { width, height } = canvasSize(getLongSide());
 			// The kaleidoscope sizes the canvas itself, behind paper's back: on a hi-DPI screen
 			// paper would keep drawing at half resolution, because its own size did not change.
 			// Any other size makes it set the canvas up again in the render below.
@@ -419,7 +432,11 @@ export function createPreviewPresenter() {
 			// Same for the CSS box, which paper only updates on a hi-DPI screen.
 			canvas.style.width = `${width}px`;
 			canvas.style.height = `${height}px`;
-			const { ringItems } = drawFlat(scope!, { width, height, padding: 32 }, getView());
+			const { ringItems } = drawFlat(
+				scope!,
+				{ width, height, padding: (MARK_PADDING * getLongSide()) / BASE_LONG_SIDE },
+				getView()
+			);
 			shownRings = ringItems;
 			// Anelli shows the selected (or hovered) ring in evidence; the others fade, but while a
 			// colour is chosen.
@@ -471,19 +488,27 @@ export function createPreviewPresenter() {
 		$effect(() => {
 			if (!showsKaleidoscope()) return;
 			void $state.snapshot(drawableComposition()); // deep-track the composition and its curves
-			const { width, height } = baseCanvasSize();
+			const shown = canvasSize(getLongSide());
+			const fine = Math.round(getLongSide() * scope!.view.pixelRatio);
+			const size = canvasSize(Math.min(fine, KALEIDOSCOPE_MAX_PX));
+			const { width, height } = size;
+			let wiped = false;
 			if (canvasEl) {
 				if (canvasEl.width !== width || canvasEl.height !== height) {
 					canvasEl.width = width;
 					canvasEl.height = height;
+					wiped = true;
 				}
 				// paper.js sets inline style.width/height at setup (hi-DPI path); the
 				// kaleidoscope owns the visible canvas here, so keep the CSS box in sync
 				// with the aspect ratio or the new buffer gets stretched into the old box.
-				canvasEl.style.width = `${width}px`;
-				canvasEl.style.height = `${height}px`;
+				canvasEl.style.width = `${shown.width}px`;
+				canvasEl.style.height = `${shown.height}px`;
 			}
-			currentTile = renderTile(getView());
+			currentTile = renderTile(getView(), size);
+			// A new size wipes the canvas: it does not wait for the loop, or one frame is blank. What
+			// it reads is the loop's business, not a reason to draw the tile again.
+			if (wiped) untrack(() => drawKaleidoscope(getView()));
 		});
 
 		return () => {

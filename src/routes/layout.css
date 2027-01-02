@@ -52,7 +52,7 @@
 	--sidebar-border: oklch(0.922 0 0);
 	--sidebar-ring: oklch(0.708 0 0);
 	/* The panel beside the mark (AppShell): with it, the mark has more room on a tablet too. */
-	--panel-width: clamp(20rem, 40vw, 28rem);
+	--panel-width: clamp(20rem, 40vw, 22.5rem);
 	/* The part of the window it takes now, for what is fixed to the window (Toaster). */
 	--panel-room: 0px;
 }
