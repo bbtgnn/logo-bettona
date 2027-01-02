@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeColorMode, normalizePathLibrary, normalizeUiState } from './stored-shapes';
+import { normalizeColorMode, normalizePathLibrary } from './stored-shapes';
 
 const path = { cmds: ['M', 'L'], crds: [0, 0, 10, 10] };
 const other = { cmds: ['M', 'L'], crds: [0, 0, 20, 20] };
@@ -21,12 +21,6 @@ describe('stored shapes', () => {
 			mode: 'monochrome',
 			palette: 1
 		});
-	});
-	it('keeps only boolean expanded flags', () => {
-		expect(normalizeUiState({ expandedRings: { a: true, b: 'yes', c: false } })).toEqual({
-			expandedRings: { a: true, c: false }
-		});
-		expect(normalizeUiState(5)).toEqual({ expandedRings: {} });
 	});
 	it('keeps valid library entries and repairs their optional fields', () => {
 		const out = normalizePathLibrary(

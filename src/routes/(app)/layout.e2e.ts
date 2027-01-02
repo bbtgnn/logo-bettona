@@ -230,10 +230,10 @@ test('the pattern survives a reload and is undone with Cmd/Ctrl+Z', async ({ pag
 	await expect(page.getByTestId('pattern-spacing-input')).toHaveValue('0');
 });
 
-test('Play moves every mark of the pattern together; Anelli shows one mark', async ({ page }) => {
+test('Play moves every mark of the pattern together; Marchio shows one mark', async ({ page }) => {
 	// Here the tela of Animazione is 600 px wide, and a mark is every 165 px: whole pixels.
 	await page.setViewportSize({ width: 1440, height: 1050 });
-	await page.goto('/paths');
+	await page.goto('/editor');
 	// The Bettona mark comes with its morph already animated.
 	await page.getByTestId('empty-mark-bettona').click();
 	await page.getByTestId('nav-composition').click();
@@ -311,10 +311,10 @@ test('advanced values survive a reload with their part open, and are undone', as
 	await expect(page.getByTestId('pattern-rotation-input')).toHaveValue('30');
 });
 
-test('a turned pattern plays; Anelli keeps its one mark as it was', async ({ page }) => {
+test('a turned pattern plays; Marchio keeps its one mark as it was', async ({ page }) => {
 	// Higher than wide, the tela is as large in every section: the pictures can be compared.
 	await page.setViewportSize({ width: 820, height: 1180 });
-	await page.goto('/paths');
+	await page.goto('/editor');
 	await page.getByTestId('empty-mark-bettona').click();
 	await page.getByTestId('nav-composition').click();
 	// Waits for each page's own picture: the pages cross-fade.

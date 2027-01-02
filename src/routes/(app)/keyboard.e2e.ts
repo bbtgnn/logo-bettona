@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /** What the app does with the mouse can be done from the keyboard, and the focus is never lost. */
 
-/** Opens Anelli, in Italian, with the Bettona mark and its notice away. */
+/** Opens Marchio, in Italian, with the Bettona mark and its notice away. */
 async function openBettona(page: Page) {
 	// Only the first time: a test may choose another language and load the page again.
 	await page.addInitScript(() => {
@@ -16,15 +16,10 @@ async function openBettona(page: Page) {
 }
 
 const SECTIONS = {
-	paths: {
-		name: 'Tracciati',
-		landmark: 'tracciati-base-list',
-		parts: ['Curve di base', 'Curve personalizzate']
-	},
 	editor: {
-		name: 'Anelli',
-		landmark: 'mark-copies-input',
-		parts: ['Marchio', 'Anelli', 'Colori']
+		name: 'Marchio',
+		landmark: 'work-whole',
+		parts: ['Misure', 'Colori']
 	},
 	composition: {
 		name: 'Composizione',
@@ -191,7 +186,7 @@ test('a handle passed with Tab, just dragged or held still writes no keyframe wh
 test('the title follows the language', async ({ page }) => {
 	await openBettona(page);
 	for (const [section, english] of [
-		['paths', 'Paths'],
+		['editor', 'Mark'],
 		['animate', 'Animation']
 	] as const) {
 		await openSection(page, section);
@@ -229,11 +224,9 @@ async function lookalikes(page: Page): Promise<string[]> {
 
 test('no two controls have the same name', async ({ page }) => {
 	await openBettona(page);
-	for (const ring of ['Anello 1', 'Anello 2']) {
-		await page.getByRole('button', { name: new RegExp(`^${ring}`) }).click();
-		await expect(page.getByRole('group', { name: ring, exact: true })).toBeVisible();
-	}
-	// Two exceptions in one card: two ways back.
+	expect(await lookalikes(page), 'the whole mark').toEqual([]);
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	// Two exceptions in one ring: two ways back.
 	await page.getByTestId('ring-copies-0-input').fill('12');
 	await page.getByTestId('ring-copies-0-input').press('Enter');
 	await expect(page.getByTestId('ring-copies-0-reset')).toBeVisible();
@@ -242,13 +235,14 @@ test('no two controls have the same name', async ({ page }) => {
 		1
 	);
 
+	// Two curves of one's own, for their buttons too.
+	for (const count of [1, 2]) {
+		await page.getByTestId('curve-create').click();
+		await expect(page.getByTestId(/^curve-menu-/)).toHaveCount(count);
+	}
+
 	for (const section of Object.keys(SECTIONS) as Section[]) {
 		await openSection(page, section);
-		if (section === 'paths') {
-			// Two curves of one's own, for their buttons too.
-			for (const i of [0, 1]) await page.getByTestId(`base-copy-builtin-${i}`).click();
-			await expect(page.getByTestId(/^custom-delete-/)).toHaveCount(2);
-		}
 		if (section === 'animate') await expect(page.getByTestId(/^track-remove-/)).toHaveCount(4);
 		expect(await lookalikes(page), section).toEqual([]);
 	}
@@ -375,53 +369,80 @@ test.describe('the focus goes', () => {
 		await expect(page.getByTestId('ring-color-0-input')).toBeFocused();
 	});
 
-	test('to the button before "Rendi indipendente"', async ({ page }) => {
+	test('to «Modifica» after «Rendi indipendente»', async ({ page }) => {
 		await openBettona(page);
 		await title(page, 'Anello 1').click();
-		await press(page.getByTestId('ring-detach-0'));
-		await expect(page.getByTestId('ring-detach-0')).toBeDisabled();
-		await expect(page.getByTestId('ring-shape-edit-0')).toBeFocused();
+		await page.getByTestId('curve-create').click();
+		await title(page, 'Anello 2').click();
+		await page.getByTestId('curve-custom').locator('[data-curve-tile]').click();
+		await press(page.getByTestId('curve-detach'));
+		await expect(page.getByTestId('curve-detach')).toHaveCount(0);
+		await expect(page.getByTestId('curve-edit')).toBeFocused();
 	});
 
-	test('to the pencil after a new name, and to a near curve after a deletion', async ({ page }) => {
+	test('to the menu of a curve after a new name, and to a near curve after a deletion', async ({
+		page
+	}) => {
 		await openBettona(page);
-		await openSection(page, 'paths');
-		for (let i = 0; i < 2; i++) {
-			await page.getByTestId('tracciati-create').click();
-			await expect(page.getByTestId(/^custom-delete-/)).toHaveCount(i + 1);
+		await title(page, 'Anello 1').click();
+		const menus = page.getByTestId(/^curve-menu-/);
+		for (const count of [1, 2]) {
+			await page.getByTestId('curve-create').click();
+			await expect(menus).toHaveCount(count);
 		}
-		const pencil = page.getByTestId(/^custom-rename-/).first();
+		// Neither is in use: a ring would take a copy of a curve that goes.
+		await page.getByTestId('curve-tile-builtin-0').click();
+		const choose = async (item: string) => {
+			await press(menus.first());
+			await put(page.getByRole('menuitem', { name: item }));
+			await page.keyboard.press('Enter');
+		};
 		for (const key of ['Enter', 'Escape']) {
-			await press(pencil);
-			await expect(page.getByTestId(/^custom-rename-input-/)).toBeFocused();
+			await choose('Rinomina');
+			await expect(page.getByTestId(/^curve-rename-input-/)).toBeFocused();
 			await page.keyboard.press(key);
-			await expect(pencil).toBeFocused();
-			await expect(page.getByTestId(/^custom-rename-input-/)).toHaveCount(0);
+			await expect(menus.first()).toBeFocused();
+			await expect(page.getByTestId(/^curve-rename-input-/)).toHaveCount(0);
 		}
 
-		const names = page.getByTestId(/^custom-name-/);
-		const second = await names.nth(1).getAttribute('data-testid');
-		await press(page.getByTestId(/^custom-delete-/).first());
-		await expect(names).toHaveCount(1);
+		const mine = page.getByTestId('curve-custom').locator('[data-curve-tile]');
+		const second = await mine.nth(1).getAttribute('data-testid');
+		await choose('Elimina');
+		await expect(mine).toHaveCount(1);
 		await expect(page.getByTestId(second!)).toBeFocused();
-		await press(page.getByTestId(/^custom-delete-/).first());
-		await expect(page.getByTestId('tracciati-create')).toBeFocused();
+		await choose('Elimina');
+		await expect(page.getByTestId('curve-custom')).toHaveCount(0);
+		await expect(page.getByTestId('curve-tile-builtin-7')).toBeFocused();
 	});
 
-	test('to the copy of a curve, also where the list was closed', async ({ page }) => {
+	test('to the copy of a curve', async ({ page }) => {
 		await openBettona(page);
-		await openSection(page, 'paths');
-		const names = page.getByTestId(/^custom-name-/);
-		await page.getByRole('button', { name: 'Curve personalizzate' }).click();
-		await press(page.getByTestId('tracciati-duplicate-to-edit'));
-		await expect(names).toHaveCount(1);
-		await expect(names).toBeFocused();
-		await press(page.getByTestId('base-copy-builtin-1'));
-		await expect(names).toHaveCount(2);
-		await expect(names.nth(1)).toBeFocused();
-		await press(page.getByTestId(/^custom-duplicate-/).first());
-		await expect(names).toHaveCount(3);
-		await expect(names.nth(2)).toBeFocused();
+		await title(page, 'Anello 1').click();
+		await page.getByTestId('curve-create').click();
+		const mine = page.getByTestId('curve-custom').locator('[data-curve-tile]');
+		await press(page.getByTestId(/^curve-menu-/));
+		await put(page.getByRole('menuitem', { name: 'Duplica' }));
+		await page.keyboard.press('Enter');
+		await expect(mine).toHaveCount(2);
+		await expect(mine.nth(1)).toBeFocused();
+	});
+
+	test('from a curve to the next with the arrows, and Invio applies it', async ({ page }) => {
+		await openBettona(page);
+		await title(page, 'Anello 2').click();
+		const tile = (n: number) => page.getByTestId(`curve-tile-builtin-${n}`);
+		await put(tile(3)); // the one in use, the last of its row
+		await page.keyboard.press('ArrowDown');
+		await expect(tile(7)).toBeFocused();
+		await page.keyboard.press('ArrowLeft');
+		await expect(tile(6)).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(page.getByTestId('ring-curve-name-1')).toHaveText('Curva 7');
+		await expect(tile(6)).toBeFocused();
+		// Escape goes back to the whole mark.
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('work-whole')).toBeFocused();
+		await expect(page.getByTestId('work-whole')).toHaveAttribute('aria-current', 'true');
 	});
 
 	test('to a near ring after a deletion', async ({ page }) => {
@@ -438,15 +459,16 @@ test.describe('the focus goes', () => {
 		await expect(page.getByTestId('rings-add')).toBeFocused();
 	});
 
-	test('to the card that opened', async ({ page }) => {
+	test('to the ring that is chosen', async ({ page }) => {
 		await openBettona(page);
 		await fromMenu(page, 1, 'duplicate');
 		await expect(page.getByTestId('ring-row-4')).toBeVisible();
 		await expect(title(page, 'Anello 3')).toBeFocused();
-		await expect(title(page, 'Anello 3')).toHaveAttribute('aria-expanded', 'true');
+		await expect(title(page, 'Anello 3')).toHaveAttribute('aria-current', 'true');
+		await page.getByTestId('work-whole').click();
 		await press(page.getByTestId('mark-exceptions-height'));
 		await expect(title(page, 'Anello 1')).toBeFocused();
-		await expect(title(page, 'Anello 1')).toHaveAttribute('aria-expanded', 'true');
+		await expect(title(page, 'Anello 1')).toHaveAttribute('aria-current', 'true');
 	});
 
 	test('to the palette in use', async ({ page }) => {
@@ -504,7 +526,7 @@ test.describe('the focus goes', () => {
 	}) => {
 		await openBettona(page);
 		await fromMenu(page, 1, 'duplicate');
-		await press(page.getByTestId('ring-shape-edit-2'));
+		await press(page.getByTestId('curve-edit'));
 		await expect(page.getByTestId('curve-editor-panel').getByRole('heading')).toBeFocused();
 		await page.keyboard.press('ControlOrMeta+z');
 		await expect(page.getByTestId('curve-editor-panel')).toHaveCount(0);
@@ -522,8 +544,8 @@ test.describe('the focus goes', () => {
 		await expect(page.getByTestId('history-redo')).toBeFocused();
 		await page.keyboard.press('Enter');
 		await press(page.getByTestId('mark-clear'));
-		await expect(page.getByTestId('mark-clear')).toBeDisabled();
-		await expect(page.getByTestId('mark-load-bettona')).toBeFocused();
+		await expect(page.getByTestId('mark-clear')).toHaveCount(0);
+		await expect(page.getByTestId('rings-add')).toBeFocused();
 		await press(page.getByTestId('empty-mark-bettona'));
 		await expect(page.getByTestId('ring-row-3')).toBeVisible();
 		await expect(panelButton(page)).toBeFocused();
@@ -541,7 +563,7 @@ test.describe('the points editor', () => {
 	const WAYS = {
 		editor: async (page: Page) => {
 			await page.getByRole('button', { name: /^Anello 1/ }).click();
-			return page.getByTestId('ring-shape-edit-0');
+			return page.getByTestId('curve-edit');
 		},
 		animate: async (page: Page) => {
 			await openSection(page, 'animate');

@@ -35,7 +35,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 
 /** Animazione, in Italian, from this saved data: the ring above, or Bettona (four rings that morph). */
 async function open(page: Page, mark: 'ring' | 'bettona', stores: Stores = {}) {
-	await page.goto('/paths');
+	await page.goto('/editor');
 	await page.evaluate(
 		(entries) => {
 			localStorage.clear();

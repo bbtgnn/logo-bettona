@@ -118,10 +118,9 @@ async function dragAnchor(page: Page, canvas: Locator, shape: Shape, anchor: num
 	await page.mouse.up();
 }
 
-async function openCard(page: Page, name: string) {
+async function chooseRing(page: Page, name: string) {
 	// The curve of the ring comes after its name.
-	const trigger = page.getByRole('button', { name: new RegExp(`^${name}\\b`) });
-	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+	await page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).click();
 }
 
 /** Closes the notices of the converted project and of an export, so that the next one is alone. */
@@ -134,12 +133,13 @@ async function dismissNotices(page: Page) {
 	}).toPass();
 }
 
-/** Opens the points editor of a curve in Tracciati and returns its canvas. */
-async function openCurveEditor(page: Page, id: string) {
-	await page.getByTestId('nav-paths').click();
+/** Opens the points editor on the curve of Anello 1 and returns its canvas. */
+async function openCurveEditor(page: Page) {
+	await page.getByTestId('nav-editor').click();
 	await dismissNotices(page);
-	await page.getByTestId(`custom-name-${id}`).click();
-	return page.getByTestId('tracciati-editor').locator('canvas');
+	await chooseRing(page, 'Anello 1');
+	await page.getByTestId('curve-edit').click();
+	return page.getByTestId('curve-editor-panel').locator('canvas');
 }
 
 test('a project saved by the previous version opens with the same picture', async ({ page }) => {
@@ -164,27 +164,24 @@ test('a project saved by the previous version opens with the same picture', asyn
 	await expect(page.getByTestId('history-undo')).toBeDisabled();
 });
 
-test('editing a curve in Tracciati changes every ring that uses it', async ({ page }) => {
+test('editing a curve changes every ring that uses it', async ({ page }) => {
 	await seed(page, savedBefore);
 	const [{ curveId }] = await storedRings(page);
 	const before = await exportedSvg(page);
 
-	const canvas = await openCurveEditor(page, curveId!);
+	const canvas = await openCurveEditor(page);
 	await dragAnchor(page, canvas, ARCH, 0, -30);
 	await expect
 		.poll(async () => (await storedCurves(page)).find((c) => c.id === curveId)?.path)
 		.not.toEqual(ARCH);
 
-	await page.getByTestId('nav-editor').click();
-	await openCard(page, 'Anello 1');
-	await openCard(page, 'Anello 2');
-	const first = page.getByTestId('ring-curve-info-0');
-	const second = page.getByTestId('ring-curve-info-1');
-	await expect(first).toContainText('usata anche da Anello 2');
-	await expect(second).toContainText('usata anche da Anello 1');
+	await page.getByTestId('curve-editor-panel-done').click();
+	const tile = page.getByTestId(`curve-tile-${curveId}`);
+	await expect(tile).toContainText('Anello 2');
+	await chooseRing(page, 'Anello 2');
+	await expect(tile).toContainText('Anello 1');
 	const name = (await storedCurves(page)).find((c) => c.id === curveId)!.name;
-	await expect(first).toContainText(name);
-	await expect(second).toContainText(name);
+	await expect(page.getByTestId('ring-curve-name-1')).toHaveText(name);
 	expect((await storedRings(page)).map((r) => r.curveId)).toEqual([curveId, curveId]);
 
 	expect(await exportedSvg(page)).not.toBe(before);
@@ -194,16 +191,16 @@ test('dragging a point of a base curve in a ring makes one copy for that ring', 
 	page
 }) => {
 	await seed(page, savedNow);
-	await openCard(page, 'Anello 1');
-	await expect(page.getByTestId('ring-curve-info-0')).toContainText('Curva 1');
+	await chooseRing(page, 'Anello 1');
+	await expect(page.getByTestId('ring-curve-name-0')).toHaveText('Curva 1');
 
-	await page.getByTestId('ring-shape-edit-0').click();
+	await page.getByTestId('curve-edit').click();
 	const canvas = page.getByTestId('curve-editor-panel').locator('canvas');
 	await dragAnchor(page, canvas, CURVE_1, 1, 30);
 	await expect(page.getByTestId('curve-editor-panel')).toContainText('Modifica «Curva 1 (copia)»');
 	await page.getByTestId('curve-editor-panel-done').click();
 
-	const first = page.getByTestId('ring-curve-info-0');
+	const first = page.getByTestId('ring-curve-name-0');
 	await expect(first).toContainText('Curva 1 (copia)');
 	await expect(page.getByTestId('toast')).toBeVisible();
 	const [ring1, ring2] = await storedRings(page);
@@ -213,9 +210,7 @@ test('dragging a point of a base curve in a ring makes one copy for that ring', 
 	const copies = (await storedCurves(page)).filter((c) => c.name.includes('(copia)'));
 	expect(copies.map((c) => c.name)).toEqual(['Curva 1 (copia)']);
 
-	await openCard(page, 'Anello 2');
-	await expect(page.getByTestId('ring-curve-info-1')).toContainText('Curva 1');
-	await expect(page.getByTestId('ring-curve-info-1')).not.toContainText('(copia)');
+	await expect(page.getByTestId('ring-curve-name-1')).toHaveText('Curva 1');
 
 	await page.getByTestId('history-undo').click();
 	await expect(first).toContainText('Curva 1');
@@ -226,8 +221,8 @@ test('dragging a point of a base curve in a ring makes one copy for that ring', 
 
 test('a drag that goes on after Undo makes one new copy, with its frame', async ({ page }) => {
 	await seed(page, savedNow);
-	await openCard(page, 'Anello 1');
-	await page.getByTestId('ring-shape-edit-0').click();
+	await chooseRing(page, 'Anello 1');
+	await page.getByTestId('curve-edit').click();
 	const panel = page.getByTestId('curve-editor-panel');
 	const canvas = panel.locator('canvas');
 	await canvas.scrollIntoViewIfNeeded();
@@ -260,10 +255,12 @@ test('deleting a curve in use keeps the mark, and Undo brings the curve back', a
 	const [{ curveId }] = await storedRings(page);
 	const before = await exportedSvg(page);
 
-	await page.getByTestId('nav-paths').click();
+	await page.getByTestId('nav-editor').click();
 	await dismissNotices(page);
-	await page.getByTestId(`custom-delete-${curveId}`).click();
-	await expect(page.getByTestId(`custom-curve-${curveId}`)).toBeHidden();
+	await chooseRing(page, 'Anello 1');
+	await page.getByTestId(`curve-menu-${curveId}`).click();
+	await page.getByTestId(`curve-delete-${curveId}`).click();
+	await expect(page.getByTestId(`curve-tile-${curveId}`)).toHaveCount(0);
 	await expect(page.getByTestId('toast').filter({ hasText: 'Copia propria per' })).toBeVisible();
 
 	const [first, second] = await storedRings(page);
@@ -287,8 +284,8 @@ test('the first arrow on a base curve keeps the point in use, and one Undo takes
 	page
 }) => {
 	await seed(page, savedNow);
-	await openCard(page, 'Anello 1');
-	await page.getByTestId('ring-shape-edit-0').click();
+	await chooseRing(page, 'Anello 1');
+	await page.getByTestId('curve-edit').click();
 	const panel = page.getByTestId('curve-editor-panel');
 	const point = panel.getByRole('button', { name: 'Punto 2', exact: true });
 	await expect(panel.getByRole('heading')).toBeFocused();
@@ -324,8 +321,8 @@ test('a press on a base curve confirms the value being typed without moving the 
 	page
 }) => {
 	await seed(page, savedNow);
-	await openCard(page, 'Anello 1');
-	await page.getByTestId('ring-shape-edit-0').click();
+	await chooseRing(page, 'Anello 1');
+	await page.getByTestId('curve-edit').click();
 	const panel = page.getByTestId('curve-editor-panel');
 	const point = (n: number) => panel.getByRole('button', { name: `Punto ${n}`, exact: true });
 	const first = await middleOf(point(1));
@@ -350,8 +347,8 @@ test('a handle out of the canvas does not shift the drawing when it is in use', 
 	page
 }) => {
 	await seed(page, savedNow);
-	await openCard(page, 'Anello 1');
-	await page.getByTestId('ring-shape-edit-0').click();
+	await chooseRing(page, 'Anello 1');
+	await page.getByTestId('curve-edit').click();
 	const panel = page.getByTestId('curve-editor-panel');
 	const canvas = panel.locator('canvas');
 	const handle = panel.getByRole('button', { name: 'Maniglia in uscita del punto 2' });
@@ -375,8 +372,8 @@ test.describe('with a finger', () => {
 		const drawn = async () =>
 			(await storedCurves(page)).find(({ id }) => !id.startsWith('builtin'))!;
 		const curve = await drawn();
-		await openCurveEditor(page, curve.id);
-		const editor = page.getByTestId('tracciati-editor');
+		await openCurveEditor(page);
+		const editor = page.getByTestId('curve-editor-panel');
 		const point = editor.getByRole('button', { name: 'Punto 2', exact: true });
 		const handle = editor.getByRole('button', { name: 'Maniglia in uscita del punto 2' });
 		await expect(point).toBeVisible();
@@ -432,20 +429,25 @@ test('a mark on a curve that is no longer a base one keeps it, as a custom curve
 			})
 		}
 	);
-	await page.goto('/paths');
-
-	await expect(page.locator('[data-testid^="base-curve-"]')).toHaveCount(8);
-	await expect(page.locator('[data-testid^="custom-name-"]')).toHaveText(['Curva 10 ×1']);
-	await page.getByTestId('custom-name-builtin-9').click();
-	const header = page.getByTestId('tracciati-curve-header');
-	await expect(header).toHaveText('Curva 10 · curva personalizzata · usata da: Anello 1');
-
-	await page.getByTestId('custom-rename-builtin-9').click();
-	await page.getByTestId('custom-rename-input-builtin-9').fill('Mia');
-	await page.keyboard.press('Enter');
-	await expect(header).toContainText('Mia ·');
 	await page.reload();
-	await page.getByTestId('custom-name-builtin-9').click();
-	await expect(header).toHaveText('Mia · curva personalizzata · usata da: Anello 1');
+
+	await chooseRing(page, 'Anello 1');
+	await expect(
+		page.getByRole('group', { name: 'Curve di base' }).locator('[data-curve-tile]')
+	).toHaveCount(8);
+	const mine = page.getByTestId('curve-custom').locator('[data-curve-tile]');
+	await expect(mine).toHaveText(['Curva 10']);
+	await expect(mine).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('ring-curve-name-0')).toHaveText('Curva 10');
+
+	await page.getByTestId('curve-menu-builtin-9').click();
+	await page.getByTestId('curve-rename-builtin-9').click();
+	await page.getByTestId('curve-rename-input-builtin-9').fill('Mia');
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('ring-curve-name-0')).toHaveText('Mia');
+	await page.reload();
+	await chooseRing(page, 'Anello 1');
+	await expect(mine).toHaveText(['Mia']);
+	await expect(mine).toHaveAttribute('aria-pressed', 'true');
 	expect(errors).toEqual([]);
 });

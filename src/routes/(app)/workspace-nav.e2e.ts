@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test('tabs navigate between Editor, Composition, Animate and Paths', async ({ page }) => {
+test('three tabs navigate between Marchio, Composition and Animate', async ({ page }) => {
 	await page.goto('/editor');
 	await expect(page.getByTestId('nav-editor')).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('[data-testid^="nav-"]')).toHaveCount(3);
 
 	await page.getByTestId('nav-composition').click();
 	await expect(page).toHaveURL(/\/composition$/);
@@ -14,11 +15,15 @@ test('tabs navigate between Editor, Composition, Animate and Paths', async ({ pa
 	await expect(page).toHaveURL(/\/animate$/);
 	await expect(page.getByTestId('nav-animate')).toHaveAttribute('aria-current', 'page');
 
-	await page.getByTestId('nav-paths').click();
-	await expect(page).toHaveURL(/\/paths$/);
+	await page.getByTestId('nav-editor').click();
+	await expect(page).toHaveURL(/\/editor$/);
 });
 
-test('root redirects to /paths', async ({ page }) => {
-	await page.goto('/');
-	await expect(page).toHaveURL(/\/paths$/);
-});
+// `/paths` was a section: who saved its address finds the curves where they are now.
+for (const address of ['/', '/paths']) {
+	test(`${address} opens Marchio`, async ({ page }) => {
+		await page.goto(address);
+		await expect(page).toHaveURL(/\/editor$/);
+		await expect(page.getByTestId('curve-chooser')).toBeVisible();
+	});
+}

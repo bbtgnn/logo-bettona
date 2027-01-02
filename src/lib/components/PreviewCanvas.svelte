@@ -14,7 +14,7 @@
 	const longSide = $derived(longSideIn({ width, height }, proportion));
 </script>
 
-<!-- A line says where the Tela ends, but in Anelli, where the mark is on the page: see-through,
+<!-- A line says where the Tela ends, but in Marchio, where the mark is on the page: see-through,
      or the mark would move by 1 px from a section to the other.
      The canvas is drawn as large as the room there is; the style keeps it whole in the room also
      while the room changes. The room does not depend on what is in it (`container-type`), or each

@@ -20,7 +20,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 
 /** Animazione, in Italian, with these rings and the curves "Arco" (u1) and "Corta" (u2). */
 async function open(page: Page, rings: Partial<Ring>[], layout = 'single') {
-	await page.goto('/paths');
+	await page.goto('/editor');
 	await page.evaluate(
 		({ arch, short, rings, layout }) => {
 			localStorage.clear();
@@ -212,7 +212,7 @@ test('leaving the section or changing language ends the edit: the usual picture 
 	await edit();
 	// The panel covers the section buttons: leave as the browser's Back does.
 	await page.goBack();
-	await expect(page.getByTestId('nav-paths')).toBeVisible();
+	await expect(page.getByTestId('nav-editor')).toBeVisible();
 	await page.getByTestId('nav-animate').click();
 	await expect(panel(page)).toHaveCount(0);
 	await expectPicture(page, start);
@@ -238,9 +238,11 @@ test('two rings share an arrival shape: editing or deleting it keeps both morphs
 	await page.keyboard.press('Escape');
 	await expect(page.getByText('Anelli con forma di arrivo: 2 su 2')).toBeVisible();
 
-	await page.getByTestId('nav-paths').click();
-	await page.getByTestId('custom-delete-u1').click();
-	await expect(page.getByTestId('custom-curve-u1')).toHaveCount(0);
+	await page.getByTestId('nav-editor').click();
+	await page.locator('[data-ring-title]').first().click();
+	await page.getByTestId('curve-menu-u1').click();
+	await page.getByTestId('curve-delete-u1').click();
+	await expect(page.getByTestId('curve-tile-u1')).toHaveCount(0);
 	await page.getByTestId('nav-animate').click();
 	await expect(page.getByTestId('effect-card-morph')).toBeVisible();
 	await page.reload();

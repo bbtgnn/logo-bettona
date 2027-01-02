@@ -166,7 +166,7 @@ describe('ExportSection', () => {
 		composition.rings = [];
 		render(ExportSection);
 		const buttons = ['Export SVG', 'Export PNG'].map((name) => page.getByRole('button', { name }));
-		const reason = page.getByText('The mark is empty: add a ring in Rings.');
+		const reason = page.getByText('The mark is empty: add a ring in Mark.');
 		await expect.element(reason).toBeVisible();
 		for (const button of buttons) await expect.element(button).toBeDisabled();
 		composition.rings = [ring('a', 'builtin-1')];

@@ -12,7 +12,11 @@ import Layout from './+layout.svelte';
 import { resolve } from '$app/paths';
 import { project, ring } from '$lib/state/fixtures/curve-project';
 import { switchLocale } from '$lib/state/locale.svelte';
+import { selection, tryCurve } from '$lib/state/selection.svelte';
 
+const curveTile = createRawSnippet(() => ({
+	render: () => '<button data-curve-tile="builtin-0">First curve</button>'
+}));
 const emptyChildren = createRawSnippet(() => ({ render: () => '<span></span>' }));
 
 describe('(app) shell layout', () => {
@@ -51,12 +55,27 @@ describe('(app) shell layout', () => {
 			expect(canvasHidden()).toBe(true);
 		});
 
-		it('Choose a curve goes to Paths', async () => {
+		it('Choose a curve goes to Marchio, where the first curve takes the focus and shows', async () => {
 			project([]);
 			goto.mockClear();
-			render(Layout, { props: { children: emptyChildren } });
+			render(Layout, { props: { children: curveTile } });
+			await page.getByRole('button', { name: 'Panel' }).click();
 			await page.getByTestId('empty-mark-choose-curve').click();
-			expect(goto).toHaveBeenCalledWith(resolve('/paths'));
+			expect(goto).toHaveBeenCalledWith(resolve('/editor'));
+			await expect.element(page.getByText('First curve')).toHaveFocus();
+			expect(page.getByTestId('app-panel').element().hasAttribute('inert')).toBe(false);
+			expect(selection.triedCurveId).toBe('builtin-0');
+		});
+
+		it('a curve that is tried shows in place of the doors', async () => {
+			project([]);
+			render(Layout, { props: { children: emptyChildren } });
+			tryCurve('builtin-3');
+			await expect.element(page.getByTestId('empty-mark')).not.toBeInTheDocument();
+			expect(canvasHidden()).toBe(false);
+			tryCurve(null);
+			await expect.element(page.getByTestId('empty-mark')).toBeInTheDocument();
+			expect(canvasHidden()).toBe(true);
 		});
 
 		it('with rings the canvas is back', async () => {

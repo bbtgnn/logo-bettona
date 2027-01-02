@@ -36,7 +36,7 @@ function saved(version: number, rings: Array<{ color: string; colorOverride?: st
 
 const mode = (version: number, m: string) => ({ $version: version, data: { mode: m, palette: 0 } });
 
-/** Opens Anelli, in Italian, on this saved composition and colour mode. */
+/** Opens Marchio, in Italian, on this saved composition and colour mode. */
 async function open(page: Page, composition: object, colorMode: object = mode(2, 'monochrome')) {
 	await page.goto('/editor');
 	await expect(page.getByTestId('nav-editor')).toBeVisible();
@@ -64,10 +64,8 @@ const june = [{ color: WHITE }, { color: BLACK }, { color: WHITE }, { color: BLA
 
 test('adding a ring keeps the colours of the others', async ({ page }) => {
 	await open(page, saved(4, june));
-	await page.getByTestId('nav-paths').click();
-	await page.getByTestId('base-curve-builtin-4').click();
-	await page.getByTestId('tracciati-apply').click();
-	await page.getByTestId('apply-confirm').click();
+	await page.getByTestId('rings-add').click();
+	await page.getByTestId('curve-tile-builtin-4').click();
 	await expect.poll(async () => (await storedRings(page)).length).toBe(5);
 	const rings = await storedRings(page);
 	expect(rings.map((r) => r.color)).toEqual([WHITE, BLACK, WHITE, BLACK, WHITE]);
@@ -77,8 +75,9 @@ test('reordering in Tavolozza keeps the colours', async ({ page }) => {
 	const rings = PALETTE.concat(PALETTE[0]).map((color) => ({ color }));
 	await open(page, saved(4, rings), mode(2, 'palette'));
 	const before = colorsById(await storedRings(page));
-	const cards = page.getByRole('listitem');
-	await cards.nth(0).dragTo(cards.nth(2));
+	// Past the middle of the row: it goes after it.
+	const targetPosition = { x: 60, y: 26 };
+	await page.getByTestId('ring-row-0').dragTo(page.getByTestId('ring-row-2'), { targetPosition });
 	await expect
 		.poll(async () => (await storedRings(page)).map((r) => r.id))
 		.toEqual(['r1', 'r2', 'r0', 'r3']);

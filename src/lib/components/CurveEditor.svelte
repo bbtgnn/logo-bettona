@@ -31,20 +31,13 @@
 
 	let {
 		templatePath,
-		curveId,
 		onchange,
 		gridOptions,
 		ongridoptionschange,
 		ondragging,
-		size = 320,
-		readonly = false
+		size = 320
 	}: {
 		templatePath: Path | null;
-		/**
-		 * Given where the editor passes from a curve to another: a point chosen in one is not
-		 * chosen in the next. Not where a base curve becomes a copy, which keeps the point in use.
-		 */
-		curveId?: string;
 		onchange?: (path: Path) => void;
 		gridOptions: GridOptions;
 		ongridoptionschange?: (opts: GridOptions) => void;
@@ -52,8 +45,6 @@
 		ondragging?: (dragging: boolean) => void;
 		/** The largest side of the square canvas, in CSS px: it takes the width it has, up to this. */
 		size?: number;
-		/** Draws the curve without points or handles, and without grid controls. */
-		readonly?: boolean;
 	} = $props();
 
 	const id = $props.id();
@@ -78,10 +69,9 @@
 	/** What can be moved on the canvas, for the keyboard; null where nothing can. */
 	let drawn = $state.raw<Drawn | null>(null);
 	/** The point last pressed or in use: the fields show it. */
-	let chosen = $state.raw<(PointRef & { curveId?: string }) | null>(null);
-	const choose = ({ segment, part }: PointRef) => (chosen = { segment, part, curveId });
-	const isChosen = (ref: PointRef) =>
-		chosen?.segment === ref.segment && chosen.part === ref.part && chosen.curveId === curveId;
+	let chosen = $state.raw<PointRef | null>(null);
+	const choose = ({ segment, part }: PointRef) => (chosen = { segment, part });
+	const isChosen = (ref: PointRef) => chosen?.segment === ref.segment && chosen.part === ref.part;
 	const chosenPoint = $derived(drawn?.points.find(isChosen));
 	// Grows at each edit without the mouse: the canvas shows again what was saved of it.
 	let edits = $state(0);
@@ -178,7 +168,6 @@
 		$effect(() => {
 			const path = templatePath;
 			const opts = gridOptions; // visible/density/snap — redraw when any change
-			const editable = !readonly;
 			const canvasSize = new paper.Size(side, side);
 			void edits;
 			if (isDragging) return;
@@ -186,7 +175,7 @@
 			// An error left to go up would stop the whole page, not this drawing alone.
 			try {
 				// The handlers are looked up at each edit, so they need no redraw and are never stale.
-				draw(scope, path, (edited) => onchange?.(edited), saveFrame, setDragging, opts, editable);
+				draw(scope, path, (edited) => onchange?.(edited), saveFrame, setDragging, opts);
 				failed = false;
 			} catch (error) {
 				console.error('CurveEditor: the curve cannot be drawn', error);
@@ -208,8 +197,7 @@
 		onchangeCb: (path: Path) => void,
 		onframeCb: (frame: Frame) => void,
 		setDragging: (v: boolean) => void,
-		opts: GridOptions,
-		editable: boolean
+		opts: GridOptions
 	) {
 		scope.activate();
 		scope.project.clear();
@@ -339,11 +327,6 @@
 			}
 		}
 		drawBeside();
-
-		if (!editable) {
-			scope.view.update();
-			return;
-		}
 
 		// Clamp bounds (view-space, inset by padding)
 		const clampBounds = new paper.Rectangle(
@@ -581,84 +564,81 @@
 		</div>
 	</div>
 
-	{#if !readonly}
-		<div class="flex flex-col gap-1.5">
-			<div class="flex items-end gap-2">
-				<!-- The same room with and without a point: nothing below moves. -->
-				<div class="h-12 min-w-0 flex-1 touch:h-16">
-					{#if chosenPoint}
-						<CurvePointFields
-							name={nameOf(chosenPoint)}
-							x={chosenPoint.x}
-							y={chosenPoint.y}
-							onchange={fieldsOf(chosenPoint)}
-						/>
-					{:else if drawn}
-						<p class="text-xs text-muted-foreground">{m.curve_point_none()}</p>
-					{/if}
-				</div>
-				<Button
-					variant="outline"
-					size="sm"
-					class="shrink-0"
-					disabled={!gridOptions.frame}
-					data-testid="curve-editor-fit"
-					onclick={() => ongridoptionschange?.({ ...gridOptions, frame: undefined })}
-				>
-					{m.curve_editor_fit()}
-				</Button>
+	<div class="flex flex-col gap-1.5">
+		<div class="flex items-end gap-2">
+			<!-- The same room with and without a point: nothing below moves. -->
+			<div class="h-12 min-w-0 flex-1 touch:h-16">
+				{#if chosenPoint}
+					<CurvePointFields
+						name={nameOf(chosenPoint)}
+						x={chosenPoint.x}
+						y={chosenPoint.y}
+						onchange={fieldsOf(chosenPoint)}
+					/>
+				{:else if drawn}
+					<p class="text-xs text-muted-foreground">{m.curve_point_none()}</p>
+				{/if}
 			</div>
-			<!-- The targets touch without going over each other. -->
-			<label class="-my-[3px] flex items-center gap-2 self-start text-xs touch:my-0">
+			<Button
+				variant="outline"
+				size="sm"
+				class="shrink-0"
+				disabled={!gridOptions.frame}
+				data-testid="curve-editor-fit"
+				onclick={() => ongridoptionschange?.({ ...gridOptions, frame: undefined })}
+			>
+				{m.curve_editor_fit()}
+			</Button>
+		</div>
+		<!-- The targets touch without going over each other. -->
+		<label class="-my-[3px] flex items-center gap-2 self-start text-xs touch:my-0">
+			<input
+				type="checkbox"
+				class="h-4 w-4"
+				checked={gridOptions.visible}
+				onchange={(e) =>
+					ongridoptionschange?.({ ...gridOptions, visible: e.currentTarget.checked })}
+				data-testid="grid-visible-toggle"
+			/>
+			{m.tracciati_grid_visible()}
+		</label>
+		<div class="flex items-center justify-between text-xs">
+			<label class="-my-[3px] flex items-center gap-2 touch:my-0">
 				<input
 					type="checkbox"
 					class="h-4 w-4"
-					checked={gridOptions.visible}
-					onchange={(e) =>
-						ongridoptionschange?.({ ...gridOptions, visible: e.currentTarget.checked })}
-					data-testid="grid-visible-toggle"
+					checked={gridOptions.snap}
+					onchange={(e) => ongridoptionschange?.({ ...gridOptions, snap: e.currentTarget.checked })}
+					data-testid="grid-snap-toggle"
 				/>
-				{m.tracciati_grid_visible()}
+				{m.tracciati_grid_snap()}
 			</label>
-			<div class="flex items-center justify-between text-xs">
-				<label class="-my-[3px] flex items-center gap-2 touch:my-0">
-					<input
-						type="checkbox"
-						class="h-4 w-4"
-						checked={gridOptions.snap}
-						onchange={(e) =>
-							ongridoptionschange?.({ ...gridOptions, snap: e.currentTarget.checked })}
-						data-testid="grid-snap-toggle"
-					/>
-					{m.tracciati_grid_snap()}
-				</label>
-				<!-- A finger has no Shift. -->
-				<span class="text-muted-foreground touch:hidden">{m.tracciati_grid_constrain_hint()}</span>
-			</div>
-			<Collapsible.Collapsible bind:open={advancedOpen}>
-				<Collapsible.CollapsibleTrigger
-					class="-mt-[3px] flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground touch:mt-0 touch:min-h-11"
-					data-testid="curve-editor-advanced"
-				>
-					{#if advancedOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
-					{m.curve_editor_advanced()}
-				</Collapsible.CollapsibleTrigger>
-				<Collapsible.CollapsibleContent class="flex flex-col gap-1.5 pt-0.5 touch:pt-0">
-					<SliderField
-						label={m.tracciati_grid_density()}
-						min={GRID_MIN}
-						max={GRID_MAX}
-						step={1}
-						value={gridOptions.density}
-						onchange={(v) =>
-							ongridoptionschange?.({
-								...gridOptions,
-								density: Math.round(Math.min(GRID_MAX, Math.max(GRID_MIN, v)))
-							})}
-						testid="grid-density"
-					/>
-				</Collapsible.CollapsibleContent>
-			</Collapsible.Collapsible>
+			<!-- A finger has no Shift. -->
+			<span class="text-muted-foreground touch:hidden">{m.tracciati_grid_constrain_hint()}</span>
 		</div>
-	{/if}
+		<Collapsible.Collapsible bind:open={advancedOpen}>
+			<Collapsible.CollapsibleTrigger
+				class="-mt-[3px] flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground touch:mt-0 touch:min-h-11"
+				data-testid="curve-editor-advanced"
+			>
+				{#if advancedOpen}<CaretDown size={12} />{:else}<CaretRight size={12} />{/if}
+				{m.curve_editor_advanced()}
+			</Collapsible.CollapsibleTrigger>
+			<Collapsible.CollapsibleContent class="flex flex-col gap-1.5 pt-0.5 touch:pt-0">
+				<SliderField
+					label={m.tracciati_grid_density()}
+					min={GRID_MIN}
+					max={GRID_MAX}
+					step={1}
+					value={gridOptions.density}
+					onchange={(v) =>
+						ongridoptionschange?.({
+							...gridOptions,
+							density: Math.round(Math.min(GRID_MAX, Math.max(GRID_MIN, v)))
+						})}
+					testid="grid-density"
+				/>
+			</Collapsible.CollapsibleContent>
+		</Collapsible.Collapsible>
+	</div>
 </div>

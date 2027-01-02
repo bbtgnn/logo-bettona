@@ -178,7 +178,7 @@ describe('ExportVideoSection', () => {
 		const status = page.getByRole('status');
 		await expect
 			.element(status)
-			.toHaveTextContent('Il marchio è vuoto: aggiungi un anello in Anelli.');
+			.toHaveTextContent('Il marchio è vuoto: aggiungi un anello in Marchio.');
 		await expect.element(button()).toBeDisabled();
 		composition.rings = [ring('a', 'builtin-1')];
 		await expect.element(button()).toBeEnabled();

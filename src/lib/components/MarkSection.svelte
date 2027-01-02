@@ -10,27 +10,26 @@
 	import { clearMark, startFromBettona } from '$lib/state/presets';
 	import { ringsWithException, type MarkValue } from '$lib/state/ring-exceptions';
 	import { ringNames } from '$lib/state/ring-label';
-	import { openRings } from '$lib/state/selection.svelte';
+	import { openRing } from '$lib/state/selection.svelte';
 	import { m } from '$lib/paraglide/messages';
-	import { focusSoon, keepFocus, ringTitle } from './return-focus';
+	import { addRingButton, focusSoon, keepFocus, ringTitle } from './return-focus';
 	import SidebarCollapsible from './SidebarCollapsible.svelte';
 	import SliderField from './SliderField.svelte';
 
-	let loadButton = $state<HTMLElement | null>(null);
-
+	/** The first ring that has one: the others keep their count in the list. */
 	function openExceptions(rings: number[]) {
-		const ids = rings.map((index) => composition.rings[index].id);
-		openRings(ids);
-		focusSoon(ringTitle(ids[0]));
+		const { id } = composition.rings[rings[0]];
+		openRing(id);
+		focusSoon(ringTitle(id));
 	}
 
 	function clear() {
-		keepFocus(() => loadButton);
+		keepFocus(addRingButton); // this section goes away with the rings
 		clearMark();
 	}
 </script>
 
-<!-- The mark decides; each ring may make an exception in its card. Here, who does: such a
+<!-- The mark decides; each ring may make an exception in its values. Here, who does: such a
      ring does not follow the slider. -->
 {#snippet exceptions(value: MarkValue, label: string)}
 	{@const rings = ringsWithException(composition.rings, value)}
@@ -101,7 +100,6 @@
 		</div>
 		<div class="mt-3 flex flex-wrap gap-2">
 			<Button
-				bind:ref={loadButton}
 				variant="outline"
 				size="sm"
 				class="flex-1"
@@ -110,14 +108,7 @@
 			>
 				{m.mark_load_bettona()}
 			</Button>
-			<Button
-				variant="outline"
-				size="sm"
-				class="flex-1"
-				data-testid="mark-clear"
-				disabled={composition.rings.length === 0}
-				onclick={clear}
-			>
+			<Button variant="outline" size="sm" class="flex-1" data-testid="mark-clear" onclick={clear}>
 				{m.mark_clear()}
 			</Button>
 		</div>

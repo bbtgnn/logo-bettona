@@ -6,16 +6,19 @@ export type Place = () => Element | null | undefined | false;
 const find = (attribute: string, value: string) =>
 	document.querySelector(`[${attribute}="${CSS.escape(value)}"]`);
 
-/** The title of a ring in Anelli, which opens its card. */
+/** The title of a ring in Marchio, which chooses it. */
 export const ringTitle =
 	(id: string): Place =>
 	() =>
 		find('data-ring-title', id);
-/** The name of a custom curve in the list of Tracciati. */
-export const curveInList =
+/** A curve in Marchio, which applies it. */
+export const curveTile =
 	(id: string): Place =>
 	() =>
-		find('data-curve-name', id);
+		find('data-curve-tile', id);
+export const firstCurveTile: Place = () => document.querySelector('[data-curve-tile]');
+/** What goes back to the whole mark, where there is a mark. */
+export const wholeMark: Place = () => document.querySelector('[data-whole-mark]');
 export const firstRingTitle: Place = () => document.querySelector('[data-ring-title]');
 export const addRingButton: Place = () => document.querySelector('[data-add-ring]');
 // In the header of every section.
@@ -73,7 +76,7 @@ export async function keepFocus(...places: Place[]): Promise<void> {
 /**
  * Gives the focus back when a sheet or panel about a ring closes: to the button that opened
  * it or, when that is gone (creating an arrival shape removes its own button), to the ring:
- * its row in the Morph card, or its title in Anelli. When the ring is gone too, to the first
+ * its row in the Morph card, or its title in Marchio. When the ring is gone too, to the first
  * one, or to the button that adds one.
  */
 export function returnFocus(opener: Element | null, ringId: string | null): Promise<void> {

@@ -11,9 +11,10 @@ test('the app opens and works with browser storage blocked', async ({ page }) =>
 			Storage.prototype[method] = deny as never;
 		}
 	});
-	await page.goto('/paths');
-	await expect(page.getByTestId('tracciati-base-list')).toBeVisible();
-	await page.getByTestId('nav-editor').click();
-	await expect(page.getByTestId('nav-editor')).toHaveAttribute('aria-current', 'page');
+	await page.goto('/editor');
+	await page.getByTestId('curve-tile-builtin-0').click();
+	await expect(page.getByTestId('ring-row-0')).toBeVisible();
+	await page.getByTestId('nav-composition').click();
+	await expect(page.getByTestId('nav-composition')).toHaveAttribute('aria-current', 'page');
 	expect(errors).toEqual([]);
 });

@@ -160,7 +160,7 @@ test('a project saved before Composizione opens in its format and layout, from a
 		await expect(page.locator('#tela-screen-format')).toHaveValue('landscape');
 	};
 	// The first visit is on a page that shows neither the format nor the layout.
-	await page.goto('/paths');
+	await page.goto('/editor');
 	await expect(page.getByTestId('nav-composition')).toBeVisible();
 	await page.reload();
 	await expectAsSaved();
@@ -187,7 +187,7 @@ test('a tab whose data a newer version has saved says so until it is reloaded', 
 	const notice = page.getByRole('alert');
 	await expect(notice).toBeVisible();
 	// It covers neither the section nav nor the header.
-	for (const section of ['nav-animate', 'nav-composition', 'nav-paths']) {
+	for (const section of ['nav-animate', 'nav-composition', 'nav-editor']) {
 		await page.getByTestId(section).click();
 		await expect(notice).toBeVisible();
 	}

@@ -19,7 +19,7 @@ import { composition } from './composition-persistence.svelte';
 import { freeName } from './free-name';
 import { newRingId } from './ring-id';
 import { createPersisted } from './persisted.svelte';
-import { normalizeColorMode, normalizeUiState, type CompositionUiState } from './stored-shapes';
+import { normalizeColorMode } from './stored-shapes';
 
 // Version 2: the Manual mode is gone (its colours are ring exceptions, see
 // composition-persistence); a save in it opens in monochrome, after a backup.
@@ -35,17 +35,6 @@ function clamp01(value: number): number {
 }
 
 export { composition };
-
-// Open/closed panels stay out of the undo history.
-// Version 2: the open cards are kept by ring id; those saved by position start closed.
-export const uiState = createPersisted<CompositionUiState>({
-	key: 'composition-ui',
-	version: 2,
-	initial: { expandedRings: {} },
-	normalize: normalizeUiState,
-	migrations: { 1: () => ({ expandedRings: {} }) },
-	undoable: false
-});
 
 const DEFAULT_MONO: MonochromePalette = {
 	primary: '#000000',
@@ -341,16 +330,4 @@ export function setRingCopiesOverride(index: number, value: number | null) {
 	composition.rings = composition.rings.map((ring, i) =>
 		i === index ? { ...ring, copiesOverride: next } : ring
 	);
-}
-
-/** Opens or closes the card of a ring. Only open cards are kept, of rings that are there. */
-export function setRingExpanded(ringId: string, expanded: boolean) {
-	const open = composition.rings.filter(({ id }) =>
-		id === ringId ? expanded : isRingExpanded(id)
-	);
-	uiState.expandedRings = Object.fromEntries(open.map(({ id }) => [id, true]));
-}
-
-export function isRingExpanded(ringId: string): boolean {
-	return uiState.expandedRings[ringId] ?? false;
 }

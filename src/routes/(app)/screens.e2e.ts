@@ -8,7 +8,7 @@ const SMALL_PHONE: Size = [320, 568];
 const TABLET: Size = [820, 1180];
 const DESKTOP: Size = [1280, 720];
 
-const SECTIONS = ['paths', 'editor', 'composition', 'animate'] as const;
+const SECTIONS = ['editor', 'composition', 'animate'] as const;
 type Section = (typeof SECTIONS)[number];
 
 // As a phone is: the canvases are drawn at twice their size.
@@ -23,7 +23,7 @@ test.afterEach(() => expect(errors).toEqual([]));
 
 type Stores = Record<string, unknown>;
 
-/** Anelli on a screen of this size, in Italian, from this saved data. */
+/** Marchio on a screen of this size, in Italian, from this saved data. */
 async function load(page: Page, [width, height]: Size, stores: Stores = {}) {
 	await page.setViewportSize({ width, height });
 	await page.goto('/editor');
@@ -103,7 +103,7 @@ for (const size of [
 	[320, 256]
 ] as Size[]) {
 	test(`nothing goes out of the window (${size.join('×')})`, async ({ page }) => {
-		await open(page, 'paths', size);
+		await open(page, 'editor', size);
 		for (const section of SECTIONS) {
 			await goTo(page, section);
 			await expect(panel(page)).toBeInViewport();
@@ -216,23 +216,17 @@ for (const size of [
 
 test('the panel comes back as it was', async ({ page }) => {
 	await open(page, 'editor', PHONE);
-	const part = panel(page).getByRole('button', { name: 'Marchio', exact: true });
+	const part = panel(page).getByRole('button', { name: 'Misure e colore', exact: true });
+	await page.locator('[data-ring-title]').first().tap();
 	await part.tap();
 	await expect(part).toHaveAttribute('aria-expanded', 'false');
 	const scroller = page.getByTestId('sidebar-content');
-	// Every ring open, for something to scroll.
-	for (const index of [0, 1, 2]) {
-		await page
-			.getByTestId(`ring-row-${index}`)
-			.locator('[data-slot="collapsible-trigger"]')
-			.click();
-	}
-	await scroller.evaluate((e) => (e.scrollTop = 200));
+	await scroller.evaluate((e) => (e.scrollTop = 150));
 	await togglePanel(page);
 	await expect(panel(page)).not.toBeInViewport();
 	await togglePanel(page);
 	await expect(part).toHaveAttribute('aria-expanded', 'false');
-	expect(await scroller.evaluate((e) => e.scrollTop)).toBe(200);
+	expect(await scroller.evaluate((e) => e.scrollTop)).toBe(150);
 
 	await page.setViewportSize({ width: 844, height: 390 });
 	await expect.poll(async () => (await box(panel(page))).left).toBe(0);
@@ -293,6 +287,7 @@ function cutInPanel(page: Page): Promise<string[]> {
 	return panel(page).evaluate((aside) => {
 		const edge = aside.getBoundingClientRect();
 		const found: string[] = [];
+		const phone = edge.width === innerWidth;
 		const nameOf = (e: HTMLElement) =>
 			(e.getAttribute('aria-label') || e.innerText || e.dataset.testid || e.tagName)
 				.trim()
@@ -303,11 +298,16 @@ function cutInPanel(page: Page): Promise<string[]> {
 		)) {
 			const box = e.getBoundingClientRect();
 			if (box.width < 2 || e.closest('.sr-only') || !e.checkVisibility()) continue;
-			if (box.right > edge.right || box.left < edge.left) found.push(`out: ${nameOf(e)}`);
+			// On a phone the rings are a row that scrolls.
+			const scrolls = e.closest('[role=list]')?.matches('.phone\\:overflow-x-auto') && phone;
+			if (!scrolls && (box.right > edge.right || box.left < edge.left))
+				found.push(`out: ${nameOf(e)}`);
 			// Without a text of its own it cannot lose a piece of it: a slider's handle is a larger
 			// target than it looks.
 			const isText = e.innerText?.trim() && getComputedStyle(e).display !== 'inline';
-			if (isText && e.scrollWidth > e.clientWidth + 1) {
+			// A name of the designer has no limit: cut, it is whole in the title.
+			const named = e.closest('[title]')?.getAttribute('title')?.includes(e.innerText?.trim());
+			if (isText && !named && e.scrollWidth > e.clientWidth + 1) {
 				found.push(`cut: ${nameOf(e)} (${e.clientWidth} of ${e.scrollWidth})`);
 			}
 		}
@@ -325,25 +325,30 @@ function cutInPanel(page: Page): Promise<string[]> {
 
 for (const size of [TABLET, PHONE, SMALL_PHONE]) {
 	test(`no text or button is cut in the panel (${size.join('×')})`, async ({ page }) => {
-		await open(page, 'paths', size);
+		await open(page, 'editor', size);
 		for (const section of SECTIONS) {
 			await goTo(page, section);
 			await unfold(page);
 			expect(await cutInPanel(page), section).toEqual([]);
+			if (section !== 'editor') continue;
+			await page.locator('[data-ring-title]').first().click();
+			await page.getByTestId('curve-create').click();
+			await unfold(page);
+			expect(await cutInPanel(page), 'a ring').toEqual([]);
 		}
 	});
 }
 
 for (const size of [TABLET, PHONE, SMALL_PHONE]) {
 	test(`the names of the sections are whole and apart (${size.join('×')})`, async ({ page }) => {
-		await open(page, 'paths', size);
+		await open(page, 'editor', size);
 		for (const [language, expected] of [
-			['it', ['Tracciati', 'Anelli', 'Composizione', 'Animazione']],
-			['en', ['Paths', 'Rings', 'Composition', 'Animate']]
+			['it', ['Marchio', 'Composizione', 'Animazione']],
+			['en', ['Mark', 'Composition', 'Animate']]
 		] as const) {
 			await page.evaluate((l) => localStorage.setItem('PARAGLIDE_LOCALE', l), language);
 			await page.reload();
-			await expect(page.getByTestId('nav-editor')).toHaveText(expected[1]);
+			await expect(page.getByTestId('nav-editor')).toHaveText(expected[0]);
 			await settled(page);
 			const names = await page.getByTestId('workspace-nav').evaluate((nav) =>
 				[...nav.querySelectorAll('a')].map((link) => {
@@ -373,8 +378,8 @@ test('the name of a value of the timeline is whole on a small phone', async ({ p
 
 test('the points editor is whole', async ({ page }) => {
 	await open(page, 'editor', TABLET);
-	await unfold(page);
-	await page.getByTestId('ring-shape-edit-0').click();
+	await page.locator('[data-ring-title]').first().click();
+	await page.getByTestId('curve-edit').click();
 	const editor = page.getByTestId('curve-editor-panel');
 	for (const [width, height] of [TABLET, PHONE, [360, 640], SMALL_PHONE] as Size[]) {
 		await page.setViewportSize({ width, height });
@@ -391,29 +396,10 @@ test('the points editor is whole', async ({ page }) => {
 	}
 });
 
-test('Tracciati is whole on a small phone', async ({ page }) => {
-	await open(page, 'paths', SMALL_PHONE);
-	await togglePanel(page);
-	for (const testid of ['tracciati-editor', 'tracciati-in-mark']) {
-		for (const item of [
-			page.getByTestId(testid),
-			page.getByTestId(testid).locator('canvas').first()
-		]) {
-			const { left, right } = await box(item);
-			expect(left, testid).toBeGreaterThanOrEqual(0);
-			expect(right, testid).toBeLessThanOrEqual(SMALL_PHONE[0]);
-		}
-	}
-	// The same room, with no ring to show yet.
-	await page.getByTestId('history-undo').tap();
-	const empty = await box(page.getByTestId('tracciati-in-mark'));
-	expect(empty.left).toBeGreaterThanOrEqual(0);
-	expect(empty.right).toBeLessThanOrEqual(SMALL_PHONE[0]);
-});
-
 test('the editor does not speak of Shift to a finger', async ({ page }) => {
-	await open(page, 'paths', TABLET);
-	await page.getByTestId('tracciati-create').tap();
+	await open(page, 'editor', TABLET);
+	await page.locator('[data-ring-title]').first().tap();
+	await page.getByTestId('curve-edit').tap();
 	await expect(page.getByTestId('grid-snap-toggle')).toBeVisible();
 	await expect(page.getByText('Maiusc: vincola a 45°')).toBeHidden();
 });
@@ -422,23 +408,14 @@ for (const size of [DESKTOP, TABLET, PHONE, SMALL_PHONE]) {
 	test(`no title goes under the cross of a side sheet, as wide as a phone (${size.join('×')})`, async ({
 		page
 	}) => {
-		await open(page, 'editor', size);
-		for (const [section, opener] of [
-			['editor', 'ring-shape-change-0'],
-			['animate', 'morph-change-0'],
-			['paths', 'tracciati-apply']
-		] as const) {
-			if (section !== 'editor') await goTo(page, section);
-			if (section === 'paths' && size[0] < 640) await togglePanel(page);
-			if (section === 'editor') await page.locator('[data-ring-title]').first().click();
-			if (section === 'animate') {
-				await page.getByTestId('effect-card-morph').getByText('Avanzate').click();
-			}
+		await open(page, 'animate', size);
+		await page.getByTestId('effect-card-morph').getByText('Avanzate').click();
+		for (const opener of ['morph-change-0']) {
 			await page.getByTestId(opener).click();
 			const sheet = page.getByRole('dialog');
 			await expect(sheet).toBeVisible();
 			await settled(page);
-			if (size[0] < 640) expect.soft((await box(sheet)).left, section).toBe(0);
+			if (size[0] < 640) expect.soft((await box(sheet)).left, opener).toBe(0);
 			const under = await sheet.evaluate((e) => {
 				const cross = e.querySelector('[data-slot="sheet-close"], :scope > button:last-of-type')!;
 				const { left, bottom } = cross.getBoundingClientRect();
@@ -452,39 +429,10 @@ for (const size of [DESKTOP, TABLET, PHONE, SMALL_PHONE]) {
 				}
 				return found;
 			});
-			expect.soft(under, section).toEqual([]);
+			expect.soft(under, opener).toEqual([]);
 			await page.keyboard.press('Escape');
 			await expect(sheet).toBeHidden();
 		}
-	});
-}
-
-for (const size of [[1280, 600], PHONE, SMALL_PHONE] as Size[]) {
-	test(`the library scrolls to its last curve, with the preview in sight (${size.join('×')})`, async ({
-		page
-	}) => {
-		await open(page, 'editor', size);
-		await page.locator('[data-ring-title]').first().click();
-		await page.getByTestId('ring-shape-change-0').click();
-		const sheet = page.getByRole('dialog');
-		await expect(sheet).toBeVisible();
-		await settled(page);
-
-		const last = page.locator('[data-testid^="library-picker-entry-"]').last();
-		await last.scrollIntoViewIfNeeded();
-		await last.hover();
-		const preview = await box(page.getByTestId('path-preview').locator('canvas'));
-		const [sheetBox, lastBox] = [await box(sheet), await box(last)];
-		expect(lastBox.bottom).toBeLessThanOrEqual(preview.top);
-		expect(preview.left).toBeGreaterThanOrEqual(0);
-		expect(preview.right).toBeLessThanOrEqual(size[0]);
-		expect(preview.bottom).toBeLessThanOrEqual(size[1]);
-		await expectInWindow(page, page.getByTestId('library-picker-confirm'), 'Applica');
-
-		const first = await box(page.locator('[data-testid^="library-picker-entry-"]').first());
-		expect(first.left - sheetBox.left).toBeGreaterThanOrEqual(16);
-		const third = await box(page.locator('[data-testid^="library-picker-entry-"]').nth(2));
-		expect(sheetBox.right - third.right).toBeGreaterThanOrEqual(16);
 	});
 }
 
@@ -629,32 +577,31 @@ test('a long notice fits a small phone', async ({ page }) => {
 	await expectInWindow(page, page.getByTestId('toast-dismiss'), 'long text, close');
 	await page.getByTestId('toast-dismiss').tap();
 
-	await goTo(page, 'paths');
-	await page.getByTestId('tracciati-apply').scrollIntoViewIfNeeded();
-	await page.getByTestId('tracciati-apply').tap();
-	await page.getByTestId('apply-confirm').tap();
-	await expect(notice).toContainText('Anello 2');
+	await page.locator('[data-ring-title]').first().tap();
+	await page.getByTestId('ring-menu-0').tap();
+	await page.getByTestId('ring-delete-0').tap();
+	await expect(notice).toContainText('eliminato');
 	await expectInWindow(page, notice, 'two buttons');
-	for (const testid of ['toast-action', 'toast-secondary-action', 'toast-dismiss']) {
+	for (const testid of ['toast-action', 'toast-dismiss']) {
 		const button = page.getByTestId(testid);
 		await expectInWindow(page, button, testid);
 		await expect.poll(() => isOnTop(button), testid).toBe(true);
 		// Its text is whole.
 		expect(await button.evaluate((e) => e.scrollWidth - e.clientWidth), testid).toBe(0);
 	}
-	await page.getByTestId('toast-secondary-action').tap();
-	await expect(page).toHaveURL(/\/editor$/);
 });
 
 test('a notice stays above a side panel', async ({ page }) => {
-	await open(page, 'paths', PHONE);
-	await page.getByTestId('tracciati-create').tap();
-	await page.getByTestId('tracciati-apply').scrollIntoViewIfNeeded();
-	await page.getByTestId('tracciati-apply').tap();
-	await page.getByTestId('apply-confirm').tap();
-	await expect(page.getByTestId('toast')).toContainText('Anello 5');
-	await page.getByTestId('tracciati-apply').tap();
-	await expect(page.getByTestId('apply-confirm')).toBeVisible();
+	await open(page, 'editor', PHONE);
+	const title = (index: number) =>
+		page.getByTestId(`ring-row-${index}`).locator('[data-ring-title]');
+	await title(3).tap();
+	await page.getByTestId('ring-menu-3').tap();
+	await page.getByTestId('ring-delete-3').tap();
+	await expect(page.getByTestId('toast')).toContainText('Anello 4');
+	await title(0).tap();
+	await page.getByTestId('curve-edit').tap();
+	await expect(page.getByTestId('curve-editor-panel')).toBeVisible();
 	await settled(page);
 	const undo = page.getByTestId('toast-action');
 	expect(await isOnTop(undo)).toBe(true);
@@ -712,81 +659,43 @@ for (const size of [DESKTOP, PHONE, SMALL_PHONE]) {
 	});
 }
 
-/** Four points: the Bettona mark's arrival shapes have three, so they would go. */
-const ZIGZAG_SVG =
-	'<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L5 10 L15 10 L20 0"/></svg>';
-
-/**
- * "Usa questa curva" for a new curve, on the Bettona mark: ring 1 has no arrival shape to lose,
- * ring 2 has a long name, and rings 2 to 4 would lose their arrival shape.
- */
-async function openApplySheet(page: Page, size: Size) {
+/** The Bettona mark, its second ring with a long name: a curve of four points takes its arrival shape away. */
+async function openLongName(page: Page, size: Size) {
 	await open(page, 'editor', size);
 	await expect.poll(() => page.evaluate(() => localStorage.getItem('composition'))).toContain('"r');
 	await page.evaluate(() => {
 		const saved = JSON.parse(localStorage.getItem('composition')!);
-		saved.data.rings[0].arrivalCurveId = null;
 		saved.data.rings[1].name = 'Petali interni larghi';
 		localStorage.setItem('composition', JSON.stringify(saved));
+		const path = { cmds: ['M', 'L', 'L', 'L'], crds: [0, 0, 5, 10, 15, 10, 20, 0] };
+		const entries = [{ id: 'u1', name: 'Zigzag', createdAt: 1, path }];
+		localStorage.setItem('path-library', JSON.stringify({ $version: 2, data: { entries } }));
 	});
 	await page.reload();
-	await expect(page.getByTestId('ring-row-1')).toContainText('Petali interni larghi');
-	await goTo(page, 'paths');
-	await page.getByTestId('tracciati-import-input').setInputFiles({
-		name: 'Zigzag.svg',
-		mimeType: 'image/svg+xml',
-		buffer: Buffer.from(ZIGZAG_SVG)
-	});
-	await expect(page.getByTestId('tracciati-curve-header')).toContainText('Zigzag');
-	await page.getByTestId('tracciati-apply').scrollIntoViewIfNeeded();
-	await page.getByTestId('tracciati-apply').tap();
-	await expect(page.getByTestId('apply-confirm')).toBeVisible();
+	await page.getByTestId('ring-row-1').locator('[data-ring-title]').tap();
 	await settled(page);
 }
 
-const ringTitle = (page: Page, index: number) =>
-	page.getByTestId(`apply-target-existing-${index}`).getByText(/^Anello/);
-
-for (const size of [PHONE, SMALL_PHONE]) {
-	test(`ring names are whole when a curve is used (${size.join('×')})`, async ({ page }) => {
-		await openApplySheet(page, size);
-		await expect(ringTitle(page, 1)).toHaveText('Anello 2 «Petali interni larghi»');
-		for (const index of [0, 1, 2, 3]) {
-			await page.getByTestId(`apply-target-existing-${index}`).scrollIntoViewIfNeeded();
-			const lost = await ringTitle(page, index).evaluate((e) => e.scrollWidth - e.clientWidth);
-			expect(lost, `name ${index + 1}`).toBeLessThanOrEqual(0);
-			for (const part of ['apply-shape-now', 'apply-shape-next']) {
-				await expectInWindow(page, page.getByTestId(`${part}-${index}`), `${part} ${index + 1}`);
-			}
-			const warning = page.getByTestId(`apply-morph-warning-${index}`);
-			await expect(warning).toHaveCount(index === 0 ? 0 : 1);
-			if (index > 0) await expectInWindow(page, warning, `warning ${index + 1}`);
-		}
-		const confirm = page.getByTestId('apply-confirm');
-		await confirm.scrollIntoViewIfNeeded();
-		await expectInWindow(page, confirm, 'Applica');
-		expect(await isOnTop(confirm)).toBe(true);
+for (const size of [DESKTOP, TABLET, PHONE, SMALL_PHONE]) {
+	test(`the name of the ring is whole over its curves (${size.join('×')})`, async ({ page }) => {
+		await openLongName(page, size);
+		const title = page.getByTestId('curve-chooser').getByRole('heading', { level: 2 });
+		await expect(title).toContainText('Petali interni larghi');
+		expect(await title.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+		await expectInWindow(page, title, 'title');
 	});
 }
 
-test('beside the page each ring is on one line when a curve is used', async ({ page }) => {
-	await openApplySheet(page, DESKTOP);
-	for (const index of [0, 1, 2, 3]) {
-		const middles = [];
-		for (const part of [
-			ringTitle(page, index),
-			page.getByTestId(`apply-shape-now-${index}`),
-			page.getByTestId(`apply-shape-next-${index}`)
-		]) {
-			const { top, bottom } = await box(part);
-			middles.push((top + bottom) / 2);
-		}
-		expect(Math.max(...middles) - Math.min(...middles), `ring ${index + 1}`).toBeLessThan(2);
-	}
-	// In a column, whether the ring has the warning or not.
-	const shapes = [0, 1].map((index) => page.getByTestId(`apply-shape-now-${index}`));
-	const [first, second] = await Promise.all(shapes.map(box));
-	expect(first.left).toBe(second.left);
+test('a curve that takes the arrival shape away says so before it is pressed', async ({ page }) => {
+	await openLongName(page, DESKTOP);
+	const note = page.getByTestId('curve-note');
+	await page.getByTestId('curve-tile-u1').scrollIntoViewIfNeeded();
+	const before = await note.boundingBox();
+	await page.getByTestId('curve-tile-u1').hover();
+	await expect(note).toHaveText('Zigzag: perde la forma di arrivo');
+	expect(await note.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+	// In place of the other note: the curves do not move under the pointer.
+	expect(await note.boundingBox()).toEqual(before);
 });
 
 test('on a phone the header does not hide what takes the focus', async ({ page }) => {
@@ -833,7 +742,7 @@ for (const [size, least] of [
 
 for (const size of [DESKTOP, [1440, 900]] as Size[]) {
 	test(`the panel takes 360 px, and what is in it fits (${size.join('×')})`, async ({ page }) => {
-		await open(page, 'paths', size);
+		await open(page, 'editor', size);
 		for (const locale of ['it', 'en']) {
 			await page.evaluate((l) => localStorage.setItem('PARAGLIDE_LOCALE', l), locale);
 			await page.reload();

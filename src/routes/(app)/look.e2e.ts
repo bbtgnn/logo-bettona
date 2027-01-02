@@ -2,17 +2,16 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** The look decided in DESIGN.md, read from the computed styles of the real page. */
 
-const SECTIONS = ['paths', 'editor', 'composition', 'animate'] as const;
+const SECTIONS = ['editor', 'composition', 'animate'] as const;
 /** Something only that section has: the address changes a moment before the page does. */
 const LANDMARKS = {
-	paths: 'tracciati-base-list',
-	editor: 'mark-copies-input',
+	editor: 'work-whole',
 	composition: 'export-summary',
 	animate: 'timeline-play'
 };
 const FOUR_PIXELS = '4px';
 
-/** Opens Anelli, in Italian, with the Bettona mark: rings 1 and 3 are white. */
+/** Opens Marchio, in Italian, with the Bettona mark: rings 1 and 3 are white. */
 async function openBettona(page: Page) {
 	await page.addInitScript(() => localStorage.setItem('PARAGLIDE_LOCALE', 'it'));
 	await page.goto('/editor');
@@ -21,7 +20,9 @@ async function openBettona(page: Page) {
 }
 
 async function openSection(page: Page, section: (typeof SECTIONS)[number]) {
-	await page.getByTestId(`nav-${section}`).click();
+	// Pressed again, the tab of this section would fade the page into itself.
+	const tab = page.getByTestId(`nav-${section}`);
+	if ((await tab.getAttribute('aria-current')) !== 'page') await tab.click();
 	await expect(page).toHaveURL(new RegExp(`/${section}$`));
 	await expect(page.getByTestId(LANDMARKS[section])).toBeVisible();
 }
@@ -196,9 +197,9 @@ test('no control has the blue of the browser', async ({ page }) => {
 		await page.waitForTimeout(200); // the colours of a field change in 150 ms
 		expect(await hues(page, control), `${control}, focused`).toEqual([]);
 	}
-	await openSection(page, 'paths');
-	await page.getByTestId('tracciati-apply').click();
-	await page.getByTestId('apply-target-existing-0').click();
+	await openSection(page, 'animate');
+	await page.getByTestId('effect-advanced-morph').click();
+	await page.getByTestId('morph-change-0').click();
 	expect(await hues(page, '[type=radio]')).toEqual([]);
 });
 
@@ -420,7 +421,7 @@ test('the edge of a control can be seen', async ({ page }) => {
 	const thumbs = await looks(page, '[data-slot=slider-thumb]');
 	expect([...white, ...thumbs].filter(({ edge }) => edge < 3)).toEqual([]);
 	const tracks = await looks(page, '[data-slot=slider-track]');
-	expect(tracks.length).toBeGreaterThan(3);
+	expect(tracks.length).toBeGreaterThan(1);
 	expect(tracks.filter(({ fill }) => fill < 3)).toEqual([]);
 });
 
@@ -485,12 +486,12 @@ test('the focus is a 2 px line, wherever Tab goes', async ({ page }) => {
 	await keepTurning(page);
 	await openBettona(page);
 	await page.addStyleTag({ content: '* { transition: none !important; }' });
-	await page.getByRole('button', { name: /^Anello 1/ }).click();
-	for (const section of SECTIONS) {
-		await openSection(page, section);
+	for (const section of ['the whole mark', ...SECTIONS] as const) {
+		if (section !== 'the whole mark') await openSection(page, section);
+		if (section === 'editor') await page.getByRole('button', { name: /^Anello 1/ }).click();
 		if (section === 'animate') await expect(page.getByTestId('kf-k0.5')).toBeVisible();
 		// Again if needed: SvelteKit takes the focus away when a change of section ends.
-		const start = page.getByTestId('nav-paths');
+		const start = page.getByTestId('nav-editor');
 		await expect(async () => {
 			await start.focus();
 			await page.waitForTimeout(100);
@@ -523,9 +524,7 @@ test('the item in use in a menu has the line too', async ({ page }) => {
 
 test('texts on the grey row can be read', async ({ page }) => {
 	await openBettona(page);
-	await page.getByRole('button', { name: /^Anello 1/ }).click();
 	const row = page.getByTestId('ring-row-0');
-	await expect(row.getByTestId('ring-height-0-input')).toBeVisible();
 	await page.mouse.move(0, 0);
 	await row.getByTestId('ring-thumb-0').hover();
 	await expect(row).toHaveAttribute('data-hovered', '');
@@ -553,7 +552,7 @@ test('texts on the grey row can be read', async ({ page }) => {
 			const ratio = (ground + 0.05) / (light(getComputedStyle(parent).color) + 0.05);
 			if (ratio < 4.5) found.push(`${text.textContent!.trim()} ${ratio.toFixed(2)}`);
 		}
-		return read > 5 ? found : [`only ${read} texts read`];
+		return read > 2 ? found : [`only ${read} texts read`];
 	});
 	expect(pale).toEqual([]);
 });
@@ -602,11 +601,13 @@ for (const [width, height] of [
 			await openSection(page, section);
 			await unfold(page);
 			await read(section);
-			if (section === 'paths') await readOver('tracciati-apply', 'apply-confirm');
 			if (section === 'editor') {
+				await page.getByRole('button', { name: /^Anello 1/ }).click();
 				await readOver('ring-menu-0', 'ring-duplicate-0');
-				await readOver('ring-shape-change-0', 'library-picker-grid');
-				await readOver('ring-shape-edit-0', 'curve-editor-panel');
+				await page.getByTestId('curve-create').click();
+				await unfold(page);
+				await read('ring');
+				await readOver('curve-edit', 'curve-editor-panel');
 			}
 			if (section === 'animate') {
 				await readOver('morph-change-0', 'arrival-apply');
@@ -667,6 +668,15 @@ function tooSmall(page: Page, reach: number): Promise<string[]> {
 	}, reach);
 }
 
+/** With an exception, and a curve of the designer: every control a ring may have. */
+async function chooseRingWithOwnCurve(page: Page) {
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	await page.getByTestId('curve-create').click();
+	await expect(page.getByTestId('curve-custom')).toBeVisible();
+	await unfold(page);
+	await settled(page);
+}
+
 for (const section of SECTIONS) {
 	test(`a mouse finds 24 px (${section})`, async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
@@ -677,6 +687,9 @@ for (const section of SECTIONS) {
 		if (section === 'animate') await page.locator('[data-keyframe]').nth(1).press('Enter');
 		await settled(page);
 		expect(await tooSmall(page, 11)).toEqual([]);
+		if (section !== 'editor') return;
+		await chooseRingWithOwnCurve(page);
+		expect(await tooSmall(page, 11), 'a ring').toEqual([]);
 	});
 }
 
@@ -693,6 +706,9 @@ test.describe('with a finger', () => {
 			if (section === 'animate') await page.locator('[data-keyframe]').nth(1).press('Enter');
 			await settled(page);
 			expect(await tooSmall(page, 21)).toEqual([]);
+			if (section !== 'editor') return;
+			await chooseRingWithOwnCurve(page);
+			expect(await tooSmall(page, 21), 'a ring').toEqual([]);
 		});
 	}
 });
@@ -702,10 +718,11 @@ test('the boxes of the points editor answer on their words, each on its own row'
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await openBettona(page);
-	await openSection(page, 'paths');
-	await page.getByTestId('tracciati-create').click();
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	await page.getByTestId('curve-create').click();
+	await page.getByTestId('curve-edit').click();
 	await settled(page);
-	const editor = page.getByTestId('tracciati-editor');
+	const editor = page.getByTestId('curve-editor-panel');
 	for (const [name, on] of [
 		['Griglia', true],
 		['Aggancia', false]
@@ -731,11 +748,11 @@ test('the boxes of the points editor answer on their words, each on its own row'
 	expect(wrong).toEqual([]);
 });
 
-test('in Anelli the mark has no frame, then a line says where the Tela ends', async ({ page }) => {
+test('in Marchio the mark has no frame, then a line says where the Tela ends', async ({ page }) => {
 	await openBettona(page);
 	const tela = page.getByTestId('app-canvas').locator('canvas');
-	const [anelli] = await looks(page, '[data-testid=app-canvas] canvas');
-	expect(anelli.edge).toBe(1);
+	const [marchio] = await looks(page, '[data-testid=app-canvas] canvas');
+	expect(marchio.edge).toBe(1);
 	const before = (await tela.boundingBox())!;
 	for (const section of ['composition', 'animate'] as const) {
 		await openSection(page, section);
@@ -749,7 +766,7 @@ test('in Anelli the mark has no frame, then a line says where the Tela ends', as
 	expect(await tela.boundingBox()).toEqual(before);
 });
 
-/** What is in sight and is not as `wrong` wants it, in the four sections and in their side panels. */
+/** What is in sight and is not as `wrong` wants it, in the three sections and in their side panels. */
 async function everywhere(page: Page, wrong: () => string[]) {
 	const found = new Set<string>();
 	const read = async () => {
@@ -757,7 +774,10 @@ async function everywhere(page: Page, wrong: () => string[]) {
 		for (const what of await page.evaluate(wrong)) found.add(what);
 	};
 	await openBettona(page);
+	await unfold(page);
+	await read();
 	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	await page.getByTestId('curve-create').click();
 	await page.getByTestId('ring-height-0-input').fill('0.3');
 	await page.keyboard.press('Enter');
 	for (const section of SECTIONS) {
@@ -765,9 +785,7 @@ async function everywhere(page: Page, wrong: () => string[]) {
 		await unfold(page);
 		await read();
 		for (const [where, opener, inside] of [
-			['paths', 'tracciati-apply', 'apply-confirm'],
-			['editor', 'ring-shape-change-0', 'library-picker-confirm'],
-			['editor', 'ring-shape-edit-0', 'curve-editor-panel-done'],
+			['editor', 'curve-edit', 'curve-editor-panel-done'],
 			['animate', 'morph-change-0', 'arrival-apply']
 		]) {
 			if (where !== section) continue;
@@ -804,7 +822,7 @@ test('600 is only for the section you are in and for an Exception', async ({ pag
 	expect(found).toEqual([]);
 });
 
-test('the two groups of Tracciati are sections like the others, and stay as they are left', async ({
+test('the values of a ring are a section like the others, and stay as they are left', async ({
 	page
 }) => {
 	await openBettona(page);
@@ -815,17 +833,12 @@ test('the two groups of Tracciati are sections like the others, and stay as they
 			const { fontSize, fontWeight, height, backgroundColor, paddingLeft } = getComputedStyle(e);
 			return { fontSize, fontWeight, height, backgroundColor, paddingLeft };
 		});
-	const other = await look('Marchio');
-	await openSection(page, 'paths');
-	await settled(page);
-	await expect(title('Curve di base')).toBeVisible();
-	expect(await look('Curve di base')).toEqual(other);
-	expect(await look('Curve personalizzate')).toEqual(other);
-	await title('Curve di base').click();
-	await expect(page.getByTestId('tracciati-base-list')).toBeHidden();
-	await page.getByTestId('language-switcher').selectOption('en');
-	await expect(title('Base curves')).toHaveAttribute('aria-expanded', 'false');
-	await expect(title('Custom curves')).toHaveAttribute('aria-expanded', 'true');
+	const other = await look('Misure');
+	await page.getByRole('button', { name: /^Anello 1/ }).click();
+	expect(await look('Misure e colore')).toEqual(other);
+	await title('Misure e colore').click();
+	await page.getByRole('button', { name: /^Anello 2/ }).click();
+	await expect(title('Misure e colore')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test.describe('for who asks for reduced motion', () => {
@@ -866,8 +879,9 @@ test.describe('for who asks for reduced motion', () => {
 		await expect(page.getByRole('menu')).toHaveCount(0);
 
 		// A sheet waits for the end of its movement to close and give the focus back.
-		await page.getByRole('button', { name: /^Anello 1/ }).click();
-		const opener = page.getByTestId('ring-shape-change-0');
+		await openSection(page, 'animate');
+		await page.getByTestId('effect-advanced-morph').click();
+		const opener = page.getByTestId('morph-change-0');
 		await opener.click();
 		await expect(page.getByRole('dialog')).toBeVisible();
 		expect(await slow(page), 'sheet').toEqual([]);

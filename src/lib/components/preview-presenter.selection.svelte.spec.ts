@@ -2,12 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import paper from 'paper';
 import type { RenderResult } from '$lib/geometry/render-pipeline';
-import { composition, isRingExpanded, setRingExpanded } from '$lib/state/composition';
+import { composition } from '$lib/state/composition';
+import { closeStep } from '$lib/state/fixtures/curve-project';
+import { history } from '$lib/state/history.svelte';
+import { CANDIDATE_RING_ID } from '$lib/geometry/mark-highlight';
 import { setFreeRatio } from '$lib/state/tela.svelte';
 import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
 import { pathLibrary } from '$lib/state/path-library';
-import { hoverRing, selectRing, selection } from '$lib/state/selection.svelte';
+import {
+	hoverRing,
+	selectRing,
+	selection,
+	startAdding,
+	tryCurve
+} from '$lib/state/selection.svelte';
 import { judgeColors } from '$lib/actions/judge-colors';
 import type { Path, Ring } from '$lib/types';
 
@@ -123,14 +132,71 @@ describe('preview-presenter selection', () => {
 		composition.rings = [ring('a'), ring('b')];
 		selectRing(null);
 		hoverRing(null);
-		setRingExpanded('a', false);
-		setRingExpanded('b', false);
 	});
 
 	afterEach(() => {
 		cleanup?.();
 		cleanup = undefined;
 	});
+	describe('a curve being tried', () => {
+		const ids = () => lastItems().map((r) => r.ringId);
+		const shapeOf = (id: string) =>
+			(lastItems().find((r) => r.ringId === id)!.item as paper.Path).pathData;
+
+		it('shows on the chosen ring, and nothing is written', () => {
+			mount('mark');
+			selectRing('a');
+			flushSync();
+			const before = shapeOf('a');
+			closeStep();
+			tryCurve('builtin-3');
+			flushSync();
+			expect(shapeOf('a')).not.toBe(before);
+			expect(opacityOf('b')).toBe(0.25);
+			expect(composition.rings[0].curveId).toBe('curve');
+			expect(history.commit()).toBeNull();
+			tryCurve(null);
+			flushSync();
+			expect(shapeOf('a')).toBe(before);
+		});
+
+		it('shows as a ring outside the others while adding, whole and in evidence', () => {
+			mount('mark');
+			startAdding();
+			flushSync();
+			expect(ids()).toEqual(['b', 'a']);
+			tryCurve('builtin-3');
+			flushSync();
+			expect(ids()).toEqual([CANDIDATE_RING_ID, 'b', 'a']);
+			const { item } = lastItems()[0];
+			expect(item.fillColor).not.toBeNull();
+			expect(item.dashArray ?? []).toEqual([]);
+			expect([item.strokeWidth, item.opacity]).toEqual([2, 1]);
+			expect(opacityOf('a')).toBe(0.25);
+		});
+
+		it('shows nothing for the whole mark, for a curve that is gone, or in the other sections', () => {
+			mount('mark');
+			flushSync();
+			const drawn = results.length;
+			const before = shapeOf('a');
+			tryCurve('builtin-3');
+			flushSync();
+			expect(shapeOf('a')).toBe(before);
+			selectRing('a');
+			tryCurve('gone');
+			flushSync();
+			expect(shapeOf('a')).toBe(before);
+			expect(results.length).toBeGreaterThan(drawn);
+			cleanup?.();
+			mount('layout');
+			const laidOut = shapeOf('a');
+			tryCurve('builtin-3');
+			flushSync();
+			expect(shapeOf('a')).toBe(laidOut);
+		});
+	});
+
 	describe('while a colour is chosen', () => {
 		const strokeOf = (id: string) => lastItems().find((r) => r.ringId === id)!.item.strokeWidth;
 
@@ -234,7 +300,6 @@ describe('preview-presenter selection', () => {
 		mount('mark');
 		pointer('click', 'b');
 		expect(selection.selectedId).toBe('b');
-		expect(isRingExpanded('b')).toBe(true);
 	});
 
 	it('a moved and resized layout does not move the rings in the mark view', () => {

@@ -1,15 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** A new profile, in Italian, on Tracciati. */
+/** A new profile, in Italian, on Marchio. */
 async function freshProfile(page: Page) {
-	await page.goto('/paths');
-	await expect(page.getByTestId('tracciati-base-list')).toBeVisible();
+	await page.goto('/editor');
+	await expect(page.getByTestId('curve-chooser')).toBeVisible();
 	await page.evaluate(() => {
 		localStorage.clear();
 		localStorage.setItem('PARAGLIDE_LOCALE', 'it');
 	});
 	await page.reload();
-	await expect(page.getByTestId('tracciati-base-list')).toBeVisible();
+	await expect(page.getByTestId('curve-chooser')).toBeVisible();
 }
 
 const storedRings = (page: Page) =>
@@ -22,10 +22,8 @@ const notice = (page: Page) => page.getByTestId('toast');
 
 test('a new profile starts empty with two doors', async ({ page }) => {
 	await freshProfile(page);
-	await expect(page.getByTestId('tracciati-in-mark').getByTestId('empty-mark')).toContainText(
-		'Il marchio è vuoto.'
-	);
-	await expect(doors(page).getByTestId('tracciati-apply')).toHaveText('Usa questa curva');
+	await expect(doors(page)).toContainText('Il marchio è vuoto.');
+	await expect(doors(page).getByTestId('empty-mark-choose-curve')).toHaveText('Scegli una curva');
 	await expect(doors(page).getByTestId('empty-mark-bettona')).toHaveText(
 		'Parti dal marchio Bettona'
 	);
@@ -36,13 +34,19 @@ test('a new profile starts empty with two doors', async ({ page }) => {
 		await expect(page.getByTestId('app-canvas').locator('canvas')).toBeHidden();
 	}
 	await page.getByTestId('empty-mark-choose-curve').click();
-	await expect(page).toHaveURL(/\/paths$/);
-	await expect(page.getByTestId('tracciati-base-list')).toBeVisible();
+	await expect(page).toHaveURL(/\/editor$/);
+	// The first curve is the one to press, and the mark already shows it.
+	await expect(page.getByTestId('curve-tile-builtin-0')).toBeFocused();
+	await expect(doors(page)).toHaveCount(0);
+	await expect(page.getByTestId('app-canvas').locator('canvas')).toBeVisible();
+	expect(await storedRings(page)).toEqual([]);
+	await page.keyboard.press('Enter');
+	await expect.poll(async () => (await storedRings(page)).length).toBe(1);
 });
 
 test('an empty mark cannot be exported: the section says why', async ({ page }) => {
 	await freshProfile(page);
-	const reason = page.getByText('Il marchio è vuoto: aggiungi un anello in Anelli.');
+	const reason = page.getByText('Il marchio è vuoto: aggiungi un anello in Marchio.');
 	const buttons = {
 		'nav-composition': ['Esporta SVG', 'Esporta PNG'],
 		'nav-animate': [/^Esporta video · /]
@@ -94,7 +98,7 @@ test('clearing the mark can be undone', async ({ page }) => {
 	await page.getByTestId('mark-clear').click();
 	await expect(notice(page)).toContainText('Marchio svuotato');
 	await expect(page.getByTestId('app-canvas').getByTestId('empty-mark')).toBeVisible();
-	await expect(page.getByTestId('mark-clear')).toBeDisabled();
+	await expect(page.getByTestId('curve-chooser')).toContainText('Curva del nuovo anello');
 
 	await notice(page).getByTestId('toast-action').click();
 	await expect(page.getByTestId('ring-row-3')).toBeVisible();

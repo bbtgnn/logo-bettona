@@ -78,17 +78,6 @@
 					{action.label}
 				</Button>
 			{/if}
-			{#if toast.secondaryAction && (toast.secondaryAction.available?.() ?? true)}
-				{@const secondary = toast.secondaryAction}
-				<Button
-					variant="outline"
-					size="xs"
-					data-testid="toast-secondary-action"
-					onclick={() => press(toast.id, secondary.run)}
-				>
-					{secondary.label}
-				</Button>
-			{/if}
 			<Button
 				variant="ghost"
 				size="icon-xs"

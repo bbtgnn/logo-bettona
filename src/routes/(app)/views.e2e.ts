@@ -55,7 +55,7 @@ const previewCanvas = (page: Page) => page.getByTestId('app-canvas').locator('ca
 const picture = (page: Page) =>
 	previewCanvas(page).evaluate((c: HTMLCanvasElement) => `${c.width}:${c.toDataURL()}`);
 
-for (const section of ['nav-composition', 'nav-paths']) {
+for (const section of ['nav-composition', 'nav-editor']) {
 	test(`leaving Animate pauses playback (${section})`, async ({ page }) => {
 		await seed(page, { animation: WITH_WAVE });
 		await page.getByTestId('nav-animate').click();
