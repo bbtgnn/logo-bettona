@@ -8,7 +8,7 @@
 	import { snapToGrid, constrainTo45, lineFrom, type Grid, type Pt } from '$lib/geometry/grid-snap';
 	import { fitFrame, frameHolds } from '$lib/geometry/editor-frame';
 	import { curvePoints, isSmooth, movePoint, type PointRef } from '$lib/geometry/curve-points';
-	import { nearest, reachOf } from '$lib/animation/reach';
+	import { nearest, REACH, reachOf } from '$lib/animation/reach';
 	import { toPaperPath, fromPaperPath } from '$lib/geometry/path-codec';
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { m } from '$lib/paraglide/messages';
@@ -43,7 +43,8 @@
 		ongridoptionschange?: (opts: GridOptions) => void;
 		/** A drag begins, before its first edit, or ends: until then the canvas must not move. */
 		ondragging?: (dragging: boolean) => void;
-		/** The largest side of the square canvas, in CSS px: it takes the width it has, up to this. */
+		/** The largest side of the square canvas, in CSS px: it takes the width it has, up to this or
+		    to `--editor-side`, where the page sets it. */
 		size?: number;
 	} = $props();
 
@@ -64,6 +65,8 @@
 		frame: Frame;
 		/** Where a place of the curve's plane is on the canvas, as CSS. */
 		styleOf: (place: Pt) => string;
+		/** Whether a finger there, in px of the canvas, takes a point. */
+		underFinger: (at: Pt) => boolean;
 		move: (ref: PointRef, to: Pt) => void;
 	};
 	/** What can be moved on the canvas, for the keyboard; null where nothing can. */
@@ -124,6 +127,17 @@
 		// A handle steps over its point.
 		const to = after(arrow.times);
 		place(point, isOnAnchor(point, to) ? after(arrow.times + 1) : to);
+	}
+
+	/**
+	 * Paper keeps the page still under every finger on its canvas. One that takes no point, or the
+	 * first of two, never reaches it: the panel scrolls, also from the drawing.
+	 */
+	function onFinger(e: TouchEvent & { currentTarget: HTMLElement }) {
+		const { left, top } = e.currentTarget.getBoundingClientRect();
+		const { clientX, clientY } = e.touches[0];
+		const alone = e.touches.length === 1;
+		if (!alone || !drawn?.underFinger({ x: clientX - left, y: clientY - top })) e.stopPropagation();
 	}
 
 	// --- Point transform helpers ---
@@ -363,6 +377,7 @@
 				points: curvePoints(paperPath),
 				frame,
 				styleOf: ({ x, y }) => `left: ${share(x, frame.x)}; top: ${share(y, frame.y)}`,
+				underFinger: (at) => itemNear(at, REACH.touch) !== null,
 				move: (ref, to) => {
 					movePoint(paperPath, ref, to, smoothNodes[ref.segment]);
 					emitEdit();
@@ -391,6 +406,12 @@
 		const handleItems = new Map<number, HandleItems>();
 		/** All that can be taken, the last on top. */
 		const items: (PointRef & { item: paper.Path.Circle })[] = [];
+		const itemNear = (at: Pt, reach: number) =>
+			nearest(
+				items.map((one) => ({ ...one, x: one.item.position.x, y: one.item.position.y })),
+				at,
+				reach
+			);
 
 		// Helper: sync all handle visual positions for a segment (call after anchor or handle moves)
 		function syncHandleItems(segIdx: number) {
@@ -476,12 +497,7 @@
 			| (PointRef & { item: paper.Path.Circle; grab: paper.Point; start: paper.Point })
 			| null = null;
 		scope.view.onMouseDown = (ev: paper.MouseEvent) => {
-			const places = items.map((one) => ({
-				...one,
-				x: one.item.position.x,
-				y: one.item.position.y
-			}));
-			const taken = nearest(places, ev.point, reachOfPress(ev));
+			const taken = itemNear(ev.point, reachOfPress(ev));
 			if (!taken) return;
 			press(taken);
 			const { segment, part, item } = taken;
@@ -515,16 +531,16 @@
 <div class="flex flex-col gap-2" style:max-width="{size}px" data-testid="curve-editor">
 	<div
 		bind:offsetWidth={boxWidth}
-		class="relative flex aspect-square items-center justify-center overflow-clip rounded border bg-muted/50"
+		class="relative mx-auto flex aspect-square items-center justify-center overflow-clip rounded border bg-muted/50"
 		style:width="{size}px"
-		style:max-width="100%"
+		style:max-width="min(100%, var(--editor-side, 100%))"
 	>
 		{#if !hasShape}
 			<span class="absolute text-xs text-muted-foreground">
 				{failed ? m.curve_editor_failed() : m.curve_editor_empty()}
 			</span>
 		{/if}
-		<div class="relative shrink-0">
+		<div class="relative shrink-0" ontouchstartcapture={onFinger}>
 			<!-- A drawing, with a name: what the keyboard moves is the buttons after it. -->
 			<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 			<canvas
@@ -565,44 +581,31 @@
 	</div>
 
 	<div class="flex flex-col gap-1.5">
-		<div class="flex items-end gap-2">
-			<!-- The same room with and without a point: nothing below moves. -->
-			<div class="h-12 min-w-0 flex-1 touch:h-16">
-				{#if chosenPoint}
-					<CurvePointFields
-						name={nameOf(chosenPoint)}
-						x={chosenPoint.x}
-						y={chosenPoint.y}
-						onchange={fieldsOf(chosenPoint)}
-					/>
-				{:else if drawn}
-					<p class="text-xs text-muted-foreground">{m.curve_point_none()}</p>
-				{/if}
-			</div>
-			<Button
-				variant="outline"
-				size="sm"
-				class="shrink-0"
-				disabled={!gridOptions.frame}
-				data-testid="curve-editor-fit"
-				onclick={() => ongridoptionschange?.({ ...gridOptions, frame: undefined })}
-			>
-				{m.curve_editor_fit()}
-			</Button>
+		<!-- The same room with and without a point: nothing below moves. -->
+		<div class="h-12 touch:h-16">
+			{#if chosenPoint}
+				<CurvePointFields
+					name={nameOf(chosenPoint)}
+					x={chosenPoint.x}
+					y={chosenPoint.y}
+					onchange={fieldsOf(chosenPoint)}
+				/>
+			{:else if drawn}
+				<p class="text-xs text-muted-foreground">{m.curve_point_none()}</p>
+			{/if}
 		</div>
-		<!-- The targets touch without going over each other. -->
-		<label class="-my-[3px] flex items-center gap-2 self-start text-xs touch:my-0">
-			<input
-				type="checkbox"
-				class="h-4 w-4"
-				checked={gridOptions.visible}
-				onchange={(e) =>
-					ongridoptionschange?.({ ...gridOptions, visible: e.currentTarget.checked })}
-				data-testid="grid-visible-toggle"
-			/>
-			{m.tracciati_grid_visible()}
-		</label>
-		<div class="flex items-center justify-between text-xs">
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs touch:gap-y-0">
+			<label class="-my-[3px] flex items-center gap-2 touch:my-0">
+				<input
+					type="checkbox"
+					class="h-4 w-4"
+					checked={gridOptions.visible}
+					onchange={(e) =>
+						ongridoptionschange?.({ ...gridOptions, visible: e.currentTarget.checked })}
+					data-testid="grid-visible-toggle"
+				/>
+				{m.tracciati_grid_visible()}
+			</label>
 			<label class="-my-[3px] flex items-center gap-2 touch:my-0">
 				<input
 					type="checkbox"
@@ -638,6 +641,22 @@
 						})}
 					testid="grid-density"
 				/>
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<Button
+						variant="outline"
+						size="sm"
+						class="shrink-0"
+						disabled={!gridOptions.frame}
+						aria-describedby={gridOptions.frame ? undefined : `${id}-fits`}
+						data-testid="curve-editor-fit"
+						onclick={() => ongridoptionschange?.({ ...gridOptions, frame: undefined })}
+					>
+						{m.curve_editor_fit()}
+					</Button>
+					{#if !gridOptions.frame}
+						<p id="{id}-fits" class="text-xs text-muted-foreground">{m.curve_editor_fits()}</p>
+					{/if}
+				</div>
 			</Collapsible.CollapsibleContent>
 		</Collapsible.Collapsible>
 	</div>

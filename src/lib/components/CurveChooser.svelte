@@ -29,7 +29,7 @@
 	import { curveTile, focusSoon, showSoon } from './return-focus';
 
 	/** The curve of a ring, or of one to add: every curve there is, and what is done to this one. */
-	let { target, onedit }: { target: ApplyTarget; onedit: (ringId: string) => void } = $props();
+	let { target, onedit }: { target: ApplyTarget; onedit: () => void } = $props();
 
 	const index = $derived(target.kind === 'existing' ? target.index : null);
 	const ring = $derived(index === null ? null : (composition.rings[index] ?? null));
@@ -184,7 +184,8 @@
 					variant="outline"
 					size="sm"
 					aria-label="{m.curve_edit()} · {ringLabel(ring, index!)}"
-					onclick={() => onedit(ring.id)}
+					onclick={onedit}
+					data-edit-points
 					data-testid="curve-edit"
 				>
 					{m.curve_edit()}

@@ -14,6 +14,8 @@ export const selection = $state<{
 	hoveredId: string | null;
 	/** The curve under the pointer or the focus: the canvas shows the mark with it. */
 	triedCurveId: string | null;
+	/** The starting shape of the chosen ring is in the points editor. */
+	editing: boolean;
 	/** The ring whose arrival shape is in the points editor: the still canvas shows it there. */
 	editedArrivalId: string | null;
 	/** A colour of a ring or of a palette is being chosen: colours are judged together. */
@@ -25,6 +27,7 @@ export const selection = $state<{
 	adding: false,
 	hoveredId: null,
 	triedCurveId: null,
+	editing: false,
 	editedArrivalId: null,
 	choosingColor: false,
 	openings: 0
@@ -34,6 +37,7 @@ export const selection = $state<{
 export function selectRing(id: string | null): void {
 	if (selection.selectedId !== id) selection.selectedId = id;
 	selection.adding = false;
+	selection.editing = false;
 	selection.triedCurveId = null;
 }
 
@@ -41,6 +45,11 @@ export function selectRing(id: string | null): void {
 export function startAdding(): void {
 	selectRing(null);
 	selection.adding = true;
+}
+
+/** Opens the points editor on the chosen ring, or closes it. */
+export function editPoints(on: boolean): void {
+	if (selection.editing !== on) selection.editing = on;
 }
 
 export function tryCurve(id: string | null): void {
@@ -80,8 +89,13 @@ export function openRing(id: string): void {
 	selection.openings += 1;
 }
 
-/** A click on the canvas: chooses the ring under it; on no ring, the whole mark. */
+/**
+ * A click on the canvas: chooses the ring under it; on no ring, the whole mark. The points editor
+ * goes to the ring, and a click beside the rings does not close it.
+ */
 export function openRingFromCanvas(id: string | null): void {
-	if (id === null) selectRing(null);
-	else openRing(id);
+	const { editing } = selection;
+	if (id !== null) openRing(id);
+	else if (!editing) selectRing(null);
+	editPoints(editing);
 }

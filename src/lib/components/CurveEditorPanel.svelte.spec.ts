@@ -6,7 +6,8 @@ import type { Path } from '$lib/types';
 import CurveEditorPanel from './CurveEditorPanel.svelte';
 import { composition } from '$lib/state/composition';
 import { findCurve } from '$lib/state/curve-links';
-import { curve, project, ring } from '$lib/state/fixtures/curve-project';
+import { closeStep, curve, project, ring } from '$lib/state/fixtures/curve-project';
+import { history } from '$lib/state/history.svelte';
 import { switchLocale } from '$lib/state/locale.svelte';
 import { removeRingMorph } from '$lib/state/animation';
 import { pathLibrary } from '$lib/state/path-library';
@@ -14,18 +15,26 @@ import { selection } from '$lib/state/selection.svelte';
 import { dismissToast, toasts } from '$lib/state/toasts.svelte';
 import { m } from '$lib/paraglide/messages';
 
-// 200 × 100: the panel's 360 px editor draws it at scale (360 - 32) / 200, centred, so
-// the top of the triangle sits at (180, 98).
+// 200 × 100, drawn centred with 16 px around. In a drawing of 360 px the scale is
+// (360 - 32) / 200, and the top of the triangle sits at (180, 98).
 const TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 100, 0, 200, 100] };
 const OTHER_TRIANGLE: Path = { cmds: ['M', 'L', 'L'], crds: [0, 100, 50, 20, 200, 100] };
 
 const panel = () => page.getByTestId('curve-editor-panel');
 
+/** A place of a drawing of 360 px, in one as large as this: it takes the room it has. */
+function placeIn(canvas: Element, { x, y }: { x: number; y: number }) {
+	const scale = (canvas.getBoundingClientRect().width - 32) / 328;
+	return { x: 16 + (x - 16) * scale, y: 16 + (y - 16) * scale };
+}
+
 async function dragTop(from = { x: 180, y: 98 }, to = { x: 220, y: 130 }) {
-	const canvas = page.elementLocator(
-		panel().element().querySelector('canvas') as HTMLCanvasElement
-	);
-	await userEvent.dragAndDrop(canvas, canvas, { sourcePosition: from, targetPosition: to });
+	const canvas = panel().element().querySelector('canvas')!;
+	const target = page.elementLocator(canvas);
+	await userEvent.dragAndDrop(target, target, {
+		sourcePosition: placeIn(canvas, from),
+		targetPosition: placeIn(canvas, to)
+	});
 }
 
 function open(ringId = 'one', onclose = vi.fn()) {
@@ -54,10 +63,40 @@ describe('CurveEditorPanel', () => {
 		await expect.element(panel()).toHaveTextContent('Also used by Ring 2: edits apply there too');
 	});
 
+	it('makes a shared curve independent before it is touched', async () => {
+		project([ring('one', 'a'), ring('two', 'a')], [curve('a', 'A', TRIANGLE)]);
+		closeStep();
+		const onclose = open();
+		await panel().getByRole('button', { name: m.curve_detach() }).click();
+		const [one, two] = composition.rings.map((r) => r.curveId);
+		expect(one).not.toBe('a');
+		expect(two).toBe('a');
+		expect(findCurve(one)!.path).toEqual(TRIANGLE);
+		await expect.element(panel()).not.toHaveTextContent('Also used by');
+		await expect.element(page.getByRole('heading', { name: 'Edit “A (copy)”' })).toHaveFocus();
+		expect(onclose).not.toHaveBeenCalled();
+		closeStep();
+		history.undo();
+		expect(composition.rings.map((r) => r.curveId)).toEqual(['a', 'a']);
+		await expect.element(panel()).toHaveTextContent('Also used by Ring 2');
+	});
+
+	it('one button closes it, after the title and before the drawing', async () => {
+		project([ring('one', 'a')], [curve('a', 'A', TRIANGLE)]);
+		open();
+		await expect.element(panel()).toBeInTheDocument();
+		const names = [...panel().element().querySelectorAll('button')].map(
+			(b) => b.getAttribute('aria-label') ?? b.textContent!.trim()
+		);
+		expect(names.filter((name) => name === m.curve_panel_done())).toHaveLength(1);
+		expect(names[0]).toBe(m.curve_panel_done());
+	});
+
 	it('says that a base curve is copied at the first edit', async () => {
 		project([ring('one', 'builtin-0')]);
 		open();
 		await expect.element(panel()).toHaveTextContent(m.curve_panel_base());
+		expect(panel().getByRole('button', { name: m.curve_detach() }).query()).toBeNull();
 	});
 
 	it('a drag reshapes the curve the ring uses, and every ring that uses it', async () => {
@@ -91,10 +130,11 @@ describe('CurveEditorPanel', () => {
 			render(CurveEditorPanel, { ringId: 'one', slot, onclose: vi.fn() });
 			const canvas = panel().element().querySelector('canvas')!;
 			const { left, top } = canvas.getBoundingClientRect();
-			const send = (target: EventTarget, type: string, x: number, y: number) =>
-				target.dispatchEvent(
-					new MouseEvent(type, { clientX: left + x, clientY: top + y, bubbles: true, buttons: 1 })
-				);
+			const send = (target: EventTarget, type: string, x: number, y: number) => {
+				const at = placeIn(canvas, { x, y });
+				const place = { clientX: left + at.x, clientY: top + at.y };
+				target.dispatchEvent(new MouseEvent(type, { ...place, bubbles: true, buttons: 1 }));
+			};
 			const used = () => composition.rings[0][slot === 'shape' ? 'curveId' : 'arrivalCurveId'];
 
 			send(canvas, 'mousedown', 180, 98);

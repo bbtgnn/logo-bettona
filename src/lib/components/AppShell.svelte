@@ -59,11 +59,12 @@
 			{@render panel()}
 		</div>
 	</aside>
-	<!-- The room of the panel, which is fixed so as not to scroll away with the page. -->
+	<!-- The room of the panel, which is fixed so as not to scroll away with the page. It slides away
+	     with the panel; a panel of another width, as with the points editor, has its room at once. -->
 	<div
 		class={[
-			'shrink-0 transition-[width] duration-200 ease-linear phone:hidden',
-			open ? 'w-(--panel-width)' : 'w-0'
+			'w-(--panel-width) shrink-0 transition-[margin] duration-200 ease-linear phone:hidden',
+			!open && '-ms-(--panel-width)'
 		]}
 	></div>
 

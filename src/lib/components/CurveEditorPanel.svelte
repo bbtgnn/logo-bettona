@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
-	import { X } from 'phosphor-svelte';
 	import { untrack } from 'svelte';
 	import CurveEditor from './CurveEditor.svelte';
 	import { coverOthers } from '$lib/actions/cover-others';
-	import { returnFocus } from './return-focus';
+	import { editPointsButton, focusSoon, returnFocus } from './return-focus';
 	import { ringPathErrorText } from './ring-path-error';
 	import { composition } from '$lib/state/composition';
 	import { editRingCurveWithNotice } from '$lib/state/curve-actions';
 	import {
 		curveUses,
+		detachRingCurve,
 		findCurve,
 		type CurveSlot,
 		type RingCurveError
@@ -54,17 +54,20 @@
 				)
 			: ''
 	);
+	/** `shared`: the ring can have a curve of its own. */
+	type Note = { text: string; shared?: boolean };
 	const notes = $derived.by(() => {
-		const list: string[] = [];
-		if (curve?.builtin) list.push(m.curve_panel_base());
-		else if (otherRings) list.push(m.curve_panel_shared({ rings: otherRings }));
-		if (inBothShapes) list.push(m.curve_panel_both());
+		const list: Note[] = [];
+		if (curve?.builtin) list.push({ text: m.curve_panel_base() });
+		else if (otherRings)
+			list.push({ text: m.curve_panel_shared({ rings: otherRings }), shared: true });
+		if (inBothShapes) list.push({ text: m.curve_panel_both() });
 		return list;
 	});
 	// During a drag, the notes there were at its start. They are above the canvas: one that goes
 	// away, as at the first edit of a base curve, would move it under the pointer, and the point
 	// with it.
-	let heldNotes = $state.raw<string[] | null>(null);
+	let heldNotes = $state.raw<Note[] | null>(null);
 	let error = $state<RingCurveError | null>(null);
 
 	// A base curve keeps no options of its own: they live here until the first edit makes
@@ -103,12 +106,20 @@
 	const opener = document.activeElement;
 
 	let panel = $state<HTMLElement>();
+	let heading = $state<HTMLElement>();
+
+	function detach() {
+		detachRingCurve(index, slot);
+		focusSoon(() => heading); // the button goes away
+	}
 
 	function close() {
 		const ring = ringId; // gone from here once closed
+		// Opened by a press on a ring of the mark, it goes back to the button of that ring.
+		const place = opener === document.body ? editPointsButton() || null : opener;
 		onclose();
 		// The opener is under this panel: it takes the focus only when the panel is no more.
-		returnFocus(opener, ring);
+		returnFocus(place, ring);
 	}
 
 	$effect(() => {
@@ -135,8 +146,9 @@
 	<aside
 		bind:this={panel}
 		{@attach coverOthers}
-		class="absolute inset-0 z-40 flex flex-col gap-3 overflow-y-auto bg-background p-4"
+		class="absolute inset-0 z-40 flex flex-col gap-3 overflow-y-auto bg-background p-4 phone:gap-2"
 		aria-labelledby="{id}-title"
+		data-points-editor
 		data-testid="curve-editor-panel"
 	>
 		<div class="flex items-start gap-2">
@@ -144,6 +156,7 @@
 				<h2
 					id="{id}-title"
 					class="text-sm font-medium outline-none"
+					bind:this={heading}
 					tabindex="-1"
 					{@attach (heading) => heading.focus()}
 				>
@@ -151,19 +164,26 @@
 				</h2>
 				<p class="text-xs text-muted-foreground">{ringTitle}</p>
 			</div>
-			<Button
-				variant="ghost"
-				size="icon"
-				class="h-7 w-7"
-				aria-label={m.curve_panel_done()}
-				onclick={close}
-			>
-				<X size={14} />
+			<Button class="shrink-0" data-testid="curve-editor-panel-done" onclick={close}>
+				{m.curve_panel_done()}
 			</Button>
 		</div>
 
-		{#each heldNotes ?? notes as note (note)}
-			<p class="rounded border bg-muted/40 p-2 text-xs">{note}</p>
+		{#each heldNotes ?? notes as { text, shared } (text)}
+			<div class="flex flex-wrap items-center gap-2 rounded border bg-muted/40 p-2 text-xs">
+				<p class="flex-1 basis-40">{text}</p>
+				{#if shared}
+					<Button
+						variant="outline"
+						size="sm"
+						class="shrink-0"
+						title={m.curve_detach_hint()}
+						onclick={detach}
+					>
+						{m.curve_detach()}
+					</Button>
+				{/if}
+			</div>
 		{/each}
 
 		<CurveEditor
@@ -172,7 +192,7 @@
 			{gridOptions}
 			ongridoptionschange={setGridOptions}
 			ondragging={(dragging) => (heldNotes = dragging ? notes : null)}
-			size={360}
+			size={640}
 		/>
 
 		{#if slot === 'arrival'}
@@ -182,9 +202,5 @@
 		{#if error}
 			<p class="text-xs text-destructive">{ringPathErrorText(error)}</p>
 		{/if}
-
-		<Button class="self-end" data-testid="curve-editor-panel-done" onclick={close}>
-			{m.curve_panel_done()}
-		</Button>
 	</aside>
 {/if}

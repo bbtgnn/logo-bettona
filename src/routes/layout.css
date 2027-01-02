@@ -198,6 +198,24 @@
 			min-width: 2.75rem;
 		}
 	}
+	/* With the points editor open, the panel takes the room beside the mark that the mark does not
+	   use, as far as the editor fits the height. The mark is a square as high as what is under the
+	   header, with 1rem around: it stays as large as it was, but on an upright tablet, which is
+	   divided in half. On a phone the panel is below, and the drawing is as large as it holds. */
+	body:has([data-points-editor]) {
+		--high: calc(100svh - var(--strip, 0px));
+		--editor-side: max(
+			clamp(20rem, 40vw, 22.5rem) - 2rem,
+			min(100vw - var(--high) + 2rem, var(--high) - 16.25rem, 40rem)
+		);
+		--panel-width: calc(var(--editor-side) + 2rem);
+		@media (orientation: portrait) {
+			--editor-side: min(50vw - 2rem, 40rem);
+		}
+		@variant phone {
+			--editor-side: clamp(16rem, 55svh - 9rem, 100vw - 2rem);
+		}
+	}
 	body:has(#app-panel:not([inert])) {
 		--panel-room: var(--panel-width);
 		@variant phone {

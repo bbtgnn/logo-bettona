@@ -199,7 +199,7 @@ describe('CurveChooser', () => {
 		const onedit = vi.fn();
 		render(CurveChooser, { props: { target: first, onedit } });
 		await page.getByTestId('curve-edit').click();
-		expect(onedit).toHaveBeenCalledWith('a');
+		expect(onedit).toHaveBeenCalledOnce();
 		await page.getByTestId('curve-detach').click();
 		expect(findCurve(composition.rings[0].curveId)!.name).toBe('Petali (copy)');
 		await expect.element(page.getByTestId('curve-detach')).not.toBeInTheDocument();

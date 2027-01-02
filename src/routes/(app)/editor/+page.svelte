@@ -7,13 +7,15 @@
 	import SidebarCollapsible from '$lib/components/SidebarCollapsible.svelte';
 	import WorkList from '$lib/components/WorkList.svelte';
 	import { addRingButton, keepFocus, wholeMark } from '$lib/components/return-focus';
+	import { onDestroy } from 'svelte';
 	import { m } from '$lib/paraglide/messages';
 	import { composition } from '$lib/state/composition';
-	import { selectRing, target } from '$lib/state/selection.svelte';
+	import { editPoints, selectRing, selection, target } from '$lib/state/selection.svelte';
 
 	const where = $derived(target());
-	/** The ring whose shape is open in the editor panel: one at a time. */
-	let editingRingId = $state<string | null>(null);
+	const editingRingId = $derived(selection.editing ? selection.selectedId : null);
+	// The editor does not wait here for who comes back from elsewhere.
+	onDestroy(() => editPoints(false));
 
 	// Escape lets go of the ring, so the whole mark shows again. A field or menu that handles
 	// Escape itself keeps it; the points editor closes, and its ring is still the one in use.
@@ -34,7 +36,7 @@
 <WorkList />
 
 {#if where}
-	<CurveChooser target={where} onedit={(id) => (editingRingId = id)} />
+	<CurveChooser target={where} onedit={() => editPoints(true)} />
 	{#if where.kind === 'existing'}
 		<SidebarCollapsible>
 			{#snippet trigger()}{m.ring_values_title()}{/snippet}
@@ -48,6 +50,9 @@
 	<ColorsSection />
 {/if}
 
-{#if editingRingId}
-	<CurveEditorPanel ringId={editingRingId} onclose={() => (editingRingId = null)} />
-{/if}
+<!-- Anew for each ring: what it keeps of one is not for the next. -->
+{#key editingRingId}
+	{#if editingRingId}
+		<CurveEditorPanel ringId={editingRingId} onclose={() => editPoints(false)} />
+	{/if}
+{/key}

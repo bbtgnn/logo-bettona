@@ -366,8 +366,8 @@ test.describe('with a finger', () => {
 	test.use({ viewport: { width: 1024, height: 1366 }, isMobile: true, hasTouch: true });
 
 	test('the nearest of a point and its handle answers', async ({ page }) => {
-		// Point 2 has a handle 8 units from it: about 15 px.
-		const close = { ...ARCH, crds: ARCH.crds.with(8, 108) };
+		// Point 2 has a handle 6 units from it: about 17 px.
+		const close = { ...ARCH, crds: ARCH.crds.with(8, 106) };
 		await seed(page, savedBefore.replaceAll(JSON.stringify(ARCH), JSON.stringify(close)));
 		const drawn = async () =>
 			(await storedCurves(page)).find(({ id }) => !id.startsWith('builtin'))!;

@@ -713,7 +713,7 @@ test.describe('with a finger', () => {
 	}
 });
 
-test('the boxes of the points editor answer on their words, each on its own row', async ({
+test('the boxes of the points editor answer on their words, clear of the rows beside', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });

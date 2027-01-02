@@ -20,6 +20,8 @@ export const firstCurveTile: Place = () => document.querySelector('[data-curve-t
 /** What goes back to the whole mark, where there is a mark. */
 export const wholeMark: Place = () => document.querySelector('[data-whole-mark]');
 export const firstRingTitle: Place = () => document.querySelector('[data-ring-title]');
+/** What opens the points editor on the chosen ring, in Marchio. */
+export const editPointsButton: Place = () => document.querySelector('[data-edit-points]');
 export const addRingButton: Place = () => document.querySelector('[data-add-ring]');
 // In the header of every section.
 const panelButton: Place = () => document.querySelector('[aria-controls="app-panel"]');

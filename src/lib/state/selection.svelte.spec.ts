@@ -4,6 +4,7 @@ import { removeRing } from './animation';
 import { composition, reorderRings } from './composition';
 import { history } from './history.svelte';
 import {
+	editPoints,
 	highlightedRingId,
 	hoverRing,
 	openRing,
@@ -58,6 +59,27 @@ describe('ring selection', () => {
 		selectRing('a');
 		openRingFromCanvas(null);
 		expect(selection.selectedId).toBeNull();
+	});
+
+	it('the points editor goes to the ring pressed on the canvas, and stays when none is', () => {
+		selectRing('a');
+		editPoints(true);
+		openRingFromCanvas('b');
+		expect(selection).toMatchObject({ selectedId: 'b', editing: true });
+		openRingFromCanvas(null);
+		expect(selection).toMatchObject({ selectedId: 'b', editing: true });
+		editPoints(false);
+		openRingFromCanvas(null);
+		expect(selection).toMatchObject({ selectedId: null, editing: false });
+	});
+
+	it('the points editor ends when something else is chosen', () => {
+		for (const choose of [() => selectRing('b'), () => selectRing(null), startAdding]) {
+			selectRing('a');
+			editPoints(true);
+			choose();
+			expect(selection.editing).toBe(false);
+		}
 	});
 
 	it('selecting and hovering add no undo step', () => {

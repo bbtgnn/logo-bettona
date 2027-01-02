@@ -287,9 +287,13 @@ describe('CurveEditor after a drag', () => {
 	it('Fit fills the frame again', async () => {
 		const { container, props, onchange } = mount();
 		const fit = page.getByTestId('curve-editor-fit');
+		// Rare: it is with the density of the grid, and says why it is off.
+		await page.getByTestId('curve-editor-advanced').click();
 		await expect.element(fit).toBeDisabled();
+		await expect.element(fit).toHaveAccessibleDescription(m.curve_editor_fits());
 		await drag(container, { x: 16, y: 232 }, { x: 100, y: 232 });
 		const placed = [...props.templatePath.crds];
+		await expect.element(page.getByText(m.curve_editor_fits())).not.toBeInTheDocument();
 		await fit.click();
 		await expect.element(fit).toBeDisabled();
 		expect(props.templatePath.crds).toEqual(placed);

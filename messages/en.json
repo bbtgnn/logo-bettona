@@ -266,6 +266,7 @@
 	"curve_editor_inside": "inside",
 	"curve_editor_sides": "The top is the outside of the mark, the bottom the inside",
 	"curve_editor_fit": "Fit to frame",
+	"curve_editor_fits": "The curve already fills the frame",
 	"curve_editor_advanced": "Advanced",
 	"tracciati_used_by": "used by: {rings}",
 	"tracciati_arrival_of": "arrival shape of: {rings}",

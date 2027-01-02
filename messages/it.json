@@ -266,6 +266,7 @@
 	"curve_editor_inside": "interno",
 	"curve_editor_sides": "In alto l'esterno del marchio, in basso l'interno",
 	"curve_editor_fit": "Adatta al riquadro",
+	"curve_editor_fits": "La curva riempie già il riquadro",
 	"curve_editor_advanced": "Avanzate",
 	"tracciati_used_by": "usata da: {rings}",
 	"tracciati_arrival_of": "forma di arrivo di: {rings}",
