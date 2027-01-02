@@ -21,3 +21,4 @@
 - **A cited curve can still go missing** (undo of the step that made it, another tab). `restoreCitedCurves` (`curve-recovery.svelte.ts`) puts it back after each undo or redo and when playback ends.
 - **Old saves are converted at load** (`linkRings` in `ring-curves.ts`, from version 2 of `composition`): each shape becomes the matching library curve or a new one. The page says so once.
 - All changes to these links go through `curve-links.ts`; the notices that tell the consequences are in `curve-actions.ts`. Writing `curveId` by hand elsewhere skips the rules above.
+- **A base curve taken off the list stays in the code** (`RETIRED_CURVES`, since 2027-01: curves 9, 10 and 11). A work that cites it gets it back at load as a custom curve, under the same id, so no ring changes; whoever does not use it does not see it.

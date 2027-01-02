@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_CURVES } from './builtin-curves';
+import { BUILTIN_CURVES, RETIRED_CURVES } from './builtin-curves';
 import { DEFAULT_RING_PATH } from './default';
 import { linkRings, resolveRing } from './ring-curves';
 import { FOUR_RINGS_WITH_MORPH, MORPH_JUST_CREATED, ONE_RING } from './fixtures/saved-projects';
@@ -53,8 +53,8 @@ describe('linkRings + resolveRing', () => {
 		expect(added).toEqual([]);
 	});
 
-	it('links the starting ring to base curve 11', () => {
-		const { rings, added } = link(ONE_RING);
+	it('links the starting ring to curve 11, no longer a base one', () => {
+		const { rings, added } = link(ONE_RING, [...BUILTIN_CURVES, ...RETIRED_CURVES]);
 		expect(rings[0].curveId).toBe('builtin-10');
 		expect(rings[0].arrivalCurveId).toBeNull();
 		expect(added).toEqual([]);
@@ -70,8 +70,11 @@ describe('linkRings + resolveRing', () => {
 		expect(added[0].path).toEqual(added[1].path);
 	});
 
-	it('gives a morph just created on a base curve an arrival curve named after it', () => {
-		const { rings, added } = link([ringWith('a', DEFAULT_RING_PATH, DEFAULT_RING_PATH)]);
+	it('gives a morph just created on a curve of the library an arrival curve named after it', () => {
+		const { rings, added } = link(
+			[ringWith('a', DEFAULT_RING_PATH, DEFAULT_RING_PATH)],
+			RETIRED_CURVES
+		);
 		expect(added).toMatchObject([{ name: 'Curva 11 · arrival', path: DEFAULT_RING_PATH }]);
 		expect(rings[0].curveId).toBe('builtin-10');
 		expect(rings[0].arrivalCurveId).toBe(added[0].id);

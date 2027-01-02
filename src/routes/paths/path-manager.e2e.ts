@@ -151,7 +151,7 @@ test('a snapped curve stays on its grid', async ({ page }) => {
 	await expect(grid).not.toBeChecked();
 	await grid.click();
 	await shows(placed);
-	await page.getByTestId('base-curve-builtin-8').click();
+	await page.getByTestId('base-curve-builtin-7').click();
 	await page.getByTestId('custom-name-u1').click();
 	await shows(placed);
 
@@ -252,14 +252,14 @@ test('a base curve cannot be edited, only duplicated', async ({ page }) => {
 
 test('the chosen curve is still there after another section or language', async ({ page }) => {
 	await seed(page, [ring('r1', 'builtin-0')]);
-	await page.getByTestId('base-curve-builtin-8').click();
-	await expect(header(page)).toContainText('Curva 9 ·');
+	await page.getByTestId('base-curve-builtin-7').click();
+	await expect(header(page)).toContainText('Curva 8 ·');
 	await page.getByTestId('nav-editor').click();
 	await expect(page.getByTestId('ring-row-0')).toBeVisible();
 	await page.getByTestId('nav-paths').click();
-	await expect(header(page)).toContainText('Curva 9 ·');
+	await expect(header(page)).toContainText('Curva 8 ·');
 	await page.getByTestId('language-switcher').selectOption('en');
-	await expect(header(page)).toContainText('Curve 9 ·');
+	await expect(header(page)).toContainText('Curve 8 ·');
 });
 
 test('importing an SVG adds a curve', async ({ page }) => {
@@ -336,14 +336,14 @@ test('importing a circle leaves the page working', async ({ page }) => {
 		)
 	});
 	await expect(header(page)).toContainText('cerchio');
-	await page.getByTestId('base-curve-builtin-9').click();
-	await expect(header(page)).toContainText(/^Curva 10 /);
+	await page.getByTestId('base-curve-builtin-6').click();
+	await expect(header(page)).toContainText(/^Curva 7 /);
 
 	await page.reload();
 	await page.locator('[data-testid^="custom-name-"]').click();
 	await expect(header(page)).toContainText('cerchio');
-	await page.getByTestId('base-curve-builtin-8').click();
-	await expect(header(page)).toContainText(/^Curva 9 /);
+	await page.getByTestId('base-curve-builtin-7').click();
+	await expect(header(page)).toContainText(/^Curva 8 /);
 	expect(errors).toEqual([]);
 });
 

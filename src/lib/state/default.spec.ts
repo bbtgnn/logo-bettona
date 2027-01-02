@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BUILTIN_CURVES } from './builtin-curves';
+import { RETIRED_CURVES } from './builtin-curves';
 import { DEFAULT_COMPOSITION, DEFAULT_RING_PATH } from './default';
 import { resolveRing } from './ring-curves';
 
@@ -14,7 +14,7 @@ describe('DEFAULT_COMPOSITION', () => {
 		});
 	});
 
-	it('keeps the default arc as base curve 11, for converted saves', () => {
+	it('keeps the default arc as curve 11, for converted saves', () => {
 		const ring = {
 			id: 'r',
 			color: '#000000',
@@ -22,7 +22,7 @@ describe('DEFAULT_COMPOSITION', () => {
 			arrivalCurveId: null,
 			morphT: 0
 		};
-		expect(resolveRing(ring, BUILTIN_CURVES, 0.12).templatePath).toEqual(DEFAULT_RING_PATH);
+		expect(resolveRing(ring, RETIRED_CURVES, 0.12).templatePath).toEqual(DEFAULT_RING_PATH);
 	});
 
 	it('seeds the global copies default at 8', () => {

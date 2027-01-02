@@ -232,10 +232,10 @@ test('deleting a curve right after leaving a playing timeline offers Undo, which
 	await seed(page);
 	await page.getByTestId('nav-paths').click();
 	await page.getByTestId('tracciati-create').click();
-	// The seeded ring's arrival shape equals its starting one, so the conversion gave it a
-	// curve of its own: the library holds that one and the new one, last.
+	// The seeded ring starts from curve 11, no longer a base one, and its arrival shape equals
+	// it: the conversion made a custom curve of each. The library holds those and the new one, last.
 	const deleteCurve = page.locator('[data-testid^="custom-delete-"]');
-	await expect(deleteCurve).toHaveCount(2);
+	await expect(deleteCurve).toHaveCount(3);
 	const deleteNew = page.getByTestId((await deleteCurve.last().getAttribute('data-testid'))!);
 	await expect(page.getByTestId('history-undo')).toBeEnabled();
 
@@ -248,10 +248,10 @@ test('deleting a curve right after leaving a playing timeline offers Undo, which
 
 	await deleteNew.click();
 	await expect(deleteNew).toHaveCount(0);
-	await expect(deleteCurve).toHaveCount(1);
+	await expect(deleteCurve).toHaveCount(2);
 	await page.getByTestId('toast-action').click();
 	await expect(deleteNew).toHaveCount(1);
-	await expect(deleteCurve).toHaveCount(2);
+	await expect(deleteCurve).toHaveCount(3);
 });
 
 test('deleting a ring right after leaving a playing timeline offers Undo, which brings it back', async ({

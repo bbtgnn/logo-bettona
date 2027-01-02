@@ -400,3 +400,52 @@ test.describe('with a finger', () => {
 		expect((await drawn()).path).toEqual(curve.path);
 	});
 });
+
+test('a mark on a curve that is no longer a base one keeps it, as a custom curve', async ({
+	page
+}) => {
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto('/editor');
+	await expect(page.getByTestId('nav-editor')).toBeVisible();
+	// As it was saved with eleven base curves; the shape of the tenth is in the code.
+	await page.evaluate(
+		({ composition, library }) => {
+			localStorage.clear();
+			localStorage.setItem('PARAGLIDE_LOCALE', 'it');
+			localStorage.setItem('composition', composition);
+			localStorage.setItem('path-library', library);
+		},
+		{
+			composition: savedNow.replace('builtin-0', 'builtin-9'),
+			library: JSON.stringify({
+				$version: 2,
+				data: {
+					entries: Array.from({ length: 11 }, (_, i) => ({
+						id: `builtin-${i}`,
+						name: `Curva ${i + 1}`,
+						createdAt: 0,
+						path: CURVE_1,
+						builtin: true
+					}))
+				}
+			})
+		}
+	);
+	await page.goto('/paths');
+
+	await expect(page.locator('[data-testid^="base-curve-"]')).toHaveCount(8);
+	await expect(page.locator('[data-testid^="custom-name-"]')).toHaveText(['Curva 10 ×1']);
+	await page.getByTestId('custom-name-builtin-9').click();
+	const header = page.getByTestId('tracciati-curve-header');
+	await expect(header).toHaveText('Curva 10 · curva personalizzata · usata da: Anello 1');
+
+	await page.getByTestId('custom-rename-builtin-9').click();
+	await page.getByTestId('custom-rename-input-builtin-9').fill('Mia');
+	await page.keyboard.press('Enter');
+	await expect(header).toContainText('Mia ·');
+	await page.reload();
+	await page.getByTestId('custom-name-builtin-9').click();
+	await expect(header).toHaveText('Mia · curva personalizzata · usata da: Anello 1');
+	expect(errors).toEqual([]);
+});

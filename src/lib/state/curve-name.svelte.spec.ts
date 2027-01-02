@@ -9,7 +9,7 @@ describe('curveName', () => {
 	it('translates the name of a base curve', () => {
 		switchLocale('en');
 		expect(curveName(BUILTIN_CURVES[0])).toBe('Curve 1');
-		expect(curveName(BUILTIN_CURVES[10])).toBe('Curve 11');
+		expect(curveName(BUILTIN_CURVES[7])).toBe('Curve 8');
 		switchLocale('it');
 		expect(curveName(BUILTIN_CURVES[0])).toBe('Curva 1');
 	});

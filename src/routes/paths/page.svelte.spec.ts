@@ -34,7 +34,7 @@ describe('Tracciati v2 page', () => {
 	it('lists the base curves as selectable', async () => {
 		render(PathsPage);
 		await expect.element(page.getByTestId('base-curve-builtin-0')).toBeInTheDocument();
-		await expect.element(page.getByTestId('base-curve-builtin-10')).toBeInTheDocument();
+		await expect.element(page.getByTestId('base-curve-builtin-7')).toBeInTheDocument();
 	});
 
 	it('creates a custom curve from the Create button', async () => {
@@ -273,11 +273,11 @@ describe('Tracciati v2 page', () => {
 
 		it('remembers the chosen curve from one visit to the next', async () => {
 			const { unmount } = await render(PathsPage);
-			await page.getByTestId('base-curve-builtin-8').click();
-			await expect.element(header()).toHaveTextContent('Curve 9 · base curve');
+			await page.getByTestId('base-curve-builtin-7').click();
+			await expect.element(header()).toHaveTextContent('Curve 8 · base curve');
 			await unmount();
 			render(PathsPage);
-			await expect.element(header()).toHaveTextContent('Curve 9 · base curve');
+			await expect.element(header()).toHaveTextContent('Curve 8 · base curve');
 		});
 
 		it('goes back to the first one when the chosen curve was deleted in the meantime', async () => {
@@ -373,12 +373,12 @@ describe('Tracciati v2 page', () => {
 			project([], [curve('u1', 'Petali', PETAL)]);
 			render(PathsPage);
 			const header = page.getByTestId('tracciati-curve-header');
-			await page.getByTestId('base-curve-builtin-8').click();
+			await page.getByTestId('base-curve-builtin-7').click();
 			await add();
 			await expect.element(header).toHaveTextContent(name);
 			closeStep();
 			history.undo();
-			await expect.element(header).toHaveTextContent('Curve 9 · base curve');
+			await expect.element(header).toHaveTextContent('Curve 8 · base curve');
 			history.redo();
 			await expect.element(header).toHaveTextContent(name);
 		});
@@ -387,7 +387,7 @@ describe('Tracciati v2 page', () => {
 			project([]);
 			render(PathsPage);
 			const header = page.getByTestId('tracciati-curve-header');
-			await page.getByTestId('base-curve-builtin-8').click();
+			await page.getByTestId('base-curve-builtin-7').click();
 			for (const copies of [1, 2]) {
 				await page.getByTestId('tracciati-create').click();
 				await expect.poll(() => custom()).toHaveLength(copies);
@@ -395,7 +395,7 @@ describe('Tracciati v2 page', () => {
 			}
 			history.undo();
 			history.undo();
-			await expect.element(header).toHaveTextContent('Curve 9 · base curve');
+			await expect.element(header).toHaveTextContent('Curve 8 · base curve');
 		});
 
 		it('says how many paths the file had, when it takes one of several', async () => {

@@ -42,7 +42,7 @@ src/
 
 **Curves and rings** (`src/lib/state/`):
 
-- `path-library.ts`: the library. `builtin-curves.ts`: the base curves.
+- `path-library.ts`: the library. `builtin-curves.ts`: the eight base curves, and the three that were (`RETIRED_CURVES`), kept for the works that use them.
 - `composition.ts`: rings, palettes, colour scheme. `composition-persistence.svelte.ts`: how they are saved, and every old format.
 - `curve-links.ts`: which ring uses which curve, and what a change to a curve does. `curve-actions.ts`: the same, with notices.
 - `ring-curves.ts`, `ring-label.ts`, `ring-exceptions.ts`: a ring resolved, named, and compared with the mark.
