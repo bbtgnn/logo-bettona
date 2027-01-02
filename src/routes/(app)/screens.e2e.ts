@@ -807,3 +807,26 @@ test('on a phone the header does not hide what takes the focus', async ({ page }
 	});
 	expect(hidden).toEqual([]);
 });
+
+for (const [size, least] of [
+	[[1440, 900], 780],
+	[[2560, 1440], 1300]
+] as [Size, number][]) {
+	test(`the mark takes the room there is (${size.join('×')})`, async ({ page }) => {
+		await open(page, 'editor', size);
+		for (const section of ['editor', 'composition'] as const) {
+			await goTo(page, section);
+			await expect
+				.poll(async () => (await box(canvas(page))).width, section)
+				.toBeGreaterThan(least);
+			const { width, height } = await box(canvas(page));
+			expect(Math.abs(width - height), section).toBeLessThanOrEqual(1);
+			await expectInWindow(page, canvas(page), section);
+			const scrolls = await page.evaluate(() => {
+				const { scrollHeight, clientHeight } = document.documentElement;
+				return scrollHeight - clientHeight;
+			});
+			expect(scrolls, section).toBe(0);
+		}
+	});
+}

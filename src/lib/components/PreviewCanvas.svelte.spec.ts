@@ -48,6 +48,8 @@ vi.mock('$lib/geometry/render-pipeline', async () => {
 	};
 });
 
+// The real styles: the size of the canvas comes from the room they give it.
+import '../../routes/layout.css';
 import PreviewCanvas from './PreviewCanvas.svelte';
 
 describe('PreviewCanvas.svelte', () => {
@@ -178,6 +180,29 @@ describe('PreviewCanvas.svelte', () => {
 		flushSync();
 		expect(backgroundRect()?.fillColor?.toCSS(true)).toBe('#445566');
 	});
+
+	it.each(['single', 'kaleidoscope'] as const)(
+		'is drawn as large as its room, and follows it (%s)',
+		async (mode) => {
+			setLayoutMode(mode);
+			const room = document.createElement('div');
+			room.style.cssText = 'width: 900px; height: 700px';
+			document.body.append(room);
+			try {
+				render(PreviewCanvas, { target: room });
+				const canvas = room.querySelector('canvas')!;
+				const width = () => canvas.getBoundingClientRect().width;
+				// Drawn for that size too, not only shown at it.
+				const drawn = () => parseFloat(canvas.style.width);
+				await vi.waitFor(() => expect([width(), drawn()]).toEqual([700, 700]));
+				room.style.width = '500px';
+				await vi.waitFor(() => expect([width(), drawn()]).toEqual([500, 500]));
+			} finally {
+				setLayoutMode('single');
+				room.remove();
+			}
+		}
+	);
 
 	it('keeps the canvas CSS box in the aspect ratio under kaleidoscope mode (no stretch)', async () => {
 		setLayoutMode('kaleidoscope');

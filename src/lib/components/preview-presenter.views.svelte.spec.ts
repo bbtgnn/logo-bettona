@@ -58,13 +58,22 @@ function mountWithView(initial: PreviewView) {
 	canvas.height = 600;
 	document.body.appendChild(canvas);
 	let view = $state(initial);
+	let longSide = $state(600);
 	let detach: (() => void) | undefined;
 	const disposeRoot = $effect.root(() => {
-		detach = createPreviewPresenter().attach(canvas, () => view);
+		detach = createPreviewPresenter().attach(
+			canvas,
+			() => view,
+			() => longSide
+		);
 	});
 	flushSync();
 	return {
 		canvas,
+		setLongSide(next: number) {
+			longSide = next;
+			flushSync();
+		},
 		setView(next: PreviewView) {
 			view = next;
 			flushSync();
@@ -467,6 +476,46 @@ describe('preview-presenter views', () => {
 			expect(mounted.canvas.toDataURL()).toBe(before);
 			expect(mounted.canvas.style.height).toBe('338px');
 		});
+	});
+
+	describe('at another size', () => {
+		it.each(['mark', 'layout'] as const)('draws the same picture, larger (%s)', (view) => {
+			mounted = mountWithView(view);
+			/** The part of the canvas the mark takes, and the size of the canvas. */
+			const drawn = () => {
+				const { scope } = inputs.at(-1)!;
+				const mark = scope.project.activeLayer.children.find(
+					(c) => c.name !== 'preview-background'
+				);
+				return [mark!.bounds.width / scope.view.viewSize.width, scope.view.viewSize.width];
+			};
+			const [share] = drawn();
+			mounted.setLongSide(1200);
+			expect(drawn()[0]).toBeCloseTo(share, 5);
+			expect(drawn()[1]).toBe(1200);
+			expect(mounted.canvas.style.width).toBe('1200px');
+		});
+
+		it('the kaleidoscope is never blank while the size changes', async () => {
+			setLayoutMode('kaleidoscope');
+			mounted = mountWithView('layout');
+			await frames(3);
+			mounted.setLongSide(700);
+			// Before the next frame: changing the size of a canvas wipes it.
+			const { data } = mounted.canvas.getContext('2d')!.getImageData(350, 350, 1, 1);
+			expect(mounted.canvas.width).toBe(700);
+			expect(data[3]).toBe(255);
+		});
+	});
+
+	it('the kaleidoscope is drawn with 800 px at most, and shown as large as the others', () => {
+		setFreeRatio('16:9');
+		setLayoutMode('kaleidoscope');
+		mounted = mountWithView('layout');
+		mounted.setLongSide(1600);
+		const { canvas } = mounted;
+		expect([canvas.width, canvas.height]).toEqual([800, 450]);
+		expect([canvas.style.width, canvas.style.height]).toEqual(['1600px', '900px']);
 	});
 
 	it('the flat drawing takes the canvas box back from the kaleidoscope', () => {

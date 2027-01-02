@@ -51,7 +51,7 @@ async function svgOf(presenter: Presenter, includeBackground: boolean): Promise<
 }
 const asUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
-function mountPresenter(view: PreviewView = 'layout') {
+function mountPresenter(view: PreviewView = 'layout', longSide = 600) {
 	const canvas = document.createElement('canvas');
 	canvas.width = 600;
 	canvas.height = 600;
@@ -61,7 +61,11 @@ function mountPresenter(view: PreviewView = 'layout') {
 	// $effect.root gives it one outside an actual component tree.
 	let detach: (() => void) | undefined;
 	const disposeRoot = $effect.root(() => {
-		detach = presenter.attach(canvas, () => view);
+		detach = presenter.attach(
+			canvas,
+			() => view,
+			() => longSide
+		);
 	});
 	flushSync();
 	const cleanup = () => {
@@ -199,6 +203,22 @@ describe('preview-presenter export', () => {
 			cleanup();
 		}
 	}
+
+	it.each(['single', 'pattern', 'kaleidoscope'] as const)(
+		'the files do not depend on the size on screen (%s)',
+		async (mode) => {
+			setLayoutMode(mode);
+			const files = async (longSide: number) => {
+				const { presenter, cleanup } = mountPresenter('layout', longSide);
+				try {
+					return [await pngOf(presenter, true), await svgOf(presenter, true)];
+				} finally {
+					cleanup();
+				}
+			};
+			expect(await files(1200)).toEqual(await files(600));
+		}
+	);
 
 	it('PNG has the exact size of a screen format', async () => {
 		setScreenFormat('post-portrait');

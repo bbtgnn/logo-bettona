@@ -89,14 +89,16 @@ test('switching language keeps playing', async ({ page }) => {
 test('Rings shows the plain mark while the kaleidoscope is on', async ({ page }) => {
 	await seed(page);
 	const plain = await picture(page);
-	expect(plain).toMatch(/^1200:/);
+	// Two pixels for each of the page's, as the screen has.
+	const shown = (await previewCanvas(page).boundingBox())!.width;
+	expect(plain).toMatch(new RegExp(`^${shown * 2}:`));
 
 	await seed(page, { kaleidoscope: { enabled: true } });
 	expect(await picture(page)).toBe(plain);
 	await page.getByTestId('nav-composition').click();
 	await expect.poll(() => picture(page)).not.toBe(plain);
 	await page.getByTestId('nav-editor').click();
-	// Back to full sharpness, not the kaleidoscope's 600 px buffer.
+	// Back to full sharpness, not that of the kaleidoscope.
 	await expect.poll(() => picture(page)).toBe(plain);
 });
 
