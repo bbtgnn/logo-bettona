@@ -11,13 +11,14 @@
 	import { focusSoon } from './return-focus';
 
 	/**
-	 * A curve, drawn as the ring it makes. The pointer over it, or the focus from the keyboard,
-	 * shows it in the mark; pressed, it is applied. The designer's own have a menu.
+	 * A curve, drawn as the ring it makes. The focus from the keyboard shows it in the mark, and
+	 * so does the pointer (`CurveChooser`); pressed, it is applied. The designer's own have a menu.
 	 */
 	let {
 		entry,
 		inUse,
 		usedBy,
+		arrivalOf,
 		losesArrival,
 		ringHeight,
 		copies,
@@ -29,6 +30,8 @@
 		inUse: boolean;
 		/** The other rings that start from it, by name. */
 		usedBy: string;
+		/** The rings that arrive at it, by name. */
+		arrivalOf: string;
 		/** Applied, it takes the arrival shape of the ring away. */
 		losesArrival: boolean;
 		ringHeight: number;
@@ -44,6 +47,7 @@
 		[
 			name,
 			usedBy && m.tracciati_used_by({ rings: usedBy }),
+			arrivalOf && m.tracciati_arrival_of({ rings: arrivalOf }),
 			losesArrival && m.apply_morph_warning()
 		]
 			.filter(Boolean)
@@ -97,16 +101,16 @@
 		aria-pressed={inUse}
 		aria-label={spoken}
 		title={spoken}
-		onpointerenter={(e) => {
-			if (e.pointerType !== 'touch') tryCurve(entry.id);
-		}}
 		onfocus={(e) => {
 			if (e.currentTarget.matches(':focus-visible')) tryCurve(entry.id);
 		}}
 		onblur={() => {
 			if (tried) tryCurve(null);
 		}}
-		onclick={onapply}
+		onclick={(e) => {
+			// Applying can move the page: a second press in a row falls on another curve.
+			if (e.detail < 2) onapply();
+		}}
 		data-curve-tile={entry.id}
 		data-testid="curve-tile-{entry.id}"
 	>
@@ -128,7 +132,7 @@
 			{@attach autofocus}
 			value={entry.name}
 			aria-label={m.tracciati_curve_name()}
-			class="absolute inset-x-1 bottom-1 h-8 w-auto text-xs"
+			class="absolute inset-x-1 bottom-1 h-8 w-auto bg-background text-xs"
 			onblur={(e) => commitRename((e.target as HTMLInputElement).value)}
 			onkeydown={handleRenameKey}
 			data-testid="curve-rename-input-{entry.id}"

@@ -169,6 +169,39 @@ test('the first curve makes Ring 1 with one press', async ({ page }) => {
 	await expect(page.getByTestId('curve-chooser')).toContainText('Curva del nuovo anello');
 });
 
+test('with the pointer still after a press, the mark has the curve that was pressed', async ({
+	page
+}) => {
+	await seed(page, []);
+	const box = (await tile(page, 'builtin-5').boundingBox())!;
+	const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.35];
+	await page.mouse.move(x, y, { steps: 3 });
+	await page.mouse.click(x, y);
+	await expect.poll(() => curveIds(page)).toEqual(['builtin-5']);
+	// The list grew, and another curve is under the pointer now.
+	expect((await tile(page, 'builtin-5').boundingBox())!.y).toBeGreaterThan(box.y + 20);
+	await page.waitForTimeout(300);
+	const shown = await pixels(mark(page));
+	// Away from the curves, and the ring is still in evidence: the same picture.
+	await page.mouse.move(700, 5);
+	await page.waitForTimeout(300);
+	expect((await pixels(mark(page))) === shown).toBe(true);
+
+	await page.mouse.move(x, y);
+	await tile(page, 'builtin-5').hover();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(() => curveIds(page)).toEqual([]);
+	await expect(page.getByTestId('empty-mark')).toBeVisible();
+});
+
+test('a double click on a curve applies that curve', async ({ page }) => {
+	await seed(page, []);
+	const box = (await tile(page, 'builtin-5').boundingBox())!;
+	await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height * 0.35, { delay: 30 });
+	await page.waitForTimeout(300);
+	expect(await curveIds(page)).toEqual(['builtin-5']);
+});
+
 test('a curve that breaks the morph is said before and after, and can be undone', async ({
 	page
 }) => {

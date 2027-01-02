@@ -268,6 +268,7 @@
 	"curve_editor_fit": "Fit to frame",
 	"curve_editor_advanced": "Advanced",
 	"tracciati_used_by": "used by: {rings}",
+	"tracciati_arrival_of": "arrival shape of: {rings}",
 	"curve_in_use_label": "Shape",
 	"curve_arrival_label": "Arrival shape",
 	"curve_also_used_by": "also used by {rings}",

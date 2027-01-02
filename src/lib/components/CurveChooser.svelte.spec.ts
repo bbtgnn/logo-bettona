@@ -81,10 +81,43 @@ describe('CurveChooser', () => {
 		expect(history.canUndo).toBe(false);
 	});
 
+	it('a curve that comes under a still pointer is not tried', async () => {
+		show();
+		const at = { pointerType: 'mouse', bubbles: true, clientX: 100, clientY: 300 };
+		const send = (type: string, id: string, more = {}) =>
+			tile(id)
+				.element()
+				.dispatchEvent(new PointerEvent(type, { ...at, ...more }));
+		send('pointermove', 'builtin-3');
+		expect(selection.triedCurveId).toBe('builtin-3');
+		send('pointerdown', 'builtin-3');
+		(tile('builtin-3').element() as HTMLElement).click();
+		expect(selection.triedCurveId).toBeNull();
+		// The page moved, the pointer did not.
+		send('pointerenter', 'builtin-4');
+		send('pointermove', 'builtin-4');
+		expect(selection.triedCurveId).toBeNull();
+		send('pointermove', 'builtin-4', { clientX: 103 });
+		expect(selection.triedCurveId).toBe('builtin-4');
+	});
+
+	it('the second press of a double click applies nothing', async () => {
+		show();
+		tile('builtin-4')
+			.element()
+			.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+		expect(composition.rings[0].curveId).toBe('u1');
+	});
+
+	it('says in its name who arrives at a curve', async () => {
+		show({ kind: 'existing', index: 1 });
+		await expect.element(tile('u2')).toHaveAccessibleName('Onde · arrival shape of: Ring 1');
+	});
+
 	it('a finger tries nothing', async () => {
 		show();
 		const touch = { pointerType: 'touch', bubbles: false };
-		tile('builtin-3').element().dispatchEvent(new PointerEvent('pointerenter', touch));
+		tile('builtin-3').element().dispatchEvent(new PointerEvent('pointermove', touch));
 		expect(selection.triedCurveId).toBeNull();
 	});
 
@@ -206,6 +239,8 @@ describe('the designer\u2019s curves', () => {
 			show();
 			await item('rename');
 			await expect.element(field()).toHaveFocus();
+			// The name under it does not show through.
+			expect(getComputedStyle(field().element()).backgroundColor).not.toMatch(/, 0\)$/);
 			await field().fill('Mia');
 			await userEvent.keyboard(key);
 			await expect.element(field()).not.toBeInTheDocument();
@@ -286,6 +321,60 @@ describe('the designer\u2019s curves', () => {
 		await userEvent.upload(input, file(two, 'due.svg'));
 		await expect.poll(() => custom()).toHaveLength(5);
 		expect(toasts.items.some((t) => /of 2/.test(t.message))).toBe(true);
+	});
+
+	it('the arrows go by the rows that are seen, also with the designer’s curves scrolled', async () => {
+		project(
+			[ring('a', 'builtin-0')],
+			Array.from({ length: 30 }, (_, i) => curve(`c${i}`, `C ${i}`, PETAL))
+		);
+		show();
+		(tile('builtin-0').element() as HTMLElement).focus();
+		await userEvent.keyboard('{End}');
+		await expect.element(tile('c29')).toHaveFocus();
+		await userEvent.keyboard('{Home}{ArrowDown}');
+		await expect.element(tile('builtin-4')).toHaveFocus();
+		await userEvent.keyboard('{ArrowDown}');
+		await expect.element(tile('c0')).toHaveFocus();
+		await userEvent.keyboard('{ArrowUp}');
+		await expect.element(tile('builtin-4')).toHaveFocus();
+	});
+
+	describe('a file still being read when the choice changes', () => {
+		/** A file that is read when the test says so. */
+		function slowFile() {
+			const file = new File([SVG], 'onda.svg', { type: 'image/svg+xml' });
+			let finish = () => {};
+			const wait = new Promise<void>((resolve) => (finish = resolve));
+			file.text = () => wait.then(() => SVG);
+			return { file, finish };
+		}
+		async function choose(file: File) {
+			const input = page.getByTestId('curve-import-input').element() as HTMLInputElement;
+			Object.defineProperty(input, 'files', { value: [file], configurable: true });
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+
+		it('goes to the ring it was for', async () => {
+			const { rerender } = await show();
+			const { file, finish } = slowFile();
+			await choose(file);
+			await rerender({ target: { kind: 'existing', index: 1 } });
+			finish();
+			await expect.poll(() => findCurve(composition.rings[0].curveId)?.name).toBe('onda');
+			expect(composition.rings[1].curveId).toBe('builtin-1');
+		});
+
+		it('stays among the curves when that ring is gone', async () => {
+			const { unmount } = await show();
+			const { file, finish } = slowFile();
+			await choose(file);
+			composition.rings.splice(0, 1);
+			await unmount();
+			finish();
+			await expect.poll(() => custom().map((e) => e.name)).toContain('onda');
+			expect(composition.rings.map((r) => r.curveId)).toEqual(['builtin-1']);
+		});
 	});
 
 	it('sixty of them scroll in a room of their own', async () => {

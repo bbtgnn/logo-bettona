@@ -68,13 +68,13 @@
 		else applyCurveToRing(index, id);
 	}
 
-	function useNew(make: () => PathLibraryEntry) {
+	function useNew(make: () => PathLibraryEntry, where: ApplyTarget) {
 		let id = '';
 		useNewCurve(() => {
 			const entry = make();
 			id = entry.id;
 			return entry;
-		}, target);
+		}, where);
 		// It is at the end of the curves, which may be far below.
 		showSoon(curveTile(id));
 	}
@@ -86,8 +86,14 @@
 		const file = input.files?.[0];
 		// Cleared at once, so choosing the same file again fires a change.
 		input.value = '';
+		const ringId = ring?.id;
 		const read = file && (await readCurveFile(file));
-		if (read) useNew(() => addCurve(read));
+		if (!read) return;
+		// The choice may have changed while the file was read.
+		const at = composition.rings.findIndex(({ id }) => id === ringId);
+		if (ringId === undefined) useNew(() => addCurve(read), { kind: 'new' });
+		else if (at >= 0) useNew(() => addCurve(read), { kind: 'existing', index: at });
+		else addCurve(read);
 	}
 
 	let editButton = $state<HTMLElement | null>(null);
@@ -103,11 +109,30 @@
 	const tabStop = $derived((findCurve(lastFocused) ?? curve ?? pathLibrary.entries[0])?.id);
 
 	let tiles = $state<HTMLElement>();
+	let mineRoom = $state<HTMLElement>();
+
+	/** Where the pointer was last. A curve that comes under it because the page moved, as after a
+	    press or Undo, is not one the designer went to. */
+	let pointer = '';
+
+	function handlePointer(e: PointerEvent) {
+		if (e.pointerType === 'touch') return;
+		const now = `${e.clientX} ${e.clientY}`;
+		const moved = now !== pointer;
+		pointer = now;
+		const id = (e.target as Element).closest<HTMLElement>('[data-curve-tile]')?.dataset.curveTile;
+		if (moved && id && e.type === 'pointermove') tryCurve(id);
+	}
 
 	function handleKey(e: KeyboardEvent) {
 		if (!(e.target as HTMLElement).dataset.curveTile || !tiles) return;
 		const all = [...tiles.querySelectorAll<HTMLElement>('[data-curve-tile]')];
-		const boxes = all.map((tile) => tile.getBoundingClientRect());
+		// Where they would be with nothing scrolled: one that is out of sight is not over another.
+		const boxes = all.map((tile) => {
+			const { x, y, width, height } = tile.getBoundingClientRect();
+			const scrolled = mineRoom?.contains(tile) ? mineRoom.scrollTop : 0;
+			return { x, y: y + scrolled, width, height };
+		});
 		const to = nextInGrid(boxes, all.indexOf(e.target as HTMLElement), e);
 		if (to === null) return;
 		e.preventDefault(); // the panel does not scroll
@@ -125,6 +150,7 @@
 		{entry}
 		inUse={entry.id === curve?.id}
 		usedBy={otherRings(entry.id)}
+		arrivalOf={ringNames(composition.rings, ringsByUse(entry.id).arrival)}
 		losesArrival={losesArrival(entry.id)}
 		{ringHeight}
 		{copies}
@@ -175,7 +201,14 @@
 	<!-- Leaving the curves, and not each of them: between one and the next the mark does not go
 	     back to what it was. -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div bind:this={tiles} class="contents" onkeydown={handleKey} onfocusin={handleFocus}>
+	<div
+		bind:this={tiles}
+		class="contents"
+		onkeydown={handleKey}
+		onfocusin={handleFocus}
+		onpointerdown={handlePointer}
+		onpointermove={handlePointer}
+	>
 		<div class="flex flex-col gap-1.5" role="group" aria-labelledby="curves-base">
 			<h3 id="curves-base" class="text-xs text-muted-foreground">{m.tracciati_default_group()}</h3>
 			<div class="grid grid-cols-4 gap-1.5" onpointerleave={() => tryCurve(null)}>
@@ -188,6 +221,7 @@
 			{#if mine.length > 0}
 				<!-- As many as they are, the sizes under them stay within reach. -->
 				<div
+					bind:this={mineRoom}
 					class="-m-1 grid max-h-[calc((100svh-var(--strip,0px))*0.35)] grid-cols-3 gap-1.5 overflow-y-auto p-1"
 					onpointerleave={() => tryCurve(null)}
 					data-testid="curve-custom"
@@ -200,7 +234,7 @@
 					variant="outline"
 					size="sm"
 					class="flex-1"
-					onclick={() => useNew(createCurveFromArc)}
+					onclick={() => useNew(createCurveFromArc, target)}
 					data-testid="curve-create"
 				>
 					<Plus size={14} />
