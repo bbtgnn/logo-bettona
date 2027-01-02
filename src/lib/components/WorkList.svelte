@@ -57,6 +57,11 @@
 		gap = over === dragFrom || over === dragFrom + 1 ? null : over;
 	}
 
+	/** On the line itself, between two rows or under the last: the place it shows is good. */
+	function handleDragOverGap(e: DragEvent) {
+		if (gap !== null) e.preventDefault();
+	}
+
 	function handleDrop(e: DragEvent) {
 		if (dragFrom === null) return;
 		e.preventDefault();
@@ -71,7 +76,12 @@
 	};
 </script>
 
-<section aria-labelledby="work-title" class="flex flex-col gap-1 px-3 py-3">
+<section
+	aria-labelledby="work-title"
+	class="flex flex-col gap-1 px-3 py-3"
+	ondragover={handleDragOverGap}
+	ondrop={handleDrop}
+>
 	<h2 id="work-title" class="pb-1 text-sm font-medium">
 		{m.work_title()}
 		{#if composition.rings.length > 1}
@@ -107,7 +117,6 @@
 						onmove={(to) => moveRing(i, to)}
 						ondragstart={(e) => handleDragStart(e, i)}
 						ondragover={(e) => handleDragOver(e, i)}
-						ondrop={handleDrop}
 						ondragend={endDrag}
 					/>
 				{/each}

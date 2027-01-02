@@ -25,7 +25,6 @@
 		onmove,
 		ondragstart,
 		ondragover,
-		ondrop,
 		ondragend
 	}: {
 		ring: Ring;
@@ -38,7 +37,6 @@
 		onmove?: (to: number) => void;
 		ondragstart?: (e: DragEvent) => void;
 		ondragover?: (e: DragEvent) => void;
-		ondrop?: (e: DragEvent) => void;
 		ondragend?: (e: DragEvent) => void;
 	} = $props();
 
@@ -117,7 +115,6 @@
 	data-testid="ring-row-{index}"
 	{ondragstart}
 	{ondragover}
-	{ondrop}
 	{ondragend}
 	onpointerenter={(e) => {
 		if (e.pointerType !== 'touch') hoverRing(ring.id);

@@ -95,6 +95,28 @@ describe('WorkList', () => {
 			expect(order()).toBe('abcd');
 		});
 
+		it('let go on the line, between two rows or under the last, it goes there', async () => {
+			render(WorkList);
+			const list = page.getByRole('list').element();
+			const letGo = (on: Element) => {
+				const accepted = !on.dispatchEvent(
+					new DragEvent('dragover', {
+						bubbles: true,
+						cancelable: true,
+						dataTransfer: new DataTransfer()
+					})
+				);
+				on.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true }));
+				return accepted;
+			};
+			dragOver(0, 1, 'second');
+			expect(letGo(list)).toBe(true);
+			expect(order()).toBe('bacd');
+			dragOver(0, 3, 'second');
+			expect(letGo(page.getByTestId('rings-add').element())).toBe(true);
+			expect(order()).toBe('acdb');
+		});
+
 		it('shows no line where it would stay in its place', async () => {
 			render(WorkList);
 			for (const [over, half] of [
