@@ -222,7 +222,7 @@ Ogni riga è una PR, usabile da sola.
 | --- | ------------------------- | ------------------------------------------------------------------------------- | ------------------------------------- |
 | 1   | Otto curve                | 5.6                                                                             | —                                     |
 | 2   | Marchio: anello e curva   | Sezione unica, elenco, scelta che applica, marchio che cresce, pannello stretto | F1, F11, F13, F15, F17, F19, F24, T17 |
-| 3   | Marchio: editor           | Editor accanto al marchio, le tue curve                                         | F10, T6, T10                          |
+| 3   | Marchio: editor           | Editor accanto al marchio, le tue curve                                         | F10, T6, T10, F16                     |
 | 4   | Rotazione                 | In Singolo da ferma; animata nei tre layout                                     | F30, parte di F41                     |
 | 5   | Animazione: un posto solo | Tempo o Musica, «Cosa si muove», barra, timeline chiusa                         | F35, F38, F42, T1                     |
 | 6   | Animazione: timeline      | Righe che si leggono, gruppi, campi scritti                                     | F39, T2, T12, T16, T18                |
