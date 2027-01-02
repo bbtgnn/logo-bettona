@@ -195,7 +195,7 @@ test('on a tablet the mark has more room than the panel', async ({ page }) => {
 	expect((await box(canvas(page))).width).toBeGreaterThanOrEqual(440);
 	expect((await box(panel(page))).width).toBeLessThanOrEqual(330);
 	await page.setViewportSize({ width: 1280, height: 720 });
-	await expect.poll(async () => (await box(panel(page))).width).toBe(448);
+	await expect.poll(async () => (await box(panel(page))).width).toBe(360);
 });
 
 for (const size of [
@@ -827,6 +827,22 @@ for (const [size, least] of [
 				return scrollHeight - clientHeight;
 			});
 			expect(scrolls, section).toBe(0);
+		}
+	});
+}
+
+for (const size of [DESKTOP, [1440, 900]] as Size[]) {
+	test(`the panel takes 360 px, and what is in it fits (${size.join('×')})`, async ({ page }) => {
+		await open(page, 'paths', size);
+		for (const locale of ['it', 'en']) {
+			await page.evaluate((l) => localStorage.setItem('PARAGLIDE_LOCALE', l), locale);
+			await page.reload();
+			for (const section of SECTIONS) {
+				await goTo(page, section);
+				expect((await box(panel(page))).width, `${section}, ${locale}`).toBe(360);
+				await unfold(page);
+				expect(await cutInPanel(page), `${section}, ${locale}`).toEqual([]);
+			}
 		}
 	});
 }
