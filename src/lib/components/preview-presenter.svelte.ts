@@ -1,4 +1,5 @@
 import paper from 'paper';
+import { untrack } from 'svelte';
 import { telaPixelSize, telaProportion, telaSvgSize } from '$lib/state/tela.svelte';
 import { setSvgSize } from '$lib/geometry/svg-size';
 import { background as compositionBackground } from '$lib/state/background.svelte';
@@ -38,9 +39,9 @@ const TILE_MAX_PX = 4096;
 // toward the edge. Coupled with ZONE_BASS_REACH (bend.ts), the polar-space zone push.
 const REST_FRACTION = 0.45;
 
-// The kaleidoscope is drawn with so many pixels at most, and shown larger: every frame copies the
-// tile in each sector. At 990 px 3 frames in 10 came late for a screen of 120 Hz, at 800 1 in 100
-// (measured in 2027-01).
+// The kaleidoscope is drawn as fine as the screen up to so many pixels, then shown larger: every
+// frame copies the tile in each sector. At 990 px 3 frames in 10 came late for a screen of 120 Hz,
+// at 800 1 in 100 (measured in 2027-01).
 const KALEIDOSCOPE_MAX_PX = 800;
 
 /**
@@ -488,7 +489,8 @@ export function createPreviewPresenter() {
 			if (!showsKaleidoscope()) return;
 			void $state.snapshot(drawableComposition()); // deep-track the composition and its curves
 			const shown = canvasSize(getLongSide());
-			const size = canvasSize(Math.min(getLongSide(), KALEIDOSCOPE_MAX_PX));
+			const fine = Math.round(getLongSide() * scope!.view.pixelRatio);
+			const size = canvasSize(Math.min(fine, KALEIDOSCOPE_MAX_PX));
 			const { width, height } = size;
 			let wiped = false;
 			if (canvasEl) {
@@ -504,8 +506,9 @@ export function createPreviewPresenter() {
 				canvasEl.style.height = `${shown.height}px`;
 			}
 			currentTile = renderTile(getView(), size);
-			// A new size wipes the canvas: it does not wait for the loop, or one frame is blank.
-			if (wiped) drawKaleidoscope(getView());
+			// A new size wipes the canvas: it does not wait for the loop, or one frame is blank. What
+			// it reads is the loop's business, not a reason to draw the tile again.
+			if (wiped) untrack(() => drawKaleidoscope(getView()));
 		});
 
 		return () => {

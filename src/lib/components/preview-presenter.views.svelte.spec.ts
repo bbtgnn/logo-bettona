@@ -12,7 +12,7 @@ import {
 } from '$lib/state/animation';
 import { exportStatus } from '$lib/state/export-status.svelte';
 import { showArrivalOf } from '$lib/state/selection.svelte';
-import { setFollowAudio } from '$lib/state/kaleidoscope.svelte';
+import { kaleidoscope, setFollowAudio } from '$lib/state/kaleidoscope.svelte';
 import { layout, setLayoutMode, setSingleOffsetX, setSingleSize } from '$lib/state/layout.svelte';
 import { background } from '$lib/state/background.svelte';
 import { withBuiltinCurves } from '$lib/state/builtin-curves';
@@ -506,6 +506,35 @@ describe('preview-presenter views', () => {
 			expect(mounted.canvas.width).toBe(700);
 			expect(data[3]).toBe(255);
 		});
+	});
+
+	it('on a dense screen the kaleidoscope is as fine as the screen, up to the same limit', () => {
+		const screen = vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(2);
+		try {
+			setLayoutMode('kaleidoscope');
+			mounted = mountWithView('layout');
+			mounted.setLongSide(300);
+			expect([mounted.canvas.width, mounted.canvas.style.width]).toEqual([600, '300px']);
+			mounted.setLongSide(450);
+			expect([mounted.canvas.width, mounted.canvas.style.width]).toEqual([800, '450px']);
+		} finally {
+			screen.mockRestore();
+		}
+	});
+
+	it('once its size has changed, a new setting of the kaleidoscope does not draw the mark again', () => {
+		setLayoutMode('kaleidoscope');
+		mounted = mountWithView('layout');
+		mounted.setLongSide(700);
+		const drawn = inputs.length;
+		const { sectors } = kaleidoscope;
+		try {
+			kaleidoscope.sectors = sectors + 2;
+			flushSync();
+			expect(inputs.length).toBe(drawn);
+		} finally {
+			kaleidoscope.sectors = sectors;
+		}
 	});
 
 	it('the kaleidoscope is drawn with 800 px at most, and shown as large as the others', () => {
