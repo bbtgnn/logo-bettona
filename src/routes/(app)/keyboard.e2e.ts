@@ -512,13 +512,25 @@ test.describe('the focus goes', () => {
 		await expect(panelButton(page)).toBeFocused();
 	});
 
-	test('to the button of the panel, when Undo takes its place away', async ({ page }) => {
+	test('to the whole mark, when Undo takes the chosen ring away', async ({ page }) => {
 		await openBettona(page);
 		await fromMenu(page, 1, 'duplicate');
 		await expect(title(page, 'Anello 3')).toBeFocused();
 		await page.keyboard.press('ControlOrMeta+z');
 		await expect(page.getByTestId('ring-row-4')).toHaveCount(0);
-		await expect(panelButton(page)).toBeFocused();
+		await expect(page.getByTestId('work-whole')).toBeFocused();
+
+		await press(page.getByTestId('rings-add'));
+		await press(page.getByTestId('curve-tile-builtin-5'));
+		await expect(page.getByTestId('ring-row-4')).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect(page.getByTestId('ring-row-4')).toHaveCount(0);
+		await expect(page.getByTestId('work-whole')).toBeFocused();
+
+		// With the mark, the last of its rings.
+		await page.keyboard.press('ControlOrMeta+z');
+		await expect(page.getByTestId('ring-row-0')).toHaveCount(0);
+		await expect(page.getByTestId('rings-add')).toBeFocused();
 	});
 
 	test('to the first ring, when Undo takes away the ring in the points editor', async ({

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/shadcn/ui/button/index.js';
 	import { ArrowCounterClockwise, ArrowClockwise } from 'phosphor-svelte';
-	import { keepFocus } from './return-focus';
+	import { addRingButton, keepFocus, wholeMark } from './return-focus';
 	import { m } from '$lib/paraglide/messages';
 	import { history } from '$lib/state/history.svelte';
 
@@ -34,11 +34,11 @@
 	let redoButton = $state<HTMLElement | null>(null);
 
 	// A step can take away what has the focus. The button of the last step goes off: the other one
-	// has what was just done.
+	// has what was just done. In Marchio, a ring that goes away leaves the whole mark chosen.
 	function step(go: () => void) {
 		const had = document.activeElement;
 		const other = had === undoButton ? redoButton : had === redoButton ? undoButton : null;
-		keepFocus(() => other);
+		keepFocus(() => other, wholeMark, addRingButton);
 		go();
 	}
 
