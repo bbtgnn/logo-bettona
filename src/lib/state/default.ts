@@ -1,6 +1,6 @@
 import type { Composition, Path } from '$lib/types';
 
-/** The arc the starting ring had in older saves: base curve `builtin-10`. */
+/** The arc the starting ring had in older saves: curve `builtin-10`, no longer a base one. */
 export const DEFAULT_RING_PATH: Path = {
 	cmds: ['M', 'C', 'C'],
 	crds: [

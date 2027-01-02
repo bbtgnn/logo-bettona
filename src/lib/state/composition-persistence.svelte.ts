@@ -1,8 +1,10 @@
-import type { Composition, Ring } from '$lib/types';
+import type { Composition, PathLibraryEntry, Ring } from '$lib/types';
 import { applyMonochrome, isHexColor } from '$lib/color/apply';
 import { m } from '$lib/paraglide/messages';
-import { curveName } from './curve-name';
+import { RETIRED_CURVES } from './builtin-curves';
+import { baseCurveName, curveName } from './curve-name';
 import { DEFAULT_COMPOSITION } from './default';
+import { freeName } from './free-name';
 import { withoutHistory } from './history.svelte';
 import { pathLibrary } from './path-library';
 import { linkRings } from './ring-curves';
@@ -211,24 +213,40 @@ export function normalizeStoredComposition(data: unknown, fallback: Composition)
 	return { ...structuredClone(fallback), ...normalized };
 }
 
+/** The retired base curves the library does not have, as custom curves: a name no other has. */
+function missingRetiredCurves(): PathLibraryEntry[] {
+	const taken = pathLibrary.entries.map(curveName);
+	return RETIRED_CURVES.filter((c) => !pathLibrary.entries.some((e) => e.id === c.id)).map((c) => {
+		const name = baseCurveName(c.id) ?? c.name;
+		return {
+			...structuredClone(c),
+			name: freeName((n) => (n === 1 ? name : `${name} ${n}`), taken)
+		};
+	});
+}
+
 /**
  * Rings saved with their own shapes → rings that refer to library curves, adding the
- * curves the library does not have. The app does this on its own: it is not an undo step.
+ * curves the library does not have: those shapes, and the retired base curves some ring
+ * uses. The app does this on its own: it is not an undo step.
  */
 function linkToLibrary(c: Composition): Composition {
+	const retired = missingRetiredCurves();
 	const { rings, added } = linkRings(
 		c.rings,
-		pathLibrary.entries,
+		[...pathLibrary.entries, ...retired],
 		{
 			shape: ringLabel,
 			arrival: (start) => m.library_arrival_name({ name: curveName(start) })
 		},
 		Date.now()
 	);
-	if (added.length > 0) {
+	const cited = new Set(rings.flatMap((r) => [r.curveId, r.arrivalCurveId]));
+	const entering = [...retired.filter((curve) => cited.has(curve.id)), ...added];
+	if (entering.length > 0) {
 		withoutHistory(() =>
 			asConversion(pathLibrary, () => {
-				pathLibrary.entries = [...pathLibrary.entries, ...added];
+				pathLibrary.entries = [...pathLibrary.entries, ...entering];
 			})
 		);
 	}

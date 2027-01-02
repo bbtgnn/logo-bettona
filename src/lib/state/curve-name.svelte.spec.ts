@@ -9,7 +9,7 @@ describe('curveName', () => {
 	it('translates the name of a base curve', () => {
 		switchLocale('en');
 		expect(curveName(BUILTIN_CURVES[0])).toBe('Curve 1');
-		expect(curveName(BUILTIN_CURVES[10])).toBe('Curve 11');
+		expect(curveName(BUILTIN_CURVES[7])).toBe('Curve 8');
 		switchLocale('it');
 		expect(curveName(BUILTIN_CURVES[0])).toBe('Curva 1');
 	});
@@ -23,6 +23,11 @@ describe('curveName', () => {
 			path: { cmds: ['M' as const], crds: [0, 0] }
 		};
 		expect(curveName(mine)).toBe('Petali');
+	});
+
+	it('goes by the name of its own once it is no longer a base curve', () => {
+		switchLocale('it');
+		expect(curveName({ ...BUILTIN_CURVES[1], name: 'Onda', builtin: undefined })).toBe('Onda');
 	});
 });
 

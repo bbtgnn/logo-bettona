@@ -4,7 +4,7 @@ import { DEFAULT_RING_PATH } from './default';
 
 const CMDS3: Path['cmds'] = ['M', 'C', 'C'];
 
-// The first 8 base curves: the starting and the arrival shape of the four rings of the
+// The base curves: the starting and the arrival shape of the four rings of the
 // June mark (its save is in fixtures/saved-projects.ts).
 const BASE: Path[] = [
 	// ring 1, starting shape
@@ -81,24 +81,35 @@ const BASE: Path[] = [
 	}
 ];
 
-// 2 varianti che cambiano la forma (la pipeline normalizza la scala uniforme,
-// quindi servono trasformazioni non uniformi: squash verticale + mirror).
-const VARIATIONS: Path[] = [scalePath(BASE[0], 1, 0.6), mirrorX(BASE[2])];
-
-// The 11th is the arc of the starting ring, so a ring that uses it can be put back.
-const ALL: Path[] = [...BASE, ...VARIATIONS, DEFAULT_RING_PATH];
-
-export const BUILTIN_CURVES: PathLibraryEntry[] = ALL.map((path, i) => ({
-	id: `builtin-${i}`,
-	name: `Curva ${i + 1}`,
-	createdAt: 0,
-	path,
+export const BUILTIN_CURVES: PathLibraryEntry[] = BASE.map((path, i) => ({
+	...entry(path, i),
 	builtin: true
 }));
 
-/** The entries with every missing base curve put in front; the rest keeps its order. */
+/**
+ * Curves 9, 10 and 11: base ones until 2027-01, now in no list. Their shapes stay here for the
+ * works that use them, which may have no saved library: loading one makes it a custom curve
+ * (`linkToLibrary` in composition-persistence), under the id its rings cite. The first two are
+ * curve 1 flattened and curve 3 mirrored, the third is the arc of the old starting ring.
+ */
+export const RETIRED_CURVES: PathLibraryEntry[] = [
+	scalePath(BASE[0], 1, 0.6),
+	mirrorX(BASE[2]),
+	DEFAULT_RING_PATH
+].map((path, i) => entry(path, BASE.length + i));
+
+function entry(path: Path, index: number): PathLibraryEntry {
+	return { id: `builtin-${index}`, name: `Curva ${index + 1}`, createdAt: 0, path };
+}
+
+/**
+ * The entries with every missing base curve put in front; the rest keeps its order. What was
+ * saved as a base curve and is no longer one goes.
+ */
 export function withBuiltinCurves(entries: PathLibraryEntry[]): PathLibraryEntry[] {
-	const present = new Set(entries.map((e) => e.id));
+	const base = new Set(BUILTIN_CURVES.map((c) => c.id));
+	const kept = entries.filter((e) => !e.builtin || base.has(e.id));
+	const present = new Set(kept.map((e) => e.id));
 	const missing = BUILTIN_CURVES.filter((c) => !present.has(c.id)).map((c) => structuredClone(c));
-	return [...missing, ...entries];
+	return [...missing, ...kept];
 }

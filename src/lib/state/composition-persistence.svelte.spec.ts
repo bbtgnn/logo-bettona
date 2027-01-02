@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Composition, Path, Ring } from '$lib/types';
-import { withBuiltinCurves } from './builtin-curves';
+import { RETIRED_CURVES, withBuiltinCurves } from './builtin-curves';
 import {
 	COMPOSITION_STORAGE_VERSION,
 	createPersistedComposition,
@@ -13,7 +13,7 @@ import { DEFAULT_COMPOSITION, DEFAULT_RING_PATH } from './default';
 import { FOUR_RINGS_WITH_MORPH, MORPH_JUST_CREATED } from './fixtures/saved-projects';
 import { history } from './history.svelte';
 import { switchLocale } from './locale.svelte';
-import { pathLibrary } from './path-library';
+import { addCurve, pathLibrary, removeEntry, renameEntry } from './path-library';
 import { flushPersistedWrites } from './persisted.svelte';
 import { resolveRing } from './ring-curves';
 
@@ -289,6 +289,77 @@ describe('createPersistedComposition', () => {
 	});
 });
 
+describe('curves that are no longer base ones', () => {
+	/** Loads a composition saved with a ring on each of these curves. */
+	function load(...curves: (string | [start: string, arrival: string])[]) {
+		const rings = curves.map((curve, i) => {
+			const [curveId, arrivalCurveId] = Array.isArray(curve) ? curve : [curve, null];
+			return { id: `r${i}`, color: '#000000', curveId, arrivalCurveId, morphT: 0 };
+		});
+		localStorage.setItem(
+			key,
+			JSON.stringify({ $version: 4, data: { ...makeComposition(), rings } })
+		);
+		return createPersistedComposition(key, makeComposition());
+	}
+	const savedIds = () => storedData('path-library')?.entries.map((e: { id: string }) => e.id);
+
+	it('a ring keeps its shape, and its curve becomes a custom one', () => {
+		const state = load('builtin-9', 'builtin-0');
+		expect(state.rings.map((r) => r.curveId)).toEqual(['builtin-9', 'builtin-0']);
+		expect($state.snapshot(userCurves())).toMatchObject([
+			{ id: 'builtin-9', name: 'Curva 10', path: RETIRED_CURVES[1].path }
+		]);
+		flushSync();
+		expect(savedIds()).toContain('builtin-9');
+		expect(history.commit()).toBeNull();
+	});
+
+	it('an arrival shape does too', () => {
+		load(['builtin-0', 'builtin-8']);
+		expect(userCurves().map((c) => c.id)).toEqual(['builtin-8']);
+	});
+
+	it('adds none when no ring uses them', () => {
+		load('builtin-0', ['builtin-7', 'builtin-6']);
+		expect(userCurves()).toEqual([]);
+	});
+
+	it('takes another name when a custom curve has that one', () => {
+		addCurve({ name: 'Curva 10', path: LINE });
+		load('builtin-9');
+		expect(userCurves().map((c) => c.name)).toEqual(['Curva 10', 'Curva 10 2']);
+	});
+
+	it('loading again adds nothing and keeps the name it was given', () => {
+		load('builtin-9');
+		renameEntry('builtin-9', 'Mia');
+		load('builtin-9');
+		expect(userCurves().map((c) => c.name)).toEqual(['Mia']);
+	});
+
+	it('stays once it is a custom one, also when no ring uses it', () => {
+		load('builtin-9');
+		load('builtin-0');
+		flushSync();
+		expect(userCurves().map((c) => c.id)).toEqual(['builtin-9']);
+		expect(savedIds()).toContain('builtin-9');
+	});
+
+	it('does not come back once deleted', () => {
+		load('builtin-9');
+		removeEntry('builtin-9');
+		load('builtin-0');
+		expect(userCurves()).toEqual([]);
+	});
+
+	it('is not shared with the list in the code', () => {
+		load('builtin-9');
+		userCurves()[0].path.crds[0] = -1;
+		expect(RETIRED_CURVES[1].path.crds[0]).not.toBe(-1);
+	});
+});
+
 describe('a project whose rings carry their own shapes', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -329,6 +400,7 @@ describe('a project whose rings carry their own shapes', () => {
 		saveV1([...MORPH_JUST_CREATED, unnamed, onBaseCurve]);
 		const state = createPersistedComposition(key, makeComposition());
 		expect(userCurves().map((c) => c.name)).toEqual([
+			'Curve 11',
 			'Petali',
 			'Petali · arrival',
 			'Ring 2',

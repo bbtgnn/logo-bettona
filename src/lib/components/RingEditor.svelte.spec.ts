@@ -84,12 +84,12 @@ describe('RingEditor', () => {
 		composition.rings = [morphRing()];
 		render(RingEditor, { ring: composition.rings[0], index: 0 });
 		await page.getByTestId('ring-shape-change-0').click();
-		await page.getByTestId('library-picker-entry-builtin-10').click();
+		await page.getByTestId('library-picker-entry-builtin-7').click();
 		await page.getByTestId('library-picker-confirm').click();
-		expect(composition.rings[0]).toMatchObject({ curveId: 'builtin-10', arrivalCurveId: null });
+		expect(composition.rings[0]).toMatchObject({ curveId: 'builtin-7', arrivalCurveId: null });
 		const notice = toasts.items.at(-1)!;
 		expect(notice.message).toMatch(
-			/^Ring 1 now uses “Curve 11”\. Arrival shape removed.*\(Ring 1\)$/
+			/^Ring 1 now uses “Curve 8”\. Arrival shape removed.*\(Ring 1\)$/
 		);
 		notice.action!.run();
 		expect(composition.rings[0]).toMatchObject({ curveId: 'start', arrivalCurveId: 'arrival' });

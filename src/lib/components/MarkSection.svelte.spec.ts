@@ -9,14 +9,14 @@ import { project, ring } from '$lib/state/fixtures/curve-project';
 
 describe('MarkSection', () => {
 	it('loads the Bettona mark', async () => {
-		project([ring('a', 'builtin-9')]);
+		project([ring('a', 'builtin-3')]);
 		render(MarkSection);
 		await page.getByTestId('mark-load-bettona').click();
 		expect(composition.rings).toHaveLength(4);
 	});
 
 	it('clears the mark, and is off when it is empty', async () => {
-		project([ring('a', 'builtin-9')]);
+		project([ring('a', 'builtin-3')]);
 		render(MarkSection);
 		await page.getByTestId('mark-clear').click();
 		expect(composition.rings).toEqual([]);
@@ -24,7 +24,7 @@ describe('MarkSection', () => {
 	});
 
 	it('sets copies, base radius, spacing and height of the mark', async () => {
-		project([ring('a', 'builtin-9')]);
+		project([ring('a', 'builtin-3')]);
 		render(MarkSection);
 		await userEvent.fill(page.getByTestId('mark-copies-input'), '12');
 		await userEvent.keyboard('{Enter}');
@@ -71,7 +71,7 @@ describe('MarkSection', () => {
 
 	it('says how many rings make an exception to a value, and opens them', async () => {
 		switchLocale('en');
-		project([ring('a', 'builtin-9'), { ...ring('b', 'builtin-9'), name: 'Corona' }]);
+		project([ring('a', 'builtin-3'), { ...ring('b', 'builtin-3'), name: 'Corona' }]);
 		render(MarkSection);
 		const exceptions = (value: string) => page.getByTestId(`mark-exceptions-${value}`);
 		expect(page.getByTestId(/^mark-exceptions-/).elements()).toHaveLength(0);

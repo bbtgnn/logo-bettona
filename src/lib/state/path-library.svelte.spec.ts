@@ -1,7 +1,7 @@
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Path } from '$lib/types';
-import { withBuiltinCurves } from './builtin-curves';
+import { RETIRED_CURVES, withBuiltinCurves } from './builtin-curves';
 
 let generation = 0;
 
@@ -140,7 +140,7 @@ describe('path library storage', () => {
 		// Settles what other specs left in the shared history, then checks nothing new is pending.
 		history.commit();
 		flushSync();
-		expect(mod.pathLibrary.entries.filter((e) => e.builtin)).toHaveLength(11);
+		expect(mod.pathLibrary.entries.filter((e) => e.builtin)).toHaveLength(8);
 		expect(history.commit()).toBeNull();
 	});
 	it('converts a library saved by the previous version, keeping a backup', async () => {
@@ -157,9 +157,19 @@ describe('path library storage', () => {
 		const mine = mod.pathLibrary.entries.filter((e) => !e.builtin);
 		expect(mine.map((e) => e.id)).toEqual(['u1', 'u1-arrival']);
 		expect(mine[1].path).toEqual(other);
-		expect(mod.pathLibrary.entries.filter((e) => e.builtin)).toHaveLength(11);
+		expect(mod.pathLibrary.entries.filter((e) => e.builtin)).toHaveLength(8);
 		expect(localStorage.getItem('bettona-backup:path-library:v1')).toBe(raw);
 		expect(JSON.parse(localStorage.getItem('path-library')!).$version).toBe(2);
+	});
+	it('a library saved with the eleven base curves opens with eight, keeping a backup', async () => {
+		const entries = withBuiltinCurves([]).concat(
+			RETIRED_CURVES.map((c) => ({ ...c, builtin: true }))
+		);
+		const raw = JSON.stringify({ $version: 2, data: { entries } });
+		localStorage.setItem('path-library', raw);
+		const mod = await fresh();
+		expect(mod.pathLibrary.entries.map((e) => e.id)).toEqual(entries.slice(0, 8).map((e) => e.id));
+		expect(localStorage.getItem('bettona-backup:path-library:v2')).toBe(raw);
 	});
 	it('gives copies a name of their own', async () => {
 		const { switchLocale } = await import('./locale.svelte');
