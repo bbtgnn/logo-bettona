@@ -6,20 +6,20 @@ No server, no account, no analytics, no external call: nothing a person makes le
 
 ## Saved data (`localStorage`)
 
-| Key                      | Version | Holds                                              |
-| ------------------------ | ------- | -------------------------------------------------- |
-| `composition`            | 4       | rings, palettes, radius, spacing, height, copies   |
-| `path-library`           | 2       | every curve, base ones included                    |
-| `color-mode`             | 2       | colour scheme and active palette                   |
-| `canvas-format`          | 2       | the Tela (the name is older than the thing)        |
-| `bettona-layout`         | 3       | Singolo, Pattern, Caleidoscopio                    |
-| `bettona-kaleidoscope`   | 1       | the kaleidoscope's settings                        |
-| `composition-background` | 1       | background colour, and whether files include it    |
-| `bettona-keyframes`      | 1       | the timeline's tracks                              |
-| `bettona-animation`      | 1       | effects, duration, loop, source, video format      |
-| `composition-ui`         | 2       | which ring cards are open, by ring id              |
-| `PARAGLIDE_LOCALE`       |         | language, plain text                               |
-| `bettona-backup:…`       |         | the raw value of a key before the app converted it |
+| Key                      | Version | Holds                                                 |
+| ------------------------ | ------- | ----------------------------------------------------- |
+| `composition`            | 4       | rings, palettes, radius, spacing, height, copies      |
+| `path-library`           | 2       | every curve, base ones included                       |
+| `color-mode`             | 2       | colour scheme and active palette                      |
+| `canvas-format`          | 2       | the Tela (the name is older than the thing)           |
+| `bettona-layout`         | 3       | Singolo, Pattern, Caleidoscopio                       |
+| `bettona-kaleidoscope`   | 1       | the kaleidoscope's settings                           |
+| `composition-background` | 1       | background colour, and whether files include it       |
+| `bettona-keyframes`      | 1       | the timeline's tracks                                 |
+| `bettona-animation`      | 1       | effects, duration, loop, source, video format         |
+| `composition-ui`         | 2       | no longer read or written: which ring cards were open |
+| `PARAGLIDE_LOCALE`       |         | language, plain text                                  |
+| `bettona-backup:…`       |         | the raw value of a key before the app converted it    |
 
 **Base curves are saved too.** At load, one that is missing comes back from `builtin-curves.ts`, but a saved one is kept as it is: correcting a shape in the code does not reach who already has a library. That needs a new version and a migration.
 

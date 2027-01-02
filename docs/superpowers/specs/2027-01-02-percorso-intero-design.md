@@ -35,6 +35,8 @@ Percorso provato a 1440×900, browser pulito, marchio Bettona caricato. «Pressi
 
 Comandi in vista all'arrivo: Tracciati 37, Anelli 45, Composizione 29, **Animazione 81** (89 in tutto).
 
+**Misurato con Marchio** (PR 2): cambiare la curva di un anello 2 pressioni, aggiungere un anello 2, aprire i punti di una curva in uso 2; nessun cambio di sezione, nessun foglio. Comandi in vista: 43 all'arrivo, 39 con un anello scelto. All'arrivo sono quasi quanti prima: restano tutti i valori e i colori del marchio, mentre Tracciati non c'è più.
+
 ### Tracciati: perché non si capisce a quale anello si riferisce
 
 - L'elenco dice solo «×1»: quante volte la curva è usata, non da chi.

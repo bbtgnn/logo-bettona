@@ -1,6 +1,6 @@
 # Testing
 
-**Analysis date:** 2027-01-01
+**Analysis date:** 2027-01-02
 
 ## Three kinds
 
@@ -28,7 +28,7 @@
 
 `.github/workflows/deploy.yml` runs types, server, client and e2e at every push, on any branch. On `main` the site is published only if all of them pass: otherwise the one before stays online.
 
-- **Expected there:** 567 server; client 1392 passed and 1 skipped of 1393 (1395 on the Mac); e2e 307 passed and 2 skipped, in three parts. Chromium on Linux does not record MP4: the tests that need it are skipped, or do not exist. One more skipped is something to look into. Playwright writes its totals in the annotations; those of server and client are only in the log, which asks for a login.
+- **Expected there:** 570 server; client 1350 passed and 1 skipped of 1351 (1353 on the Mac); e2e 299 passed and 2 skipped, in three parts. Chromium on Linux does not record MP4: the tests that need it are skipped, or do not exist. One more skipped is something to look into. Playwright writes its totals in the annotations; those of server and client are only in the log, which asks for a login.
 - **An e2e that fails gets two more tries,** and is listed as "flaky" if it then passes. The others get none. If a run is red for no reason: "Re-run failed jobs", on its page. On `main` only the latest run can be published this way: an older one stops before publishing.
 - **Reading a failure without logging in:** the logs ask for it, the annotations do not. `https://api.github.com/repos/bbtgnn/logo-bettona/actions/runs?branch=<branch>`, then `/actions/runs/<id>/jobs`, then `/check-runs/<job id>/annotations`. At most 60 requests an hour.
 - The test jobs stay on Ubuntu 24.04 because Playwright 1.58 cannot install its Chromium on a newer one. When Playwright is updated, look at that line too.

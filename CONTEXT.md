@@ -1,12 +1,20 @@
 # logo-bettona
 
-A generative logo and animation tool. Four sections, one job each: **Tracciati** (Paths), where shapes are born; **Anelli** (Rings), where shapes become a mark; **Composizione** (Composition), where the mark becomes an image; **Animazione** (Animate), how the mark moves. A mark is a set of concentric **Rings**, animated over a single normalized timeline.
+A generative logo and animation tool. Three sections, one job each: **Marchio** (Mark), where rings get their curves, sizes and colours; **Composizione** (Composition), where the mark becomes an image; **Animazione** (Animate), how the mark moves. A mark is a set of concentric **Rings**, animated over a single normalized timeline.
 
 ## Language
 
 **Ring**:
 One concentric band of the composition — the shape of a **Curve** of the library (`curveId`) repeated `copies` times, optionally morphed toward the shape of another Curve (its **Arrival curve**) and deformed by wave/zone effects. Lives in `Composition.rings`.
 _Avoid_: layer, band, circle, level.
+
+**What you work on** (Su cosa lavori):
+The one thing Marchio shows the controls of (`selection.svelte.ts`): the **whole mark**, one Ring, or a **new ring**, which is born when its Curve is chosen. Never saved.
+_Avoid_: active layer, focus.
+
+**Tried curve**:
+The Curve under the pointer, or under the focus of the keyboard, in Marchio (`triedCurveId`): the canvas shows the mark as it would be with it. Nothing is written until it is pressed.
+_Avoid_: preview curve, candidate.
 
 **Ring id**:
 A stable string identity minted once per Ring at creation (`crypto.randomUUID`). It survives reorder and delete, so it — not the array index — is the key that animation Tracks and per-ring param ids hang off (`ring.<id>.morphT`). Array position stays valid only for transient, act-now operations (a setter on the current array); anything persisted keys by id.
@@ -21,7 +29,7 @@ A global on/off effect over the whole timeline: a card of Animazione. What each 
 _Avoid_: track, gate.
 
 **Curve**:
-An entry of the library (Tracciati), either a base curve (`builtin: true`, never edited, renamed or deleted) or one of the user's. A Ring refers to it by id, so editing a Curve updates every Ring that uses it; editing a base curve from a Ring makes a copy for that Ring, and deleting a Curve in use gives each user a copy of its own. A Curve holds a **Path** and, once touched in the points editor, its grid options: grid, snap, density and **Frame**, the square of the Curve's own plane that the editor shows and the grid divides. A Curve without a Frame is fitted to the editor; its first edit saves the Frame, so the Curve stays where the designer puts it.
+An entry of the library, chosen and managed in Marchio, either a base curve (`builtin: true`, never edited, renamed or deleted) or one of the user's. A Ring refers to it by id, so editing a Curve updates every Ring that uses it; editing a base curve from a Ring makes a copy for that Ring, and deleting a Curve in use gives each user a copy of its own. A Curve holds a **Path** and, once touched in the points editor, its grid options: grid, snap, density and **Frame**, the square of the Curve's own plane that the editor shows and the grid divides. A Curve without a Frame is fitted to the editor; its first edit saves the Frame, so the Curve stays where the designer puts it.
 _Avoid_: path, template, slot.
 
 **Arrival curve**:
@@ -41,7 +49,7 @@ What the Tela is measured in: **screen** (Schermo e social: pixels) or **print**
 _Avoid_: format (that is one of a Destination's sizes), output, export type.
 
 **Layout**:
-How the mark is laid out in the Tela (`layout.svelte.ts`): **Singolo** places one mark, **Pattern** repeats it, **Caleidoscopio** mirrors it in sectors. It shows in Composizione and Animazione; Anelli always shows the plain mark.
+How the mark is laid out in the Tela (`layout.svelte.ts`): **Singolo** places one mark, **Pattern** repeats it, **Caleidoscopio** mirrors it in sectors. It shows in Composizione and Animazione; Marchio always shows the plain mark.
 _Avoid_: mode, view (that is what a section shows: `PreviewView`).
 
 **Background**:

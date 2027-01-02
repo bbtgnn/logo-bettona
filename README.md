@@ -8,14 +8,13 @@ Gira tutta nel browser: nessun account, nessun server. Il lavoro resta salvato n
 
 Questo documento è per **designer** (cosa fa) e per **sviluppatori** (com'è fatta).
 
-## Le quattro sezioni
+## Le tre sezioni
 
-| Sezione          | A cosa serve                     | Cosa ci trovi                                                                                                              |
-| ---------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **Tracciati**    | Dove nascono le forme            | La libreria delle curve: quelle di base e le tue. Si disegnano, si importano da SVG, si applicano a un anello              |
-| **Anelli**       | Dove le forme diventano marchio  | Raggio, altezza, copie e colori del marchio. Ogni anello può fare **eccezione**, e tornare a seguire il marchio            |
-| **Composizione** | Dove il marchio diventa immagine | Destinazione (Schermo e social, o Stampa), sfondo, layout (Singolo, Pattern, Caleidoscopio). Da qui si esportano PNG e SVG |
-| **Animazione**   | Come il marchio si muove         | Effetti (Morph, Onda audio, Zone audio), canzone o microfono, timeline con i keyframe. Da qui si esporta il video          |
+| Sezione          | A cosa serve                     | Cosa ci trovi                                                                                                                                                                              |
+| ---------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Marchio**      | Dove nasce il marchio            | Scegli un anello e poi la sua curva: una di base o una tua, disegnata o importata da SVG. Raggio, altezza, copie e colori valgono per tutto il marchio; ogni anello può fare **eccezione** |
+| **Composizione** | Dove il marchio diventa immagine | Destinazione (Schermo e social, o Stampa), sfondo, layout (Singolo, Pattern, Caleidoscopio). Da qui si esportano PNG e SVG                                                                 |
+| **Animazione**   | Come il marchio si muove         | Effetti (Morph, Onda audio, Zone audio), canzone o microfono, timeline con i keyframe. Da qui si esporta il video                                                                          |
 
 Vale in tutta l'app:
 
@@ -72,4 +71,4 @@ un solo "presentatore"               preview-presenter     disegna canvas, PNG, 
 - [`PRODUCT.md`](PRODUCT.md) e [`DESIGN.md`](DESIGN.md): per chi è l'app e come deve apparire. Da leggere prima di toccare l'interfaccia.
 - [`docs/adr/`](docs/adr/): le decisioni di architettura, con le alternative scartate.
 - [`.planning/codebase/`](.planning/codebase/ARCHITECTURE.md): la mappa del codice. [Architettura](.planning/codebase/ARCHITECTURE.md), [struttura](.planning/codebase/STRUCTURE.md), [convenzioni](.planning/codebase/CONVENTIONS.md), [test](.planning/codebase/TESTING.md), [tecnologie](.planning/codebase/STACK.md), [servizi del browser](.planning/codebase/INTEGRATIONS.md), [problemi aperti](.planning/codebase/CONCERNS.md).
-- [`docs/superpowers/`](docs/superpowers/): specifiche e piani delle funzioni, uno per volta. Il redesign di dicembre 2026 è in [questa specifica](docs/superpowers/specs/2026-12-16-redesign-ux-4-sezioni-design.md).
+- [`docs/superpowers/`](docs/superpowers/): specifiche e piani delle funzioni, uno per volta. Il redesign di dicembre 2026 è in [questa specifica](docs/superpowers/specs/2026-12-16-redesign-ux-4-sezioni-design.md), quello in corso in [questa](docs/superpowers/specs/2027-01-02-percorso-intero-design.md).
